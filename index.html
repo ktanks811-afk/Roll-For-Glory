@@ -44131,14 +44131,100 @@ body.pm #pm-root { display: block; }
     } else if (slot === 'hip') { const h = makeHolster(D); h.position.y = 0; g.userData.hip = h; g.add(h); }
     return g;
   }
-  function loBackpack() {
-    const g = new THREE.Group();
-    const body = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.4, 0.15), loBagMat); body.position.set(0, 0.34, -0.2); g.add(body);
-    const top = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.3, 14, 1, false, 0, Math.PI), loBagMat); top.rotation.z = Math.PI / 2; top.rotation.x = Math.PI / 2; top.position.set(0, 0.54, -0.2); g.add(top);
-    const pocket = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.16, 0.05), new THREE.MeshStandardMaterial({ color: 0x24262c, roughness: 0.9 })); pocket.position.set(0, 0.24, -0.29); g.add(pocket);
-    const zip = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.008, 0.01), new THREE.MeshStandardMaterial({ color: 0xb0b4bb, metalness: 0.8, roughness: 0.3 })); zip.position.set(0, 0.31, -0.316); g.add(zip);
-    for (const sd of [1, -1]) { const s = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.42, 0.015), loBagMat); s.position.set(sd * 0.1, 0.36, 0.0); s.rotation.x = 0.08; g.add(s); const f = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.2, 0.015), loBagMat); f.position.set(sd * 0.1, 0.5, -0.1); f.rotation.x = 1.3; g.add(f); }
-    g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  // ---------- the backpack (v2, 2026-11-29, Kimari: "make the book bags look better") ----------
+  // a padded school-style bag: pillowy rounded body with a nylon weave, a front pocket, two-way zippers with pulls,
+  // piping round the panels, a grab handle, mesh side pockets with a bottle, and real curved straps over your shoulders.
+  const BAG_LOOKS = [
+    { name: 'Black / red', body: 0x15171b, trim: 0x2b2e35, accent: 0xc8341e, zip: 0x15161a },
+    { name: 'All black', body: 0x101114, trim: 0x1c1d21, accent: 0x3a3c42, zip: 0x0e0f12 },
+    { name: 'Olive', body: 0x4a5030, trim: 0x2e321e, accent: 0xd39a2a, zip: 0x23261a },
+    { name: 'Navy', body: 0x1b2a4a, trim: 0x111a30, accent: 0xf2f2f2, zip: 0x0e1528 },
+    { name: 'Purple', body: 0x4b2a6e, trim: 0x2c1844, accent: 0xffd23f, zip: 0x1e1030 },
+    { name: 'Grey', body: 0x6a6d74, trim: 0x3c3e44, accent: 0x2bb673, zip: 0x2a2c31 },
+  ];
+  let bagTex = null;
+  function loBagTex() {
+    if (bagTex) return bagTex;
+    const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
+    x.fillStyle = '#808080'; x.fillRect(0, 0, 128, 128);
+    for (let y = 0; y < 128; y += 4) for (let i = 0; i < 128; i += 4) { const o = ((y >> 2) & 1) * 2; x.fillStyle = '#' + (0x9a + (Math.random() * 20 | 0)).toString(16).repeat(3); x.fillRect(i + o, y, 3, 2); x.fillStyle = '#5c5c5c'; x.fillRect(i + o, y + 2, 3, 1); }
+    bagTex = new THREE.CanvasTexture(c); bagTex.wrapS = bagTex.wrapT = THREE.RepeatWrapping; bagTex.repeat.set(9, 9); return bagTex;
+  }
+  const bagMats = {};
+  function loBagMats(L) {
+    const k = L.body + ':' + L.accent; if (bagMats[k]) return bagMats[k];
+    const t = loBagTex();
+    const C = c => new THREE.Color(c).convertSRGBToLinear();
+    const m = o => { const x = new THREE.MeshStandardMaterial(o); x.envMapIntensity = 0.35; return x; };
+    return bagMats[k] = {
+      body: m({ color: C(L.body), roughness: 0.86, metalness: 0, bumpMap: t, bumpScale: 0.0012 }),
+      trim: m({ color: C(L.trim), roughness: 0.8, bumpMap: t, bumpScale: 0.0008 }),
+      strap: m({ color: C(L.body), roughness: 0.78, bumpMap: t, bumpScale: 0.0008 }),
+      web: m({ color: C(0x0c0d10), roughness: 0.9 }),
+      zip: m({ color: C(L.zip), roughness: 0.5, metalness: 0.2 }),
+      pull: m({ color: C(0x9da2aa), roughness: 0.28, metalness: 0.9 }),
+      accent: m({ color: C(L.accent), roughness: 0.6 }),
+      mesh: m({ color: C(0x1d1f24), roughness: 0.9, transparent: true, opacity: 0.85 }),
+      bottle: m({ color: C(0x3d6f8c), roughness: 0.2, metalness: 0, transparent: true, opacity: 0.8 }),
+      cap: m({ color: C(0x1d1f24), roughness: 0.5 }),
+    };
+  }
+  // a rounded-rectangle panel (front view w x h, corner r, top corners rt) puffed out to depth d
+  function bagPanel(w, h, r, rt, d, bev) {
+    const s = new THREE.Shape(), x0 = -w / 2, x1 = w / 2, y0 = -h / 2, y1 = h / 2;
+    s.moveTo(x0 + r, y0); s.lineTo(x1 - r, y0); s.quadraticCurveTo(x1, y0, x1, y0 + r); s.lineTo(x1, y1 - rt); s.quadraticCurveTo(x1, y1, x1 - rt, y1);
+    s.lineTo(x0 + rt, y1); s.quadraticCurveTo(x0, y1, x0, y1 - rt); s.lineTo(x0, y0 + r); s.quadraticCurveTo(x0, y0, x0 + r, y0);
+    const g = new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: true, bevelThickness: bev, bevelSize: bev * 0.9, bevelSegments: 4, curveSegments: 10 });
+    g.translate(0, 0, -d / 2); return { g, s };
+  }
+  // the outline of a panel as a curve, so piping and zippers can run round it
+  function bagEdge(w, h, r, rt, open) {
+    const x0 = -w / 2, x1 = w / 2, y0 = -h / 2, y1 = h / 2, P = [];
+    const arc = (cx, cy, rr, a0, a1) => { for (let i = 0; i <= 6; i++) { const a = a0 + (a1 - a0) * i / 6; P.push(new THREE.Vector3(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr, 0)); } };
+    if (open) { P.push(new THREE.Vector3(x1, y0 + h * 0.35, 0)); arc(x1 - rt, y1 - rt, rt, 0, Math.PI / 2); arc(x0 + rt, y1 - rt, rt, Math.PI / 2, Math.PI); P.push(new THREE.Vector3(x0, y0 + h * 0.35, 0)); }
+    else { arc(x1 - r, y0 + r, r, -Math.PI / 2, 0); arc(x1 - rt, y1 - rt, rt, 0, Math.PI / 2); arc(x0 + rt, y1 - rt, rt, Math.PI / 2, Math.PI); arc(x0 + r, y0 + r, r, Math.PI, Math.PI * 1.5); P.push(P[0].clone()); }
+    return new THREE.CatmullRomCurve3(P, false, 'centripetal');
+  }
+  // a flat strap (w wide, t thick) swept along points
+  function bagStrap(pts, w, t, mat) {
+    const sh = new THREE.Shape(); sh.moveTo(-t / 2, -w / 2); sh.lineTo(t / 2, -w / 2); sh.lineTo(t / 2, w / 2); sh.lineTo(-t / 2, w / 2); sh.lineTo(-t / 2, -w / 2);
+    const c = new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(p[0], p[1], p[2])));
+    return new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { steps: 24, bevelEnabled: false, extrudePath: c }), mat);
+  }
+  function loBackpack(look) {
+    const L = look || BAG_LOOKS[0], M = loBagMats(L), g = new THREE.Group();
+    const BW = 0.31, BH = 0.43, BD = 0.085, cx = 0, cy = 0.28, cz = -0.19;   // body centre in upper-body space (back is -z)
+    // main compartment: back panel against you, puffy shell
+    const main = bagPanel(BW, BH, 0.05, 0.11, BD, 0.03); const body = new THREE.Mesh(main.g, M.body); body.position.set(cx, cy, cz); g.add(body);
+    const back = bagPanel(BW - 0.01, BH - 0.03, 0.05, 0.1, 0.02, 0.012); const bp = new THREE.Mesh(back.g, M.trim); bp.position.set(cx, cy - 0.005, cz + 0.052); g.add(bp);
+    // piping where the gusset meets the front, and the two-way main zipper over the top
+    const pipe = new THREE.Mesh(new THREE.TubeGeometry(bagEdge(BW + 0.045, BH + 0.045, 0.07, 0.13, false), 80, 0.0045, 6, false), M.trim); pipe.position.set(cx, cy, cz - BD / 2 - 0.024); g.add(pipe);
+    const zipC = bagEdge(BW + 0.05, BH + 0.05, 0.07, 0.135, true), zip = new THREE.Mesh(new THREE.TubeGeometry(zipC, 60, 0.006, 6, false), M.zip); zip.position.set(cx, cy, cz - 0.004); g.add(zip);
+    // front pocket with its own zipper and piping
+    const PW = 0.23, PH = 0.17; const pk = bagPanel(PW, PH, 0.04, 0.05, 0.03, 0.016); const pocket = new THREE.Mesh(pk.g, M.body); pocket.position.set(cx, cy - 0.1, cz - BD / 2 - 0.05); g.add(pocket);
+    const pz = new THREE.Mesh(new THREE.TubeGeometry(bagEdge(PW + 0.02, PH + 0.02, 0.045, 0.06, true), 40, 0.004, 6, false), M.zip); pz.position.set(cx, cy - 0.1, cz - BD / 2 - 0.077); g.add(pz);
+    const accent = new THREE.Mesh(new THREE.TubeGeometry(bagEdge(PW + 0.03, PH + 0.03, 0.05, 0.065, false), 50, 0.0035, 5, false), M.accent); accent.position.set(cx, cy - 0.1, cz - BD / 2 - 0.058); g.add(accent);
+    // a woven patch on the pocket
+    const patch = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.022, 0.004), M.accent); patch.position.set(cx, cy - 0.06, cz - BD / 2 - 0.083); g.add(patch);
+    // zipper pulls: metal tabs with cord loops
+    const pull = (x, y, z, ry) => { const t = new THREE.Group(); const tab = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.024, 0.004), M.pull); tab.position.y = -0.014; t.add(tab); const cord = new THREE.Mesh(new THREE.TorusGeometry(0.011, 0.0025, 5, 10), M.accent); cord.position.y = -0.038; cord.rotation.y = Math.PI / 2; t.add(cord); t.position.set(x, y, z); t.rotation.z = ry; g.add(t); };
+    pull(cx + 0.11, cy + 0.21, cz - 0.02, -0.5); pull(cx + 0.135, cy + 0.17, cz - 0.02, -0.7); pull(cx - 0.07, cy - 0.02 + 0.01, cz - BD / 2 - 0.08, 0.1); pull(cx - 0.03, cy - 0.02 + 0.01, cz - BD / 2 - 0.08, -0.1);
+    // grab handle on top
+    const handle = new THREE.Mesh(new THREE.TorusGeometry(0.035, 0.008, 6, 14, Math.PI), M.web); handle.position.set(cx, cy + BH / 2 + 0.03, cz + 0.035); g.add(handle);
+    // mesh side pockets, a water bottle in the left one
+    for (const sd of [1, -1]) { const sp = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.038, 0.12, 12, 1, true, 0, Math.PI * 1.15), M.mesh); sp.position.set(cx + sd * (BW / 2 + 0.018), cy - 0.13, cz - 0.01); sp.rotation.y = sd > 0 ? -Math.PI * 0.07 : Math.PI * 1.07; g.add(sp); }
+    const bot = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.2, 12), M.bottle); bot.position.set(cx + BW / 2 + 0.02, cy - 0.09, cz - 0.01); g.add(bot);
+    const capB = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.026, 0.03, 10), M.cap); capB.position.set(cx + BW / 2 + 0.02, cy + 0.025, cz - 0.01); g.add(capB);
+    // shoulder straps: padded, curved over each shoulder and down to the bag's bottom corners, with webbing + a sternum strap
+    for (const sd of [1, -1]) {
+      const x = sd * 0.085;
+      const pts = [[x, cy + 0.17, cz + 0.06], [x * 1.2, 0.5, -0.1], [x * 1.4, 0.53, -0.02], [x * 1.5, 0.51, 0.06], [x * 1.6, 0.43, 0.115], [x * 1.65, 0.31, 0.11], [x * 1.7, 0.21, 0.07]];
+      g.add(bagStrap(pts, 0.055, 0.016, M.strap));
+      g.add(bagStrap([[x * 1.7, 0.22, 0.07], [sd * 0.17, 0.15, 0.0], [sd * 0.16, 0.12, -0.1], [sd * 0.13, cy - BH / 2 + 0.03, cz + 0.05]], 0.025, 0.004, M.web));
+    }
+    const sternum = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.016, 0.006), M.web); sternum.position.set(0, 0.37, 0.125); g.add(sternum);
+    const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.022, 0.01), M.cap); buckle.position.set(0, 0.37, 0.13); g.add(buckle);
+    g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = false; } });
     return g;
   }
   const loKey = g => gunKey(g) + '@' + g.at;
@@ -44162,15 +44248,16 @@ body.pm #pm-root { display: block; }
     }
     for (const [k, V] of map) if (k !== 'bag' && !seen.has(k)) { loDispose(V); map.delete(k); }
     let bg = map.get('bag');
-    if (wantBag && !bg) { bg = { rig: loBackpack(), P }; P.upper.add(bg.rig); map.set('bag', bg); }
-    if (bg && (!wantBag || bg.P !== P)) { if (bg.rig.parent) bg.rig.parent.remove(bg.rig); map.delete('bag'); if (wantBag) { bg = { rig: loBackpack(), P }; P.upper.add(bg.rig); map.set('bag', bg); } }
+    const bi = wantBag ? Math.max(0, Math.min(BAG_LOOKS.length - 1, (wantBag | 0) - 1)) : -1;
+    if (bg && (!wantBag || bg.P !== P || bg.i !== bi)) { if (bg.rig.parent) bg.rig.parent.remove(bg.rig); map.delete('bag'); bg = null; }
+    if (wantBag && !bg) { bg = { rig: loBackpack(BAG_LOOKS[bi]), P, i: bi }; P.upper.add(bg.rig); map.set('bag', bg); }
   }
   function loDressMe() {
     if (!ME || !ME.upper) return;
     const a = A3(), list = [];
     let bag = false;
     for (const [g, i] of loCarried()) { if (LO_SLOT[g.at].bag) bag = true; list.push({ g, eq: i === a.eq }); }
-    loDressBody(ME, list, LO.vis, bag);
+    loDressBody(ME, list, LO.vis, bag ? 1 + (a.bagC | 0) : 0);
   }
 
   // ---------- switching guns ----------
@@ -44445,6 +44532,7 @@ body.g-has.walking:not(.indoors):not(.phoning):not(.creating):not(.g-armed) #lo-
       const sub = g ? `${sl.ico} ${GUN_DEF[g.id].name}${i === a.eq ? ' · in hand next' : ''} · ${loVisWord(loGunVis(g))} · ${loGunKg(g).toFixed(1)} kg` : `${sl.ico} Empty · ${sl.where}`;
       rows.push(item(g ? gunThumb(g.id) : '', sl.name, sub, g ? 'Change' : 'Add', () => { LO.pick = sl.id; azRender(); }, false, !!g));
     }
+    if (a.guns.some(g => g && LO_SLOT[g.at] && LO_SLOT[g.at].bag)) { const bc = a.bagC | 0, nx = (bc + 1) % BAG_LOOKS.length; rows.push(item('', `Backpack: ${BAG_LOOKS[bc].name}`, 'Padded bag with a front pocket, zippers, side pockets and chest strap. Tap to change the color.', BAG_LOOKS[nx].name, () => { a.bagC = nx; save(); azRender(); })); }
     if (c.length) {
       rows.push({ sec: 'Spare mags' });
       for (const [g, i] of c) {
@@ -44485,7 +44573,7 @@ body.g-has.walking:not(.indoors):not(.phoning):not(.creating):not(.g-armed) #lo-
     if (m.k !== 'h') return;
     if ('gs' in m) p.gs = LO_SLOT[m.gs] ? m.gs : '';
     if (Array.isArray(m.lo)) { p.lo = []; for (const e of m.lo.slice(0, 6)) { if (!Array.isArray(e)) continue; const g = cleanGun(e[0]); if (g && LO_SLOT[e[1]] && !LO_HIDE[e[1]] && loFits(LO_SLOT[e[1]], g)) { g.at = e[1]; p.lo.push(g); } } }
-    if ('bp' in m) p.bp = m.bp === 1;
+    if ('bp' in m) p.bp = clamp(m.bp | 0, 0, BAG_LOOKS.length);
   });
   // their holstered gun sits where they carry it
   function loRestPeer(p, D, P) { if (!p || !p.gs || !LO_REST[p.gs]) return null; return p.gs === 'ankle' ? loAnkleDef(D, P) : LO_REST[p.gs](D); }
@@ -44494,7 +44582,7 @@ body.g-has.walking:not(.indoors):not(.phoning):not(.creating):not(.g-armed) #lo-
     const map = v.lo || (v.lo = new Map());
     const show = !p.inCar && P.wrap.visible !== false && !p.dead;
     const list = show && Array.isArray(p.lo) ? p.lo.map(g => ({ g, eq: false })) : [];
-    loDressBody(P, list, map, show && !!p.bp);
+    loDressBody(P, list, map, show ? p.bp | 0 : 0);
     if (v.gun && v.gun.b && p.gs && LO_HIDE[p.gs]) v.gun.b.rig.visible = v.gun.d > 0.3;
     else if (v.gun && v.gun.b) v.gun.b.rig.visible = true;
   }
@@ -44502,7 +44590,7 @@ body.g-has.walking:not(.indoors):not(.phoning):not(.creating):not(.g-armed) #lo-
   NET_HOOK.kill.push(v => { if (v.lo) { for (const [k, V] of v.lo) { if (k === 'bag') { if (V.rig.parent) V.rig.parent.remove(V.rig); } else loDispose(V); } v.lo = null; } });
 
   window.__lo = { LO, LO_SLOTS, LO_SLOT, LO_REST, loMig, loOnMe: g => loOnMe(g), onMe: g => loOnMe(g), found: loFound, loKg, loPrint, loGunVis, loSpd, spd: loSpd, style: loStyle, rest: (slot, D) => LO_REST[slot] ? (slot === 'ankle' ? loAnkleDef(D) : LO_REST[slot](D)) : null, restPeer: loRestPeer,
-    book: loBook, stopMenu: loStopMenu, rows: loRows, delivered: loDelivered, loMove, loSwitch, loCycle, loContact, loContactEnd, loProhibited, loFelon, loAtHome, loAtCar, loHud, loNetMine, loDrawPeer, SND2, reload: () => gunReload(), _dress: () => { try { dressAvatar(); } catch (e) { return String(e); } return 1; } };
+    book: loBook, stopMenu: loStopMenu, rows: loRows, delivered: loDelivered, loMove, loSwitch, loCycle, loContact, loContactEnd, loProhibited, loFelon, loAtHome, loAtCar, loHud, loNetMine, loDrawPeer, BAG_LOOKS, SND2, reload: () => gunReload(), _dress: () => { try { dressAvatar(); } catch (e) { return String(e); } return 1; } };
   // ==== loadout (end) ====
   window.__guns.pv = { PV, pvHurt, pvDown, pvUp, peerHit, pvPlay, pvDrawGun, fxInit, disposeGun };
   })();
