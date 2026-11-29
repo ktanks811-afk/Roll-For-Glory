@@ -4663,6 +4663,11 @@ uniform mat3 normalMatrix;
       IN.people.push({ kind: 'staff', idx: n++, x: st.x, z: spot, yaw: Math.PI, ph: crowdRnd() * 6 });
     }
     const shoppers = { mall: 4, diner: 3, store: 2, bank: 2, showroom: 2, airport: 3, boutique: 2, clinic: 1, office: 1, court: 2, shop: 1, pawn: 1 }[style] || 0;
+    if (HOME.partyAt && HOME.partyAt(IN.place)) {   // a house party: the pool's 8 people, five dancing, three mingling
+      const spots = HOME.partySpots(CROWD_N);   // in the rooms near the door, not out on the lot
+      for (let i = 0; i < CROWD_N; i++) { const [x, z] = spots[i] || freeSpot(); IN.people.push(i < 5 ? { kind: 'dance', idx: n++, x, z, yaw: crowdRnd() * 6.28, ph: crowdRnd() * 6 } : { kind: 'walk', party: 1, idx: n++, x, z, yaw: crowdRnd() * 6.28, ph: 0, wait: crowdRnd() * 3, tx: x, tz: z }); }
+      return;
+    }
     for (let i = 0; i < shoppers; i++) { const [x, z] = freeSpot(); IN.people.push({ kind: 'walk', idx: n++, x, z, yaw: crowdRnd() * 6.28, ph: 0, wait: crowdRnd() * 3, tx: x, tz: z }); }
   }
   function stepCrowd(dt, t) {
@@ -4671,12 +4676,16 @@ uniform mat3 normalMatrix;
     for (const q of IN.people) {
       if (!q.P) { q.P = crowdPerson(q.idx); if (!q.P) continue; IN.crowd.add(q.P.wrap); q.P.wrap.position.set(q.x, 0, q.z); q.P.wrap.rotation.y = q.yaw; }
       const P = q.P, dxp = IN.pos.x - q.x, dzp = IN.pos.z - q.z, dp = Math.hypot(dxp, dzp);
+      if (q.kind === 'dance') {   // on the beat (about 100 bpm): bounce, sway, turn a little
+        const b = t * 10.5 + q.ph; P.wrap.position.set(q.x, Math.abs(Math.sin(b)) * 0.07, q.z); P.wrap.rotation.y = q.yaw + Math.sin(t * 0.9 + q.ph) * 0.6;
+        animPerson(P, b * 0.5, 0.35); continue;
+      }
       if (q.kind === 'staff') {
         const want = dp < 7 ? Math.atan2(-dxp, -dzp) : Math.PI;
         let dy = want - P.wrap.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); P.wrap.rotation.y += dy * Math.min(1, dt * 3);
         idlePerson(P, t + q.ph); continue;
       }
-      if (q.wait > 0) { q.wait -= dt; idlePerson(P, t + q.idx); if (q.wait <= 0) { for (let k = 0; k < 8; k++) { const [x, z] = freeSpot(); if (clearPath(q.x, q.z, x, z)) { q.tx = x; q.tz = z; break; } } } continue; }
+      if (q.wait > 0) { q.wait -= dt; idlePerson(P, t + q.idx); if (q.wait <= 0) { for (let k = 0; k < 8; k++) { const [x, z] = (q.party && HOME.partySpots(1)[0]) || freeSpot(); if (clearPath(q.x, q.z, x, z)) { q.tx = x; q.tz = z; break; } } } continue; }
       const dx = q.tx - q.x, dz = q.tz - q.z, d = Math.hypot(dx, dz);
       if (d < 0.2 || dp < 0.9) { q.wait = 1.5 + crowdRnd() * 4; continue; }
       const sp = 1.25; q.x += dx / d * sp * dt; q.z += dz / d * sp * dt; q.ph += dt * 6.5;
@@ -7835,6 +7844,8 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
           const lp = lotPlan(p), nPl = lp ? lp.items.filter(i => i.k === 'plot').length : 0;
           m.rows.push({ t: '🗺️ Plan your land', s: lp && lp.items.length ? `${lp.items.length} things built${nPl ? `, ${nPl} house lot${nPl > 1 ? 's' : ''}` : ''}. Barns, cattle, roads, more houses` : 'Houses for your friends, barns, stables, cattle, horses, ponds, roads, a helipad', btn: 'Plan', act: () => planOpen(p) });
         }
+        if (own && kindOf(p)) m.rows.push(partyAt(p) ? { t: '🎉 The party\'s going', s: 'Go in. It runs till you sleep.', btn: 'Go in', act: () => { closeMenu(); if (inside) leaveInterior(true); enterInterior(p); } }
+          : { t: '🎉 Throw a house party', s: `Food, drinks and a DJ for ${money(PARTY_COST)}. The house fills up till you sleep, and everybody on your server gets invited.`, btn: `Party ${money(PARTY_COST)}`, act: () => { if (partyStart(p)) renderMenu(); } });
         return m;
       };
     }
@@ -8473,6 +8484,35 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
       const c = feedCost(p); if (c && !spend(c, 'Feed for the herd')) return false;
       S.ranchFed[p.id] = S.day; save(); toast(`🌾 Fed the herd. Your animals pay 25% more tonight.${c ? '' : ' (Your own hay.)'}`, 'good'); return true;
     }
+    // ---- house parties (Kimari 2026-11-29 "and more"): throw one at any house you own. Food, drinks and a DJ for
+    // $2,500; the house fills up (dancing in the middle, people mingling) for the rest of the day, and everybody on your
+    // server gets invited over. Friends who come in see the party too.
+    const PARTY_COST = 2500, PARTY = [];
+    const partyAt = p => !!p && (((S.party && S.party.id === p.id && S.party.day === S.day) && owns(p)) || !!(VISIT && VISIT.p.id === p.id && VISIT.sv && VISIT.sv.party));
+    // where party guests stand: open floor tiles of the house (not the pool), the ones nearest you first
+    function partySpots(n) {
+      if (!H.on || !H.d) return [];
+      const d = H.d, k = H.fl, all = [];
+      for (let y = 0; y < GD; y++) for (let x = 0; x < GW; x++) {
+        const t = tileAt(d, k, x, y); if (!isFloor(t) || t === 'W') continue;
+        const px = -(X(x) + TL / 2), pz = -(Z(y) + TL / 2); if (!free(px, pz, 0.45)) continue;
+        all.push([px, pz, Math.hypot(px - IN.pos.x, pz - IN.pos.z)]);
+      }
+      all.sort((a, b) => a[2] - b[2]);
+      const pool = all.slice(0, Math.max(n * 3, 14)), out = [];
+      while (out.length < n && pool.length) out.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
+      return out;
+    }
+    function partyStart(p) {
+      if (!owns(p) || !kindOf(p)) return false;
+      if (partyAt(p)) { toast('The party\'s already going.', 'bad'); return false; }
+      if (!spend(PARTY_COST, `House party at ${p.name}`)) return false;
+      S.party = { id: p.id, day: S.day }; save();
+      for (const f of PARTY) try { f(p); } catch (e) {}
+      toast(`🎉 Party at ${p.name}! Food, drinks and a DJ. Go in, people are showing up.`, 'good');
+      if (inside && IN.place && IN.place.id === p.id) { leaveInterior(true); enterInterior(p); }
+      return true;
+    }
     function hireHand(p, on) { if (!owns(p)) return; choreS(); if (on) S.ranchHand[p.id] = 1; else delete S.ranchHand[p.id]; save(); toast(on ? `🤠 Hired a ranch hand at ${p.name}. ${money(HAND)} a day, the animals get fed every day.` : 'Let the ranch hand go.', on ? 'good' : ''); }
     function ranchPay(p, day) {
       const plan = owns(p) ? lotPlan(p) : null, rows = []; let total = 0;
@@ -9024,6 +9064,7 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
     // what goes out to other players and onto your deed: your house, plus the plan for the land and its lot houses
     function packOut(p) {
       const sv = pack(design(p));
+      if (owns(p) && partyAt(p)) sv.party = 1;
       if (kindOf(p) === 'land' && owns(p) && !p.plotOf) {
         const lot = cleanLot(lotsSave()[p.id]);
         if (lot && lot.items.length) {
@@ -9219,8 +9260,8 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
     // let into someone else's house: their design, their name on it
     function visit(p, sv, name, uid) { if (inside) leaveInterior(true); VISIT = { p, sv, name, uid }; enterInterior(p); toast(`At ${name}'s place.`, 'good'); }
     window.__home = { get foot() { return foot; }, get IN() { return IN; }, LOOK, H, DECO, buy, tap: (x, z) => tap({ x, z }), confirmPlace, turn, sell, OUTS, draw, design, decoStart, decoEnd, buildMode, usePreset, setFloor, goFloor, rebuildOutside, summary, kindOf,
-      tool: t => { DECO.tool = t; DECO.first = null; }, setGarage, gxEdit, cleanGx, undo, redo, nudge, finEdit, estimate, dragDown, dragMove, dragUp, DRAG, shellCost, furnCost, snap, FINISHES, garBox: d => withFrame(d, () => garBox(d)), GX_EX, pack, FOREIGN, visit, tapTile: (tx, ty) => tap({ x: -(X(tx) + TL / 2), z: -(Z(ty) + TL / 2) }), tileXZ: (tx, ty) => ({ x: -(X(tx) + TL / 2), z: -(Z(ty) + TL / 2) }), cornerXZ: (cx, cy) => ({ x: -X(cx), z: -Z(cy) }), PRESETS, canPlace, showPlace, cancelPlace, REALTY: { housePic, landPic, planPic, listingFacts, blkForSale, blkEnsure, blkPlace, blkOf, PIX, sellQuote, sellOut }, STRIPS: { STRIPS, stripTrack, stripPush, stripName }, PAY: { ranchPay, ranchPayAll, sleep: () => sleep(), feedHerd, hireHand, feedCost, HERDS }, RANCH: { RK, LP, PLOTS, RL, owns, planOpen, planClose, planFit, planPut, planRemove, planTurn, planDraw, planUI, lotPlan, lotFits, homeZone, packOut, ranchSync, ranchStep, itBox, lotOfLand, hasKeys, toScr, KH, keyEdit }, tapCorner: (cx, cy) => tap({ x: -X(cx), z: -Z(cy) }) };
-    return { place, skipB, furnish, leave, anim, tap, dragDown, dragMove, dragUp, stepDeco, stepOut, bindUI, DECO, H, isHome: p => !!kindOf(p) && ((VISIT && VISIT.p.id === p.id) || kindOf(p) !== 'land' || owns(p)), design, KH, keyEdit, canPlace, rebuildOutside, OUTS, pack, FOREIGN, KEPT, visit, kindOf, owns, packOut, hasKeys, planOpen, PLOTS, realty: { housePic, landPic, planPic, listingFacts, blkForSale, blkEnsure, blkPlace, PIX, sellQuote, sellOut, onSold: f => SOLD.push(f) } };
+      tool: t => { DECO.tool = t; DECO.first = null; }, setGarage, gxEdit, cleanGx, undo, redo, nudge, finEdit, estimate, dragDown, dragMove, dragUp, DRAG, shellCost, furnCost, snap, FINISHES, garBox: d => withFrame(d, () => garBox(d)), GX_EX, pack, FOREIGN, visit, tapTile: (tx, ty) => tap({ x: -(X(tx) + TL / 2), z: -(Z(ty) + TL / 2) }), tileXZ: (tx, ty) => ({ x: -(X(tx) + TL / 2), z: -(Z(ty) + TL / 2) }), cornerXZ: (cx, cy) => ({ x: -X(cx), z: -Z(cy) }), PRESETS, canPlace, showPlace, cancelPlace, REALTY: { housePic, landPic, planPic, listingFacts, blkForSale, blkEnsure, blkPlace, blkOf, PIX, sellQuote, sellOut }, STRIPS: { STRIPS, stripTrack, stripPush, stripName }, PAY: { ranchPay, ranchPayAll, sleep: () => sleep(), feedHerd, hireHand, feedCost, HERDS }, PARTY: { partyAt, partyStart, COST: PARTY_COST }, RANCH: { RK, LP, PLOTS, RL, owns, planOpen, planClose, planFit, planPut, planRemove, planTurn, planDraw, planUI, lotPlan, lotFits, homeZone, packOut, ranchSync, ranchStep, itBox, lotOfLand, hasKeys, toScr, KH, keyEdit }, tapCorner: (cx, cy) => tap({ x: -X(cx), z: -Z(cy) }) };
+    return { place, skipB, furnish, leave, anim, tap, dragDown, dragMove, dragUp, stepDeco, stepOut, bindUI, DECO, H, isHome: p => !!kindOf(p) && ((VISIT && VISIT.p.id === p.id) || kindOf(p) !== 'land' || owns(p)), design, KH, keyEdit, partyAt, partyStart, partySpots, onParty: f => PARTY.push(f), canPlace, rebuildOutside, OUTS, pack, FOREIGN, KEPT, visit, kindOf, owns, packOut, hasKeys, planOpen, PLOTS, realty: { housePic, landPic, planPic, listingFacts, blkForSale, blkEnsure, blkPlace, PIX, sellQuote, sellOut, onSold: f => SOLD.push(f) } };
   })();
   // ---------- car button: open and close the doors, hood and trunk of your car ----------
   const backName = () => { const m = car && car.userData.model; const n = m && Object.keys(m.userData.panels).find(k => panelKind(k) === 'trunk'); return n === 'tailgate' ? 'Tailgate' : n === 'hatch' ? 'Hatch' : n === 'swing' ? 'Rear door' : n === 'liftgate' ? 'Liftgate' : 'Trunk'; };
@@ -20993,6 +21034,7 @@ body.phoning #hoodpill,body.creating #hoodpill,body.indoors #hoodpill{display:no
       netSend({ k: 'hkd', to: q.id, p: hnKH.p.id, sv: hnKH.sv, n: netMe().name });
     }, 700);
   };
+  HOME.onParty(p => { if (!netOn()) return; let n = 0; for (const q of NET.peers.values()) if (q.uid && n++ < 14) hnSendHome(p.id, q.id, 1); if (n) toast(`📨 Invited ${n} ${n === 1 ? 'person' : 'people'} on your server.`, 'good'); });
   function hnLose(p, name) {
     if (!S.props.includes(p.id)) return;
     if (inside && IN.place && IN.place.id === p.id) leaveInterior();
@@ -21092,8 +21134,8 @@ body.phoning #hoodpill,body.creating #hoodpill,body.indoors #hoodpill{display:no
         const fl = H.fl, x = IN.pos.x, z = IN.pos.z; hnVisit(place, m.sv, name, uid); window.__home.goFloor(fl, x, z);
       } else if (m.inv && HN.knock && HN.knock.p === place.id) { HN.knock = null; hnVisit(place, m.sv, name, uid); }
       else if (m.inv) {
-        toast(`📨 ${name} invited you over`);
-        openMenu(() => ({ title: `${name} invited you over`, sub: place.name, rows: [
+        toast(m.sv.party ? `🎉 ${name} is throwing a party` : `📨 ${name} invited you over`);
+        openMenu(() => ({ title: m.sv.party ? `🎉 ${name}'s house party` : `${name} invited you over`, sub: place.name, rows: [
           { t: 'Go over', s: 'You show up at their door and walk in', btn: 'Go', act: () => { closeMenu(); hnVisit(place, m.sv, name, uid); } },
           { t: 'No thanks', s: '', btn: 'No', act: () => { netSend({ k: 'hn', to: p.id, p: place.id }); closeMenu(); } }] }));
       }
