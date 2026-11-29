@@ -1345,6 +1345,7 @@ body.indoors.has-garage:not(.creating):not(.phoning) #garbtn { display: block; }
     rig: ['Oil rig', 'Oil money on your land.'],
     landmark: ['Landmark', 'A Fort Worth landmark.'],
     pstrip: ['Drag strip', 'A player-built strip. Race the tree.'],
+    herd: ['Pasture', 'Your animals. Feed them or hire a hand.'],
   };
   const typeLabel = t => (TYPE_INFO[t] || [t])[0];
   const placeGrid = new Grid(60);
@@ -4105,7 +4106,7 @@ uniform mat3 normalMatrix;
   const STYLE = { repair: 'shop', perf: 'shop', visual: 'shop', rims: 'shop', chop: 'shop', gas: 'store', corner: 'store', food: 'diner', clothing: 'boutique', mall: 'mall', pawn: 'pawn', dispensary: 'pawn', plug: 'trap', trap: 'trap',
     bank: 'bank', dealer: 'showroom', usedlot: 'showroom', trailers: 'office', marina: 'office', realty: 'office', police: 'office', court: 'court', hospital: 'clinic', work: 'office', studio: 'studio', airport: 'airport',
     salebarn: 'office', kennel: 'office', growfarm: 'office', home: 'house', property: 'house' };
-  const OUTDOOR = { land: 'buyProp', meet: 'meet', carshow: 'meet', expo: 'meet', sprint: 'race', roll: 'race', drag: 'strip', pstrip: 'pstrip', hoghunt: 'dogs', baypen: 'dogs', rig: 'jobs' };
+  const OUTDOOR = { land: 'buyProp', meet: 'meet', carshow: 'meet', expo: 'meet', sprint: 'race', roll: 'race', drag: 'strip', pstrip: 'pstrip', herd: 'herd', hoghunt: 'dogs', baypen: 'dogs', rig: 'jobs' };
   const IN = { scene: null, cam: null, place: null, avatar: null, stations: [], solids: [], W: 0, D: 0, pos: new THREE.Vector3(), target: null, yaw: 0, walk: 0, near: null, camPos: new THREE.Vector3() };
   let inside = false;
   const FLOORS = {};
@@ -8385,7 +8386,7 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
       // the rest: drawn as one mesh per land, solids for what you can't drive through
       let r = RL.get(id); if (!r) RL.set(id, (r = { p: land, lot: null, g: null, rs: [], spin: [], sig: '' }));
       r.lot = plan; r.sig = '';
-      ranchSolids(r); stripSync(land, plan);
+      ranchSolids(r); stripSync(land, plan); herdSync(land, plan);
       if (r.g) ranchMesh(r);
     }
     // ---- drag strips (Kimari 2026-11-28: "make it where you can build drag strips for online friends"). A strip on
@@ -8427,6 +8428,29 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
         NOGRASS.set('strip:' + land.id, rects); grassPush(); }
       stripPush();
     }
+    const HERDS = new Map();   // place id -> place, the pens on your own land
+    function herdSync(land, plan) {
+      for (const [id, q] of [...HERDS]) if (q.land === land.id) { placeGrid.del(q); HERDS.delete(id); }
+      if (!plan || !owns(land)) return;
+      const L = lotOfLand(land);
+      for (const it of plan.items) {
+        if (it.k !== 'cattle' && it.k !== 'horses') continue;
+        const b = itBox(it, 3), x = L.cx + it.x, z = L.cz + it.z;
+        const q = { id: `herd:${land.id}:${it.x}:${it.z}`, type: 'herd', name: `${RK_BY[it.k].name} · ${land.name}`, land: land.id, k: it.k, x, z, blurb: 'Feed them for 25% more tonight, or hire a hand.', x0: L.cx + b.x0, z0: L.cz + b.z0, x1: L.cx + b.x1, z1: L.cz + b.z1 };
+        placeGrid.add(q, q.x0, q.z0, q.x1, q.z1); HERDS.set(q.id, q);
+      }
+    }
+    MENUS.herd = q => {
+      const land = (DATA.P || []).find(x => x.id === q.land);
+      if (!land || !owns(land)) return { title: q.name, sub: '', rows: [{ t: 'Not yours', s: '', btn: 'OK', act: () => closeMenu() }] };
+      const pay = ranchPay(land), fed = isFed(land), hand = !!choreS().ranchHand[land.id], c = feedCost(land);
+      const animals = pay.rows.filter(r => ANIMAL[r.k]).reduce((t, r) => t + r.sum, 0);
+      return { title: `${RK_BY[q.k].ico} ${q.name}`, sub: `Your animals pay ${money(animals)} tonight${fed ? ' (fed)' : ''}`, rows: [
+        { t: fed ? '✓ Fed today' : '🌾 Feed the herd', s: fed ? (hand ? 'Your ranch hand fed them. +25% tonight.' : 'They\'re fed. +25% on cattle, horses and chickens tonight.') : `Every animal on ${land.name} pays 25% more tonight. ${c ? money(c) + ' of feed' : 'Your own hay bales, free'}.`, btn: fed ? '' : c ? `Feed ${money(c)}` : 'Feed', off: fed, act: () => { if (feedHerd(land)) renderMenu(); } },
+        hand ? { t: '🤠 Ranch hand', s: `Feeds them every day for ${money(HAND)} a day, taken when you sleep.`, btn: 'Let go', act: () => { hireHand(land, false); renderMenu(); } }
+             : { t: '🤠 Hire a ranch hand', s: `${money(HAND)} a day. They feed the animals every day so you don't have to.`, btn: 'Hire', act: () => { hireHand(land, true); renderMenu(); } },
+        { t: '📒 Ranch ledger', s: `${land.name} pays ${money(pay.total)} a day`, btn: 'Open', act: () => { closeMenu(); planOpen(land); LP.ledger = true; planUI(); } }] };
+    };
     function stripPush() {
       const rr = window.__yb && window.__yb.rr; if (!rr || !rr.addTrack) return false;
       for (const id of stripGone) rr.removeTrack(id); stripGone = [];
@@ -8436,20 +8460,35 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
     // ---- what your land pays (Kimari 2026-11-28 "and more"): every night you sleep, each thing on your land earns.
     // Cattle and horses do better with water on the land (a stock pond or a windmill: +20%); a house lot pays rent once
     // a house stands on it. Friends' land pays them, not you.
-    function ranchPay(p) {
+    // ---- chores (Kimari 2026-11-29 "and more"): walk up to your cattle or horses and feed them, and every animal on
+    // that land (cattle, horses, chickens) pays 25% more that night. Feed costs a little a pen, free with hay bales on
+    // the land. Or hire a ranch hand: they feed them every day for $150 a day (if you can't pay, they quit).
+    const ANIMAL = { cattle: 1, horses: 1, coop: 1 }, FEED = 60, HAND = 150, FED_X = 1.25;
+    const choreS = () => { S.ranchFed = S.ranchFed || {}; S.ranchHand = S.ranchHand || {}; return S; };
+    const isFed = (p, day) => { choreS(); return !!S.ranchHand[p.id] || S.ranchFed[p.id] === (day == null ? S.day : day); };
+    function feedCost(p) { const plan = lotPlan(p); if (!plan) return 0; if (plan.items.some(i => i.k === 'hay')) return 0; return plan.items.filter(i => i.k === 'cattle' || i.k === 'horses').length * FEED; }
+    function feedHerd(p) {
+      if (!owns(p)) return false; choreS();
+      if (isFed(p)) { toast(S.ranchHand[p.id] ? 'Your ranch hand already fed them today.' : 'They\'re already fed today.', 'bad'); return false; }
+      const c = feedCost(p); if (c && !spend(c, 'Feed for the herd')) return false;
+      S.ranchFed[p.id] = S.day; save(); toast(`🌾 Fed the herd. Your animals pay 25% more tonight.${c ? '' : ' (Your own hay.)'}`, 'good'); return true;
+    }
+    function hireHand(p, on) { if (!owns(p)) return; choreS(); if (on) S.ranchHand[p.id] = 1; else delete S.ranchHand[p.id]; save(); toast(on ? `🤠 Hired a ranch hand at ${p.name}. ${money(HAND)} a day, the animals get fed every day.` : 'Let the ranch hand go.', on ? 'good' : ''); }
+    function ranchPay(p, day) {
       const plan = owns(p) ? lotPlan(p) : null, rows = []; let total = 0;
       if (!plan) return { total, rows };
-      const water = plan.items.some(i => i.k === 'pond' || i.k === 'windmill');
+      const water = plan.items.some(i => i.k === 'pond' || i.k === 'windmill'), fed = isFed(p, day), hand = !!choreS().ranchHand[p.id];
       const by = {};
       for (const it of plan.items) {
         const R = RK_BY[it.k]; if (!R.pay) continue;
         if (it.k === 'plot') { const q = PLOTS.get(plotId(p, it.n)), o = q && OUTS.get(q.id); if (!(o && hasHouse(o))) continue; }
-        const each = Math.round(R.pay * (water && (it.k === 'cattle' || it.k === 'horses') ? 1.2 : 1));
+        const each = Math.round(R.pay * (water && (it.k === 'cattle' || it.k === 'horses') ? 1.2 : 1) * (fed && ANIMAL[it.k] ? FED_X : 1));
         const r = by[it.k] || (by[it.k] = { k: it.k, name: R.name, ico: R.ico, why: R.payWhy, n: 0, each, sum: 0 }); r.n++; r.sum += each; total += each;
       }
       for (const r of Object.values(by)) rows.push(r);
       rows.sort((a, b) => b.sum - a.sum);
-      return { total, rows, water };
+      if (hand) { rows.push({ k: 'hand', name: 'Ranch hand', ico: '🤠', why: 'feeds the animals every day', n: 1, each: -HAND, sum: -HAND }); total -= HAND; }
+      return { total, rows, water, fed, hand };
     }
     // ---- selling (Kimari 2026-11-28 "and more"): sell a house or land back on Realty. You get 85% of what the
     // place is worth plus 60% of what you put into it (the furniture, a land house, everything on your acres and the
@@ -8477,8 +8516,8 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
       for (const f of SOLD) try { f(p); } catch (e) {}
       return q.price;
     }
-    function ranchPayAll() { let t = 0; const lands = []; for (const p of (DATA.P || [])) if (p.type === 'land' && !p.plotOf && owns(p)) { const r = ranchPay(p); if (r.total) { t += r.total; lands.push([p, r.total]); } } return { total: t, lands }; }
-    { const _rSleep = sleep; sleep = function () { const r = _rSleep.apply(this, arguments); try { const P = ranchPayAll(); if (P.total) { earn(P.total, `Ranch income (${P.lands.length} ${P.lands.length === 1 ? 'place' : 'places'})`); S.ranchLast = { day: S.day, total: P.total }; setTimeout(() => toast(`Your land made ${money(P.total)} overnight.`, 'good'), 2600); } } catch (e) { console.warn('ranch income ' + e.message); } return r; }; }
+    function ranchPayAll(day) { let t = 0; const lands = []; for (const p of (DATA.P || [])) if (p.type === 'land' && !p.plotOf && owns(p)) { const r = ranchPay(p, day); if (r.total) { t += r.total; lands.push([p, r.total]); } } return { total: t, lands }; }
+    { const _rSleep = sleep; sleep = function () { const d0 = S.day, r = _rSleep.apply(this, arguments); try { const P = ranchPayAll(d0); if (P.total < 0) { if (!spend(-P.total, 'Ranch hands')) { choreS().ranchHand = {}; save(); setTimeout(() => toast('You couldn\'t pay your ranch hands, so they quit.', 'bad'), 2600); } } else if (P.total) { earn(P.total, `Ranch income (${P.lands.length} ${P.lands.length === 1 ? 'place' : 'places'})`); S.ranchLast = { day: S.day, total: P.total }; setTimeout(() => toast(`Your land made ${money(P.total)} overnight.`, 'good'), 2600); } } catch (e) { console.warn('ranch income ' + e.message); } return r; }; }
     function ranchInit(D) {
       for (const p of D.P) if (p.type === 'land' && (owns(p) || FOREIGN.has(p.id))) ranchSync(p.id);
     }
@@ -8951,7 +8990,7 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
       if (LP.ledger) {
         const L2 = ranchPay(p);
         f.innerHTML = `<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><b style="flex:1">📒 Ranch ledger · ${money(L2.total)} a day</b><button class="btn" data-a="ledger">Back</button></div>
-          <div style="font-size:12px;color:#9aa8b4;margin-bottom:6px">Paid every night you sleep.${L2.water ? ' Water on the land: cattle and horses +20%.' : ' Put in a stock pond or a windmill and cattle and horses pay 20% more.'}${S.ranchLast ? ` Last night: ${money(S.ranchLast.total)} from all your land.` : ''}</div>
+          <div style="font-size:12px;color:#9aa8b4;margin-bottom:6px">Paid every night you sleep.${L2.water ? ' Water on the land: cattle and horses +20%.' : ' Put in a stock pond or a windmill and cattle and horses pay 20% more.'}${L2.hand ? ' Your ranch hand feeds the animals: +25%.' : L2.fed ? ' Fed today: animals +25% tonight.' : ' Feed the animals at their pen for +25% tonight.'}${S.ranchLast ? ` Last night: ${money(S.ranchLast.total)} from all your land.` : ''}</div>
           ${L2.rows.map(r => `<div style="display:flex;align-items:center;gap:8px;padding:3px 0;border-top:1px solid #2a3440"><span style="font-size:18px">${r.ico}</span><span style="flex:1;min-width:0">${esc(r.name)}${r.n > 1 ? ` ×${r.n}` : ''}<small style="display:block;color:#9aa8b4">${esc(r.why)} · ${money(r.each)} each</small></span><b>${money(r.sum)}</b></div>`).join('') || '<div style="color:#9aa8b4">Nothing on this land pays yet. Pumpjacks, cattle, horses, stables, strips and built house lots do.</div>'}`;
         return;
       }
@@ -9180,7 +9219,7 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
     // let into someone else's house: their design, their name on it
     function visit(p, sv, name, uid) { if (inside) leaveInterior(true); VISIT = { p, sv, name, uid }; enterInterior(p); toast(`At ${name}'s place.`, 'good'); }
     window.__home = { get foot() { return foot; }, get IN() { return IN; }, LOOK, H, DECO, buy, tap: (x, z) => tap({ x, z }), confirmPlace, turn, sell, OUTS, draw, design, decoStart, decoEnd, buildMode, usePreset, setFloor, goFloor, rebuildOutside, summary, kindOf,
-      tool: t => { DECO.tool = t; DECO.first = null; }, setGarage, gxEdit, cleanGx, undo, redo, nudge, finEdit, estimate, dragDown, dragMove, dragUp, DRAG, shellCost, furnCost, snap, FINISHES, garBox: d => withFrame(d, () => garBox(d)), GX_EX, pack, FOREIGN, visit, tapTile: (tx, ty) => tap({ x: -(X(tx) + TL / 2), z: -(Z(ty) + TL / 2) }), tileXZ: (tx, ty) => ({ x: -(X(tx) + TL / 2), z: -(Z(ty) + TL / 2) }), cornerXZ: (cx, cy) => ({ x: -X(cx), z: -Z(cy) }), PRESETS, canPlace, showPlace, cancelPlace, REALTY: { housePic, landPic, planPic, listingFacts, blkForSale, blkEnsure, blkPlace, blkOf, PIX, sellQuote, sellOut }, STRIPS: { STRIPS, stripTrack, stripPush, stripName }, PAY: { ranchPay, ranchPayAll, sleep: () => sleep() }, RANCH: { RK, LP, PLOTS, RL, owns, planOpen, planClose, planFit, planPut, planRemove, planTurn, planDraw, planUI, lotPlan, lotFits, homeZone, packOut, ranchSync, ranchStep, itBox, lotOfLand, hasKeys, toScr, KH, keyEdit }, tapCorner: (cx, cy) => tap({ x: -X(cx), z: -Z(cy) }) };
+      tool: t => { DECO.tool = t; DECO.first = null; }, setGarage, gxEdit, cleanGx, undo, redo, nudge, finEdit, estimate, dragDown, dragMove, dragUp, DRAG, shellCost, furnCost, snap, FINISHES, garBox: d => withFrame(d, () => garBox(d)), GX_EX, pack, FOREIGN, visit, tapTile: (tx, ty) => tap({ x: -(X(tx) + TL / 2), z: -(Z(ty) + TL / 2) }), tileXZ: (tx, ty) => ({ x: -(X(tx) + TL / 2), z: -(Z(ty) + TL / 2) }), cornerXZ: (cx, cy) => ({ x: -X(cx), z: -Z(cy) }), PRESETS, canPlace, showPlace, cancelPlace, REALTY: { housePic, landPic, planPic, listingFacts, blkForSale, blkEnsure, blkPlace, blkOf, PIX, sellQuote, sellOut }, STRIPS: { STRIPS, stripTrack, stripPush, stripName }, PAY: { ranchPay, ranchPayAll, sleep: () => sleep(), feedHerd, hireHand, feedCost, HERDS }, RANCH: { RK, LP, PLOTS, RL, owns, planOpen, planClose, planFit, planPut, planRemove, planTurn, planDraw, planUI, lotPlan, lotFits, homeZone, packOut, ranchSync, ranchStep, itBox, lotOfLand, hasKeys, toScr, KH, keyEdit }, tapCorner: (cx, cy) => tap({ x: -X(cx), z: -Z(cy) }) };
     return { place, skipB, furnish, leave, anim, tap, dragDown, dragMove, dragUp, stepDeco, stepOut, bindUI, DECO, H, isHome: p => !!kindOf(p) && ((VISIT && VISIT.p.id === p.id) || kindOf(p) !== 'land' || owns(p)), design, KH, keyEdit, canPlace, rebuildOutside, OUTS, pack, FOREIGN, KEPT, visit, kindOf, owns, packOut, hasKeys, planOpen, PLOTS, realty: { housePic, landPic, planPic, listingFacts, blkForSale, blkEnsure, blkPlace, PIX, sellQuote, sellOut, onSold: f => SOLD.push(f) } };
   })();
   // ---------- car button: open and close the doors, hood and trunk of your car ----------
