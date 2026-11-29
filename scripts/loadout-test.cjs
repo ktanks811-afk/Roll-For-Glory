@@ -77,10 +77,10 @@ const TYPES = { html: 'text/html', js: 'application/javascript', json: 'applicat
     await ev(() => window.__lo.loSwitch(0)); await pg.waitForFunction(() => window.__guns.A3().eq === 0 && window.__guns.GUN.d > 0.98, null, { timeout: 120000, polling: 500 }).catch(() => {});
     ok(await ev(() => window.__guns.A3().eq === 0 && window.__guns.GUN.want), 'switched back to the Glock 19');
     // spare mags: none = slow reload
-    const rl = await ev(() => { const G = window.__guns, g = G.eqGun(); g.spC = 0; g.sp = 0; g.inMag = 3; G.gunReload(); const d1 = G.GUN.reload && G.GUN.reload.dur; return d1; });
+    const rl = await ev(() => { const G = window.__guns, g = G.eqGun(); g.spC = 0; g.sp = 0; g.inMag = 3; window.__lo.reload(); const d1 = G.GUN.reload && G.GUN.reload.dur; return d1; });
     ok(rl > 3, 'no spare mag: slow hand reload ' + rl);
     await pg.waitForFunction(() => !window.__guns.GUN.reload, null, { timeout: 180000, polling: 500 }).catch(() => {});
-    const rl2 = await ev(() => { const G = window.__guns, g = G.eqGun(); g.spC = 2; g.sp = 2; g.inMag = 3; G.GUN.reload = null; G.gunReload(); return [G.GUN.reload && G.GUN.reload.dur, g.sp]; });
+    const rl2 = await ev(() => { const G = window.__guns, g = G.eqGun(); g.spC = 2; g.sp = 2; g.inMag = 3; G.GUN.reload = null; window.__lo.reload(); return [G.GUN.reload && G.GUN.reload.dur, g.sp]; });
     ok(rl2[0] < 1.5, 'with a spare mag: normal reload ' + rl2[0]);
     await pg.waitForFunction(() => !window.__guns.GUN.reload, null, { timeout: 120000, polling: 500 }).catch(() => {});
     ok(await ev(() => window.__guns.eqGun().sp === 1), 'reload used one spare mag');

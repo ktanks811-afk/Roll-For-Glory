@@ -44502,7 +44502,7 @@ body.g-has.walking:not(.indoors):not(.phoning):not(.creating):not(.g-armed) #lo-
   NET_HOOK.kill.push(v => { if (v.lo) { for (const [k, V] of v.lo) { if (k === 'bag') { if (V.rig.parent) V.rig.parent.remove(V.rig); } else loDispose(V); } v.lo = null; } });
 
   window.__lo = { LO, LO_SLOTS, LO_SLOT, LO_REST, loMig, loOnMe: g => loOnMe(g), onMe: g => loOnMe(g), found: loFound, loKg, loPrint, loGunVis, loSpd, spd: loSpd, style: loStyle, rest: (slot, D) => LO_REST[slot] ? (slot === 'ankle' ? loAnkleDef(D) : LO_REST[slot](D)) : null, restPeer: loRestPeer,
-    book: loBook, stopMenu: loStopMenu, rows: loRows, delivered: loDelivered, loMove, loSwitch, loCycle, loContact, loContactEnd, loProhibited, loFelon, loAtHome, loAtCar, loHud, loNetMine, loDrawPeer, SND2, _dress: () => { try { dressAvatar(); } catch (e) { return String(e); } return 1; } };
+    book: loBook, stopMenu: loStopMenu, rows: loRows, delivered: loDelivered, loMove, loSwitch, loCycle, loContact, loContactEnd, loProhibited, loFelon, loAtHome, loAtCar, loHud, loNetMine, loDrawPeer, SND2, reload: () => gunReload(), _dress: () => { try { dressAvatar(); } catch (e) { return String(e); } return 1; } };
   // ==== loadout (end) ====
   window.__guns.pv = { PV, pvHurt, pvDown, pvUp, peerHit, pvPlay, pvDrawGun, fxInit, disposeGun };
   })();
