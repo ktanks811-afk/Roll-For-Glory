@@ -2362,8 +2362,12 @@ const GAME = {"SKIN_TONES":["#f6dcc6","#f1d1b5","#e8c19d","#e0b590","#d0a077","#
       }
       if (best <= 1) { const e = at(bu, bv); out[j * W + i] = [e.p[0] - e.d[0] * 0.0003, e.p[1] - e.d[1] * 0.0003, e.p[2] - e.d[2] * 0.0003]; S[j * W + i].snap = 1; }
     }
+    const pre = (MOUTH_CUT || EYE_CUT) ? out.map(a => a.slice()) : null; /*REAL9 prenorm*/
     if (MOUTH_CUT) for (let k = 0; k < S.length; k++) if (S[k].o <= 0 && !S[k].snap) mouthCut(out[k]); /*MOUTH5*/
-    return gridGeo(nu, nv, (u, v) => out[Math.round(v * nv) * W + Math.round(u * nu)], (u, v) => [u, 1 - (v0 + (v1 - v0) * v)]);
+    if (EYE_CUT) for (let k = 0; k < S.length; k++) if (S[k].o <= 0 && !S[k].snap) eyeCut(out[k]); /*REAL9 cutcall*/
+    const geo = gridGeo(nu, nv, (u, v) => out[Math.round(v * nv) * W + Math.round(u * nu)], (u, v) => [u, 1 - (v0 + (v1 - v0) * v)]);
+    if (pre) { const g0 = gridGeo(nu, nv, (u, v) => pre[Math.round(v * nv) * W + Math.round(u * nu)]); geo.setAttribute('normal', g0.attributes.normal); g0.dispose(); } /*REAL9 keepnorm*/
+    return geo;
   }
   // point on the face at (x, y), front side
   function surf(x, y) {
@@ -3193,7 +3197,10 @@ const GAME = {"SKIN_TONES":["#f6dcc6","#f1d1b5","#e8c19d","#e0b590","#d0a077","#
     const img = x.createImageData(W, H), a = img.data;
     for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
       let v = 0.5 + 0.18 * (vnoise(i * 0.09, j * 0.09, 1) - 0.5) + 0.12 * (vnoise(i * 0.35, j * 0.35, 5) - 0.5);
-      if (hash(i * 12.9 + j * 78.2) > 0.93) v -= 0.22;    // pores
+      { const C = 5, ci = Math.floor(i / C), cj = Math.floor(j / C); /*REAL9 pores*/   // a soft pit per cell, wrapped so the tile repeats
+        for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const qi = ci + a, qj = cj + b, wi = (qi + W / C) % (W / C), wj = (qj + H / C) % (H / C), h = hash(wi * 12.9 + wj * 78.2);
+          if (h < 0.55) continue; const px = (qi + 0.2 + 0.6 * hash(wi * 3.3 + wj * 1.7)) * C, py = (qj + 0.2 + 0.6 * hash(wi * 5.1 + wj * 9.4)) * C, d2 = (i + 0.5 - px) ** 2 + (j + 0.5 - py) ** 2;
+          v -= (0.1 + 0.16 * (h - 0.55) / 0.45) * Math.exp(-d2 / 1.6); } }
       const o = (j * W + i) * 4; a[o] = a[o + 1] = a[o + 2] = clamp(v, 0, 1) * 255; a[o + 3] = 255;
     }
     x.putImageData(img, 0, 0);
@@ -3210,7 +3217,7 @@ const GAME = {"SKIN_TONES":["#f6dcc6","#f1d1b5","#e8c19d","#e0b590","#d0a077","#
     const img = x.createImageData(W, H), a = img.data;
     for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
       const ph = (i + 0.5) / W * Math.PI * 2, th = (j + 0.5) / H * Math.PI, dx = -Math.cos(ph) * Math.sin(th), dy = Math.cos(th), dz = Math.sin(ph) * Math.sin(th);
-      let v = 0.62 + 0.38 * smooth(-0.1, 0.8, dz); v *= 1 - 0.22 * smooth(0.12, 0.5, dy) * smooth(-0.2, 0.6, dz);
+      let v = 0.42 + 0.58 * smooth(0.05, 0.92, dz); v *= 1 - 0.3 * smooth(0.1, 0.5, dy) * smooth(-0.2, 0.6, dz); /*REAL9 sclerashade*/
       const corner = smooth(0.45, 0.85, Math.abs(dx)) * smooth(-0.1, 0.3, dz);
       let r = v, g = v * (1 - 0.1 * corner), b = v * (1 - 0.14 * corner);
       const o = (j * W + i) * 4; a[o] = r * 255; a[o + 1] = g * 255; a[o + 2] = b * 255; a[o + 3] = 255;
@@ -3220,7 +3227,7 @@ const GAME = {"SKIN_TONES":["#f6dcc6","#f1d1b5","#e8c19d","#e0b590","#d0a077","#
       x.strokeStyle = `rgba(170,40,40,${0.12 + 0.12 * hash(k)})`; x.lineWidth = 0.5 + hash(k * 1.3) * 0.6; x.beginPath(); x.moveTo(u, v);
       let cx = u, cy = v; for (let q = 0; q < 4; q++) { cx += (k % 2 ? -1 : 1) * (2 + hash(k * 11 + q) * 4); cy += (hash(k * 5 + q) - 0.5) * 5; x.lineTo(cx, cy); } x.stroke(); }
   });
-  const scleraMat = new THREE.MeshStandardMaterial({ map: scleraTex, color: col('#ebe3d8'), roughness: 0.1, envMapIntensity: 0.8 });
+  const scleraMat = new THREE.MeshStandardMaterial({ map: scleraTex, color: col('#c9bcae'), roughness: 0.1, envMapIntensity: 0.8 }); /*REAL9 sclera*/
   // iris: x goes round, y from the pupil (top) out to the dark ring at the edge (bottom)
   const irisTex = ctex(128, 64, (x, W, H) => {
     x.fillStyle = '#fff'; x.fillRect(0, 0, W, H);
@@ -3231,6 +3238,7 @@ const GAME = {"SKIN_TONES":["#f6dcc6","#f1d1b5","#e8c19d","#e0b590","#d0a077","#
   const irisMat = new THREE.MeshStandardMaterial({ map: irisTex, roughness: 0.08, envMapIntensity: 1.2 });
   const pupilMat = new THREE.MeshStandardMaterial({ color: 0x050505, roughness: 0.1 });
   const browMat = new THREE.MeshStandardMaterial({ roughness: 0.9, transparent: true, opacity: 0.42, depthWrite: false, side: THREE.DoubleSide }); /*REAL6 browmat*/
+  const browHairMat = new THREE.MeshStandardMaterial({ roughness: 0.75, transparent: true, opacity: 0.9, side: THREE.DoubleSide }); /*REAL9 browhairmat*/
   const gold = new THREE.MeshStandardMaterial({ color: col('#f0c25a'), metalness: 1, roughness: 0.2, envMapIntensity: 1.3 });
   const plat = new THREE.MeshStandardMaterial({ color: col('#e8ebf0'), metalness: 1, roughness: 0.16, envMapIntensity: 1.5 });
   const metalOf = id => GAME.PLATINUM.includes(id) ? plat : gold;
@@ -3445,25 +3453,88 @@ uniform mat3 normalMatrix;
     g.userData.mouth = { seam: mouthSeam(0), zs, front, km, tipUp, tipLo, ra: Ra };
   }
   // ==== mouth (end) ====
+  /*REAL9 lids*/
+  let EYE_CUT = false;
+  // the eye opening, in metres from the eye's centre: half width, upper and lower lid heights; out: where the lid meets the face
+  const EYEL = { a: 0.0121, hu: 0.0056, hl: 0.0047, ox: 0.0225, oyu: 0.0185, oyl: 0.0165 };
+  function eyeOpen(s, c) {   // c: -1 by the nose .. 1 outer corner. returns the lid line [upper y, lower y] and x
+    const f = FS.eye, q = Math.max(0, 1 - c * c), a = EYEL.a * f * (c < 0 ? 1.06 : 1), tilt = 0.0009 * f * c;
+    const up = EYEL.hu * f * Math.pow(q, 0.62) * (1 - 0.14 * c) * (FEM ? 1.04 : 1), lo = EYEL.hl * f * Math.pow(q, 0.85) * (1 + 0.12 * c);
+    return { x: s * (EYE_X + a * c), up: EYE_Y + tilt - 0.0004 * (c < 0 ? c * c : 0) + up, lo: EYE_Y + tilt - 0.0004 * (c < 0 ? c * c : 0) - lo };
+  }
+  function eyeCut(o) {
+    const x = o[0], y = o[1], z = o[2]; if (z < 0.03) return;
+    const f = FS.eye;
+    for (const s of [-1, 1]) {
+      const ex = (x - s * EYE_X) / ((EYEL.a + 0.62 * (EYEL.ox - EYEL.a)) * f), ey = (y - EYE_Y) / (y > EYE_Y ? (EYEL.hu + 0.6 * (EYEL.oyu - EYEL.hu)) * f : (EYEL.hl + 0.6 * (EYEL.oyl - EYEL.hl)) * f), q = ex * ex + ey * ey;
+      if (q < 1) { o[2] = z - 0.012 * smooth(1, 0.55, q); return; }
+    }
+  }
+  function eyeLids(look, g, s, c, lids, lo) {
+    const f = FS.eye, rx = 0.0115 * 1.155 * f, ry = 0.0115 * 1.05 * f, rz = ry;
+    const zE = (x, y) => { const nx = (x - c[0]) / rx, ny = (y - c[1]) / ry; return c[2] + rz * Math.sqrt(Math.max(0, 1 - nx * nx - ny * ny)); };
+    const NU = lo ? 28 : 56, NV = lo ? 6 : 13;
+    const at = (u, v) => {
+      const th = u * Math.PI * 2, cc = Math.cos(th), upper = Math.sin(th) >= 0, cO = cc * s;   // cO: + toward the outer corner
+      const E = eyeOpen(s, clamp(cO, -1, 1)), ex = E.x, ey = upper ? E.up : E.lo;
+      const sy = upper ? EYEL.oyu : EYEL.oyl, ox = c[0] + cc * EYEL.ox * f * (cO < 0 ? 0.92 : 1.06), oy = EYE_Y + 0.0012 + Math.sin(th) * sy * f;
+      const r = v * v * 0.94 + v * 0.06;   // rows crowd toward the lid's edge
+      const x = lerp(ex, ox, r), y = lerp(ey, oy, r);
+      const base = surfD(x, y), zh = base.p[2] + lerp(0.00025, -0.0012, smooth(0.6, 0.92, r));
+      const eb = zE(x, y), side = 1 - cc * cc;
+      // the lid lies on the ball: a rounded margin, fuller over the top, the fold, the bag under the eye
+      let lidT = 0.0003 + 0.0009 * smooth(0, 0.06, r) + (upper ? 0.0011 * side * Math.sin(Math.PI * Math.min(1, r / 0.34)) : 0.0006 * side * Math.sin(Math.PI * Math.min(1, r / 0.4)));
+      if (v === 0) lidT = -0.00015;   // the edge tucks onto the ball
+      const zi = eb + lidT;
+      let z = lerp(zi, Math.max(zh, zi), smooth(0.03, 0.42, r));
+      if (upper) z -= 0.0009 * side * Math.exp(-(((r - 0.36) / 0.07) ** 2)) * (FEM ? 0.7 : 1);   // the crease
+      return { p: [x, y, z], uv: headUV(base.d), r };
+    };
+    const P = [], UV = [], RR = [];
+    for (let j = 0; j <= NV; j++) for (let i = 0; i <= NU; i++) { const q = at(i / NU, j / NV); P.push(q.p); UV.push(q.uv); RR.push(q.r); }
+    const geo = gridGeo(NU, NV, (u, v) => P[Math.round(v * NV) * (NU + 1) + Math.round(u * NU)], (u, v) => UV[Math.round(v * NV) * (NU + 1) + Math.round(u * NU)]);
+    { // toward its edge the lid takes the face's own normals, so it melts into the face where it slips under it
+      const N = geo.attributes.normal, h = 0.0007, a = new THREE.Vector3(), b = new THREE.Vector3(), n = new THREE.Vector3(), m = new THREE.Vector3();
+      for (let k = 0; k < P.length; k++) { const w = smooth(0.35, 0.7, RR[k]); if (w <= 0) continue; const [x, y] = P[k];
+        const px = surfD(x + h, y).p, mx = surfD(x - h, y).p, py = surfD(x, y + h).p, my = surfD(x, y - h).p;
+        a.set(px[0] - mx[0], px[1] - mx[1], px[2] - mx[2]); b.set(py[0] - my[0], py[1] - my[1], py[2] - my[2]); n.crossVectors(a, b).normalize();
+        m.set(N.getX(k), N.getY(k), N.getZ(k)).lerp(n, w).normalize(); N.setXYZ(k, m.x, m.y, m.z); } }
+    // the u seam sits at the outer/inner corner where uv wraps nothing (the face's own uv is continuous here)
+    const lid = mesh(geo, headMat, false); lid.receiveShadow = true; g.add(lid); lids.push(lid);
+    // upper lashes for everyone (longer and fuller with the lashes extra), a few short ones on the lower lid
+    const full = look.extras.includes('lashes'), N = lo ? 14 : (full ? 44 : 34), pos = [];
+    const lash = (cO, upper, L, w) => {
+      const E = eyeOpen(s, cO), x = E.x, y = upper ? E.up : E.lo, z0 = zE(x, y) + 0.0005, outer = Math.max(0, cO);
+      const sp = upper ? 1 : -1, d1 = [s * 0.18 * outer, sp * 0.3, 1], d2 = [s * 0.35 * outer, sp * 1, 0.25];
+      const n1 = Math.hypot(...d1), n2 = Math.hypot(...d2), m = [x + d1[0] / n1 * L * 0.55, y + d1[1] / n1 * L * 0.55, z0 + d1[2] / n1 * L * 0.55];
+      const t = [m[0] + d2[0] / n2 * L * 0.5, m[1] + d2[1] / n2 * L * 0.5, m[2] + d2[2] / n2 * L * 0.5];
+      pos.push(x - w, y, z0, x + w, y, z0, m[0] + w * 0.5, m[1], m[2], x - w, y, z0, m[0] + w * 0.5, m[1], m[2], m[0] - w * 0.5, m[1], m[2], m[0] - w * 0.5, m[1], m[2], m[0] + w * 0.5, m[1], m[2], t[0], t[1], t[2]);
+    };
+    for (let k = 0; k < N; k++) { const t = (k + 0.5) / N, cO = lerp(-0.86, 0.96, t) + (hash(k * 7.3 + s) - 0.5) * 0.02, outer = Math.max(0, cO);
+      lash(cO, true, (full ? 0.0052 + 0.0042 * outer * outer : 0.003 + 0.0016 * outer * outer) * (0.85 + 0.3 * hash(k * 3.1 + s)) * f, full ? 0.00032 : 0.00024); }
+    if (!lo) for (let k = 0; k < 16; k++) { const cO = lerp(-0.5, 0.92, (k + 0.5) / 16); lash(cO, false, (full ? 0.0022 : 0.0015) * (0.8 + 0.4 * hash(k * 5.7 + s)) * f, 0.00018); }
+    const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); lg.computeVertexNormals();
+    g.add(mesh(lg, lashMat, false));
+    // the pink corner by the nose
+    const E = eyeOpen(s, -1), cx = E.x + s * 0.0011, cy = (E.up + E.lo) / 2;
+    const car = mesh(ellipsoid([cx, cy, zE(cx, cy) + 0.0002], [0.0017, 0.0013, 0.0012], lo ? 6 : 10), carMat, false); car.receiveShadow = false; g.add(car);
+  }
+  const carMat = new THREE.MeshStandardMaterial({ roughness: 0.18, metalness: 0, envMapIntensity: 0.9 });
   function buildFace(look, g, hideLower, hideAll, lids) {
     const skin = look.skin;
     const gloss = look.extras.includes('lipgloss');
     lipMat.color.copy(col(gloss ? mixHex(shadeHex(skin, -0.1), '#c4566e', 0.45) : mixHex(shadeHex(skin, -0.26), '#7c3a44', 0.32))); lipMat.roughness = gloss ? 0.12 : 0.42; lipMat.envMapIntensity = gloss ? 1.4 : 1;
     innerMat.color.copy(col(shadeHex(skin, -0.35)));
+    carMat.color.copy(col(mixHex(shadeHex(skin, 0.05), '#c97a78', 0.55))); /*REAL9 carcol*/
     // eyes
     irisMat.color.copy(col(look.eyes));
     for (const s of [-1, 1]) {
       const p = surf(s * EYE_X, EYE_Y), c = [s * EYE_X, EYE_Y, p[2] - 0.0079]; /*REAL6 eyez*/
-      const eye = new THREE.Group(); eye.position.set(...c); eye.rotation.y = s * 0.06; eye.scale.set(1.1 * 1.05 * FS.eye, 1.05 * FS.eye, 1.05 * FS.eye); g.add(eye);
+      const eye = new THREE.Group(); eye.position.set(...c); eye.rotation.y = s * 0.02; /*REAL9 eyerot*/ eye.scale.set(1.1 * 1.05 * FS.eye, 1.05 * FS.eye, 1.05 * FS.eye); g.add(eye);
       eye.add(mesh(new THREE.SphereGeometry(0.0115, 24, 16), scleraMat, false));
       const iris = new THREE.SphereGeometry(0.01158, 24, 8, 0, Math.PI * 2, 0, 0.6); iris.rotateX(Math.PI / 2); iris.scale(1 / 1.1, 1, 1); eye.add(mesh(iris, irisMat, false));
       const pup = new THREE.SphereGeometry(0.01164, 16, 4, 0, Math.PI * 2, 0, 0.21); pup.rotateX(Math.PI / 2); pup.scale(1 / 1.1, 1, 1); eye.add(mesh(pup, pupilMat, false));
-      if (!hideAll) {
-        const up = new THREE.SphereGeometry(0.0124, 24, 12, 0, Math.PI * 2, 0, 1.28); const lid = mesh(up, lidMat, false); lid.rotation.x = -0.04; eye.add(lid); lids.push(lid);
-        { const ll = new THREE.TorusGeometry(0.0124 * Math.sin(1.28), 0.00055, 4, 18, Math.PI * 1.1); ll.rotateX(Math.PI / 2); ll.rotateY(-Math.PI * 0.05); ll.translate(0, 0.0124 * Math.cos(1.28), 0); lid.add(mesh(ll, lashMat, false)); }
-        const lo = new THREE.SphereGeometry(0.0122, 24, 8, 0, Math.PI * 2, Math.PI - 1.0, 1.0); const ll = mesh(lo, lidMat, false); ll.rotation.x = -0.08; eye.add(ll);
-        if (look.extras.includes('lashes')) { const la = mesh(lashGeo(s), lashMat, false); la.rotation.x = -0.04; eye.add(la); }
-      }
+      if (!hideAll) eyeLids(look, g, s, c, lids, HN < 100); /*REAL9 newlids*/
     }
     if (hideAll) return;
     // a gold grill shows between the lips
@@ -3507,7 +3578,30 @@ uniform mat3 normalMatrix;
         bg.push(strand(a, v => rf(v * 0.58), 6, 10, 0.35)); bg.push(strand(b, v => rf(0.72 + v * 0.28), 6, 6, 0.35));
       } else bg.push(strand(pts, rf, 6, 14, 0.35));
     }
-    g.add(mesh(mergeGeos(bg.map(prep)), browMat, false));
+    if (HN < 100) { g.add(mesh(mergeGeos(bg.map(prep)), browMat, false)); return; } /*REAL9 browhairs*/
+    const hp = [], R = (k) => hash(k * 12.731 + (look.face || 3) * 0.17), bwh = browW(look);
+    browHairMat.color.copy(col(look.hair)).multiplyScalar(0.75);
+    for (const s of [-1, 1]) {
+      const N = Math.round(150 * clamp(bwh / 0.0032, 0.55, 1.5));
+      for (let k = 0; k < N; k++) {
+        const t = clamp(Math.pow(R(k * 3 + s), 0.9) * 1.04 - 0.02, 0, 1); if (look.brows === 'slit' && t > 0.58 && t < 0.72) continue;
+        const half = bwh * browTaper(look, t) * 0.62, w = (R(k * 3 + 1 + s) * 2 - 1);
+        const x0 = s * (0.012 + 0.034 * t), y0 = browY(look, t) + w * half;
+        // inner hairs stand up, the body and tail sweep out along the brow, lower ones tip up, upper ones tip down
+        const up = smooth(0.22, 0.0, t), ang = lerp(lerp(0.2, -0.12, (w + 1) / 2) + (R(k * 7 + s) - 0.5) * 0.3, 1.0 + (R(k * 7 + s) - 0.5) * 0.35, up);
+        const L = (0.0042 + 0.0028 * R(k * 5 + s)) * (1 - 0.35 * smooth(0.75, 1, t)) * (1 - 0.3 * up) * (FEM ? 0.85 : 1);
+        const x1 = x0 + s * Math.cos(ang) * L, y1 = y0 + Math.sin(ang) * L, xm = lerp(x0, x1, 0.5), ym = lerp(y0, y1, 0.5) + 0.0004;
+        const p0 = surf(x0, y0), pm = surf(xm, ym), p1 = surf(x1, y1), wd = 0.00021 * (0.8 + 0.4 * R(k * 11 + s));
+        const nx = -(y1 - y0) / L, ny = s * (x1 - x0) / L * s;   // across the hair
+        const lift = [0.00045, 0.0009, 0.0013];
+        const A = [p0[0] - nx * wd, p0[1] - ny * wd, p0[2] + lift[0]], B = [p0[0] + nx * wd, p0[1] + ny * wd, p0[2] + lift[0]];
+        const C = [pm[0] - nx * wd * 0.7, pm[1] - ny * wd * 0.7, pm[2] + lift[1]], D = [pm[0] + nx * wd * 0.7, pm[1] + ny * wd * 0.7, pm[2] + lift[1]], T = [p1[0], p1[1], p1[2] + lift[2]];
+        hp.push(...A, ...B, ...D, ...A, ...D, ...C, ...C, ...D, ...T);
+      }
+    }
+    const hg = new THREE.BufferGeometry(); hg.setAttribute('position', new THREE.Float32BufferAttribute(hp, 3)); hg.computeVertexNormals();
+    { const n = hg.attributes.normal; for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 0.35, 0.94); }   // lit like the skin under them, not edge-on
+    g.add(mesh(hg, browHairMat, false));
   }
 
   // facial hair: shells over the lower face, by region
@@ -3740,7 +3834,7 @@ uniform mat3 normalMatrix;
     });
   }
   function topRings(W, inflate, hem) {
-    const R = [[0.86, 0.158, 0.105, 0, 2.2], [0.93, 0.163, 0.106, 0, 2.2], [1.02, 0.15, 0.098, 0.003, 2.1], [1.13, 0.155, 0.102, 0.008, 2.3], [1.25, 0.166, 0.108, 0.012, 2.4], [1.35, 0.172, 0.102, 0.008, 2.4], [1.42, 0.16, 0.09, -0.002, 2.2], [1.452, 0.138, 0.08, -0.006, 2.1], [1.475, 0.096, 0.07, -0.008, 2], [1.49, 0.065, 0.058, -0.008, 2]];
+    const R = [[0.86, 0.158, 0.105, 0, 2.2], [0.93, 0.163, 0.106, 0, 2.2], [1.02, 0.15, 0.098, 0.003, 2.1], [1.13, 0.155, 0.102, 0.008, 2.3], [1.25, 0.166, 0.108, 0.012, 2.4], [1.35, 0.172, 0.102, 0.008, 2.4], [1.42, 0.167, 0.09, -0.002, 2.2], [1.452, 0.146, 0.08, -0.006, 2.1] /*REAL9 yoke*/, [1.475, 0.096, 0.07, -0.008, 2], [1.49, 0.065, 0.058, -0.008, 2]];
     const out = [];
     for (const [y, rx, rz, zo, n] of R) {
       if (y < hem) continue;
@@ -3865,7 +3959,7 @@ uniform mat3 normalMatrix;
     const mask = CLOTH[look.mask], hat = CLOTH[look.hat];
     const skimask = mask?.style === 'skimask', bandana = mask?.style === 'bandana';
     const hatOn = hat && hat.style !== 'none', durag = !hatOn && look.extras.includes('durag');
-    MOUTH_CUT = !(skimask || bandana); /*MOUTH3*/
+    MOUTH_CUT = !(skimask || bandana); /*MOUTH3*/ EYE_CUT = !skimask; /*REAL9 cuton*/
     const hair = buildHair(look, skimask ? 'all' : (hatOn || durag) ? 'top' : null);
     head.add(hair.group);
     const fh = FACIAL[look.facialHair];
@@ -3876,7 +3970,7 @@ uniform mat3 normalMatrix;
     buildFace(look, head, skimask || bandana, skimask, lids);
     if (!skimask && !bandana) buildFacialHair(look, head);
     buildHeadwear(look, head, hair.group.children.length > 0 && !skimask);
-    buildEyewear(look, head); MOUTH_CUT = false; /*MOUTH4*/
+    buildEyewear(look, head); MOUTH_CUT = false; /*MOUTH4*/ EYE_CUT = false; /*REAL9 cutoff*/
 
     // --- chains sit on the chest
     const neckR = topRings(W, inflate, hem).slice(-2)[0];
@@ -3944,9 +4038,9 @@ uniform mat3 normalMatrix;
       arm.add(mesh(mergeGeos(skinG.map(prep)), upInk ? inkMat(look, r ? 11 : 23) : skinMat));
       const inf = ts === 'jacket' ? 0.017 : ts === 'hoodie' ? 0.014 : 0.012;
       const capR = (sleeveLong ? UPARM(ra, re, 0.45, inf)(0) : UPARM(ra, re, 0.6, inf * 0.7)(0)).r + 0.0015;
-      const fg = [], sg = ts === 'tank' ? [] : [ellipsoid([s * -0.006, -0.029, 0], [capR * 0.95, capR * 1.04 + inf * 0.2, capR * 0.9], 22)]; /*REAL6 cap*/
+      const fg = [], sg = ts === 'tank' ? [] : [ellipsoid([s * -0.007, -0.04, 0], [capR * 1.02, capR * 1.34 + inf * 0.2, capR * 0.96], 22, [0, 0, s * 0.45])] /*REAL9 delt*/; /*REAL6 cap*/
       if (sleeveLong) {
-        sg.push(limbP([0, -0.02, 0], el, UPARM(ra, re, 0.45, inf), true, 22));
+        sg.push(limbP([0, -0.03, 0], el, t => { const q = UPARM(ra, re, 0.45, inf)(t); return { ...q, r: q.r * lerp(0.9, 1, smooth(0, 0.12, t)) }; }, true, 22)); /*REAL9 longsleeve*/
         fg.push(limbP(el, [wr[0] - s * 0.002, wr[1] + 0.03, wr[2] - 0.002], FOREARM(re, rw, 0.35, inf + 0.003), true, 22));
         fg.push(new THREE.SphereGeometry(re + inf, 22, 12).translate(...el));
       } else if (ts === 'tank') {
@@ -3954,7 +4048,7 @@ uniform mat3 normalMatrix;
         arm.add(mesh(ellipsoid([s * -0.007, -0.024, 0], [ra + 0.004, ra * 1.12 + 0.004, ra * 0.98 + 0.002], 22), upInk ? inkMat(look, r ? 13 : 27) : skinMat));
       } else {
         const mid = el.map(v => v * 0.46);
-        sg.push(limbP([0, -0.02, 0], mid, t => { const q = UPARM(ra, re, 0.6, inf * 0.7)(t * 0.46); return { ...q, r: q.r + 0.002 * t }; }, true, 22, 8));
+        sg.push(limbP([0, -0.03, 0], mid, t => { const q = UPARM(ra, re, 0.6, inf * 0.7)(0.05 + t * 0.41); return { ...q, r: q.r * lerp(0.9, 1, smooth(0, 0.3, t)) + 0.0025 * t }; }, true, 22, 8)); /*REAL9 shortsleeve*/
       }
       if (sg.length) arm.add(mesh(mergeGeos(sg.map(prep)), sleeveMat));
       if (fg.length) fore.add(mesh(mergeGeos(fg.map(prep).map(toF)), sleeveMat));
@@ -4076,7 +4170,7 @@ uniform mat3 normalMatrix;
   }
 
   // every build gets its own copies of the materials and canvases the builder reuses
-  const SHARED = [skinMat, headMat, neckMat, lipMat, innerMat, irisMat, browMat];
+  const SHARED = [skinMat, headMat, neckMat, lipMat, innerMat, irisMat, browMat, browHairMat, carMat]; /*REAL9 shared*/
   function copyTex(t) { const c = document.createElement('canvas'); c.width = t.image.width; c.height = t.image.height; c.getContext('2d').drawImage(t.image, 0, 0); const n = new THREE.CanvasTexture(c); n.encoding = t.encoding; n.wrapS = t.wrapS; n.wrapT = t.wrapT; n.repeat.copy(t.repeat); n.anisotropy = 4; return n; }
   const SKIN_LIGHT = THREE.ShaderChunk.lights_physical_pars_fragment.replace(
     'reflectedLight.directDiffuse += ( 1.0 - clearcoatDHR ) * irradiance * BRDF_Diffuse_Lambert( material.diffuseColor );',
