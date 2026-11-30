@@ -1347,6 +1347,7 @@ body.indoors.has-garage:not(.creating):not(.phoning) #garbtn { display: block; }
     pstrip: ['Drag strip', 'A player-built strip. Race the tree.'],
     herd: ['Pasture', 'Your animals. Feed them or hire a hand.'],
     arena: ['Rodeo arena', 'Saddle up and run the barrels.'],
+    pond: ['Stock pond', 'Cast a line.'],
   };
   const typeLabel = t => (TYPE_INFO[t] || [t])[0];
   const placeGrid = new Grid(60);
@@ -4416,7 +4417,7 @@ uniform mat3 normalMatrix;
   const STYLE = { repair: 'shop', perf: 'shop', visual: 'shop', rims: 'shop', chop: 'shop', gas: 'store', corner: 'store', food: 'diner', clothing: 'boutique', mall: 'mall', pawn: 'pawn', dispensary: 'pawn', plug: 'trap', trap: 'trap',
     bank: 'bank', dealer: 'showroom', usedlot: 'showroom', trailers: 'office', marina: 'office', realty: 'office', police: 'office', court: 'court', hospital: 'clinic', work: 'office', studio: 'studio', airport: 'airport',
     salebarn: 'office', kennel: 'office', growfarm: 'office', home: 'house', property: 'house' };
-  const OUTDOOR = { land: 'buyProp', meet: 'meet', carshow: 'meet', expo: 'meet', sprint: 'race', roll: 'race', drag: 'strip', pstrip: 'pstrip', herd: 'herd', arena: 'arena', hoghunt: 'dogs', baypen: 'dogs', rig: 'jobs' };
+  const OUTDOOR = { land: 'buyProp', meet: 'meet', carshow: 'meet', expo: 'meet', sprint: 'race', roll: 'race', drag: 'strip', pstrip: 'pstrip', herd: 'herd', arena: 'arena', pond: 'pond', hoghunt: 'dogs', baypen: 'dogs', rig: 'jobs' };
   const IN = { scene: null, cam: null, place: null, avatar: null, stations: [], solids: [], W: 0, D: 0, pos: new THREE.Vector3(), target: null, yaw: 0, walk: 0, near: null, camPos: new THREE.Vector3() };
   let inside = false;
   const FLOORS = {};
@@ -8786,7 +8787,7 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
       }
       for (const [id, v] of [...STRIPS]) if (v.land === land.id && !want.has(id)) { placeGrid.del(v.p); STRIPS.delete(id); stripGone.push(id); }
       // no grass growing through the asphalt
-      { const L = lotOfLand(land), rects = plan ? plan.items.filter(it => RK_BY[it.k].len || it.k === 'arena' || it.k === 'court' || it.k === 'helipad').map(it => { const b = itBox(it); return [L.cx + b.x0, L.cz + b.z0, L.cx + b.x1, L.cz + b.z1]; }) : [];
+      { const L = lotOfLand(land), rects = plan ? plan.items.filter(it => RK_BY[it.k].len || it.k === 'arena' || it.k === 'court' || it.k === 'helipad' || it.k === 'pond').map(it => { const b = itBox(it); return [L.cx + b.x0, L.cz + b.z0, L.cx + b.x1, L.cz + b.z1]; }) : [];
         NOGRASS.set('strip:' + land.id, rects); grassPush();
         const all = plan ? plan.items.map(it => { const b = itBox(it, 1); return [L.cx + b.x0, L.cz + b.z0, L.cx + b.x1, L.cz + b.z1]; }) : [];
         if (all.length) NOTREE.set('land:' + land.id, all); else NOTREE.delete('land:' + land.id); treePush(); }
@@ -8802,6 +8803,12 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
           const b = itBox(it, 2), W = (lx, lz) => { const [ax, az] = rotXZ(it, lx, lz); return [L.cx + ax, L.cz + az]; };
           const q = { id: `arena:${land.id}:${it.x}:${it.z}`, type: 'arena', name: `Rodeo arena · ${land.name}`, land: land.id, k: it.k, x: L.cx + it.x, z: L.cz + it.z, blurb: 'Saddle up and run the barrels.',
             x0: L.cx + b.x0, z0: L.cz + b.z0, x1: L.cx + b.x1, z1: L.cz + b.z1, bar: ARENA_BAR.map(([a, c]) => W(a, c)), start: W(0, RK_BY.arena.d / 2 - 3.6), out: W(0, RK_BY.arena.d / 2 + 6) };
+          placeGrid.add(q, q.x0, q.z0, q.x1, q.z1); HERDS.set(q.id, q); continue;
+        }
+        if (it.k === 'pond') {   // fishing: the water is an ellipse (w-1.6 by d-1.4 in its own frame)
+          const R = RK_BY.pond, b = itBox(it, 3), odd = it.r % 2 === 1, rx = (odd ? R.d / 2 - 1.4 : R.w / 2 - 1.6), rz = (odd ? R.w / 2 - 1.6 : R.d / 2 - 1.4);
+          const q = { id: `pond:${land.id}:${it.x}:${it.z}`, type: 'pond', name: `Stock pond · ${land.name}`, land: land.id, k: it.k, x: L.cx + it.x, z: L.cz + it.z, rx, rz, blurb: 'Cast a line. Bass, crappie, bluegill and catfish.',
+            x0: L.cx + b.x0, z0: L.cz + b.z0, x1: L.cx + b.x1, z1: L.cz + b.z1 };
           placeGrid.add(q, q.x0, q.z0, q.x1, q.z1); HERDS.set(q.id, q); continue;
         }
         if (it.k !== 'cattle' && it.k !== 'horses') continue;
@@ -49848,6 +49855,152 @@ body.phoning #lopill,body.creating #lopill{display:none}
   }
   const _brStepFoot = stepFoot;
   stepFoot = function (dt) { const r = _brStepFoot.apply(this, arguments); try { brStep(dt); } catch (e) { console.warn('barrels: ' + e.message); brEnd(); } return r; };
+  // ===== FISHING (Kimari 2026-11-30, the ranch's "and more"): cast at your stock pond. The bobber sits out on the water,
+  // a fish bites (the bobber dips), hook it in time, then reel: hold to bring it in, but the fish runs and the line's
+  // tension climbs; let off when it runs or it snaps. Bluegill, crappie, largemouth, channel cat and the odd big flathead.
+  // Keep them in your cooler: sell the catch at the pond or fry one up. =====
+  const FISH = [
+    { k: 'bluegill', name: 'Bluegill', ico: '🐟', w: 35, lb: [0.2, 1.1], per: 2 },
+    { k: 'crappie', name: 'Crappie', ico: '🐟', w: 20, lb: [0.4, 2.2], per: 4 },
+    { k: 'bass', name: 'Largemouth bass', ico: '🐟', w: 25, lb: [1, 9.5], per: 6 },
+    { k: 'channel', name: 'Channel catfish', ico: '🐡', w: 15, lb: [2, 15], per: 3 },
+    { k: 'flathead', name: 'Flathead catfish', ico: '🐡', w: 5, lb: [10, 48], per: 3 } ];
+  const FSH = { on: false, q: null, st: '', t: 0, biteAt: 0, at: null, bob: null, rod: null, line: null, fish: null, dist: 0, ten: 0, hold: false, run: 0, runT: 0, ui: null, anchor: null };
+  const ROD_PRICE = 75, STOCK_PRICE = 800;
+  const cooler = () => (Array.isArray(S.cooler) ? S.cooler : (S.cooler = []));
+  const fsStocked = land => !!(S.pondStock && S.pondStock[land] >= S.day);
+  function fsUI() {
+    if (FSH.ui) return FSH.ui;
+    const d = FSH.ui = document.createElement('div'); d.id = 'fishui';
+    d.style.cssText = 'position:fixed;right:16px;bottom:calc(150px + env(safe-area-inset-bottom));z-index:31;display:flex;flex-direction:column;align-items:flex-end;gap:8px;font:800 16px system-ui,sans-serif';
+    d.innerHTML = '<div id="fishmsg" style="padding:6px 12px;border-radius:12px;background:rgba(12,10,8,.78);color:#fff;max-width:60vw;text-align:right"></div>'
+      + '<div id="fishbar" style="width:180px;height:12px;border-radius:6px;background:rgba(255,255,255,.18);overflow:hidden;display:none"><div style="height:100%;width:0;background:#3ddc84"></div></div>'
+      + '<div style="display:flex;gap:8px"><button id="fishdone" class="btn" style="padding:10px 12px;border-radius:14px;background:rgba(20,16,12,.78);color:#fff;border:1px solid rgba(255,255,255,.25)">Done</button>'
+      + '<button id="fishgo" class="btn" style="padding:16px 22px;border-radius:18px;background:#1f6a3a;color:#fff;border:1px solid rgba(255,255,255,.3);font-size:19px;touch-action:none">🎣 Cast</button></div>';
+    document.body.appendChild(d);
+    const go = d.querySelector('#fishgo');
+    go.addEventListener('pointerdown', e => { e.preventDefault(); fsPress(true); });
+    for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) go.addEventListener(ev, () => fsPress(false));
+    d.querySelector('#fishdone').onclick = () => fsStop();
+    return d;
+  }
+  function fsMsg(t, btn, bar) {
+    const d = fsUI(); d.style.display = FSH.on ? 'flex' : 'none';
+    if (t != null) d.querySelector('#fishmsg').innerHTML = t;
+    if (btn != null) d.querySelector('#fishgo').textContent = btn;
+    const b = d.querySelector('#fishbar'); b.style.display = bar == null ? 'none' : '';
+    if (bar != null) { const f = b.firstChild; f.style.width = Math.round(clamp(bar, 0, 1) * 100) + '%'; f.style.background = bar > 0.8 ? '#ff4a3a' : bar > 0.55 ? '#ffd23f' : '#3ddc84'; }
+  }
+  function fsPress(down) {
+    if (!FSH.on) return;
+    if (down && (FSH.st === 'idle' || FSH.st === 'miss')) return fsCast();
+    if (down && FSH.st === 'bite') return fsHook();
+    if (FSH.st === 'fight') FSH.hold = down;
+  }
+  function fsStart(q) {
+    if (FSH.on) return false;
+    if (!foot.on || inside) { toast('Get out and walk up to the bank.', 'bad'); return false; }
+    if (!S.rod) { if (!spend(ROD_PRICE, 'Rod, reel and a box of tackle')) return false; S.rod = 1; save(); toast('🎣 Bought a rod and reel.', 'good'); }
+    try { if (window.__horse && window.__horse.HRS.on) window.__horse.off(true); } catch (e) {}
+    // walk to the bank nearest you, facing the water
+    const a = Math.atan2((foot.z - q.z) / q.rz, (foot.x - q.x) / q.rx), bx = q.x + Math.cos(a) * (q.rx + 1.1), bz = q.z + Math.sin(a) * (q.rz + 1.1);
+    const yaw = Math.atan2(-(q.x - bx), -(q.z - bz));
+    foot.x = bx; foot.z = bz; foot.vx = foot.vz = 0; foot.target = null; foot.yaw = foot.camYaw = yaw; foot.holder.position.set(bx, foot.holder.position.y, bz); foot.holder.rotation.y = yaw;
+    Object.assign(FSH, { on: true, q, st: 'idle', t: 0, fish: null, hold: false, ten: 0, anchor: [bx, bz] });
+    // the rod in your hands, a line and a bobber
+    const rod = FSH.rod = new THREE.Group(); rod.position.set(0.12, 1.12, -0.32); rod.rotation.x = -0.87;
+    const mat = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.5 });
+    const blank = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.018, 2.3, 6), mat); blank.position.y = 1.0; rod.add(blank);
+    const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.36, 8), new THREE.MeshStandardMaterial({ color: 0x5a3a22, roughness: 0.9 })); grip.position.y = -0.1; rod.add(grip);
+    const reel = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.05, 10), new THREE.MeshStandardMaterial({ color: 0x8a8e92, metalness: 0.6, roughness: 0.4 })); reel.rotation.z = Math.PI / 2; reel.position.set(0, 0.08, 0.05); rod.add(reel);
+    FSH.tip = new THREE.Object3D(); FSH.tip.position.y = 2.15; rod.add(FSH.tip);
+    foot.holder.add(rod);
+    const bob = FSH.bob = new THREE.Group(); const top = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), new THREE.MeshStandardMaterial({ color: 0xe8241a, emissive: 0x401008 })); const bot = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xf2efe8 })); top.scale.y = 0.8; bob.add(top, bot); bob.visible = false; scene.add(bob);
+    const lg = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]); FSH.line = new THREE.Line(lg, new THREE.LineBasicMaterial({ color: 0xdedede, transparent: true, opacity: 0.7 })); FSH.line.frustumCulled = false; FSH.line.visible = false; scene.add(FSH.line);
+    fsMsg(`${q.name.split(' · ')[0]}${fsStocked(q.land) ? ' · stocked 🐟' : ''}. Tap Cast.`, '🎣 Cast');
+    return true;
+  }
+  function fsCast() {
+    const q = FSH.q, [ax, az] = FSH.anchor, dx = q.x - ax, dz = q.z - az, d = Math.hypot(dx, dz) || 1, out = Math.min(d + Math.min(q.rx, q.rz) * 0.4, 9);
+    FSH.at = [ax + dx / d * out, az + dz / d * out]; FSH.dist = out; FSH.st = 'wait'; FSH.t = 0;
+    FSH.biteAt = (fsStocked(q.land) ? 2 : 3.5) + Math.random() * (fsStocked(q.land) ? 5 : 9);
+    FSH.bob.visible = true; FSH.line.visible = true; FSH.castT = 0;
+    fsMsg('Waiting on a bite...', '…');
+  }
+  function fsPick() {
+    const st = fsStocked(FSH.q.land), tot = FISH.reduce((t, f) => t + f.w * (st && f.lb[1] > 5 ? 1.8 : 1), 0); let r = Math.random() * tot;
+    for (const f of FISH) { r -= f.w * (st && f.lb[1] > 5 ? 1.8 : 1); if (r <= 0) return f; } return FISH[0];
+  }
+  function fsHook() {
+    const f = fsPick(), u = Math.pow(Math.random(), 1.8), lb = +(f.lb[0] + (f.lb[1] - f.lb[0]) * u).toFixed(1);
+    FSH.fish = { f, lb, str: 0.35 + Math.min(1.3, lb / 14) }; FSH.st = 'fight'; FSH.ten = 0.15; FSH.run = 1; FSH.runT = 0.8 + Math.random(); FSH.hold = false;
+    try { navigator.vibrate && navigator.vibrate(60); } catch (e) {}
+    fsMsg('🐟 Fish on! Hold to reel. Let off when it runs.', 'Reel (hold)', FSH.ten);
+  }
+  function fsLand() {
+    const { f, lb } = FSH.fish, c = cooler(); c.push({ k: f.k, lb }); if (c.length > 24) c.shift();
+    S.fishBest = S.fishBest || {}; const pb = !S.fishBest[f.k] || lb > S.fishBest[f.k]; if (pb) S.fishBest[f.k] = lb; save();
+    toast(`${f.ico} ${f.name}, ${lb} lb${pb ? ' · your biggest yet!' : ''}`, 'good'); FSH.last = { k: f.k, lb };
+    FSH.st = 'idle'; FSH.fish = null; FSH.bob.visible = false; FSH.line.visible = false; fsMsg(`In the cooler: ${c.length}. Cast again?`, '🎣 Cast');
+  }
+  function fsLose(why) { FSH.st = 'miss'; FSH.fish = null; FSH.bob.visible = false; FSH.line.visible = false; FSH.lost = why; fsMsg(why, '🎣 Cast'); }
+  function fsStop(quiet) {
+    if (!FSH.on) return; FSH.on = false;
+    for (const k of ['rod', 'bob', 'line']) { const o = FSH[k]; if (o) { if (o.parent) o.parent.remove(o); o.traverse(m => { if (m.geometry) m.geometry.dispose(); if (m.material) m.material.dispose(); }); FSH[k] = null; } }
+    if (FSH.ui) FSH.ui.style.display = 'none';
+    if (!quiet) toast(`Put the rod up. ${cooler().length} in the cooler.`);
+  }
+  const _fsV = new THREE.Vector3(), _fsW = new THREE.Vector3();
+  function fsStep(dt) {
+    if (!FSH.on) return;
+    if (!foot.on || inside || (window.__horse && window.__horse.HRS.on)) { fsStop(true); return; }
+    if (Math.hypot(foot.x - FSH.anchor[0], foot.z - FSH.anchor[1]) > 1.2) { fsStop(); return; }   // walked off
+    FSH.t += dt;
+    const P = ME, IK = window.__ik, H = foot.holder;
+    if (P && P.upper && IK) {   // both hands on the grip
+      H.updateMatrixWorld(true); P.root.updateMatrixWorld(true);
+      const shake = FSH.st === 'fight' ? Math.sin(FSH.t * 30) * 0.02 * (FSH.run ? 1 : 0.3) : 0;
+      FSH.rod.rotation.x = FSH.st === 'fight' ? -0.55 - (FSH.hold ? 0.25 : 0) + shake : FSH.st === 'wait' || FSH.st === 'bite' ? -0.95 : -0.87;
+      for (let i = 0; i < 2; i++) { _fsV.set(i === 0 ? 0.13 : 0.1, i === 0 ? 1.1 : 1.24, i === 0 ? -0.33 : -0.2); H.localToWorld(_fsV); P.upper.worldToLocal(_fsV); IK.armIK(P, i, _fsV, IK.POLE_A[i], 1); }
+    }
+    if (FSH.st === 'wait' || FSH.st === 'bite' || FSH.st === 'fight') {
+      const [bx, bz] = FSH.at; let by = 0.1 + Math.sin(FSH.t * 2.2) * 0.012;
+      if (FSH.st === 'wait' && FSH.t > FSH.biteAt) { FSH.st = 'bite'; FSH.biteT = 0; fsMsg('❗ Bite! Hook it!', '❗ Hook!'); try { navigator.vibrate && navigator.vibrate([40, 40, 40]); } catch (e) {} }
+      if (FSH.st === 'bite') { FSH.biteT += dt; by -= 0.06 + Math.abs(Math.sin(FSH.biteT * 14)) * 0.05; if (FSH.biteT > 1.4) fsLose('Too slow. It spit the hook.'); }
+      if (FSH.st === 'fight') {
+        const F = FSH.fish; FSH.runT -= dt; if (FSH.runT <= 0) { FSH.run = FSH.run ? 0 : 1; FSH.runT = FSH.run ? 0.5 + Math.random() * 1.3 * F.str : 0.7 + Math.random() * 1.4; }
+        if (FSH.hold) { FSH.dist -= (FSH.run ? 0.5 : 2.1) * dt; FSH.ten += (FSH.run ? 0.55 * F.str + 0.15 : 0.1) * dt; }
+        else { FSH.dist += FSH.run ? F.str * 1.1 * dt : 0; FSH.ten -= 0.55 * dt; }
+        FSH.ten = clamp(FSH.ten, 0, 1.2);
+        if (FSH.ten >= 1) { fsLose('💥 Snap! The line broke.'); }
+        else if (FSH.dist > 16) { fsLose('It ran off with the line. Gone.'); }
+        else if (FSH.dist <= 0.8) { fsLand(); }
+        else {
+          const [ax, az] = FSH.anchor, dx = FSH.at[0] - ax, dz = FSH.at[1] - az, d = Math.hypot(dx, dz) || 1;
+          FSH.at = [ax + dx / d * FSH.dist + (FSH.run ? Math.sin(FSH.t * 3) * 0.04 : 0), az + dz / d * FSH.dist]; by = 0.05;
+          fsMsg(`${FSH.run ? '🐟 It\'s running! Let off!' : 'Reel! Reel!'} · ${FSH.dist.toFixed(1)} m`, FSH.hold ? 'Reeling…' : 'Reel (hold)', FSH.ten);
+        }
+      }
+      if (FSH.bob) FSH.bob.position.set(FSH.at[0], by, FSH.at[1]);
+      if (FSH.line && FSH.tip) { FSH.tip.getWorldPosition(_fsW); const a = FSH.line.geometry.attributes.position.array; a[0] = _fsW.x; a[1] = _fsW.y; a[2] = _fsW.z; a[3] = FSH.at[0]; a[4] = by + 0.05; a[5] = FSH.at[1]; FSH.line.geometry.attributes.position.needsUpdate = true; }
+    }
+  }
+  const _fsStepFoot = stepFoot;
+  stepFoot = function (dt) { const r = _fsStepFoot.apply(this, arguments); try { fsStep(dt); } catch (e) { console.warn('fishing: ' + e.message); fsStop(true); } return r; };
+  const _fsEnter = enterInterior; enterInterior = function () { fsStop(true); return _fsEnter.apply(this, arguments); };
+  const _fsGetIn = getIn; getIn = function () { fsStop(true); return _fsGetIn.apply(this, arguments); };
+  const fsWorth = () => cooler().reduce((t, c) => { const f = FISH.find(x => x.k === c.k); return t + (f ? f.per * c.lb : 0); }, 0);
+  MENUS.pond = q => {
+    const c = cooler(), st = fsStocked(q.land), worth = Math.round(fsWorth());
+    const best = S.fishBest ? Object.entries(S.fishBest).map(([k, lb]) => `${FISH.find(f => f.k === k)?.name || k} ${lb} lb`).join(' · ') : '';
+    return { title: `🎣 ${q.name}`, sub: `${c.length} in your cooler${st ? ' · stocked' : ''}${best ? ' · best: ' + best : ''}`, rows: [
+      { t: '🎣 Go fishing', s: S.rod ? 'Cast from the bank. Hook it when the bobber dips, then reel: let off when it runs.' : `You need a rod and reel (${money(ROD_PRICE)}). We'll get you one.`, btn: S.rod ? 'Fish' : `Fish ${money(ROD_PRICE)}`, act: () => { closeMenu(); fsStart(q); } },
+      { t: '💵 Sell your catch', s: c.length ? `${c.length} fish to the bait shop by the pound: ${money(worth)}` : 'Nothing in the cooler yet.', btn: c.length ? money(worth) : 'Sell', off: !c.length, act: () => { if (!c.length) return; earn(worth, `${c.length} fish sold`); S.cooler = []; save(); renderMenu(); } },
+      { t: '🔥 Fry one up', s: c.length ? 'Cornmeal and a skillet. Food +35, energy +5.' : 'Catch one first.', btn: 'Eat', off: !c.length, act: () => { const f = c.pop(); S.hunger = clamp100(S.hunger + 35); S.energy = clamp100(S.energy + 5); save(); toast(`🔥 Fried ${FISH.find(x => x.k === f.k)?.name || 'fish'}. Food ${Math.round(S.hunger)}.`, 'good'); renderMenu(); } },
+      st ? { t: '🐟 Stocked', s: `Bigger fish and quicker bites through day ${S.pondStock[q.land]}.`, btn: '', off: true, act: () => {} }
+         : { t: '🐟 Stock the pond', s: `${money(STOCK_PRICE)}: a truck of bass and catfish. Bigger fish and quicker bites for a week.`, btn: money(STOCK_PRICE), act: () => { if (!spend(STOCK_PRICE, 'Stocked the pond')) return; S.pondStock = S.pondStock || {}; S.pondStock[q.land] = S.day + 7; save(); toast('🐟 The truck backed up and dumped them in. Give them a day.', 'good'); renderMenu(); } }] };
+  };
+  window.__fish = { FSH, FISH, start: fsStart, cast: fsCast, hook: fsHook, press: fsPress, stop: fsStop, worth: fsWorth, cooler };
   // ---- online: friends see you on your horse (coat, gait from your speed, you in the saddle) and hear it
   const hbNetK = () => HRS.on ? HRS.ci + 1 : 0;
   NET_HOOK.urgent.push(() => hbNetK() !== (HRS.sentK || 0));
