@@ -10175,7 +10175,7 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
       constructor(sr) {
         this.sr = sr; this.th = 0; this.w = 0; this.dw = 0; this.ws = 0; this.mode = 'off'; this.t = 0; this.cfg = null; this.seed = 12345;
         this.p = { rpm: 0, map: 0.3, thr: 0, cut: 0, dfco: 0, boost: 0, spool: 0, sc: 0, hot: 0, cold: 0, ev: 0, evRpm: 0, vk: 0 };
-        this.pl = [[], []]; this.pi = []; this.tk = []; this.ebar = 1; this.dc = [0, 0, 0]; this.dcx = [0, 0, 0]; this.scPh = 0; this.tPh = 0; this.stPh = 0; this.stPh2 = 0; this.bov = 0; this.bovT = 0; this.pops = [];
+        this.pl = [[], []]; this.pi = []; this.tk = []; this.ebar = 1; this.dc = [0, 0, 0]; this.dcx = [0, 0, 0]; this.scPh = 0; this.tPh = 0; this.stPh = 0; this.stPh2 = 0; this.bov = 0; this.bovT = 0; this.pops = []; this.pq = [];
         this.lph = 0; this.lN = 3.5; this.vk = 0; this.hotS = 0; this.seq = null; this.seqI = 0; this.tAll = 0;
         this.stat = { fires: 0, weak: 0, sumE: 0, sumE2: 0, minRpm: 1e9, maxRpm: 0, pops: 0 };
         // the pipes: per bank a header, per side the pipe to the muffler, the muffler's chambers, the tailpipe
@@ -10188,6 +10188,7 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
       gauss() { return Math.sqrt(-2 * Math.log(this.rnd() + 1e-9)) * Math.cos(TAU * this.rnd()); }
       config(c) {
         this.cfg = Object.assign({ hdrL: 0.4, hdrR: -0.3, hoff: null, rasp: 0.2, evo: 1, lope: 0, tick: 0, tickF: 3400, di: 0, La: 1.9, Lt: 0.75, pS: { rm: 0.6, chg: 0, mab: 0.6 }, pO: null }, c);
+        this.cfg.pm = Object.assign({ r: 0, A: 1, td: 0.006, bg: 0.1, k: 0 }, c.pm || {});   // the ECU's pop map (pops & flames tab)
         if (!this.cfg.pO) this.cfg.pO = this.cfg.pS;
         this.ev = c.ev.slice().sort((a, b) => a[0] - b[0]); this.carry = new Float32Array(16); this.burn = new Float32Array(16).fill(1);
         this.ebar = 1; this.pl = [[], []]; this.pi = []; this.tk = [];
@@ -10224,6 +10225,10 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
           this.carry[i] = (1 - b) * F * 0.45; E = b * F * (1 - 0.5 * r) * (1 + this.gauss() * c.cov * (1 + 0.8 * p.cold));   // plus the ordinary cycle-to-cycle spread (COV)
         } else { this.carry[i] *= 0.5; b = 0; }
         this.burn[i] = b;
+        // the ECU's pop map off the throttle: the fuel stays on and the spark fires way late, so most of the charge burns
+        // in the header instead of the cylinder (the cylinder's own pulse goes soft, the pipe crackles)
+        const pm = c.pm, bm = p.bm || 0, popMap = bm > 0 && fuelOn && p.thr < 0.05;
+        if (popMap) E *= 1 - 0.55 * bm;
         // the burn kicks the crank: a torque impulse over the rotating inertia (only the deviation from the mean; the
         // physics already holds the average rpm)
         if (this.mode === 'run' && fuelOn) {
@@ -10251,7 +10256,22 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
         // a misfire on a hot overrun: the fuel lights in the header (pops). Fuel-injected cars cut fuel on decel, so it's the
         // last few cycles before the cut (and carbs keep feeding)
         if (fuelOn && p.thr < 0.05 && rpm > c.idle * 1.8 && b < 0.6 && p.hot > 0.35 && c.pop > 0 && this.rnd() < c.pop * 0.35 * (1 - b) * p.hot) {
-          this.pops.push({ t: -(0.004 + this.rnd() * 0.02), A: (0.7 + this.rnd() * 0.8) * c.amp * c.popA * 0.8, b: e[1] & 1, td: 0.003 + this.rnd() * 0.006 }); this.stat.pops++;
+          const A = (0.7 + this.rnd() * 0.8) * c.amp * c.popA * 0.8; this.pops.push({ t: -(0.004 + this.rnd() * 0.02), A, b: e[1] & 1, td: 0.003 + this.rnd() * 0.006 }); this.stat.pops++;
+          if (this.pq.length < 32) this.pq.push([Math.round(A / c.amp * 100) / 100, e[1] & 1, 0, 0]);
+        }
+        // tuned pops: the pop map's overrun burble, fuel left on through a spark cut (limiter / 2-step flame map, the
+        // flat-shift cut) that goes out raw and lights in the hot pipe, and anti-lag (late spark and air past the throttle)
+        if (this.mode === 'run') {
+          let k = 0, src = 1;
+          if (popMap) k = pm.r * bm;
+          else if (p.cut && p.lf) { k = 0.3; src = 2; }
+          else if (p.fc) { k = 0.45; src = 3; }
+          else if (p.als > 0 && p.thr < 0.35) { k = 0.05 * p.als; src = 4; }
+          if (k > 0 && this.rnd() < k && this.pops.length < 24) {
+            const big = this.rnd() < (src === 1 ? pm.bg : 0.45), A = c.amp * Math.max(0.7, pm.A) * (0.55 + 0.9 * this.rnd()) * (big ? 1.6 : 1) * (src === 1 ? 0.65 + 0.35 * bm : 1.05);
+            this.pops.push({ t: -(0.002 + this.rnd() * 0.012), A, b: e[1] & 1, td: Math.max(0.005, pm.td) * (0.7 + 0.6 * this.rnd()) * (big ? 1.8 : 1), k: Math.min(1, (src === 1 ? pm.k : 0.5) + (big ? 0.4 : 0)) }); this.stat.pops++;
+            if (this.pq.length < 32) this.pq.push([Math.round(A / c.amp * 100) / 100, e[1] & 1, big ? 1 : 0, src]);
+          }
         }
         this.stat.fires++; if (b < 0.7 && fuelOn) this.stat.weak++; this.stat.sumE += E; this.stat.sumE2 += E * E;
       }
@@ -10315,7 +10335,8 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
             for (let j = this.pops.length - 1; j >= 0; j--) {
               const q = this.pops[j]; if (q.b !== bk) continue; q.t += dt; if (q.t < 0) continue;
               if (q.t > q.td * 6) { this.pops.splice(j, 1); continue; }
-              v += q.A * Math.exp(-q.t / q.td) * (nh * 0.8 + nl * 0.9) * (q.t < 0.0006 ? q.t / 0.0006 : 1);
+              const qk = q.k || 0, ev = q.A * Math.exp(-q.t / q.td) * (q.t < 0.0006 ? q.t / 0.0006 : 1);
+              v += ev * (nh * 0.8 * (1 - 0.4 * qk) + nl * (0.9 + 1.2 * qk) + 0.9 * qk);   // a bang has a low pressure thump in it, a crackle is all top
             }
             // the header: the pulse runs down the primaries to the collector, part of it bounces back (negative: the
             // collector opens up, that's the scavenging pull) and rings at the primaries' length
@@ -10419,7 +10440,8 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
     const gen = { ev: FO[D.fo] || FO.sbc, ncyl: D.cyl, Ie: R.Ie, idle: R.idle, red: R.red, res: R.res, rc: 0.28, mapIdle: clamp(1 - R.vac / 29.9, 0.2, 0.85), cov: R.cov,
       tInd: fr * 3.0, amp: 0.32 * Math.pow(cylL / 0.7, 0.5), cylT: Math.pow(cylL / 0.7, 0.33), hdrT: H.t, pop, popA: 0.5 + ex.open.o, sc, scRoots: pw && pw.kind === 'roots', turbo: pw && pw.kind === 'turbo', carb: D.fuel === 'carb' };
     Object.assign(gen, eaPipeCfg(c, D, R, b, H, ex, gen));
-    return { key: R.key + '|' + (c.eb && c.eb.valve), D, R, gen, H, ex, valve: b.valve == null ? 1 : b.valve, turbo: gen.turbo, boostKind: R.boostKind, carb: gen.carb, flat: D.fo === 'flat8' };
+    const pm = popsCfg(c, D, b, ex, gen); gen.pm = pm;
+    return { key: R.key + '|' + (c.eb && c.eb.valve) + '|' + pm.key, pm, D, R, gen, H, ex, valve: b.valve == null ? 1 : b.valve, turbo: gen.turbo, boostKind: R.boostKind, carb: gen.carb, flat: D.fo === 'flat8' };
   }
   // the exhaust + cam pass (2026-11-27): the real pipes and the cam's own sound for the generator.
   // Header: the primaries' length from their ring (a long tube rings low, a log manifold high), how hard the collector
@@ -10462,7 +10484,7 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
 class MWEngProc extends AudioWorkletProcessor {
   constructor(o) { super(); this.g = new MWGen(sampleRate); this.n = 0; const po = o && o.processorOptions; if (po && po.cfg) this.g.config(po.cfg); if (po && po.seq) this.g.seq = po.seq;
     this.port.onmessage = e => { try { const m = e.data; if (m.cfg) this.g.config(m.cfg); if (m.p) this.g.set(m.p); if (m.start) this.g.start(); if (m.stop) this.g.stop(); if (m.bov) { this.g.bov = m.bov; this.g.bovT = 0; } if (m.run) { this.g.mode = 'run'; this.g.ws = this.g.w = (this.g.p.rpm || 0) * Math.PI / 30; } if (m.stat) { this.port.postMessage({ stat: this.g.stat, mode: this.g.mode, rpm: this.g.w * 30 / Math.PI }); } } catch (er) { this.port.postMessage({ err: String(er && er.stack || er) }); } }; }
-  process(i, o) { const out = o[0]; try { if (out.length >= 4) this.g.process(out[0], out[1], out[2], out[0].length, out[3]); else if (out.length >= 3) this.g.process(out[0], out[1], out[2], out[0].length); } catch (er) { if (!this.e) { this.e = 1; this.port.postMessage({ err: String(er && er.stack || er) }); } } return true; }
+  process(i, o) { const out = o[0]; try { if (out.length >= 4) this.g.process(out[0], out[1], out[2], out[0].length, out[3]); else if (out.length >= 3) this.g.process(out[0], out[1], out[2], out[0].length); if (this.g.pq.length) { this.port.postMessage({ pp: this.g.pq }); this.g.pq = []; } } catch (er) { if (!this.e) { this.e = 1; this.port.postMessage({ err: String(er && er.stack || er) }); } } return true; }
 }
 registerProcessor('mw-engine', MWEngProc);`;
   }
@@ -10479,8 +10501,9 @@ registerProcessor('mw-engine', MWEngProc);`;
   // valvetrain sit in the engine bay, centered; then the cabin, a compressor, the distance and the side
   function eaBuild(cfg, opts) {
     const ctx = EA.ctx; let src, gen = null;
-    if (EA.st === 'worklet') { src = new AudioWorkletNode(ctx, 'mw-engine', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [4], processorOptions: opts || {} }); src.port.onmessage = e => { if (e.data.stat) EA.stat = e.data; if (e.data.err) { EA.err = e.data.err; console.warn('engine sound: ' + e.data.err); } }; EA.gen = null; }
-    else if (ctx.createScriptProcessor) { gen = new MWGen(ctx.sampleRate); src = ctx.createScriptProcessor(1024, 0, 4); src.onaudioprocess = ev => { const B = ev.outputBuffer; gen.process(B.getChannelData(0), B.getChannelData(1), B.getChannelData(2), B.length, B.numberOfChannels > 3 ? B.getChannelData(3) : null); }; EA.gen = gen; }
+    const pq = [], pqAdd = L => { for (const x of L) if (pq.length < 48) pq.push(x); };   // pops the generator fired (for the flames)
+    if (EA.st === 'worklet') { src = new AudioWorkletNode(ctx, 'mw-engine', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [4], processorOptions: opts || {} }); src.port.onmessage = e => { if (e.data.pp) { pqAdd(e.data.pp); return; } if (e.data.stat) EA.stat = e.data; if (e.data.err) { EA.err = e.data.err; console.warn('engine sound: ' + e.data.err); } }; EA.gen = null; }
+    else if (ctx.createScriptProcessor) { gen = new MWGen(ctx.sampleRate); src = ctx.createScriptProcessor(1024, 0, 4); src.onaudioprocess = ev => { const B = ev.outputBuffer; gen.process(B.getChannelData(0), B.getChannelData(1), B.getChannelData(2), B.length, B.numberOfChannels > 3 ? B.getChannelData(3) : null); if (gen.pq.length) { pqAdd(gen.pq); gen.pq = []; } }; EA.gen = gen; }
     else return null;
     const post = m => { if (src.port) src.port.postMessage(m); else if (gen) { if (m.cfg) gen.config(m.cfg); if (m.p) gen.set(m.p); if (m.start) gen.start(); if (m.stop) gen.stop(); if (m.bov) { gen.bov = m.bov; gen.bovT = 0; } if (m.run) { gen.mode = 'run'; gen.ws = gen.w = (gen.p.rpm || 0) * Math.PI / 30; } } };
     const sp = ctx.createChannelSplitter(4), mg = ctx.createChannelMerger(2); src.connect(sp);
@@ -10501,7 +10524,7 @@ registerProcessor('mw-engine', MWEngProc);`;
     mg.connect(cab).connect(boom).connect(comp).connect(out); if (pan) out.connect(pan).connect(ctx.destination); else out.connect(ctx.destination);
     // and off the buildings and the street around you (one shared reverb per audio context)
     const sp2 = eaSpace(ctx), rv = G(0.12); if (sp2) { out.connect(rv).connect(sp2); }
-    return { src, sp, mg, side, ib, ilp, ig, mgn, cab, comp, out, pan, post, gbg, boom, rv };
+    return { src, sp, mg, side, ib, ilp, ig, mgn, cab, comp, out, pan, post, gbg, boom, rv, pq, pqAdd };
   }
   // the street: a few early reflections (a wall, a parked car, the building across) and a short tail, a little darker
   function eaSpace(ctx) {
@@ -10546,7 +10569,13 @@ registerProcessor('mw-engine', MWEngProc);`;
     if (overrun) map = chg = 0.17; map += (st.psi || 0) / 14.7; chg += (st.psi || 0) / 14.7;
     // exhaust heat (pops need a hot header) and decel fuel cut on fuel-injected motors
     S.hot += ((thr * Math.min(1, rpm / R.red) * 1.4) - S.hot) * Math.min(1, dt * (thr > S.hot ? 0.8 : 0.35)); S.hot = clamp(S.hot, 0, 1);
-    S.dfcoT = overrun ? S.dfcoT + dt : 0; const dfco = !cfg.carb && S.dfcoT > 0.45 ? 1 : 0;
+    S.dfcoT = overrun ? S.dfcoT + dt : 0;
+    // the ECU pop map: for its burble time after you lift (above its rpm), the injectors keep firing into a late spark.
+    // It pops hardest right after a hard pull and tails off; a cold pipe off a cruise only mumbles
+    const pm = cfg.pm; let bm = 0;
+    S.pk = Math.max((S.pk || 0) * Math.exp(-dt / 5), thr * Math.min(1, rpm / (R.red * 0.6)));
+    if (pm && pm.r > 0) { S.ovT = overrun ? (S.ovT || 0) + dt : 0; if (overrun && rpm > pm.lo && S.ovT < pm.d) bm = (1 - 0.6 * S.ovT / pm.d) * (0.35 + 0.65 * Math.min(1, S.pk * 1.3)); }
+    const dfco = !cfg.carb && S.dfcoT > 0.45 && !(bm > 0) ? 1 : 0;
     // blow-off valve: the throttle snaps shut on boost
     // (no blow-off valve: the boost has nowhere to go but back out through the compressor, and it flutters)
     let bov = 0, flutter = false;
@@ -10556,7 +10585,7 @@ registerProcessor('mw-engine', MWEngProc);`;
     // the valve: auto opens on load / revs; the Engine Lab can pin it open or shut
     const v = cfg.ex.valved ? (cfg.valve === 2 ? 1 : cfg.valve === 0 ? 0 : (thr > 0.55 || rpm > R.red * 0.55 ? 1 : 0)) : 0;
     S.vk = S.vk == null ? v : S.vk + (v - S.vk) * Math.min(1, dt * 5);
-    return { p: { rpm, map, chg, thr, cut: st.cut ? 1 : 0, dfco, hot: S.hot, spool: S.spool, sc: scK, cold: st.cold || 0, ev: 0 }, bov, flutter, vk: S.vk,
+    return { p: { rpm, map, chg, thr, cut: st.cut ? 1 : 0, dfco, hot: S.hot, spool: S.spool, sc: scK, cold: st.cold || 0, ev: 0, bm, lf: pm && pm.lim ? 1 : 0, fc: pm && pm.sh && st.fc ? 1 : 0, als: st.als ? (pm && pm.als) || 1 : 0 }, bov, flutter, vk: S.vk,
       ig: (0.25 + 0.75 * thr) * (st.inCar ? 0.8 : 0.5) * (R.X.kin < 0.02 ? 1.4 : 1), ibf: 500 + 1600 * Math.min(1, rpm / R.red) };
   }
   // every frame: what the engine is doing right now -> the generator; the throttle and load -> the pipes and the intake
@@ -10623,7 +10652,9 @@ registerProcessor('mw-engine', MWEngProc);`;
       const F = stepEngFree(dt, R, gas, on); rpm = F.rpm; cut = F.cut; psi = F.psi || 0; boost = R.boostKind === 'turbo' ? clamp(gas * rpm / (R.red * 0.5), 0, 1) : 1; load = F.load || 0;
     }
     stepEngTemp(dt, c, on && !ev, clamp(load * rpm / Math.max(1, R ? R.red : 6000), 0, 1));
-    const ok = eaFrame(dt, c, { on, rpm, thr: gas, cut, psi, boost, inCar, vol, pan, evRpm: Math.abs(v) * 160 });
+    const fc = popShiftCut(dt, inCar, gas), als = inCar && typeof NOSI !== 'undefined' && NOSI.als && hasTurbo(c);
+    const ok = eaFrame(dt, c, { on, rpm, thr: gas, cut, psi, boost, inCar, vol, pan, evRpm: Math.abs(v) * 160, fc, als });
+    EA.fc = fc; EA.als = als;
     EA.rpm = rpm; EA.thr = gas; EA.cut = cut; EA.psi = psi; EA.boost = boost;   // (online: other players hear these)
   }
   const ENGLAB = { prev: false, thr: 0 };
@@ -12244,8 +12275,17 @@ body.lc-ok #lcbtn,body.lay-edit #lcbtn{display:block}body.roll-on #lcbtn,body.st
     track: { mu: 1.16, lx: 0.3, kp: 0.085, ap: 0.1, cx: 1.52, cy: 1.44, prep: 1.07, label: 'Track-biased summer (Z51 / PS4S)' },
     // (prep: how much more a glued, rubbered-in strip gives each compound. Drag radials and slicks are made for it: real
     // radial and slick cars pull 2 to 3 g off a prepped line, street tires gain only a few percent)
-    radial: { mu: 1.12, lx: 0.3, kp: 0.14, ap: 0.14, cx: 1.55, cy: 1.4, prep: 1.6, label: 'Drag radial' },
-    slick: { mu: 1.06, lx: 0.32, kp: 0.18, ap: 0.16, cx: 1.6, cy: 1.42, prep: 2.0, label: 'Drag slick' },
+    // (2026-11-30, Kimari: "my car doesn't hook even with drag radials or slicks, we need tires that hook on no prep".
+    // On plain street asphalt a soft drag compound still out-grips any street tire (that's why people run them on the
+    // street): about 1.3 for a radial, a bit less for a slick that has no tread and needs heat. The prepped numbers are
+    // where they were (mu x prep: radial 1.79, slick 2.12). tT / tW / tLo: the tread temperature (C) it grips best at,
+    // how wide that window is and the least it gives cold)
+    radial: { mu: 1.3, lx: 0.3, kp: 0.14, ap: 0.14, cx: 1.52, cy: 1.4, prep: 1.38, tT: 62, tW: 50, tLo: 0.86, label: 'Drag radial' },
+    slick: { mu: 1.24, lx: 0.32, kp: 0.18, ap: 0.16, cx: 1.58, cy: 1.42, prep: 1.71, tT: 72, tW: 40, tLo: 0.72, label: 'Drag slick' },
+    // the no-prep radial: the softest street-legal drag compound there is, built to hook on a plain street with no glue
+    // and no burnout box. It grips from cold, wants only a short spin to come in, and lets go gently past its peak (a low
+    // cx), so a lit tire hooks back up instead of going up in smoke. On a prepped strip it's only about a drag radial
+    noprep: { mu: 1.5, lx: 0.32, kp: 0.15, ap: 0.14, cx: 1.4, cy: 1.38, prep: 1.22, tT: 50, tW: 60, tLo: 0.93, label: 'No-prep drag radial' },
     skinny: { mu: 0.86, lx: 0.1, kp: 0.1, ap: 0.13, cx: 1.4, cy: 1.32, prep: 1.0, label: 'Front runner skinny' },
     moto: { mu: 1.0, lx: 0.2, kp: 0.1, ap: 0.12, cx: 1.45, cy: 1.38, prep: 1.05, label: 'Sport bike tire' },
   };
@@ -14007,12 +14047,12 @@ c11|Sauber-Mercedes 5.0 twin turbo V8 (Group C)|v8f|96.5x85|8.5|tt15|720@7000|60
     const cRF = cc(kF, mcF) * su.z * 1.6 * zc(tuneKnob(c, t, 'rF')) * ext * SO.zF * SO.ext, cRR = cc(kR, mcR) * su.z * 1.6 * zc(tuneKnob(c, t, 'rR')) * SO.zR;
     const arbF = kF * su.arbF * sc(tuneKnob(c, t, 'swF')) * SO.arbF, arbR = kR * (su.arbR ? su.arbR * sc(tuneKnob(c, t, 'swR')) : (hasPart(c, 'sway') ? 0.25 * sc(tuneKnob(c, t, 'swR')) : SO.arbR > 1 ? 0.2 : 0)) * SO.arbR;
     // ---- tires: the compound, the pressure, wear; a drag pack swaps the rears for radials or slicks and the fronts for skinnies ----
-    const tF0 = TIRES[k ? 'skinny' : ti.f], tR0 = TIRES[k ? (k.tire === 'slick' ? 'slick' : 'radial') : ti.r];
+    const tF0 = TIRES[k ? 'skinny' : ti.f], tR0 = TIRES[k ? (TIRES[k.tire] ? k.tire : 'radial') : ti.r];
     // sidewall: a rubber-band tire on a big rim answers the wheel quicker (smaller slip angle to its peak); a tall one is softer
     const apT = (T, kk) => { if (Math.abs(kk - 1) < 0.002) return T; const o = Object.assign({}, T, { ap: T.ap * kk }); o.tap = Math.tan(o.ap); return o; };
     const tF = RP ? apT(tF0, RP.apF) : tF0, tR = RP ? apT(tR0, RP.apR) : tR0;
     const psiF = t.psiF, psiR = t.psiR, wear = 0.82 + 0.18 * clamp(c.cond.tires / 100, 0, 1);
-    const psiK = (T, p) => T === TIRES.radial || T === TIRES.slick ? 1 - ((p - 16) / 22) ** 2 * 0.3 : 1 - ((p - 32) / 22) ** 2 * 0.25;
+    const psiK = (T, p) => T.tT ? 1 - ((p - 16) / 22) ** 2 * 0.3 : 1 - ((p - 32) / 22) ** 2 * 0.25;
     // a wider drag tire: more rubber on the road (mu up with the contact patch) and less grip lost to load (Fn below);
     // a tall sidewall wrinkles and hooks a little better, a thin one skates a little more
     const muF = tF0.mu * psiK(tF0, psiF) * wear, muR = tR0.mu * psiK(tR0, psiR) * wear * wK ** 0.25 * (RP ? RP.hook : 1);
@@ -14126,7 +14166,7 @@ c11|Sauber-Mercedes 5.0 twin turbo V8 (Group C)|v8f|96.5x85|8.5|tt15|720@7000|60
   const GRIP = { lsy: 0.12, ky0: 1.04, latKeep: 0.6, hook: 0.5, handsUp: 0.4, handsB: 0.8, handsR: 1.2, cs: 1, escUp: 18, escDn: 5, escCut: 7, tcLat: 0.6 };
   window.__grip = GRIP;
   function tireGripT(T, temp) {
-    if (T.prep > 1.2) { const x = (temp - 72) / 40; return clamp(1.06 - 0.11 * x * x, 0.72, 1.06); }
+    if (T.tT) { const x = (temp - T.tT) / T.tW; return clamp(1.06 - 0.11 * x * x, T.tLo, 1.06); }
     return clamp(1 + 0.03 * clamp((temp - TT_AMB) / 30, 0, 1) - 0.004 * Math.max(0, temp - 110), 0.75, 1.03);
   }
   function vdInit(V, u) {
@@ -14177,16 +14217,21 @@ c11|Sauber-Mercedes 5.0 twin turbo V8 (Group C)|v8f|96.5x85|8.5|tt15|720@7000|60
       else st.revT = 0;
       if (!st.rev && gas > 0.05 && u < -0.8) { brk = Math.max(brk, gas); gas = 0; }
     }
-    // the launch control button: armed and stopped, the brakes hold it while you floor it (tap it again to let go)
-    if (I.lca && !gb && gas > 0.3 && Math.abs(u) < 0.6) brk = Math.max(brk, 1);
+    // the launch control button: armed and stopped, the brakes hold it while you floor it (tap it again to let go).
+    // (2026-11-30, Kimari: "fix the launch control button to where it works every time": it holds in the manual box too,
+    // as long as a forward gear is in, it catches a car still creeping up to the line, and below it never turns into a
+    // line-lock burnout on a drag pack)
+    const lcA = !!I.lca && !V.ev && (!gb || gb.g > 0);
+    if (lcA && gas > 0.3 && Math.abs(u) < 2.5) brk = Math.max(brk, 1);
     // auto hold: stopped with your feet off the pedals, the brakes hold it (no idle creep off a stop)
     if (gas < 0.02 && brk < 0.02 && Math.abs(u) < 0.25) brk = 0.5;
     // line lock (gas + brake holds only the fronts): in a strip's water box anyone can power-brake a burnout; cars with a
     // line lock switch do it anywhere off the strip. On the prepped launch pad gas + brake is a brake-torque launch instead
-    const lineLock = D === 'R' && gas > 0.3 && brk > 0.3 && Math.abs(u) < 3.5 && (SURF.box || (V.lineLock && !SURF.prep));
+    const lineLock = D === 'R' && !lcA && gas > 0.3 && brk > 0.3 && Math.abs(u) < 3.5 && (SURF.box || (V.lineLock && !SURF.prep));
     // launch hold: stopped with both feet in, the brakes hold the car while the motor loads the converter (or the clutch
     // waits open); launch control (factory or a 2-step) caps the revs at its launch rpm. Let go of the brake to leave
-    const lcR = P.lc || V.lcRpm || 0, hold = !gb && !V.ev && !lineLock && gas > 0.3 && brk > 0.3 && Math.abs(u) < 0.6; st.lch = hold ? 1 : 0;
+    // (armed with no launch rpm of its own, a clutch car still gets one from the button: dumping it off the limiter just smokes the tires)
+    const lcR = P.lc || V.lcRpm || (lcA && (gb || V.tt !== 'tc') ? Math.round(clamp(V.red * 0.45, 2500, 4500) / 100) * 100 : 0), hold = (!gb || lcA) && !V.ev && !lineLock && gas > 0.3 && brk > 0.3 && Math.abs(u) < 0.6; st.lch = hold ? 1 : 0;
     const gq = V.ped === 1 ? gas : Math.pow(clamp(gas, 0, 1), V.ped), thr = TIRE.thr += (gq - TIRE.thr) * Math.min(1, h * (gq > TIRE.thr ? 9 * V.thrR : 14));   // the ECU's pedal map
     // steering: lots of lock when slow, less at speed; caster swings the fronts into a slide when you let the wheel go
     const betaF = u > 1 ? Math.atan2(v + V.a * r, u) : 0, cast = clamp((Math.abs(betaF) - 0.05) / 0.1, 0, 1) * betaF * 0.85 * (1 - 0.8 * Math.min(1, Math.abs(drv.steer)));   // hands on the wheel hold it
@@ -16217,8 +16262,12 @@ c11|Sauber-Mercedes 5.0 twin turbo V8 (Group C)|v8f|96.5x85|8.5|tt15|720@7000|60
       ['x275', 'Mickey Thompson', 'X275 Small-Tire Pack: Pro Drag Radial 275 + Beadlocks', 4800, 4, 7, 'bogart', 'blackout', MT + ' PRO DRAG RADIAL 275', MTF, 'r275'],
       ['rvr', 'M&H Racemaster', 'Radial vs Radial Pack: Pro Mod Drag Radials + Beadlocks', 6900, 4, 8, 'belak', 'polish', MH + ' PRO MOD DRAG RADIAL', MH + ' FRONT RUNNER', 'r355'],
       ['bigtire', 'Mickey Thompson', 'Pro Mod Big-Tire Pack: ET Drag 34.5x17 Slicks (needs tubs)', 8200, 4, 10, 'vser', 'black', MT + ' ET DRAG', MTF, 's345'],
+      // added 2026-11-30 (Kimari: "we need some tires that hook on no prepped"): the no-prep compound, made for plain streets
+      ['np275', 'Mickey Thompson', 'No-Prep Street Pack: soft no-prep radials + skinnies', 1900, 1, 2, 'draglite', 'blackout', MT + ' ET STREET R NO-PREP', MTF, 'r275'],
+      ['np315', 'Weld Racing', 'No-Prep Pack: no-prep radials + drag shocks', 3100, 2, 4, 'rts', 'black', MT + ' ET STREET R NO-PREP', MTF, 'r315'],
+      ['npkings', 'M&H Racemaster', 'No-Prep Kings Pack: no-prep radials, beadlocks + CalTracs', 4700, 3, 6, 'belak', 'black', MH + ' NO-PREP CHEATER RADIAL', MH + ' FRONT RUNNER', 'r355'],
     ].map(([id, brand, name, part, stage, hrs, rim, fin, tl, fl, size]) => ({ id, brand, name, stage, rim, fin, tl, fl, size, price: Math.round(part * 1.1 / 5) * 5 + hrs * 125,
-      tire: /slick/i.test(name) ? 'slick' : 'radial', bead: stage >= 3, shocks: stage >= 2, bars: id === 'calvert',
+      tire: /no-prep/i.test(name) ? 'noprep' : /slick/i.test(name) ? 'slick' : 'radial', bead: stage >= 3, shocks: stage >= 2, bars: id === 'calvert' || id === 'npkings',
       launch: FX.launch[stage], corner: FX.corner[stage], transfer: FX.transfer[stage] }));
 
     // ---- geometry helpers (the Rim Shop's) ----
@@ -16373,7 +16422,7 @@ c11|Sauber-Mercedes 5.0 twin turbo V8 (Group C)|v8f|96.5x85|8.5|tt15|720@7000|60
     if (d.bead == null) d.bead = k.bead && !!dragRim(d.rim).bead;
     if (!DRAG_FIN[d.fin]) d.fin = k.fin;
     d.susp = Object.assign({ shocks: k.shocks, bars: k.bars, wbar: false, ext: 1, comp: 1 }, d.susp);
-    const T0 = DRAG_TIRE(d.size); if (!T0 || T0.kind !== k.tire) d.size = dragSizeFor(c, k);
+    const T0 = DRAG_TIRE(d.size); if (!T0 || T0.kind !== (k.tire === 'slick' ? 'slick' : 'radial')) d.size = dragSizeFor(c, k);
     return k;
   }
   const dragKey = c => { const k = dragFix(c); return k ? [k.id, c.drag.rim, c.drag.front, c.drag.fin, c.drag.bead ? 1 : 0, c.drag.size].join('|') : ''; };
@@ -16397,6 +16446,7 @@ c11|Sauber-Mercedes 5.0 twin turbo V8 (Group C)|v8f|96.5x85|8.5|tt15|720@7000|60
     { id: 's345', kind: 'slick', name: '34.5x17-16', w: 457, dia: 34.5, rw: 16 },
   ];
   const DRAG_TIRE = id => DRAG_TIRES.find(t => t.id === id);
+  const tireKindOf = k => (k && k.tire === 'slick' ? 'slick' : 'radial');   // no-prep radials come in the radial sizes
   const TUBS = [['Stock wheel wells', 0, ''], ['Mini-tubs', 3200, 'Moves the inner wheel wells in about 2 in a side for wider rears'], ['Back-half + big tubs', 14500, 'New rear frame rails and big tubs: room for Pro Mod tires']];
   const stockRearW = c => { try { return vspecOf(c.id, carOf(c.id), gbRed(c)).tire.wr || 225; } catch (e) { return 225; } };
   const tubsOf = c => (c && c.tubs) || 0;
@@ -16404,7 +16454,7 @@ c11|Sauber-Mercedes 5.0 twin turbo V8 (Group C)|v8f|96.5x85|8.5|tt15|720@7000|60
   const tireFits = (c, T, tubs) => T.w <= tireFitW(c, tubs);
   // the pack's own size if it fits, else the widest of the same kind that does
   function dragSizeFor(c, k) {
-    const kind = k.tire, want = DRAG_TIRE(k.size) || DRAG_TIRE(kind === 'slick' ? 's29' : 'r295');   // the older packs: about the 29 in tire they always had
+    const kind = tireKindOf(k), want = DRAG_TIRE(k.size) || DRAG_TIRE(kind === 'slick' ? 's29' : 'r295');   // the older packs: about the 29 in tire they always had
     if (want && want.kind === kind && tireFits(c, want)) return want.id;
     const ok = DRAG_TIRES.filter(t => t.kind === kind && tireFits(c, t)).sort((a, b) => b.w - a.w);
     return (ok[0] || DRAG_TIRES.find(t => t.kind === kind)).id;
@@ -16499,7 +16549,7 @@ c11|Sauber-Mercedes 5.0 twin turbo V8 (Group C)|v8f|96.5x85|8.5|tt15|720@7000|60
       const width = front ? (f17 ? 0.14 : 0.12) : TT ? Math.max(0.24, TT.w / 1000 * 1.02) : clamp(stockW * 1.06, 0.27, 0.36);
       const Ri = clamp((f17 ? 0.216 : TT && TT.id === 's345' ? 0.203 : 0.19) / tr, 0.4, 0.66);   // 15 in rims (17 in V-Series fronts, 16 in under the 34.5s), tall sidewalls
       w.scale.set(tr, tr, width / 0.7); w.userData.rv = front ? 0 : tr;
-      const hold = DRAGW.wheel(front ? d.front : d.rim, d.fin, front ? 'front' : k.tire, !front && d.bead, Ri, front ? k.fl : k.tl);
+      const hold = DRAGW.wheel(front ? d.front : d.rim, d.fin, front ? 'front' : k.tire === 'slick' ? 'slick' : 'radial', !front && d.bead, Ri, front ? k.fl : k.tl);
       // left-side wheels face the other way; skinnies sit tucked in behind the fender; wide rears grow inward into the tubs
       if (w.position.z < 0) hold.rotation.y = Math.PI;
       if (front) hold.position.z = -Math.sign(w.position.z) * Math.max(0, (stockW - width) / 2 - 0.03) / (width / 0.7);
@@ -16546,15 +16596,15 @@ c11|Sauber-Mercedes 5.0 twin turbo V8 (Group C)|v8f|96.5x85|8.5|tt15|720@7000|60
   MENUS.drag = p => { if (!S.car) return noCar(p);
     const c = S.car, rate = p.rate || 1, k = dragFix(c), d = c.drag, rows = [], set = (nd, msg) => { c.drag = nd; save(); dragRefresh(c); toast(msg, 'good'); };
     const need = 'Needs a drag pack first', P = dragPerf(c);
-    for (const x of DRAG_PACKS) rows.push({ t: `${x.brand} ${x.name}`, s: `Stage ${x.stage} · ${x.tire === 'slick' ? 'slicks (most grip on prep, need heat, no tread for rain)' : 'drag radials (grip on prep, street-safe)'} on ${dragRim(x.rim).name}${x.bead ? ' beadlocks' : ''}${x.shocks ? ' · drag shocks' : ''}`, btn: k === x ? 'Installed' : money(x.price * rate), off: k === x,
+    for (const x of DRAG_PACKS) rows.push({ t: `${x.brand} ${x.name}`, s: `Stage ${x.stage} · ${x.tire === 'slick' ? 'slicks (most grip on prep, need heat, no tread for rain)' : x.tire === 'noprep' ? 'no-prep radials (hook on the plain street, cold, no burnout box)' : 'drag radials (hook on prep and the street, best with a little heat)'} on ${dragRim(x.rim).name}${x.bead ? ' beadlocks' : ''}${x.shocks ? ' · drag shocks' : ''}`, btn: k === x ? 'Installed' : money(x.price * rate), off: k === x,
       act: () => { if (spend(x.price * rate, x.name)) set({ pack: x.id, rim: x.rim, front: x.rim, fin: x.fin, size: dragSizeFor(c, x), bead: x.bead && !!dragRim(x.rim).bead, susp: { shocks: x.shocks || !!(d && d.susp && d.susp.shocks), bars: x.bars || !!(d && d.susp && d.susp.bars), wbar: !!(d && d.susp && d.susp.wbar), ext: 1, comp: 1 } }, `${x.brand} drag pack on, rears aired down to 18 psi.`); if (dragPsi(c) > 18) c.tune = Object.assign({}, c.tune, { psiR: 18 }); } });
     // rear tire size: wider hooks harder, taller gears it longer; the wheel wells decide what fits
     if (k) {
       const cur = DRAG_TIRE(d.size), sw = stockRearW(c);
-      for (const T of DRAG_TIRES.filter(t => t.kind === k.tire)) { const on = d.size === T.id, fits = tireFits(c, T), need = T.w <= tireFitW(c, 1) ? 1 : 2, gain = Math.round(((T.w / cur.w) ** 0.25 - 1) * 100);
+      for (const T of DRAG_TIRES.filter(t => t.kind === tireKindOf(k))) { const on = d.size === T.id, fits = tireFits(c, T), need = T.w <= tireFitW(c, 1) ? 1 : 2, gain = Math.round(((T.w / cur.w) ** 0.25 - 1) * 100);
         rows.push({ t: `Rear tires: ${T.name} on 15x${T.rw}`, s: `${(T.w / 25.4).toFixed(1)} in of tread, ${T.dia.toFixed(1)} in tall · ${Math.round((T.w / sw - 1) * 100) >= 0 ? '+' : ''}${Math.round((T.w / sw - 1) * 100)}% wider than stock${on ? '' : ` · ${gain >= 0 ? '+' : ''}${gain}% grip vs what you run`}${T.dia > cur.dia + 0.4 ? ' · taller: longer gearing' : T.dia < cur.dia - 0.4 ? ' · shorter: quicker gearing' : ''}${fits ? '' : ` · needs ${TUBS[need][0].toLowerCase()}`}`,
           btn: on ? 'On the car' : !fits ? 'Won\'t fit' : money(dragTirePrice(T) * rate), off: on || !fits,
-          act: () => { if (spend(dragTirePrice(T) * rate, T.name + ' rears')) set(Object.assign({}, d, { size: T.id }), `${T.name} ${k.tire === 'slick' ? 'slicks' : 'radials'} mounted on 15x${T.rw}s.`); } }); }
+          act: () => { if (spend(dragTirePrice(T) * rate, T.name + ' rears')) set(Object.assign({}, d, { size: T.id }), `${T.name} ${k.tire === 'slick' ? 'slicks' : k.tire === 'noprep' ? 'no-prep radials' : 'radials'} mounted on 15x${T.rw}s.`); } }); }
     }
     for (let i = 1; i < TUBS.length; i++) { const [n, pr, desc] = TUBS[i], have = tubsOf(c) >= i;
       rows.push({ t: `Chassis: ${n}`, s: `${desc} · fits rears up to ${(tireFitW(c, i) / 25.4).toFixed(1)} in of tread (stock wells: ${(tireFitW(c, 0) / 25.4).toFixed(1)} in)`, btn: have ? 'Installed' : money(pr * rate), off: have,
@@ -16584,7 +16634,7 @@ c11|Sauber-Mercedes 5.0 twin turbo V8 (Group C)|v8f|96.5x85|8.5|tt15|720@7000|60
         act: () => { const i = DRAG_PSI.indexOf(psi); c.tune = Object.assign({}, c.tune, { psiR: DRAG_PSI[(i + 1) % DRAG_PSI.length] }); save(); } });
       rows.push({ t: 'Pull the drag pack', s: 'Stock wheels and tires back on', btn: 'Swap back', act: () => set(null, 'Stock wheels back on.') });
     }
-    return { title: 'Drag packs', sub: k ? `${k.brand} ${DRAG_TIRE(d.size).name} ${k.tire === 'slick' ? 'slicks' : 'drag radials'} · ${dragPsi(c)} psi${d.susp.bars ? ' · traction bars' : ''}${d.susp.wbar ? ' · wheelie bars' : ''}. Grip comes from the tire, its heat and the load on it` : 'Skinnies up front, drag radials or slicks out back', rows };
+    return { title: 'Drag packs', sub: k ? `${k.brand} ${DRAG_TIRE(d.size).name} ${k.tire === 'slick' ? 'slicks' : k.tire === 'noprep' ? 'no-prep radials' : 'drag radials'} · ${dragPsi(c)} psi${d.susp.bars ? ' · traction bars' : ''}${d.susp.wbar ? ' · wheelie bars' : ''}. Grip comes from the tire, its heat and the load on it` : 'Skinnies up front, drag radials, no-prep radials or slicks out back', rows };
   };
   // a wall of drag wheels in the shop: a beadlock rear, a skinny and a slick, with the sign over them
   function dragWall(x, z) {
@@ -16670,7 +16720,7 @@ c11|Sauber-Mercedes 5.0 twin turbo V8 (Group C)|v8f|96.5x85|8.5|tt15|720@7000|60
     if (!STRIP.scene) stripBuild();
     closeMenu(); stripClear();
     STRIP.save = { x: drv.x, z: drv.z, yaw: drv.yaw, v: drv.v, steer: drv.steer }; physReset(); Object.assign(drv, { x: 0, z: 0, yaw: 0, v: 0, steer: 0 }); WHEELIE.a = 0;
-    Object.assign(STRIP, { on: true, p, racer: opp, wager, t: 0, st: 'stage', green: 0, t0: 2.4 + Math.random() * 0.8, rt: null, et: 0, s: 0, split: {}, os: 0, oet: opp ? opp.et * (0.985 + Math.random() * 0.03) : 0, ort: 0.05 + Math.random() * 0.2, odone: null, done: null, btn: 0, spinT: 0, maxW: 0 });
+    Object.assign(STRIP, { on: true, p, racer: opp, wager, t: 0, st: 'stage', green: 0, t0: 2.4 + Math.random() * 0.8, rt: null, et: 0, s: 0, split: {}, os: 0, oet: opp ? opp.et * (0.985 + Math.random() * 0.03) : 0, ort: 0.05 + Math.random() * 0.2, odone: null, done: null, btn: 0, spinT: 0, maxW: 0, lcH: false });
     STRIP.me = stripCar(S.car.id, S.car.color, -2.2, true); if (opp) STRIP.opp = stripCar(opp.id, opp.color, 2.2, false);
     stripTree('L', []); stripTree('R', []); STRIP.el.hidden = false; document.body.classList.add('strip-on'); STRIP.q('slip').hidden = true; STRIP.q('gas').hidden = false; STRIP.q('msg').textContent = opp ? `${opp.name} "${opp.nick}"` : 'Test & tune';
   }
@@ -16680,6 +16730,7 @@ c11|Sauber-Mercedes 5.0 twin turbo V8 (Group C)|v8f|96.5x85|8.5|tt15|720@7000|60
     Object.assign(drv, STRIP.save); physReset(); drv.gas = 0;
     if (back && STRIP.p) openMenu(() => MENUS.strip(STRIP.p));
   }
+  setTimeout(() => { window.__strip = { STRIP: () => STRIP, step: dt => stepStrip(dt), open: (p, o, w) => stripOpen(p, o, w) }; }, 0);   // (test hook)
   function stepStrip(dt) {
     const T = STRIP, opp = T.racer, I = input(), gas = Math.max(I.gas || 0, T.btn || 0), me = T.me && T.me.userData.model, P = carPerf();
     T.t += dt; drv.steer = 0;
@@ -16689,12 +16740,17 @@ c11|Sauber-Mercedes 5.0 twin turbo V8 (Group C)|v8f|96.5x85|8.5|tt15|720@7000|60
       const a = T.t - T.t0; for (let i = 0; i < 3; i++) if (a >= i * 0.5 && a < 1.5) lit.push(2 + i);
       if (a >= 1.5) { lit.push(5); T.st = 'run'; T.green = T.t; T.q('msg').textContent = ''; }
       stripTree('L', lit.slice()); stripTree('R', opp ? lit.slice() : [0, 1]);
-      if (T.t > 1.5 && gas > 0.3 && T.st === 'stage') { stripTree('L', [0, 1, 6]); return stripEnd('red'); }
+      // (with LAUNCH armed, flooring it on the staging beams loads the launch control instead of leaving: the brakes hold it.
+      // Tapping LAUNCH to go before the green is the red light)
+      const lcHold = LCB.arm && gas > 0.3;
+      if (T.t > 1.5 && T.st === 'stage' && ((gas > 0.3 && !LCB.arm) || (T.lcH && !LCB.arm))) { stripTree('L', [0, 1, 6]); return stripEnd('red'); }
+      if (T.st === 'stage') { T.lcH = lcHold; const h = 1 / 240, n = Math.max(1, Math.round(dt / h)), Iin = nosInput({ gas: lcHold ? gas : 0, brake: 0, steer: 0, hb: 0 });   // (no pedals: the auto hold keeps it on the beams)
+        SURF.prep = 1; for (let i = 0; i < n; i++) physStep(Iin, P, dt / n); SURF.prep = 0; drv.v = 0; drv.gas = Iin.gas; }
     }
     // your car on the same physics as the street, in small steps
     if (T.st === 'run' || T.st === 'coast') {
-      if (T.rt == null && gas > 0.3) T.rt = T.t - T.green;
-      const go = T.st === 'run' && T.rt != null, h = 1 / 240, n = Math.max(1, Math.round(dt / h)), Iin = nosInput({ gas: go ? gas : 0, brake: T.st === 'coast' ? 1 : 0, steer: 0, hb: 0 });
+      if (T.rt == null && gas > 0.3 && !LCB.arm) T.rt = T.t - T.green;   // on launch control you leave when you tap LAUNCH
+      const go = T.st === 'run' && T.rt != null, h = 1 / 240, n = Math.max(1, Math.round(dt / h)), Iin = nosInput({ gas: go || LCB.arm ? gas : 0, brake: T.st === 'coast' ? 1 : 0, steer: 0, hb: 0 });
       SURF.prep = 1;   // a prepped, glued strip: drag radials and slicks bite far harder here than on the street
       for (let i = 0; i < n; i++) { physStep(Iin, P, dt / n); drv.v = Math.max(0, drv.v); T.s += drv.v * dt / n; if (go) { T.et += dt / n; if (TIRE.spin > 0.5 && T.s < 201) T.spinT += dt / n; T.maxW = Math.max(T.maxW, WHEELIE.a); }
         for (const [d, name] of SPLITS) if (go && T.split[name] == null && T.s >= d) T.split[name] = { t: T.et, v: drv.v }; }
@@ -16769,7 +16825,7 @@ c11|Sauber-Mercedes 5.0 twin turbo V8 (Group C)|v8f|96.5x85|8.5|tt15|720@7000|60
   }
   // carPerf() reads your car; this reads any car the same way
   function perfOf(c) { const mine = S.car; S.car = c; try { return carPerf(); } finally { S.car = mine; } }
-  function racerBlurb(r) { const c = racerCar(r), k = dragPack(c); return `${carHp(c)} hp${c.tparts && c.tparts.includes('e85') ? ' on E85' : c.tparts && c.tparts.includes('c16') ? ' on race gas' : ''}${k ? ` · ${k.brand} ${k.tire === 'slick' ? 'slicks' : 'radials'}` : ''}${c.rims ? ` · ${c.rims.dia}s` : ''}`; }
+  function racerBlurb(r) { const c = racerCar(r), k = dragPack(c); return `${carHp(c)} hp${c.tparts && c.tparts.includes('e85') ? ' on E85' : c.tparts && c.tparts.includes('c16') ? ' on race gas' : ''}${k ? ` · ${k.brand} ${k.tire === 'slick' ? 'slicks' : k.tire === 'noprep' ? 'no-prep radials' : 'radials'}` : ''}${c.rims ? ` · ${c.rims.dia}s` : ''}`; }
   // run one physics step as another car: swap the shared tire state in, step, swap it back out
   const TIRE_KEYS = ['fb', 'fbN', 'vx', 'vz', 'w', 'ax', 'ay', 'wv', 'spin', 'slipR', 'slipF', 'delta', 'gA', 're', 'lit', 'shT', 'thr', 'axL', 'shW', 'boost', 'nosK', 'nosT', 'drv', 'vd', 'nx', 'icw', 'ice', 'iat', 'lcT'];
   function physAs(st, I, P, h) {
@@ -17108,7 +17164,7 @@ c11|Sauber-Mercedes 5.0 twin turbo V8 (Group C)|v8f|96.5x85|8.5|tt15|720@7000|60
       // (Phase 4D: the heat wears the turbo in dmgStep, with damage on)
       if (drv.gas < 0.3 && (NOSI.popT -= dt) <= 0) {
         NOSI.popT = 0.06 + Math.random() * 0.18;
-        if (au) noisePop(ctx, ctx.currentTime, 700 + Math.random() * 900, 0.16 + Math.random() * 0.1, 0.09, ctx.destination);
+        if (au && !(EA.node && EA.on)) noisePop(ctx, ctx.currentTime, 700 + Math.random() * 900, 0.16 + Math.random() * 0.1, 0.09, ctx.destination);   // (the engine voice bangs it itself, with flames)
       }
     }
     nosButtons(on, X, S0, turbo); lcbFrame(on);
@@ -18923,12 +18979,12 @@ body.phoning #ridepill,body.creating #ridepill{display:none}body.riding #em-btn,
   const NES = { sent: null, key: '', keyF: -1 };
   function myRevs() {
     const on = !!(S.car && driving && !foot.on && !inside && EA.on && !ENGLAB.prev && (EA.rpm || 0) > 50);
-    return on ? { r: Math.round((EA.rpm || 0) / 25) * 25, g: Math.round(clamp(EA.thr || 0, 0, 1) * 20) / 20, c: EA.cut ? 1 : 0, b: Math.round(clamp(EA.boost || 0, 0, 1) * 10) / 10 } : null;
+    return on ? { r: Math.round((EA.rpm || 0) / 25) * 25, g: Math.round(clamp(EA.thr || 0, 0, 1) * 20) / 20, c: EA.cut ? 1 : 0, b: Math.round(clamp(EA.boost || 0, 0, 1) * 10) / 10, f: EA.fc ? 1 : 0, a: EA.als ? 1 : 0 } : null;
   }
   NET_HOOK.hello.push(() => ({ es: myEngSnd() }));
   NET_HOOK.key.push(() => { if (NES.keyF !== frame >> 4) { NES.keyF = frame >> 4; NES.key = JSON.stringify(myEngSnd()); } return NES.key; });
-  NET_HOOK.state.push(() => { const m = myRevs(); NES.sent = m; return m ? { er: m.r, eg: m.g, ec: m.c, eb: m.b } : { er: 0 }; });
-  NET_HOOK.urgent.push(() => { const m = myRevs(), s = NES.sent; if (!m !== !s) return true; if (!m) return false; return Math.abs(m.r - s.r) > 600 || Math.abs(m.g - s.g) > 0.3 || m.c !== s.c; });
+  NET_HOOK.state.push(() => { const m = myRevs(); NES.sent = m; return m ? Object.assign({ er: m.r, eg: m.g, ec: m.c, eb: m.b }, m.f ? { ef: 1 } : {}, m.a ? { ea: 1 } : {}) : { er: 0 }; });
+  NET_HOOK.urgent.push(() => { const m = myRevs(), s = NES.sent; if (!m !== !s) return true; if (!m) return false; return Math.abs(m.r - s.r) > 600 || Math.abs(m.g - s.g) > 0.3 || m.c !== s.c || m.f !== s.f || m.a !== s.a; });
   // what they sent, checked: plain values only, short keys, nothing nested deep, no prototype keys
   const ES_BAD = { __proto__: 1, constructor: 1, prototype: 1 };
   function esVal(v, d) {
@@ -18952,7 +19008,7 @@ body.phoning #ridepill,body.creating #ridepill{display:none}body.riding #em-btn,
     else if (m.k === 's') {
       if (m.er === undefined) { p.er = undefined; return; }   // a 2D player (or an older 3D one): we guess their revs from their speed
       const er = nNum(m.er, 0, 20000, 0); if (er > 0 && !(p.er > 0)) p.eOnT = now;
-      p.er = er; p.eg = nNum(m.eg, 0, 1, 0); p.ec = !!m.ec; p.eB = nNum(m.eb, 0, 1, 0);
+      p.er = er; p.eg = nNum(m.eg, 0, 1, 0); p.ec = !!m.ec; p.eB = nNum(m.eb, 0, 1, 0); p.eF = !!m.ef; p.eA = !!m.ea;
     }
   });
   // ---------- the hood (_hood.js): sets that claim blocks, their people on the corners, and AI players around town ----------
@@ -30568,7 +30624,7 @@ body.yd-fight #stick,body.yd-fight #walkhint,body.yd-fight #prompt,body.yd-fight
       case 'burn': {   // line lock on the fronts, hold the motor around 70% of the redline; let go when the tires are up to heat
         const rpmT = Math.min((V ? V.red : 6000) * 0.72, 5800), rpm = agRpm(A);
         A.brk = 0.75; A.gas = clamp(A.gas + (rpmT - rpm) / rpmT * k * 5, 0.32, v > 1.2 ? 0.4 : 1);
-        const hotT = A.P.veh && A.P.veh.T[2].prep > 1.2 ? 66 : 50;
+        const hotT = A.P.veh && A.P.veh.T[2].tT ? Math.max(50, A.P.veh.T[2].tT - 6) : 50;
         if ((agRearT(A) >= hotT && A.t > 1.4) || A.t > 4.6) { A.ph = 'roll'; A.t = 0; ybEvent('burnout', { lane: L && L.side, t: agRearT(A) }); }
         L && (L.burnT += k);
         break; }
@@ -30714,7 +30770,7 @@ body.yd-fight #stick,body.yd-fight #walkhint,body.yd-fight #prompt,body.yd-fight
     const ctx = EA.ctx; if (!ctx || ctx.state !== 'running') return null;
     let cfg; try { cfg = eaCfgOf(nvCar(p)); } catch (e) { return null; } if (!cfg || cfg.ev || !cfg.R) return null;
     const keepGen = EA.gen, keepStat = EA.stat, n = eaBuild(cfg), gen = EA.gen; EA.gen = keepGen; EA.stat = keepStat; if (!n) return null;
-    if (n.src.port) n.src.port.onmessage = null;
+    if (n.src.port) n.src.port.onmessage = e => { if (e.data && e.data.pp) n.pqAdd(e.data.pp); };   // their pops (for their flames)
     const send = m => { if (n.post) n.post(m); else if (n.src.port) n.src.port.postMessage(m); else if (gen) { if (m.cfg) gen.config(m.cfg); if (m.p) gen.set(m.p); if (m.start) gen.start(); if (m.stop) gen.stop(); if (m.bov) { gen.bov = m.bov; gen.bovT = 0; } if (m.run) { gen.mode = 'run'; gen.ws = gen.w = (gen.p.rpm || 0) * Math.PI / 30; } } };
     send({ cfg: cfg.gen });
     // they just fired it up: you hear it crank; otherwise it's already running
@@ -30759,8 +30815,9 @@ body.yd-fight #stick,body.yd-fight #walkhint,body.yd-fight #prompt,body.yd-fight
       o.rpm += (want.rpm - o.rpm) * Math.min(1, dt * (want.rpm > o.rpm ? 9 : 6)); o.thr += (want.thr - o.thr) * Math.min(1, dt * 12);
       const rpm = o.rpm, thr = o.thr;
       let psi = 0; if (R.psiTab) { const i = Math.min(R.psiTab.length - 1, Math.max(0, Math.round(rpm / R.step))); psi = (R.psiTab[i] || 0) * Math.min(1, thr * 1.4) * (R.boostKind === 'turbo' ? want.boost : 1); }
-      const P = eaParams(dt, o.cfg, { rpm, thr, cut: want.cut, psi, boost: want.boost, inCar: false }, o.S);
+      const P = eaParams(dt, o.cfg, { rpm, thr, cut: want.cut, psi, boost: want.boost, inCar: false, fc: !!p.eF, als: !!p.eA }, o.S);
       if (P.bov) o.send({ bov: P.bov }); o.send({ p: P.p });
+      if (o.n.pq.length) { const L = o.n.pq.splice(0); if (p.view && p.view.model) flameKicks(p.view.model, p.car, o.cfg.pm, L); }
       if (Math.abs(P.vk - o.vkSent) > 0.02) { o.vkSent = P.vk; const keep = EA.node; EA.node = o.n; try { eaPipes(o.cfg, P.vk, false, t); } finally { EA.node = keep; } }
       // where their car is from where you're listening: louder up close, quieter from inside your own car, nothing indoors
       const dx = p.x - cam.x, dz = p.z - cam.z, d = Math.hypot(dx, dz);
@@ -34846,6 +34903,186 @@ body.ks-on > *:not(#stage):not(#ks):not(#toast):not(#menu):not(#englab):not(#par
   };
   window.__em = { emOf, emSwitch, emSync, emName, EM_NAMES };
   // ==== ECU map slots (end) ====
+  // ==== pops & flames (begin) ====
+  // Pop and burble tunes (Kimari 2026-11-30: "flames in tuning options, burbles and tunes of that nature"). A new tab on
+  // the ECU: the overrun map (Factory, Burble, Crackle, Pops & bangs, Flame map) with how hard and how long it goes and
+  // from what rpm, flat-shift crackle (the shift cut leaves the fuel on), limiter / 2-step flames, and the anti-lag map
+  // (turbo cars, the ANTI-LAG button). How it works like the real thing: off the throttle the ECU keeps the injectors
+  // firing and the spark goes way late, so the charge burns in the header instead of the cylinder; a spark cut with the
+  // fuel on sends raw charge into a hot pipe. The pops happen in the engine-sound generator (real pulses down the real
+  // pipes, so the muffler and the cats soften them), and every pop it fires comes back here to light a flame at that
+  // bank's tailpipes. Cats choke the flames (and the bang maps cook them), open pipes let them out. Online, everybody
+  // hears your pops and sees your flames. Valet map: off.
+  const POP_MAPS = {
+    off: { n: 'Factory', r: 0, A: 1, td: 0.006, bg: 0.1, k: 0, fl: 0, d: 0, blurb: 'Decel fuel cut: quiet off the gas. Only open pipes pop now and then.' },
+    burble: { n: 'Burble', r: 0.07, A: 0.75, td: 0.005, bg: 0.05, k: 0.12, fl: 0.25, d: 2.2, blurb: 'A soft, rumbly crackle when you lift. The factory AMG / M sport-mode sound.' },
+    crackle: { n: 'Crackle', r: 0.12, A: 0.95, td: 0.0042, bg: 0.12, k: 0.05, fl: 0.45, d: 2.6, blurb: 'Fast, sharp crackles like popcorn. Stage 2 crackle map.' },
+    bang: { n: 'Pops & bangs', r: 0.06, A: 1.2, td: 0.009, bg: 0.35, k: 0.45, fl: 0.75, d: 3, blurb: 'Fewer but loud bangs, a flame on the big ones.' },
+    flame: { n: 'Flame map', r: 0.1, A: 1.35, td: 0.011, bg: 0.5, k: 0.55, fl: 1, d: 3.5, blurb: 'Fuel dumped on the overrun: gunshot bangs and flames every lift. Hard on cats and exhaust valves.' },
+  };
+  const POP_DEF = { m: 'off', l: 60, d: 0, lo: 2500, sh: 0, lim: 0, als: 1 };
+  const popsOf = c => Object.assign({}, POP_DEF, c && c.eb && c.eb.pops || {});
+  // what the generator and the flames get for this car's pop tune (from c.eb.pops: it rides along online with the build)
+  function popsCfg(c, D, b, ex, gen) {
+    const P = popsOf(c), valet = !!(c && c.ecuM && c.ecuM.valet), M = POP_MAPS[valet ? 'off' : P.m] || POP_MAPS.off, l = clamp(P.l, 0, 100) / 100;
+    const cat = (b && b.cats) || 'stock', catA = cat === 'off' ? 1 : cat === 'hfc' ? 0.88 : 0.72, catF = cat === 'off' ? 1 : cat === 'hfc' ? 0.6 : 0.28;
+    const o = ex ? Math.max(ex.open.o, ex.shut.o) : 0.3, tb = gen && gen.turbo ? 0.8 : 1;
+    const pm = { m: valet ? 'off' : P.m, r: M.r * (0.45 + 1.1 * l), A: M.A * (0.6 + 0.8 * l) * catA * tb, td: M.td, bg: M.bg * (0.6 + 0.8 * l), k: M.k,
+      d: P.d || M.d, lo: P.lo, sh: valet ? 0 : P.sh ? 1 : 0, lim: valet ? 0 : P.lim ? 1 : 0, als: P.als === 2 ? 1.6 : 1,
+      fl: (M.fl || 0.15) * catF * (0.55 + 0.6 * o), flN: 0.12 * catF * (0.4 + 0.8 * o), cat };
+    pm.key = [pm.m, P.l, pm.d, pm.lo, pm.sh, pm.lim, P.als, cat].join(',');
+    return pm;
+  }
+  // the flat-shift cut: a shift at more than 60% throttle (the automatic's own shift, or yours on the manual)
+  const PF = { sh: 0, fcT: 0, tips: {}, mat: null, geo: null, t: 0, n: 0 };
+  function popShiftCut(dt, inCar, gas) {
+    const sh = Math.max(TIRE.shT || 0, (typeof GBX !== 'undefined' && GBX.cut) || 0);
+    if (inCar && sh > PF.sh + 0.02 && gas > 0.6) PF.fcT = 0.13; PF.sh = sh; PF.fcT -= dt; return PF.fcT > 0;
+  }
+  // ---- where each car's tailpipes are (model space: +x front, +y up, +z the car's right; r = tip radius; s = side exit) ----
+  // Measured off each model (scripts/pops-test.cjs renders them with markers); anything else is found from its metal
+  // parts low on the rear bumper, or a pair under the bumper corners
+  const TIP_HAND = {
+    bmw_m5_g90_2025: [[-2.62, 0.31, -0.62, 0.05], [-2.62, 0.31, -0.45, 0.05], [-2.62, 0.31, 0.45, 0.05], [-2.62, 0.31, 0.62, 0.05]],
+    chevrolet_camaro_ss_2016: [[-2.46, 0.4, -0.64, 0.045], [-2.46, 0.4, -0.51, 0.045], [-2.46, 0.4, 0.51, 0.045], [-2.46, 0.4, 0.64, 0.045]],
+    chevrolet_caprice_classic_box_chevy_1986: [[-2.8, 0.24, 0.58, 0.04]],
+    chevrolet_corvette_stingray_c8_2020: [[-2.35, 0.44, -0.62, 0.05], [-2.35, 0.44, -0.52, 0.05], [-2.35, 0.44, 0.52, 0.05], [-2.35, 0.44, 0.62, 0.05]],
+    chevrolet_corvette_z06_c7_2019: [[-2.13, 0.3, -0.2, 0.045], [-2.13, 0.3, -0.07, 0.045], [-2.13, 0.3, 0.07, 0.045], [-2.13, 0.3, 0.2, 0.045]],
+    chevrolet_nova_1972: [[-2.56, 0.24, -0.48, 0.045], [-2.56, 0.24, 0.48, 0.045]],
+    chevrolet_tahoe_2021: [[-2.5, 0.36, 0.74, 0.05]],
+    dodge_challenger_rt_scat_pack_widebody_2019: [[-2.44, 0.25, -0.53, 0.06], [-2.44, 0.25, 0.53, 0.06]],
+    dodge_charger_scat_pack_2015: [[-2.62, 0.4, -0.62, 0.055], [-2.62, 0.4, 0.62, 0.055]],
+    dodge_charger_srt_hellcat_widebody_2020: [[-2.62, 0.4, -0.62, 0.055], [-2.62, 0.4, 0.62, 0.055]],
+    dodge_copperhead_1997: [[-2.04, 0.33, -0.5, 0.045], [-2.04, 0.33, 0.5, 0.045]],
+    ford_f_150_regular_cab_2021: [[-2.45, 0.37, 0.76, 0.05]],
+    ford_mustang_gt_2019: [[-2.53, 0.35, -0.66, 0.045], [-2.53, 0.35, -0.5, 0.045], [-2.53, 0.35, 0.5, 0.045], [-2.53, 0.35, 0.66, 0.045]],
+    jeep_grand_cherokee_trackhawk_2018: [[-2.43, 0.4, -0.61, 0.05], [-2.43, 0.4, -0.47, 0.05], [-2.43, 0.4, 0.47, 0.05], [-2.43, 0.4, 0.61, 0.05]],
+    kia_stinger_gt2_2022: [[-2.42, 0.28, -0.62, 0.045], [-2.42, 0.28, -0.48, 0.045], [-2.42, 0.28, 0.48, 0.045], [-2.42, 0.28, 0.62, 0.045]],
+    mercedes_amg_g63_2019: [[-0.8, 0.36, -1.0, 0.045, 1], [-0.8, 0.36, 1.0, 0.045, 1]],
+    mercedes_maybach_gls600_2021: [[-2.63, 0.43, -0.64, 0.05], [-2.63, 0.43, -0.48, 0.05], [-2.63, 0.43, 0.48, 0.05], [-2.63, 0.43, 0.64, 0.05]],
+    ram_1500_trx_2021: [[-2.9, 0.38, 0.66, 0.055]],
+    suzuki_hayabusa_2025: [[-0.8, 0.45, -0.2, 0.04], [-0.8, 0.45, 0.2, 0.04]],
+  };
+  function tipsOf(id) {
+    if (PF.tips[id]) return PF.tips[id];
+    let L = TIP_HAND[id]; const T = CARS3D.done[id]; if (!L && !T) return null;
+    if (!L) {
+      const x0 = T.box[0][0], P = [];
+      for (const p of T.body) { const m = T.mats[p.mat]; if (m.userData.paint || m.metalness < 0.55 || m.transparent) continue; const a = p.geo.attributes.position && p.geo.attributes.position.array; if (!a) continue;
+        for (let i = 0; i < a.length; i += 3) { const x = a[i], y = a[i + 1], z = a[i + 2]; if (x < x0 + 0.5 && y > 0.08 && y < 0.75) P.push([x, y, z]); } }
+      P.sort((a, b) => a[2] - b[2]); const C = []; let cur = []; for (const p of P) { if (cur.length && p[2] - cur[cur.length - 1][2] > 0.06) { C.push(cur); cur = []; } cur.push(p); } if (cur.length) C.push(cur);
+      L = [];
+      for (const c of C) { let xa = 9, ya = 9, yb = -9, za = 9, zb = -9; for (const [x, y, z] of c) { xa = Math.min(xa, x); ya = Math.min(ya, y); yb = Math.max(yb, y); za = Math.min(za, z); zb = Math.max(zb, z); }
+        if (c.length >= 9 && zb - za <= 0.3 && yb - ya <= 0.3 && zb - za > 0.02) L.push([xa, (ya + yb) / 2, (za + zb) / 2, clamp(Math.max(zb - za, yb - ya) / 2, 0.03, 0.08)]); }
+      if (L.length > 4) L = L.sort((a, b) => a[0] - b[0]).slice(0, 4);
+      if (!L.length) { const hw = (T.box[1][2] - T.box[0][2]) / 2, bike = hw < 0.5; L = bike ? [[x0 + 0.15, 0.4, 0.12, 0.035]] : [[x0 + 0.04, 0.3, -hw * 0.55, 0.045], [x0 + 0.04, 0.3, hw * 0.55, 0.045]]; }
+    }
+    return (PF.tips[id] = L.map(t => ({ x: t[0], y: t[1], z: t[2], r: t[3], side: !!t[4] })));
+  }
+  // ---- the flame: two crossed sheets out of each tip, a shader for the shape (a blue core at the tip, yellow to orange
+  // out to a flickering, tearing end), additive so it glows at night and barely shows in the sun ----
+  function flameMat() {
+    if (PF.mat) return PF.mat;
+    PF.geo = new THREE.PlaneGeometry(1, 1).translate(-0.5, 0, 0);
+    PF.mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false, toneMapped: false,
+      uniforms: { uK: { value: 0 }, uT: { value: 0 }, uS: { value: 0 }, uB: { value: 0 } },
+      vertexShader: 'varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `uniform float uK, uT, uS, uB; varying vec2 vU;
+void main(){
+  float a = 1.0 - vU.x, y = (vU.y - 0.5) * 2.0;
+  float n = sin(a * 13.0 - uT * 55.0 + uS) * 0.5 + sin(a * 29.0 + uT * 37.0 + uS * 2.3) * 0.3 + sin(a * 53.0 - uT * 71.0 + uS * 4.1) * 0.15;
+  float w = (0.42 + 0.58 * sin(min(a, 1.0) * 2.7 + 0.35)) * (1.0 - a * 0.55) + n * 0.1 * a;
+  float body = smoothstep(w, w * 0.35, abs(y + n * 0.22 * a));
+  float tail = smoothstep(1.0, 0.45 + 0.25 * n, a);
+  float core = smoothstep(0.42, 0.0, a) * smoothstep(0.5, 0.0, abs(y));
+  vec3 col = mix(vec3(1.0, 0.36, 0.05), vec3(1.0, 0.82, 0.4), smoothstep(0.75, 0.12, a));
+  col = mix(col, vec3(0.5, 0.62, 1.0), core * (0.75 - 0.4 * uB));
+  float al = body * tail * uK;
+  gl_FragColor = vec4(col * al * 2.4, al);
+}` });
+    return PF.mat;
+  }
+  // the flames on one car model: one per tip, built the first time it pops
+  function flamesOn(m, id) {
+    const u = m.userData; if (u.flm && u.flm.id === id) return u.flm;
+    const tips = tipsOf(id), inner = m.children[0]; if (!tips || !inner) return null;
+    const mat = flameMat(), list = tips.map((t, i) => {
+      const g = new THREE.Group(); g.position.set(t.x - 0.01, t.y, t.z); if (t.side) g.rotation.y = t.z > 0 ? Math.PI / 2 : -Math.PI / 2;
+      const mm = mat.clone(); mm.uniforms.uS.value = i * 1.7 + Math.random() * 6;
+      for (let k = 0; k < 3; k++) { const s = new THREE.Mesh(PF.geo, mm); s.rotation.x = k * Math.PI / 3; s.frustumCulled = false; s.renderOrder = 5; s.castShadow = false; g.add(s); }
+      g.visible = false; inner.add(g); return { g, mm, t, k: 0, tau: 0.05, len: 0.4, w: 0.12 };
+    });
+    return (u.flm = { id, list, side: tips.map(t => t.z < -0.01 ? 0 : t.z > 0.01 ? 1 : 2) });
+  }
+  // pops the generator fired -> flames. L = [[strength, bank, big, source]...]; source 0 = a natural pop through open pipes
+  function flameKicks(m, id, pm, L) {
+    if (!m || !pm || !L.length) return; const F = flamesOn(m, id); if (!F) return; let lit = 0;
+    for (const [a, bank, big, src] of L) {
+      const pf = src === 0 ? pm.flN : src === 4 ? Math.max(pm.fl, 0.5) : src >= 2 ? Math.max(pm.fl, 0.45) : pm.fl;
+      if (Math.random() > pf * clamp(0.35 + a * 0.45, 0, 1) * (big ? 1.6 : 1)) continue;
+      const k = clamp(0.45 + a * 0.3 + (big ? 0.25 : 0), 0, 1), len = (0.18 + 0.2 * a) * (big ? 1.5 : 1) * (src === 4 ? 1.3 : 1);
+      F.list.forEach((f, i) => { if (F.side[i] !== 2 && F.side[i] !== bank && Math.random() < 0.7) return;
+        f.k = Math.max(f.k, k * (0.8 + 0.4 * Math.random())); f.len = Math.max(f.len * (f.k > 0.1 ? 1 : 0), Math.min(1.6, len * (0.8 + 0.4 * Math.random()))); f.tau = big || src === 4 ? 0.085 : 0.05; f.w = clamp(f.t.r * 4.6, 0.16, 0.32); f.blue = src === 4 ? 0 : 1; lit++; });
+    }
+    if (lit) PF.n += lit;
+  }
+  function flamesStep(dt, m) {
+    const F = m && m.userData.flm; if (!F) return;
+    for (const f of F.list) {
+      if (f.k <= 0.015) { if (f.g.visible) f.g.visible = false; f.k = 0; continue; }
+      f.k *= Math.exp(-dt / f.tau); f.g.visible = true; const j = 0.85 + 0.3 * Math.random();
+      f.g.scale.set(f.len * (0.75 + 0.35 * f.k) * j, f.w * (0.7 + 0.5 * f.k), f.w * (0.7 + 0.5 * f.k));
+      f.mm.uniforms.uK.value = Math.min(1, f.k * 1.3); f.mm.uniforms.uT.value = PF.t; f.mm.uniforms.uB.value = f.blue ? 0 : 1;
+    }
+  }
+  // every frame: your car's pops -> its flames, and every peer car's flames burn down
+  const _pfSES = stepEngineSound;
+  stepEngineSound = function (dt) { const r = _pfSES.apply(this, arguments); pfFrame(dt); return r; };
+  function pfFrame(dt) {
+    PF.t += dt;
+    try {
+      const m = car && car.userData.model, n = EA.node;
+      if (n && n.pq && n.pq.length) { const L = n.pq.splice(0); if (m && S.car && EA.cfg && EA.cfg.pm && !ENGLAB.prev) flameKicks(m, S.car.id, EA.cfg.pm, L); }
+      flamesStep(dt, m);
+      if (NET.peers) for (const p of NET.peers.values()) if (p.view && p.view.model) flamesStep(dt, p.view.model);
+    } catch (e) { if (!PF.warned) { PF.warned = true; console.warn('flames: ' + e.message); } }
+  }
+  // ---- the ECU tab ----
+  ECU_TABS.pops = 'Pops & flames';
+  const _pfEcuRender = ecuRender;
+  ecuRender = function () {
+    const r = _pfEcuRender.apply(this, arguments);
+    try { if (ECL.tab === 'pops') popsTab(); } catch (e) { console.warn('pops tab', e); }
+    return r;
+  };
+  function popsEdit(fn) { const c = S.car, P = popsOf(c); fn(P); c.eb = Object.assign({}, c.eb || {}, { pops: P }); save(); ecuRender(); }
+  function popsTab() {
+    const el = $('englab'), c = S.car; if (!el || !c || !hasPart(c, 'ecu')) return; const tabs = el.querySelector('[data-tab]'); if (!tabs) return;
+    const P = popsOf(c), D = engDefOf(c), R = engOf(c), b = R ? R.b : {}, cat = (b && b.cats) || 'stock', turbo = typeof hasTurbo === 'function' && hasTurbo(c), M = POP_MAPS[P.m] || POP_MAPS.off;
+    const ex = exhSnd(D, b), pm = popsCfg(c, D, b, ex, { turbo }), valet = !!(c.ecuM && c.ecuM.valet), red = R ? R.red : 6500;
+    const sl = (k, lab, mn, mx, st, v, f) => `<div class="row"><span class="note" style="width:120px">${lab}</span><input type="range" data-pop="${k}" min="${mn}" max="${mx}" step="${st}" value="${v}"><output>${f(v)}</output></div>`;
+    let h = `<div id="popstab"><h3>Overrun map (off the gas)</h3><div class="row">${Object.entries(POP_MAPS).map(([k, o]) => `<button data-popm="${k}" class="${P.m === k ? 'on' : ''}">${o.n}</button>`).join('')}</div><div class="note">${M.blurb}</div>`;
+    if (P.m !== 'off') h += sl('l', 'Aggression', 0, 100, 5, P.l, v => v + '%') + sl('d', 'Burble time', 0.5, 6, 0.1, P.d || M.d, v => v.toFixed(1) + ' s') + sl('lo', 'Above', 1500, Math.max(2000, Math.round(red * 0.7 / 100) * 100), 100, Math.min(P.lo, Math.round(red * 0.7 / 100) * 100), v => v.toLocaleString() + ' rpm');
+    h += `<h3>Spark cut flames</h3><div class="row"><button data-popt="sh" class="${P.sh ? 'on' : ''}">Flat-shift crackle: ${P.sh ? 'on' : 'off'}</button><button data-popt="lim" class="${P.lim ? 'on' : ''}">Limiter / 2-step flames: ${P.lim ? 'on' : 'off'}</button></div>`;
+    h += `<div class="note">Flat-shift: on a shift at full throttle the ECU cuts spark instead of fuel for a blink, so it bangs between gears. Limiter / 2-step: the rev limiter (and launch control) cuts spark with the fuel still on, so it spits flames bouncing off it.</div>`;
+    if (turbo) h += `<h3>Anti-lag map</h3><div class="row"><button data-popals="1" class="${P.als !== 2 ? 'on' : ''}">Soft (street)</button><button data-popals="2" class="${P.als === 2 ? 'on' : ''}">Hard (race)</button></div><div class="note">What the ANTI-LAG button (L) runs: late spark and air past the throttle keep the turbo spinning off the gas. Hard bangs more and keeps more boost, and cooks the turbo and the exhaust valves faster.</div>`;
+    const catTxt = cat === 'off' ? 'No cats: nothing in the way. The flames come right out.' : cat === 'hfc' ? 'High-flow cats: louder than factory, the flames are smaller.' : 'Factory cats soak up most of it: muffled pops, small flames. Off-road pipes or high-flow cats (Engine Lab, Parts) let it out.';
+    h += `<h3>What you get on this car</h3><div class="g"><div class="s"><span>Sound</span><b>${P.m === 'off' ? 'Factory' : Math.round(pm.A * 100) + '%'}</b></div><div class="s"><span>Flames</span><b>${Math.round(pm.fl * 100)}%</b></div><div class="s"><span>Exhaust</span><b>${Math.round(Math.max(ex.open.o, ex.shut.o) * 100)}% open</b></div></div><div class="note">${catTxt}</div>`;
+    if (valet) h += `<div class="warn">⚠ Valet map is on: pops and flames are off until you switch maps.</div>`;
+    if ((P.m === 'bang' || P.m === 'flame') && cat === 'stock') h += `<div class="warn">⚠ A bang map on factory cats overheats them. Real tuners pull the cats first.</div>`;
+    h += `<div class="row"><button data-popprev>Hear it (rev and lift in the Engine Lab)</button><button data-popx>Pops back to factory</button></div></div>`;
+    const box = document.createElement('div'); box.innerHTML = h; const row = tabs.parentElement; row.parentElement.insertBefore(box, row.nextSibling);
+    const q = s => box.querySelectorAll(s);
+    q('[data-popm]').forEach(x => x.onclick = () => popsEdit(p => { p.m = x.dataset.popm; p.d = 0; }));
+    q('[data-popt]').forEach(x => x.onclick = () => popsEdit(p => { p[x.dataset.popt] = p[x.dataset.popt] ? 0 : 1; }));
+    q('[data-popals]').forEach(x => x.onclick = () => popsEdit(p => { p.als = +x.dataset.popals; }));
+    q('[data-pop]').forEach(i => { const k = i.dataset.pop, f = k === 'l' ? v => v + '%' : k === 'd' ? v => v.toFixed(1) + ' s' : v => v.toLocaleString() + ' rpm';
+      i.oninput = () => { i.nextElementSibling.textContent = f(+i.value); }; i.onchange = () => popsEdit(p => { p[k] = +i.value; }); });
+    q('[data-popx]').forEach(x => x.onclick = () => popsEdit(p => { Object.assign(p, POP_DEF); }));
+    q('[data-popprev]').forEach(x => x.onclick = () => { if (typeof elOpen === 'function') elOpen('build'); });
+  }
+  window.__pf = { PF, pfFrame, popShiftCut, POP_MAPS, POP_DEF, popsOf, popsCfg, popsEdit, tipsOf, flamesOn, flameKicks, flamesStep, TIP_HAND };
+  // ==== pops & flames (end) ====
   // ==== bulletproof (begin) ====
   // Bulletproofing a motor (2026-11-26): the Engine Lab's Bulletproofing parts (block, valves, coatings, engine safety,
   // turbo / blower protection, transmission build) feed the same wear model as everything else. bpStr works out what
