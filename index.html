@@ -1353,6 +1353,7 @@ body.indoors.has-garage:not(.creating):not(.phoning) #garbtn { display: block; }
     smoker: ['BBQ pit', 'Low and slow. Keep the fire right.'],
     meadow: ['Hay meadow', 'Mow, rake and bale.'],
     firepit: ['Fire pit', 'Light it up and sit a while.'],
+    apiary: ['Bee yard', 'Smoke the hives, pull the honey.'],
   };
   const typeLabel = t => (TYPE_INFO[t] || [t])[0];
   const placeGrid = new Grid(60);
@@ -4422,7 +4423,7 @@ uniform mat3 normalMatrix;
   const STYLE = { repair: 'shop', perf: 'shop', visual: 'shop', rims: 'shop', chop: 'shop', gas: 'store', corner: 'store', food: 'diner', clothing: 'boutique', mall: 'mall', pawn: 'pawn', dispensary: 'pawn', plug: 'trap', trap: 'trap',
     bank: 'bank', dealer: 'showroom', usedlot: 'showroom', trailers: 'office', marina: 'office', realty: 'office', police: 'office', court: 'court', hospital: 'clinic', work: 'office', studio: 'studio', airport: 'airport',
     salebarn: 'office', kennel: 'office', growfarm: 'office', home: 'house', property: 'house' };
-  const OUTDOOR = { land: 'buyProp', meet: 'meet', carshow: 'meet', expo: 'meet', sprint: 'race', roll: 'race', drag: 'strip', pstrip: 'pstrip', herd: 'herd', arena: 'arena', pond: 'pond', garden: 'garden', coop: 'coop', smoker: 'smoker', meadow: 'meadow', firepit: 'firepit', hoghunt: 'dogs', baypen: 'dogs', rig: 'jobs' };
+  const OUTDOOR = { land: 'buyProp', meet: 'meet', carshow: 'meet', expo: 'meet', sprint: 'race', roll: 'race', drag: 'strip', pstrip: 'pstrip', herd: 'herd', arena: 'arena', pond: 'pond', garden: 'garden', coop: 'coop', smoker: 'smoker', meadow: 'meadow', firepit: 'firepit', apiary: 'apiary', hoghunt: 'dogs', baypen: 'dogs', rig: 'jobs' };
   const IN = { scene: null, cam: null, place: null, avatar: null, stations: [], solids: [], W: 0, D: 0, pos: new THREE.Vector3(), target: null, yaw: 0, walk: 0, near: null, camPos: new THREE.Vector3() };
   let inside = false;
   const FLOORS = {};
@@ -8645,6 +8646,7 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
       { k: 'coop', name: 'Chicken coop', ico: '🐔', w: 5, d: 4, pay: 25, payWhy: 'eggs', price: 3500, solid: [3, 2.4], s: 'Six hens and a rooster that range round the coop. Feed them, gather eggs, sell by the dozen or cook breakfast' },
       { k: 'garden', name: 'Garden', ico: '🥬', w: 12, d: 10, pay: 40, payWhy: 'farmers market', price: 2000, s: 'Five raised rows and a hose. Plant corn, tomatoes, peppers, watermelons and pumpkins' },
       { k: 'meadow', name: 'Hay meadow', ico: '🚜', w: 40, d: 30, price: 8000, max: 3, s: 'Forty metres of coastal bermuda and a tractor shed. Mow it, rake it into windrows, round-bale it, sell the bales or feed the herd. Grows back in three days' },
+      { k: 'apiary', name: 'Bee yard', ico: '🐝', w: 8, d: 6, price: 2800, s: 'Four painted bee hives on stands in a patch of wildflowers, room for eight. Smoke the hives, pull the honey, jar it and sell it' },
       { k: 'firepit', name: 'Fire pit', ico: '🔥', w: 10, d: 10, price: 3500, s: 'Stone fire ring, three log benches and string lights on cedar poles. Light a fire, sit around it at night, roast s\'mores' },
       { k: 'smoker', name: 'BBQ pit', ico: '🔥', w: 10, d: 8, price: 9000, solid: [3.6, 1.4], s: 'Offset smoker, wood pile and two picnic tables. Smoke brisket, ribs and sausage low and slow, eat good, sell plates' },
       { k: 'arch', name: 'Entrance arch', ico: '⛩️', w: 12, d: 2, price: 12000, s: 'Your ranch\'s name over the gate' },
@@ -8795,7 +8797,7 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
       }
       for (const [id, v] of [...STRIPS]) if (v.land === land.id && !want.has(id)) { placeGrid.del(v.p); STRIPS.delete(id); stripGone.push(id); }
       // no grass growing through the asphalt
-      { const L = lotOfLand(land), rects = plan ? plan.items.filter(it => RK_BY[it.k].len || it.k === 'arena' || it.k === 'court' || it.k === 'helipad' || it.k === 'pond' || it.k === 'garden' || it.k === 'coop' || it.k === 'smoker' || it.k === 'meadow' || it.k === 'firepit').map(it => { const b = itBox(it); return [L.cx + b.x0, L.cz + b.z0, L.cx + b.x1, L.cz + b.z1]; }) : [];
+      { const L = lotOfLand(land), rects = plan ? plan.items.filter(it => RK_BY[it.k].len || it.k === 'arena' || it.k === 'court' || it.k === 'helipad' || it.k === 'pond' || it.k === 'garden' || it.k === 'coop' || it.k === 'smoker' || it.k === 'meadow' || it.k === 'firepit' || it.k === 'apiary').map(it => { const b = itBox(it); return [L.cx + b.x0, L.cz + b.z0, L.cx + b.x1, L.cz + b.z1]; }) : [];
         NOGRASS.set('strip:' + land.id, rects); grassPush();
         const all = plan ? plan.items.map(it => { const b = itBox(it, 1); return [L.cx + b.x0, L.cz + b.z0, L.cx + b.x1, L.cz + b.z1]; }) : [];
         if (all.length) NOTREE.set('land:' + land.id, all); else NOTREE.delete('land:' + land.id); treePush(); }
@@ -8825,6 +8827,14 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
           const q = { id: `coop:${land.id}:${it.x}:${it.z}`, type: 'coop', name: `Chicken coop · ${land.name}`, land: land.id, k: it.k, x: L.cx + it.x, z: L.cz + it.z, r: it.r, nest: [L.cx + nx, L.cz + nz], blurb: 'Feed the hens, gather the eggs.',
             x0: L.cx + b.x0, z0: L.cz + b.z0, x1: L.cx + b.x1, z1: L.cz + b.z1 };
           void ix; void iz; placeGrid.add(q, q.x0, q.z0, q.x1, q.z1); HERDS.set(q.id, q); continue;
+        }
+        if (it.k === 'apiary') {   // the bee yard: eight hive spots (four with hives on), the flower patch they work
+          const b = itBox(it, 1), W = (lx, lz) => { const [ax, az] = rotXZ(it, lx, lz); return [L.cx + ax, L.cz + az]; }, c = W(0, 0), fw = W(0, 1);
+          const hives = []; for (const z of [1.2, -0.5]) for (const x of [-2.7, -0.9, 0.9, 2.7]) { const [hx, hz] = W(x, z), [ex, ez] = W(x, z + 0.3); hives.push({ x: hx, z: hz, ex, ez }); }
+          const flowers = []; for (let i = 0; i < 10; i++) flowers.push(W(-3.4 + i * 0.75, -2.1 + (i % 3) * 0.45));
+          const q = { id: `apiary:${land.id}:${it.x}:${it.z}`, type: 'apiary', name: `Bee yard · ${land.name}`, land: land.id, k: it.k, x: c[0], z: c[1], yaw: Math.atan2(fw[0] - c[0], fw[1] - c[1]), hives, flowers, blurb: 'Smoke the hives, pull the honey.',
+            x0: L.cx + b.x0, z0: L.cz + b.z0, x1: L.cx + b.x1, z1: L.cz + b.z1 };
+          placeGrid.add(q, q.x0, q.z0, q.x1, q.z1); HERDS.set(q.id, q); continue;
         }
         if (it.k === 'firepit') {   // the fire, its three bench seats (facing the fire) and the string-light poles
           const b = itBox(it, 1), W = (lx, lz) => { const [ax, az] = rotXZ(it, lx, lz); return [L.cx + ax, L.cz + az]; }, c = W(0, 0);
@@ -9164,6 +9174,32 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
           g.cyl(-2.0, -1.2, 0.2, 0, 0.08, '#9aa0a4', 12); g.cyl(-2.0, -1.2, 0.14, 0.08, 0.45, '#d8dcdc', 10);   // waterer
           break;
         }
+        case 'apiary': {   // a bee yard: wildflowers, four painted hives on cinder-block stands, four empty stands, a water trough
+          g.box(-4, 0, -3, 4, 0.025, 3, '#6a8a36');
+          let sd = 7; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+          const FL = ['#e8d040', '#f0f0e8', '#9a5ac8', '#e87a2a', '#d84a7a', '#5a8ad8'];
+          for (let i = 0; i < 70; i++) {   // wildflowers: bluebonnets, coneflowers, black-eyed susans, Indian blankets
+            const x = -3.8 + rnd() * 7.6, z = i < 50 ? -2.85 + rnd() * 1.7 : (rnd() < 0.5 ? -3.8 + rnd() * 0.5 : 3.3 + rnd() * 0.5) * (1) , zz = i < 50 ? z : -2.8 + rnd() * 5.6, xx = i < 50 ? x : z;
+            const h = 0.22 + rnd() * 0.3; g.box(xx - 0.012, 0, zz - 0.012, xx + 0.012, h, zz + 0.012, '#4a6a2a'); g.box(xx - 0.05, h, zz - 0.05, xx + 0.05, h + 0.05, zz + 0.05, FL[i % FL.length]);
+          }
+          const PAINT = ['#f2efe6', '#efe0a0', '#b8dcc8', '#a8c8e0'];
+          [-2.7, -0.9, 0.9, 2.7].forEach((x, i) => {
+            for (const z of [1.2, -0.5]) {   // the stand: two cinder blocks and a board
+              for (const o of [-0.2, 0.2]) g.box(x + o - 0.08, 0, z - 0.2, x + o + 0.08, 0.2, z + 0.2, '#9a9690');
+              g.box(x - 0.32, 0.2, z - 0.26, x + 0.32, 0.25, z + 0.26, '#8a6a4a');
+            }
+            const z = 1.2, c = PAINT[i];   // the hive: two deep boxes, a honey super, the tin-topped outer cover
+            g.box(x - 0.25, 0.25, z - 0.21, x + 0.25, 0.5, z + 0.21, c); g.box(x - 0.25, 0.505, z - 0.21, x + 0.25, 0.75, z + 0.21, c);
+            g.box(x - 0.25, 0.755, z - 0.21, x + 0.25, 0.9, z + 0.21, c);
+            g.box(x - 0.28, 0.9, z - 0.24, x + 0.28, 0.95, z + 0.24, '#a8acb0');
+            for (const y of [0.37, 0.62]) for (const sx of [-1, 1]) g.box(x + sx * 0.25 - 0.005 * sx, y, z - 0.06, x + sx * 0.25 + 0.025 * sx, y + 0.03, z + 0.06, '#7a6a52');   // hand holds
+            g.box(x - 0.2, 0.25, z + 0.21, x + 0.2, 0.27, z + 0.31, '#8a6a4a');   // landing board
+            g.box(x - 0.15, 0.27, z + 0.205, x + 0.15, 0.3, z + 0.215, '#1a1410');   // the entrance
+          });
+          g.box(3.1, 0, -2.6, 3.8, 0.3, -2.1, '#8a9094'); g.box(3.15, 0.28, -2.55, 3.75, 0.29, -2.15, '#5a8aa8');   // water trough
+          for (const [x, z] of [[3.3, -2.4], [3.55, -2.3], [3.45, -2.45]]) g.box(x - 0.05, 0.29, z - 0.012, x + 0.05, 0.31, z + 0.012, '#8a6a3a');   // sticks so the bees don't drown
+          break;
+        }
         case 'firepit': {   // a ring of stones on an ash bed, three log benches round it, four cedar poles for the string lights
           g.cyl(0, 0, 3.6, 0, 0.03, '#8a7a62', 24);   // packed dirt
           g.cyl(0, 0, 0.82, 0.02, 0.06, '#3a3430', 16);   // ash bed
@@ -9389,7 +9425,7 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
     function planZoom(k) { const L = lotOfLand(LP.p), cv = document.getElementById('lp-cv'), mn = Math.min(cv.clientWidth / (L.hw * 2 + 16), cv.clientHeight / (L.hd * 2 + 16)) * 0.8; LP.sc = Math.max(mn, Math.min(12, LP.sc * k)); planDraw(); }
     const toScr = (x, z) => { const cv = document.getElementById('lp-cv'); return [cv.clientWidth / 2 + (x - LP.vx) * LP.sc, cv.clientHeight / 2 + (z - LP.vz) * LP.sc]; };
     const toLot = (sx, sy) => { const cv = document.getElementById('lp-cv'); return [(sx - cv.clientWidth / 2) / LP.sc + LP.vx, (sy - cv.clientHeight / 2) / LP.sc + LP.vz]; };
-    const ITEM_COL = { firepit: '#8a6a4a', meadow: '#9aa84a', smoker: '#5a5a5a', plot: '#c8b08a', barn: '#9a2a22', stable: '#7a5a3a', shop: '#a8aeb4', silo: '#c8ccd0', windmill: '#8a8e92', pond: '#2f6a8a', paddock: '#8aa05a', cattle: '#6a8a3a', horses: '#7a9a4a', hay: '#c8a85a', coop: '#c8b48a', garden: '#5a7a2a', arch: '#6a4a2a', road: '#9a8c74', court: '#b86a3a', helipad: '#7a7e82', pumpjack: '#2a3a5a', strip8: '#3a3c40', strip4: '#3a3c40' };
+    const ITEM_COL = { apiary: '#d8b040', firepit: '#8a6a4a', meadow: '#9aa84a', smoker: '#5a5a5a', plot: '#c8b08a', barn: '#9a2a22', stable: '#7a5a3a', shop: '#a8aeb4', silo: '#c8ccd0', windmill: '#8a8e92', pond: '#2f6a8a', paddock: '#8aa05a', cattle: '#6a8a3a', horses: '#7a9a4a', hay: '#c8a85a', coop: '#c8b48a', garden: '#5a7a2a', arch: '#6a4a2a', road: '#9a8c74', court: '#b86a3a', helipad: '#7a7e82', pumpjack: '#2a3a5a', strip8: '#3a3c40', strip4: '#3a3c40' };
     function planDraw() {
       const cv = document.getElementById('lp-cv'); if (!cv || !LP.on) return;
       const dpr = Math.min(2, devicePixelRatio || 1), W = cv.clientWidth, Hh = cv.clientHeight;
@@ -50599,14 +50635,15 @@ body.phoning #lopill,body.creating #lopill{display:none}
     const dz = Math.floor(eggs() / 12), eg = dz * EGG.dozen, pl = platesWorth(true), Pn = pantry();
     let use = Object.values(plates()).reduce((t, p) => t + (p.n | 0), 0), side = 0;   // corn and jalapeños that go on the plates aren't sold twice
     for (const k of ['corn', 'pepper']) { const t = Math.min(use, Pn[k] | 0); side += t * CROP_BY[k].per; use -= t; }
-    const cr = Math.round(crWorth() - side);
-    return { cr, dz, eg, pl, all: cr + eg + pl };
+    const cr = Math.round(crWorth() - side), hn = (S.honey | 0) * HONEY.jar;
+    return { cr, dz, eg, pl, hn, all: cr + eg + pl + hn };
   }
   function ranchSellAll() {
     const G = ranchGoods(); if (!G.all) return 0;
     if (G.pl) platesSell();   // plates first: the garden's corn and jalapeños go on as sides
     const cr = Math.round(crWorth()); if (cr) { earn(cr, 'Farmers market'); S.pantry = {}; }
     if (G.dz) { earn(G.eg, 'Eggs at the market'); S.eggs = eggs() - G.dz * 12; }
+    if (G.hn) { earn(G.hn, 'Honey at the market'); S.honey = 0; }
     save(); toast(`🧺 Sold the lot at the market: ${money(G.all)}.`, 'good'); return G.all;
   }
   function ranchRow(q) {
@@ -50626,18 +50663,19 @@ body.phoning #lopill,body.creating #lopill{display:none}
       if (H.bales.length) return { t: `🚜 ${q.name}`, s: s0 + '. Call the hay buyer to load them.', btn: `Sell ${money(H.bales.length * HAY.perBale)}`, act: () => { haySell(q); renderMenu(); } };
       return { t: `🚜 ${q.name}`, s: s0, ...gps };
     }
+    if (q.type === 'apiary') { const B = beeS(q.id), lb = Math.floor(B.honey); return { t: `🐝 ${q.name}`, s: `${B.hives} hive${B.hives === 1 ? '' : 's'} · ${lb} lb of honey in the supers${lb >= beeCap(B) ? ' · full! Pull it before they swarm' : ''}`, ...gps }; }
     if (q.type === 'firepit') { const F = (S.fires || {})[q.id]; return { t: `🔥 ${q.name}`, s: F && F.left > 0 ? `Burning, about ${Math.ceil(F.left / 60)} min left.` : 'Cold.', ...gps }; }
     if (q.type === 'pond') return { t: `🎣 ${q.name}`, s: fsStocked(q.land) ? `Stocked through day ${S.pondStock[q.land]}.` : 'Bass, crappie, bluegill and catfish.', ...gps };
     if (q.type === 'arena') { const b = brBest(q.land); return { t: `🤠 ${q.name}`, s: b ? `Your best barrel run: ${b.toFixed(2)} s.` : 'No barrel runs yet.', ...gps }; }
     return null;
   }
-  const RANCH_ORDER = { herd: 0, garden: 1, coop: 2, meadow: 3, smoker: 4, firepit: 5, pond: 6, arena: 7 };
+  const RANCH_ORDER = { herd: 0, garden: 1, coop: 2, apiary: 3, meadow: 4, smoker: 5, firepit: 6, pond: 7, arena: 8 };
   MENUS.ranch = () => {
     const Hh = window.__home && window.__home.PAY && window.__home.PAY.HERDS, list = Hh ? [...Hh.values()].filter(q => RANCH_ORDER[q.type] != null) : [];
     list.sort((a, b) => (a.land < b.land ? -1 : a.land > b.land ? 1 : RANCH_ORDER[a.type] - RANCH_ORDER[b.type]));
     const G = ranchGoods(), P = pantry(), L = plates(), pc = Object.entries(P).filter(([k, n]) => n > 0 && CROP_BY[k]).map(([k, n]) => `${n} ${CROP_BY[k].ico}`), pn = Object.values(L).reduce((t, p) => t + (p.n | 0), 0);
-    const goods = [...pc, eggs() ? `${eggs()} 🥚` : '', pn ? `${pn} 🍽️` : ''].filter(Boolean).join(' · ');
-    const rows = [{ t: '🧺 Your goods', s: goods ? goods + (G.all ? ` · ${money(G.all)} at the market` : ' · eggs sell by the dozen') : 'Nothing to sell yet: crops, eggs and BBQ plates show up here.', btn: G.all ? `Sell ${money(G.all)}` : 'Sell', off: !G.all, act: () => { ranchSellAll(); renderMenu(); } }];
+    const goods = [...pc, eggs() ? `${eggs()} 🥚` : '', S.honey > 0 ? `${S.honey | 0} 🍯` : '', pn ? `${pn} 🍽️` : ''].filter(Boolean).join(' · ');
+    const rows = [{ t: '🧺 Your goods', s: goods ? goods + (G.all ? ` · ${money(G.all)} at the market` : ' · eggs sell by the dozen') : 'Nothing to sell yet: crops, eggs, honey and BBQ plates show up here.', btn: G.all ? `Sell ${money(G.all)}` : 'Sell', off: !G.all, act: () => { ranchSellAll(); renderMenu(); } }];
     if (!list.length) rows.push({ t: 'No ranch yet', s: 'Buy land, open its planner and put down pens, a garden, a coop, a BBQ pit or a hay meadow.', btn: '', off: true, act: () => {} });
     let land = null;
     for (const q of list) { const r = ranchRow(q); if (!r) continue; if (q.land !== land) { land = q.land; const lp = (window.__map && window.__map.places ? window.__map.places() : []).find(p => p.id === q.land); rows.push({ t: `📍 ${lp ? lp.name : 'Your land'}`, s: '', btn: '', off: true, act: () => {} }); } rows.push(r); }
@@ -50742,6 +50780,112 @@ body.phoning #lopill,body.creating #lopill{display:none}
   const _fpStepFoot = stepFoot; stepFoot = function (dt) { const r = _fpStepFoot.apply(this, arguments); try { fpSync(); } catch (e) { console.warn('fire pit: ' + e.message); } return r; };
   const _fpStepDrive = stepDrive; stepDrive = function (dt) { const r = _fpStepDrive.apply(this, arguments); try { fpSync(); } catch (e) {} return r; };
   window.__fire = { FP, fpS, light: fpLight, log: fpLog, smore: fpSmore, sit: fpSit, up: fpUp, SIT, sync: fpSync, FPV };
+  // ===== BEES (Kimari 2026-11-30, the ranch's "and more"): a bee yard of painted hives in wildflowers. The bees fill the
+  // honey supers overnight (a garden on the same land gives them more to work: +25%; rain keeps them home). Smoke the
+  // hives to calm them, pull the frames and jar the honey: sell the jars or eat biscuits and honey. Leave the supers full
+  // two nights and a hive swarms off. Walk up on unsmoked hives in the day without a veil and you'll get stung. =====
+  const HONEY = { newHive: 180, maxHives: 8, perNight: 2.5, superLb: 30, smoke: 2, smokeFor: 90, jar: 12, jarMax: 160, suit: 45, sting: 4, garden: 1.25, food: 14 };
+  const beeS = id => { S.bees = S.bees || {}; return S.bees[id] || (S.bees[id] = { hives: 4, honey: 0, full: 0, smoke: 0 }); };
+  const jars = () => (S.honey = Math.max(0, S.honey | 0));
+  const beeCap = B => B.hives * HONEY.superLb;
+  const beeGarden = land => { const Hh = window.__home && window.__home.PAY && window.__home.PAY.HERDS; if (!Hh) return false; for (const q of Hh.values()) if (q.type === 'garden' && q.land === land) return true; return false; };
+  function beeSmoke(q) { const B = beeS(q.id); if (!spend(HONEY.smoke, 'Pine straw for the smoker')) return false; B.smoke = HONEY.smokeFor; save(); toast('💨 A few puffs at the entrances. The bees settle down.', 'good'); return true; }
+  function beeHarvest(q) {
+    const B = beeS(q.id), lb = Math.floor(B.honey); if (lb < 1) { toast('The supers are still light. Give them a few nights.'); return 0; }
+    if (!(B.smoke > 0) && !S.beeSuit) { S.health = clamp100(S.health - HONEY.sting * 3); save(); toast('🐝 You opened a hive without smoke. Stung all over. Smoke them first.', 'bad'); return 0; }
+    const n = Math.min(lb, HONEY.jarMax - jars()); if (n <= 0) { toast('Your pantry shelf is full of honey. Sell some.'); return 0; }
+    B.honey -= n; B.full = 0; S.honey = jars() + n; save(); toast(`🍯 Pulled the frames, spun it out: ${n} jar${n === 1 ? '' : 's'} of honey.`, 'good'); return n;
+  }
+  function beeBuy(q) { const B = beeS(q.id); if (B.hives >= HONEY.maxHives) return false; if (!spend(HONEY.newHive, 'A new hive and a package of bees')) return false; B.hives++; save(); toast(`🐝 A new hive on the stand (${B.hives}).`, 'good'); return true; }
+  function beeNight(day) {   // a night's sleep after `day`: the bees bring in nectar, full supers swarm
+    let made = 0, swarm = 0; const wet = rained();
+    const Hh = window.__home && window.__home.PAY && window.__home.PAY.HERDS;
+    for (const [id, B] of Object.entries(S.bees || {})) {
+      const q = Hh && Hh.get(id), cap = beeCap(B);
+      if (B.honey >= cap - 0.01) { if (++B.full >= 2 && B.hives > 1) { B.hives--; B.full = 0; B.honey = Math.min(B.honey, beeCap(B)); swarm++; } continue; }
+      const add = B.hives * HONEY.perNight * (q && beeGarden(q.land) ? HONEY.garden : 1) * (wet ? 0.5 : 1);
+      B.honey = Math.min(cap, B.honey + add); made += add;
+    }
+    if (made || swarm) save();
+    if (swarm) setTimeout(() => toast('🐝 A hive swarmed off into the trees. Pull the honey before the supers fill up.', 'bad'), 3600);
+    return { made, swarm };
+  }
+  const _beeSleep = sleep;
+  sleep = function () { const d0 = S.day, r = _beeSleep.apply(this, arguments); try { if (S.day !== d0) beeNight(d0); } catch (e) { console.warn('bees: ' + e.message); } return r; };
+  MENUS.apiary = q => {
+    const B = beeS(q.id), lb = Math.floor(B.honey), cap = beeCap(B), have = jars(), calm = B.smoke > 0, gdn = beeGarden(q.land);
+    const rows = [
+      { t: calm ? '💨 Smoked · the bees are calm' : '💨 Smoke the hives', s: calm ? `Calm for about ${Math.ceil(B.smoke)} s more. Open them up.` : 'Pine straw in the smoker. Calm bees don\'t sting.', btn: money(HONEY.smoke), act: () => { beeSmoke(q); renderMenu(); } },
+      { t: `🍯 Honey supers · ${lb} lb of ${cap}`, s: lb >= cap ? 'Full! Pull it tonight or a hive will swarm.' : lb ? `About ${lb} jar${lb === 1 ? '' : 's'} to pull.` : 'The bees fill them overnight.', btn: lb ? 'Harvest' : '', off: !lb, act: () => { beeHarvest(q); renderMenu(); } },
+      { t: `🐝 ${B.hives} hive${B.hives === 1 ? '' : 's'}`, s: (gdn ? 'They work your garden too: honey +25%. ' : 'Plant a garden on this land and they make 25% more. ') + (B.hives >= HONEY.maxHives ? 'Every stand\'s full.' : 'A new hive and a package of bees.'), btn: B.hives >= HONEY.maxHives ? '' : `+1 ${money(HONEY.newHive)}`, off: B.hives >= HONEY.maxHives, act: () => { beeBuy(q); renderMenu(); } },
+      { t: `🧺 Your honey · ${have} jar${have === 1 ? '' : 's'}`, s: have ? `Raw Texas wildflower honey, ${money(HONEY.jar)} a jar at the market.` : 'Nothing jarred yet.', btn: have ? `Sell ${money(have * HONEY.jar)}` : 'Sell', off: !have, act: () => { const n = jars(); if (!n) return; earn(n * HONEY.jar, 'Honey at the market'); S.honey = 0; save(); renderMenu(); } },
+      { t: '🥯 Biscuits and honey', s: have ? `One jar: food +${HONEY.food}.` : 'Needs a jar of honey.', btn: 'Eat', off: !have, act: () => { if (!jars()) return; S.honey--; S.hunger = clamp100(S.hunger + HONEY.food); save(); toast(`🥯 Warm biscuits and honey. Food ${Math.round(S.hunger)}.`, 'good'); renderMenu(); } } ];
+    if (!S.beeSuit) rows.push({ t: '🧤 Bee veil and gloves', s: 'Walk the yard without getting stung.', btn: money(HONEY.suit), act: () => { if (!spend(HONEY.suit, 'Bee veil and gloves')) return; S.beeSuit = 1; save(); toast('🧤 Veil on. The bees can bump you all they want.', 'good'); renderMenu(); } });
+    return { title: `🐝 ${q.name}`, sub: timeName === 'night' ? 'The bees are in for the night' : rained() ? 'Raining: the bees stay home' : 'The bees are working the flowers', rows };
+  };
+  // ---- bees drawn: they fly out to the wildflowers and back, a few hang at each entrance; smoke puffs; a buzz up close
+  const BEV = new Map(); let beeG = null, beeLast = 0, beeStingT = 0, beeBuzz = null;
+  const _beM = new THREE.Matrix4(), _beQ = new THREE.Quaternion(), _beS = new THREE.Vector3(1, 1, 1), _beP = new THREE.Vector3(), _beE = new THREE.Euler();
+  function beeBuild(q) {
+    if (!beeG) { const b = new THREE.SphereGeometry(0.03, 6, 4); b.scale(0.8, 0.75, 1.5); beeG = { bee: b, puff: new THREE.SphereGeometry(0.22, 8, 6) }; }
+    const g = new THREE.Group(), mat = new THREE.MeshBasicMaterial({ color: '#2a2008' }), N = 12 * HONEY.maxHives, inst = new THREE.InstancedMesh(beeG.bee, mat, N);
+    inst.frustumCulled = false; g.add(inst);
+    const wing = new THREE.InstancedMesh(beeG.bee, new THREE.MeshBasicMaterial({ color: '#e8b830' }), N); wing.frustumCulled = false; g.add(wing);
+    const puffM = new THREE.MeshBasicMaterial({ color: '#d8d8d2', transparent: true, opacity: 0, depthWrite: false }), puffs = [];
+    for (let i = 0; i < 10; i++) { const m = new THREE.Mesh(beeG.puff, puffM); m.visible = false; g.add(m); puffs.push({ m, a: i * 0.3 }); }
+    const extra = new THREE.Group(); g.add(extra);   // hives five to eight go on the back stands
+    return { g, inst, wing, mat, puffM, puffs, extra, nx: -1 };
+  }
+  function beeHiveMesh(q, h, i) {   // a hive built from boxes for the back-row stands
+    const PAINT = ['#f2efe6', '#efe0a0', '#b8dcc8', '#a8c8e0'], grp = new THREE.Group(), c = new THREE.MeshLambertMaterial({ color: PAINT[i % 4] }), lid = new THREE.MeshLambertMaterial({ color: '#a8acb0' });
+    const add = (w, hh, d, y, m) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, hh, d), m); b.position.y = y; b.castShadow = true; grp.add(b); };
+    add(0.5, 0.245, 0.42, 0.375, c); add(0.5, 0.245, 0.42, 0.63, c); add(0.5, 0.145, 0.42, 0.83, c); add(0.56, 0.05, 0.48, 0.925, lid);
+    grp.position.set(h.x, 0, h.z); grp.rotation.y = q.yaw; return grp;
+  }
+  function beeSync(step) {
+    const now = performance.now(), dt = step > 0 ? step : beeLast ? Math.min(0.5, (now - beeLast) / 1000) : 0.016; beeLast = now;
+    for (const B of Object.values(S.bees || {})) if (B.smoke > 0) B.smoke = Math.max(0, B.smoke - dt);
+    beeStingT = Math.max(0, beeStingT - dt);
+    const Hh = window.__home && window.__home.PAY && window.__home.PAY.HERDS; if (!Hh) return;
+    const px = foot.on ? foot.x : drv.x, pz = foot.on ? foot.z : drv.z, seen = new Set(), t = now / 1000, out = timeName !== 'night' && !rained();
+    let buzz = 0;
+    for (const q of Hh.values()) {
+      if (q.type !== 'apiary') continue; const dq = Math.hypot(q.x - px, q.z - pz); if (dq > 160) continue; seen.add(q.id);
+      let v = BEV.get(q.id); if (!v) { v = beeBuild(q); scene.add(v.g); BEV.set(q.id, v); }
+      const B = beeS(q.id), nH = Math.min(B.hives, q.hives.length);
+      if (v.nx !== nH) { while (v.extra.children.length) { const o = v.extra.children.pop(); o.traverse(m => { if (m.geometry) m.geometry.dispose(); if (m.material) m.material.dispose(); }); } for (let i = 4; i < nH; i++) v.extra.add(beeHiveMesh(q, q.hives[i], i)); v.nx = nH; }
+      let n = 0;
+      if (out && dq < 90) for (let h = 0; h < nH; h++) {
+        const H = q.hives[h], calm = B.smoke > 0 ? 0.35 : 1;
+        for (let k = 0; k < 12; k++, n++) {
+          const ph = (h * 12 + k) * 0.618, cyc = ((t * 0.12 * calm + ph) % 1 + 1) % 1, F = q.flowers[(h * 3 + k) % q.flowers.length];
+          let x, y, z;
+          if (k < 3) { const a = t * (3 + k) + ph * 6; x = H.ex + Math.cos(a) * 0.25; z = H.ez + Math.sin(a) * 0.25; y = 0.35 + Math.sin(a * 1.7) * 0.08; }
+          else if (cyc < 0.4) { const u = cyc / 0.4; x = H.ex + (F[0] - H.ex) * u; z = H.ez + (F[1] - H.ez) * u; y = 0.3 + Math.sin(u * Math.PI) * 1.4; }
+          else if (cyc < 0.6) { const a = t * 5 + ph * 9; x = F[0] + Math.cos(a) * 0.3; z = F[1] + Math.sin(a) * 0.2; y = 0.45 + Math.sin(a * 2) * 0.06; }
+          else { const u = (cyc - 0.6) / 0.4; x = F[0] + (H.ex - F[0]) * u; z = F[1] + (H.ez - F[1]) * u; y = 0.3 + Math.sin(u * Math.PI) * 1.2; }
+          x += Math.sin(t * 17 + ph * 11) * 0.04; y += Math.sin(t * 23 + ph * 7) * 0.03;
+          _beE.set(0, t * 2 + ph * 5, 0); _beQ.setFromEuler(_beE); _beP.set(x, y, z); _beS.set(1, 1, 1); _beM.compose(_beP, _beQ, _beS); v.inst.setMatrixAt(n, _beM);
+          _beP.y += 0.022; _beS.set(1.6, 0.25, 0.7); _beM.compose(_beP, _beQ, _beS); v.wing.setMatrixAt(n, _beM);
+        }
+      }
+      v.inst.count = v.wing.count = n; v.inst.instanceMatrix.needsUpdate = v.wing.instanceMatrix.needsUpdate = true;
+      const sm = B.smoke > 0; v.puffM.opacity = sm ? 0.42 : 0;
+      for (const p of v.puffs) { p.m.visible = sm; if (!sm) continue; p.a += dt; if (p.a > 3) p.a -= 3; const H = q.hives[(p.m.id) % nH]; p.m.position.set(H.ex + Math.sin(p.a * 2 + p.m.id) * 0.2, 0.35 + p.a * 0.6, H.ez + p.a * 0.15); p.m.scale.setScalar(0.5 + p.a * 0.6); }
+      if (out && n) for (let h = 0; h < nH; h++) { const d = Math.hypot(q.hives[h].ex - px, q.hives[h].ez - pz); buzz = Math.max(buzz, Math.max(0, 1 - d / 9)); if (foot.on && d < 1.1 && !(B.smoke > 0) && !S.beeSuit && !beeStingT) { beeStingT = 6; S.health = clamp100(S.health - HONEY.sting); toast('🐝 Ouch! Stung. Smoke the hives or get a veil.', 'bad'); } }
+    }
+    for (const [id, v] of [...BEV]) if (!seen.has(id)) { scene.remove(v.g); v.g.traverse(o => { if (o.material) o.material.dispose(); if (o.geometry && o.geometry !== beeG.bee && o.geometry !== beeG.puff) o.geometry.dispose(); }); BEV.delete(id); }
+    beeHum(buzz);
+  }
+  function beeHum(k) {   // a low hum near the hives
+    const ctx = audioCtx(); if (!ctx || ctx.state !== 'running') return;
+    if (!beeBuzz) { if (k <= 0.01) return; const o = ctx.createOscillator(), o2 = ctx.createOscillator(), f = ctx.createBiquadFilter(), gn = ctx.createGain(); o.type = 'sawtooth'; o.frequency.value = 228; o2.type = 'sawtooth'; o2.frequency.value = 241; f.type = 'bandpass'; f.frequency.value = 480; f.Q.value = 2; gn.gain.value = 0; o.connect(f); o2.connect(f); f.connect(gn); gn.connect(ctx.destination); o.start(); o2.start(); beeBuzz = { o, o2, gn }; }
+    beeBuzz.gn.gain.setTargetAtTime(k * 0.05, ctx.currentTime, 0.2);
+    if (k <= 0.01 && beeBuzz.gn.gain.value < 0.002) { try { beeBuzz.o.stop(); beeBuzz.o2.stop(); beeBuzz.gn.disconnect(); } catch (e) {} beeBuzz = null; }
+  }
+  const _beeStepFoot = stepFoot; stepFoot = function (dt) { const r = _beeStepFoot.apply(this, arguments); try { beeSync(); } catch (e) { console.warn('bees draw: ' + e.message); } return r; };
+  const _beeStepDrive = stepDrive; stepDrive = function (dt) { const r = _beeStepDrive.apply(this, arguments); try { beeSync(); } catch (e) {} return r; };
+  window.__bees = { HONEY, beeS, smoke: beeSmoke, harvest: beeHarvest, buy: beeBuy, night: beeNight, jars, sync: beeSync, BEV };
   window.__ranchApp = { menu: () => MENUS.ranch(), sellAll: ranchSellAll, goods: ranchGoods };
   window.__bbq = { MEAT, BBQ, pitS, put: pitPut, wood: pitWood, step: pitStep, pull: pitPull, plates, worth: platesWorth, sell: platesSell, eat: plateEat, sync: pitSync, PITV };
   window.__fish = { FSH, FISH, start: fsStart, cast: fsCast, hook: fsHook, press: fsPress, stop: fsStop, worth: fsWorth, cooler };
