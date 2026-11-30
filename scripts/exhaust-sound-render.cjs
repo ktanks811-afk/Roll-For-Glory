@@ -3,12 +3,12 @@
 // Each clip: cold-ish start, idle (the cam's lope), three blips, a rev to the limiter, lift off, then two pulls through a
 // gear change and a lift-off (overrun pops), standing a few metres behind the car.
 // S = folder with npm/node_modules/three (three@0.128.0). OUT = folder. IDS = comma list (default all). SECS = clip length.
-// INCAR=1 renders from the driver's seat instead.
+// INCAR=1 renders from the driver's seat instead. SETS=file swaps the list (scripts/pops-sound-sets.cjs: the ECU pop maps).
 const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path'), { execFileSync } = require('child_process');
 const ROOT = path.resolve(__dirname, '..'), S = process.env.S, OUT = process.env.OUT || 'exhaust-sound', INCAR = !!process.env.INCAR;
 const TYPES = { html: 'text/html', js: 'application/javascript', json: 'application/json', png: 'image/png', jpg: 'image/jpeg', mp3: 'audio/mpeg', css: 'text/css', webmanifest: 'application/json', svg: 'image/svg+xml', glb: 'model/gltf-binary', m4a: 'audio/mp4' };
-const SETS = require('./exhaust-sound-sets.cjs').filter(s => !process.env.IDS || process.env.IDS.split(',').includes(s.id));
+const SETS = require(process.env.SETS ? path.resolve(process.env.SETS) : './exhaust-sound-sets.cjs').filter(s => !process.env.IDS || process.env.IDS.split(',').includes(s.id));
 function wav(file, L, R, sr) {
   const n = L.length, b = Buffer.alloc(44 + n * 4); b.write('RIFF', 0); b.writeUInt32LE(36 + n * 4, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(2, 22);
   b.writeUInt32LE(sr, 24); b.writeUInt32LE(sr * 4, 28); b.writeUInt16LE(4, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(n * 4, 40);

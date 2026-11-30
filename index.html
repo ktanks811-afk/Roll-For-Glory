@@ -1354,6 +1354,11 @@ body.indoors.has-garage:not(.creating):not(.phoning) #garbtn { display: block; }
     meadow: ['Hay meadow', 'Mow, rake and bale.'],
     firepit: ['Fire pit', 'Light it up and sit a while.'],
     apiary: ['Bee yard', 'Smoke the hives, pull the honey.'],
+    orchard: ['Orchard', 'Peaches and pecans.'],
+    stand: ['Farm stand', 'Fresh from the ranch.'],
+    deerblind: ['Deer blind', 'Whitetails at the feeder.'],
+    pigpen: ['Hog pen', 'Raise hogs to market weight.'],
+    bball: ['Basketball court', 'Shoot around.'],
   };
   const typeLabel = t => (TYPE_INFO[t] || [t])[0];
   const placeGrid = new Grid(60);
@@ -4423,7 +4428,7 @@ uniform mat3 normalMatrix;
   const STYLE = { repair: 'shop', perf: 'shop', visual: 'shop', rims: 'shop', chop: 'shop', gas: 'store', corner: 'store', food: 'diner', clothing: 'boutique', mall: 'mall', pawn: 'pawn', dispensary: 'pawn', plug: 'trap', trap: 'trap',
     bank: 'bank', dealer: 'showroom', usedlot: 'showroom', trailers: 'office', marina: 'office', realty: 'office', police: 'office', court: 'court', hospital: 'clinic', work: 'office', studio: 'studio', airport: 'airport',
     salebarn: 'office', kennel: 'office', growfarm: 'office', home: 'house', property: 'house' };
-  const OUTDOOR = { land: 'buyProp', meet: 'meet', carshow: 'meet', expo: 'meet', sprint: 'race', roll: 'race', drag: 'strip', pstrip: 'pstrip', herd: 'herd', arena: 'arena', pond: 'pond', garden: 'garden', coop: 'coop', smoker: 'smoker', meadow: 'meadow', firepit: 'firepit', apiary: 'apiary', hoghunt: 'dogs', baypen: 'dogs', rig: 'jobs' };
+  const OUTDOOR = { land: 'buyProp', meet: 'meet', carshow: 'meet', expo: 'meet', sprint: 'race', roll: 'race', drag: 'strip', pstrip: 'pstrip', herd: 'herd', arena: 'arena', pond: 'pond', garden: 'garden', coop: 'coop', smoker: 'smoker', meadow: 'meadow', firepit: 'firepit', apiary: 'apiary', orchard: 'orchard', stand: 'stand', deerblind: 'deerblind', pigpen: 'pigpen', bball: 'bball', hoghunt: 'dogs', baypen: 'dogs', rig: 'jobs' };
   const IN = { scene: null, cam: null, place: null, avatar: null, stations: [], solids: [], W: 0, D: 0, pos: new THREE.Vector3(), target: null, yaw: 0, walk: 0, near: null, camPos: new THREE.Vector3() };
   let inside = false;
   const FLOORS = {};
@@ -8646,6 +8651,10 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
       { k: 'coop', name: 'Chicken coop', ico: '🐔', w: 5, d: 4, pay: 25, payWhy: 'eggs', price: 3500, solid: [3, 2.4], s: 'Six hens and a rooster that range round the coop. Feed them, gather eggs, sell by the dozen or cook breakfast' },
       { k: 'garden', name: 'Garden', ico: '🥬', w: 12, d: 10, pay: 40, payWhy: 'farmers market', price: 2000, s: 'Five raised rows and a hose. Plant corn, tomatoes, peppers, watermelons and pumpkins' },
       { k: 'meadow', name: 'Hay meadow', ico: '🚜', w: 40, d: 30, price: 8000, max: 3, s: 'Forty metres of coastal bermuda and a tractor shed. Mow it, rake it into windrows, round-bale it, sell the bales or feed the herd. Grows back in three days' },
+      { k: 'pigpen', name: 'Hog pen', ico: '🐖', w: 10, d: 8, price: 2500, s: 'A board-fenced pen with a mud wallow, a feed trough and a tin lean-to. Raise feeder pigs to market weight, sell them at the sale barn or butcher one for your BBQ pit' },
+      { k: 'deerblind', name: 'Deer feeder + blind', ico: '🦌', w: 12, d: 16, price: 3200, s: 'A tripod corn feeder in a clearing and a pop-up ground blind 9 m off. Keep the feeder full and whitetails come out at sunset and night; sit in the blind to watch them, or hunt a buck' },
+      { k: 'stand', name: 'Farm stand', ico: '🧺', w: 6, d: 4, price: 1800, s: 'A roadside produce stand with a tin awning and an honesty box. Stock it with your eggs, honey, fruit, pies and vegetables and folks driving by buy them overnight for more than the market pays' },
+      { k: 'orchard', name: 'Orchard', ico: '🍑', w: 16, d: 12, price: 4000, s: 'Twelve tree spots in rows with a drip line: plant Texas peaches and pecans. They grow every night, then bear fruit to pick, sell or bake' },
       { k: 'apiary', name: 'Bee yard', ico: '🐝', w: 8, d: 6, price: 2800, s: 'Four painted bee hives on stands in a patch of wildflowers, room for eight. Smoke the hives, pull the honey, jar it and sell it' },
       { k: 'firepit', name: 'Fire pit', ico: '🔥', w: 10, d: 10, price: 3500, s: 'Stone fire ring, three log benches and string lights on cedar poles. Light a fire, sit around it at night, roast s\'mores' },
       { k: 'smoker', name: 'BBQ pit', ico: '🔥', w: 10, d: 8, price: 9000, solid: [3.6, 1.4], s: 'Offset smoker, wood pile and two picnic tables. Smoke brisket, ribs and sausage low and slow, eat good, sell plates' },
@@ -8797,7 +8806,7 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
       }
       for (const [id, v] of [...STRIPS]) if (v.land === land.id && !want.has(id)) { placeGrid.del(v.p); STRIPS.delete(id); stripGone.push(id); }
       // no grass growing through the asphalt
-      { const L = lotOfLand(land), rects = plan ? plan.items.filter(it => RK_BY[it.k].len || it.k === 'arena' || it.k === 'court' || it.k === 'helipad' || it.k === 'pond' || it.k === 'garden' || it.k === 'coop' || it.k === 'smoker' || it.k === 'meadow' || it.k === 'firepit' || it.k === 'apiary').map(it => { const b = itBox(it); return [L.cx + b.x0, L.cz + b.z0, L.cx + b.x1, L.cz + b.z1]; }) : [];
+      { const L = lotOfLand(land), rects = plan ? plan.items.filter(it => RK_BY[it.k].len || it.k === 'arena' || it.k === 'court' || it.k === 'helipad' || it.k === 'pond' || it.k === 'garden' || it.k === 'coop' || it.k === 'smoker' || it.k === 'meadow' || it.k === 'firepit' || it.k === 'apiary' || it.k === 'orchard' || it.k === 'stand' || it.k === 'deerblind' || it.k === 'pigpen').map(it => { const b = itBox(it); return [L.cx + b.x0, L.cz + b.z0, L.cx + b.x1, L.cz + b.z1]; }) : [];
         NOGRASS.set('strip:' + land.id, rects); grassPush();
         const all = plan ? plan.items.map(it => { const b = itBox(it, 1); return [L.cx + b.x0, L.cz + b.z0, L.cx + b.x1, L.cz + b.z1]; }) : [];
         if (all.length) NOTREE.set('land:' + land.id, all); else NOTREE.delete('land:' + land.id); treePush(); }
@@ -8827,6 +8836,38 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
           const q = { id: `coop:${land.id}:${it.x}:${it.z}`, type: 'coop', name: `Chicken coop · ${land.name}`, land: land.id, k: it.k, x: L.cx + it.x, z: L.cz + it.z, r: it.r, nest: [L.cx + nx, L.cz + nz], blurb: 'Feed the hens, gather the eggs.',
             x0: L.cx + b.x0, z0: L.cz + b.z0, x1: L.cx + b.x1, z1: L.cz + b.z1 };
           void ix; void iz; placeGrid.add(q, q.x0, q.z0, q.x1, q.z1); HERDS.set(q.id, q); continue;
+        }
+        if (it.k === 'court') {   // hoops: both rims, the free-throw line and the three-point arc in the court's own frame
+          const b = itBox(it, 0), W = (lx, lz) => { const [ax, az] = rotXZ(it, lx, lz); return [L.cx + ax, L.cz + az]; }, c = W(0, 0);
+          const q = { id: `bball:${land.id}:${it.x}:${it.z}`, type: 'bball', name: `Basketball court · ${land.name}`, land: land.id, k: it.k, x: c[0], z: c[1], r: it.r, W, blurb: 'Shoot around, free throws, a three-point contest.',
+            x0: L.cx + b.x0, z0: L.cz + b.z0, x1: L.cx + b.x1, z1: L.cz + b.z1 };
+          placeGrid.add(q, q.x0, q.z0, q.x1, q.z1); HERDS.set(q.id, q); continue;
+        }
+        if (it.k === 'pigpen') {   // the pen's inside (pigs stay in it), the trough, the wallow, the lean-to
+          const b = itBox(it, 1), W = (lx, lz) => { const [ax, az] = rotXZ(it, lx, lz); return [L.cx + ax, L.cz + az]; }, c = W(0, 0);
+          const q = { id: `pigpen:${land.id}:${it.x}:${it.z}`, type: 'pigpen', name: `Hog pen · ${land.name}`, land: land.id, k: it.k, x: c[0], z: c[1], r: it.r, W, trough: W(0, 3.0), wallow: W(1.3, 1.1), bed: W(-3.5, -2.8), blurb: 'Raise hogs to market weight.',
+            x0: L.cx + b.x0, z0: L.cz + b.z0, x1: L.cx + b.x1, z1: L.cz + b.z1 };
+          placeGrid.add(q, q.x0, q.z0, q.x1, q.z1); HERDS.set(q.id, q); continue;
+        }
+        if (it.k === 'deerblind') {   // the feeder (deer come to it) and the seat inside the blind, facing the feeder
+          const b = itBox(it, 1), W = (lx, lz) => { const [ax, az] = rotXZ(it, lx, lz); return [L.cx + ax, L.cz + az]; }, f = W(0, -4), st = W(0, 4.9), c = W(0, 0);
+          const q = { id: `deerblind:${land.id}:${it.x}:${it.z}`, type: 'deerblind', name: `Deer blind · ${land.name}`, land: land.id, k: it.k, x: c[0], z: c[1], feeder: f, seat: [st[0], st[1], Math.atan2(st[0] - f[0], st[1] - f[1])], blurb: 'Whitetails at the feeder.',
+            x0: L.cx + b.x0, z0: L.cz + b.z0, x1: L.cx + b.x1, z1: L.cz + b.z1 };
+          placeGrid.add(q, q.x0, q.z0, q.x1, q.z1); HERDS.set(q.id, q); continue;
+        }
+        if (it.k === 'stand') {   // the farm stand: six crates on the counter
+          const b = itBox(it, 1), W = (lx, lz) => { const [ax, az] = rotXZ(it, lx, lz); return [L.cx + ax, L.cz + az]; }, c = W(0, 0), fw = W(0, 1);
+          const slots = []; for (let i = 0; i < 6; i++) slots.push(W(-1.55 + i * 0.62, 0.45));
+          const q = { id: `stand:${land.id}:${it.x}:${it.z}`, type: 'stand', name: `Farm stand · ${land.name}`, land: land.id, k: it.k, x: c[0], z: c[1], yaw: Math.atan2(fw[0] - c[0], fw[1] - c[1]), slots, blurb: 'Fresh from the ranch.',
+            x0: L.cx + b.x0, z0: L.cz + b.z0, x1: L.cx + b.x1, z1: L.cz + b.z1 };
+          placeGrid.add(q, q.x0, q.z0, q.x1, q.z1); HERDS.set(q.id, q); continue;
+        }
+        if (it.k === 'orchard') {   // twelve tree spots in three rows
+          const b = itBox(it, 1), W = (lx, lz) => { const [ax, az] = rotXZ(it, lx, lz); return [L.cx + ax, L.cz + az]; }, c = W(0, 0);
+          const spots = []; for (const z of [-3.5, 0, 3.5]) for (const x of [-6, -2, 2, 6]) spots.push(W(x, z));
+          const q = { id: `orchard:${land.id}:${it.x}:${it.z}`, type: 'orchard', name: `Orchard · ${land.name}`, land: land.id, k: it.k, x: c[0], z: c[1], spots, blurb: 'Peaches and pecans.',
+            x0: L.cx + b.x0, z0: L.cz + b.z0, x1: L.cx + b.x1, z1: L.cz + b.z1 };
+          placeGrid.add(q, q.x0, q.z0, q.x1, q.z1); HERDS.set(q.id, q); continue;
         }
         if (it.k === 'apiary') {   // the bee yard: eight hive spots (four with hives on), the flower patch they work
           const b = itBox(it, 1), W = (lx, lz) => { const [ax, az] = rotXZ(it, lx, lz); return [L.cx + ax, L.cz + az]; }, c = W(0, 0), fw = W(0, 1);
@@ -9174,6 +9215,50 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
           g.cyl(-2.0, -1.2, 0.2, 0, 0.08, '#9aa0a4', 12); g.cyl(-2.0, -1.2, 0.14, 0.08, 0.45, '#d8dcdc', 10);   // waterer
           break;
         }
+        case 'pigpen': {   // packed dirt, a mud wallow, a board fence, a trough, a tin lean-to in the back corner
+          g.box(-5, 0, -4, 5, 0.025, 4, '#8a7458'); g.cyl(1.2, 1.0, 1.9, 0.02, 0.045, '#4a3826', 18); g.cyl(1.4, 1.2, 1.2, 0.045, 0.05, '#5a4a36', 14);   // dirt, the wallow (wet in the middle)
+          for (const [x0, z0, x1, z1] of [[-5, -4, 5, -4], [-5, 4, 5, 4], [-5, -4, -5, 4], [5, -4, 5, 4]]) {
+            const L = Math.hypot(x1 - x0, z1 - z0), n = Math.round(L / 2);
+            for (let i = 0; i <= n; i++) { const x = x0 + (x1 - x0) * i / n, z = z0 + (z1 - z0) * i / n; g.box(x - 0.07, 0, z - 0.07, x + 0.07, 1.1, z + 0.07, '#6a5034'); }
+            for (const y of [0.25, 0.6, 0.95]) g.box(Math.min(x0, x1) - 0.04, y, Math.min(z0, z1) - 0.04, Math.max(x0, x1) + 0.04, y + 0.15, Math.max(z0, z1) + 0.04, '#8a6a46');
+          }
+          g.box(-1.2, 0, 3.4, 1.2, 0.32, 3.8, '#7a6a5a'); g.box(-1.1, 0.12, 3.45, 1.1, 0.3, 3.75, '#3a3026');   // the trough
+          for (const [x, z, h] of [[-4.7, -3.7, 1.9], [-2.3, -3.7, 1.9], [-4.7, -1.8, 1.4], [-2.3, -1.8, 1.4]]) g.box(x - 0.06, 0, z - 0.06, x + 0.06, h, z + 0.06, '#6a5034');
+          g.boxR(-3.5, 1.68, -2.75, 2.7, 0.04, 2.2, 0, '#9aa2a6', 0.23); g.box(-4.75, 0, -3.8, -2.25, 1.0, -3.7, '#8a6a46');   // lean-to roof, back boards
+          g.box(-4.6, 0.02, -3.6, -2.4, 0.08, -1.9, '#c8b060');   // straw bedding
+          break;
+        }
+        case 'deerblind': {   // a tripod spin-cast feeder on a trampled clearing, a camo hub blind with dark shooting windows
+          g.cyl(0, -4, 3.2, 0, 0.025, '#8a7a5a', 20); g.cyl(0, -4, 1.4, 0.02, 0.04, '#7a6a48', 16);
+          for (let i = 0; i < 3; i++) { const a = i * 2.094; g.boxR(Math.cos(a) * 0.6, 1.1, -4 + Math.sin(a) * 0.6, 0.05, 2.3, 0.05, 0, '#5a5a56', Math.cos(a) * 0.26, -Math.sin(a) * 0.26); }   // tripod legs
+          g.cyl(0, -4, 0.3, 2.05, 2.75, '#4a5a3a', 12); g.cyl(0, -4, 0.32, 2.75, 2.8, '#3a3a36', 12); g.cyl(0, -4, 0.12, 1.92, 2.05, '#2a2a28', 8);   // the barrel, lid, spinner motor
+          // a brush blind: a waist-high wall of cut cedar and burlap in front of the seat, open behind (you see over it)
+          g.boxR(0, 0.55, 4.25, 2.6, 1.1, 0.12, 0, '#6a6040', 0); for (let i = 0; i < 6; i++) g.box(-1.3 + i * 0.52 - 0.03, 0, 4.17, -1.3 + i * 0.52 + 0.03, 1.25, 4.23, '#4a3a28');   // burlap on stakes
+          for (let i = 0; i < 9; i++) { const x = -1.4 + i * 0.35, h = 1.0 + (i % 3) * 0.12; g.cyl(x, 4.05 - (i % 2) * 0.12, 0.26, 0, h, i % 2 ? '#3a4a2a' : '#34442a', 7); }   // cedar boughs piled against it
+          for (const sx of [-1, 1]) { g.boxR(sx * 1.45, 0.5, 4.7, 0.12, 1.0, 1.0, 0, '#6a6040', 0); g.cyl(sx * 1.5, 4.6, 0.3, 0, 0.95, '#3a4a2a', 7); }   // side wings
+          g.cyl(0, 4.9, 0.17, 0, 0.42, '#c86a1a', 10); g.cyl(0, 4.9, 0.18, 0.42, 0.45, '#5a5a56', 10);   // a bucket to sit on
+          break;
+        }
+        case 'stand': {   // a roadside stand: gravel pad, a plank counter on posts, a slanted tin awning, a chalkboard, an honesty box
+          g.box(-3, 0, -2, 3, 0.03, 2, '#a89a84');
+          g.box(-2, 0.86, 0.05, 2, 0.94, 0.85, '#9a6a3e'); g.box(-2, 0.1, 0.78, 2, 0.86, 0.84, '#8a5a32');   // counter top, front boards
+          for (let x = -1.6; x <= 1.61; x += 0.8) g.box(x - 0.02, 0.12, 0.84, x + 0.02, 0.84, 0.85, '#6a4426');   // board seams
+          for (const [x, z] of [[-1.95, 0.1], [1.95, 0.1], [-1.95, -0.9], [1.95, -0.9]]) g.box(x - 0.06, 0, z - 0.06, x + 0.06, 2.3, z + 0.06, '#7a5232');
+          for (const [x, z] of [[-1.95, 0.85], [1.95, 0.85]]) g.box(x - 0.06, 0, z - 0.06, x + 0.06, 2.05, z + 0.06, '#7a5232');
+          g.boxR(0, 2.2, -0.05, 4.4, 0.05, 2.1, 0, '#a8b0b4', -0.14);   // the tin awning, sloped to the front
+          for (let x = -2.1; x <= 2.11; x += 0.3) g.boxR(x, 2.235, -0.05, 0.03, 0.03, 2.1, 0, '#c0c8cc', -0.14);   // corrugation ribs
+          g.box(-2.4, 0, 1.4, -2.36, 1.0, 1.42, '#5a3a22'); g.box(-1.7, 0, 1.4, -1.66, 1.0, 1.42, '#5a3a22'); g.boxR(-2.03, 0.95, 1.43, 0.9, 0.7, 0.04, 0, '#2a2e2a', -0.18);   // chalkboard A-frame
+          g.box(1.5, 0.94, 0.55, 1.85, 1.2, 0.8, '#3a5a8a'); g.box(1.58, 1.2, 0.62, 1.78, 1.21, 0.64, '#111111');   // the honesty box, its slot
+          for (const x of [-2.6, 2.6]) { g.box(x - 0.3, 0, -1.6, x + 0.3, 0.4, -1.2, '#9a6a3e'); g.box(x - 0.3, 0, -1.15, x + 0.3, 0.4, -0.75, '#9a6a3e'); }   // spare crates
+          break;
+        }
+        case 'orchard': {   // the orchard ground: mown rows, a mulch ring at each of the twelve tree spots, a drip line, a sign
+          g.box(-8, 0, -6, 8, 0.02, 6, '#7a9a44');
+          for (const z of [-3.5, 0, 3.5]) { g.box(-7.6, 0.02, z - 0.7, 7.6, 0.035, z + 0.7, '#8aa452'); g.box(-7.4, 0.035, z + 0.55, 7.4, 0.06, z + 0.58, '#1a1a1a'); }   // mown row, the black drip hose
+          for (const z of [-3.5, 0, 3.5]) for (const x of [-6, -2, 2, 6]) g.cyl(x, z, 0.75, 0.02, 0.07, '#5a3e26', 14);   // mulch rings
+          g.box(-7.9, 0, 5.4, -7.8, 1.1, 5.5, '#6a4a30'); g.box(-6.9, 0, 5.4, -6.8, 1.1, 5.5, '#6a4a30'); g.box(-8.0, 0.7, 5.38, -6.7, 1.1, 5.42, '#e8dcc0');   // sign
+          break;
+        }
         case 'apiary': {   // a bee yard: wildflowers, four painted hives on cinder-block stands, four empty stands, a water trough
           g.box(-4, 0, -3, 4, 0.025, 3, '#6a8a36');
           let sd = 7; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
@@ -9265,7 +9350,10 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
           const L = (x0, z0, x1, z1) => g.box(x0, 0.07, z0, x1, 0.08, z1, '#f2efe8');
           L(-w + 1, -d + 1, w - 1, -d + 1.1); L(-w + 1, d - 1.1, w - 1, d - 1); L(-w + 1, -d + 1, -w + 1.1, d - 1); L(w - 1.1, -d + 1, w - 1, d - 1); L(-0.05, -d + 1, 0.05, d - 1);
           g.ring(0, 0.075, 0, 1.7, 1.8, '#f2efe8');
-          for (const sx of [-1, 1]) { const x = sx * (w - 1.6); g.cyl(x, 0, 0.1, 0, 3.4, '#3a3a3a', 8); g.box(x - sx * 0.05 - 0.05, 2.9, -0.9, x - sx * 0.05 + 0.05, 3.95, 0.9, '#f2efe8'); g.ring(x - sx * 0.5, 3.05, 0, 0.22, 0.26, '#e85a1a'); L(x - 4.6 * sx, -2.4, x - 4.5 * sx, 2.4); }
+          for (const sx of [-1, 1]) { const x = sx * (w - 1.6); g.cyl(x, 0, 0.1, 0, 3.4, '#3a3a3a', 8); g.box(x - sx * 0.05 - 0.05, 2.9, -0.9, x - sx * 0.05 + 0.05, 3.95, 0.9, '#f2efe8'); g.ring(x - sx * 0.5, 3.05, 0, 0.22, 0.26, '#e85a1a'); L(x - 4.6 * sx, -2.4, x - 4.5 * sx, 2.4);
+            g.box(x - sx * 0.05 - 0.3, 3.0, -0.3, x - sx * 0.05 + 0.3, 3.01, 0.3, '#e85a1a');   // the rim's bracket
+            const rx = x - sx * 0.5; for (let a = -80; a <= 80; a += 4) { const r = a * Math.PI / 180, px = rx - sx * Math.cos(r) * 6.25, pz = Math.sin(r) * 6.25; if (Math.abs(pz) < d - 1.1) g.box(px - 0.13, 0.07, pz - 0.13, px + 0.13, 0.08, pz + 0.13, '#f2efe8'); }   // three-point arc
+          }
           break;
         }
         case 'helipad': {
@@ -9425,7 +9513,7 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
     function planZoom(k) { const L = lotOfLand(LP.p), cv = document.getElementById('lp-cv'), mn = Math.min(cv.clientWidth / (L.hw * 2 + 16), cv.clientHeight / (L.hd * 2 + 16)) * 0.8; LP.sc = Math.max(mn, Math.min(12, LP.sc * k)); planDraw(); }
     const toScr = (x, z) => { const cv = document.getElementById('lp-cv'); return [cv.clientWidth / 2 + (x - LP.vx) * LP.sc, cv.clientHeight / 2 + (z - LP.vz) * LP.sc]; };
     const toLot = (sx, sy) => { const cv = document.getElementById('lp-cv'); return [(sx - cv.clientWidth / 2) / LP.sc + LP.vx, (sy - cv.clientHeight / 2) / LP.sc + LP.vz]; };
-    const ITEM_COL = { apiary: '#d8b040', firepit: '#8a6a4a', meadow: '#9aa84a', smoker: '#5a5a5a', plot: '#c8b08a', barn: '#9a2a22', stable: '#7a5a3a', shop: '#a8aeb4', silo: '#c8ccd0', windmill: '#8a8e92', pond: '#2f6a8a', paddock: '#8aa05a', cattle: '#6a8a3a', horses: '#7a9a4a', hay: '#c8a85a', coop: '#c8b48a', garden: '#5a7a2a', arch: '#6a4a2a', road: '#9a8c74', court: '#b86a3a', helipad: '#7a7e82', pumpjack: '#2a3a5a', strip8: '#3a3c40', strip4: '#3a3c40' };
+    const ITEM_COL = { pigpen: '#8a6a4a', deerblind: '#6a5a3a', stand: '#b8783a', orchard: '#6a8a3a', apiary: '#d8b040', firepit: '#8a6a4a', meadow: '#9aa84a', smoker: '#5a5a5a', plot: '#c8b08a', barn: '#9a2a22', stable: '#7a5a3a', shop: '#a8aeb4', silo: '#c8ccd0', windmill: '#8a8e92', pond: '#2f6a8a', paddock: '#8aa05a', cattle: '#6a8a3a', horses: '#7a9a4a', hay: '#c8a85a', coop: '#c8b48a', garden: '#5a7a2a', arch: '#6a4a2a', road: '#9a8c74', court: '#b86a3a', helipad: '#7a7e82', pumpjack: '#2a3a5a', strip8: '#3a3c40', strip4: '#3a3c40' };
     function planDraw() {
       const cv = document.getElementById('lp-cv'); if (!cv || !LP.on) return;
       const dpr = Math.min(2, devicePixelRatio || 1), W = cv.clientWidth, Hh = cv.clientHeight;
@@ -10076,7 +10164,7 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
       constructor(sr) {
         this.sr = sr; this.th = 0; this.w = 0; this.dw = 0; this.ws = 0; this.mode = 'off'; this.t = 0; this.cfg = null; this.seed = 12345;
         this.p = { rpm: 0, map: 0.3, thr: 0, cut: 0, dfco: 0, boost: 0, spool: 0, sc: 0, hot: 0, cold: 0, ev: 0, evRpm: 0, vk: 0 };
-        this.pl = [[], []]; this.pi = []; this.tk = []; this.ebar = 1; this.dc = [0, 0, 0]; this.dcx = [0, 0, 0]; this.scPh = 0; this.tPh = 0; this.stPh = 0; this.stPh2 = 0; this.bov = 0; this.bovT = 0; this.pops = [];
+        this.pl = [[], []]; this.pi = []; this.tk = []; this.ebar = 1; this.dc = [0, 0, 0]; this.dcx = [0, 0, 0]; this.scPh = 0; this.tPh = 0; this.stPh = 0; this.stPh2 = 0; this.bov = 0; this.bovT = 0; this.pops = []; this.pq = [];
         this.lph = 0; this.lN = 3.5; this.vk = 0; this.hotS = 0; this.seq = null; this.seqI = 0; this.tAll = 0;
         this.stat = { fires: 0, weak: 0, sumE: 0, sumE2: 0, minRpm: 1e9, maxRpm: 0, pops: 0 };
         // the pipes: per bank a header, per side the pipe to the muffler, the muffler's chambers, the tailpipe
@@ -10089,6 +10177,7 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
       gauss() { return Math.sqrt(-2 * Math.log(this.rnd() + 1e-9)) * Math.cos(TAU * this.rnd()); }
       config(c) {
         this.cfg = Object.assign({ hdrL: 0.4, hdrR: -0.3, hoff: null, rasp: 0.2, evo: 1, lope: 0, tick: 0, tickF: 3400, di: 0, La: 1.9, Lt: 0.75, pS: { rm: 0.6, chg: 0, mab: 0.6 }, pO: null }, c);
+        this.cfg.pm = Object.assign({ r: 0, A: 1, td: 0.006, bg: 0.1, k: 0 }, c.pm || {});   // the ECU's pop map (pops & flames tab)
         if (!this.cfg.pO) this.cfg.pO = this.cfg.pS;
         this.ev = c.ev.slice().sort((a, b) => a[0] - b[0]); this.carry = new Float32Array(16); this.burn = new Float32Array(16).fill(1);
         this.ebar = 1; this.pl = [[], []]; this.pi = []; this.tk = [];
@@ -10125,6 +10214,10 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
           this.carry[i] = (1 - b) * F * 0.45; E = b * F * (1 - 0.5 * r) * (1 + this.gauss() * c.cov * (1 + 0.8 * p.cold));   // plus the ordinary cycle-to-cycle spread (COV)
         } else { this.carry[i] *= 0.5; b = 0; }
         this.burn[i] = b;
+        // the ECU's pop map off the throttle: the fuel stays on and the spark fires way late, so most of the charge burns
+        // in the header instead of the cylinder (the cylinder's own pulse goes soft, the pipe crackles)
+        const pm = c.pm, bm = p.bm || 0, popMap = bm > 0 && fuelOn && p.thr < 0.05;
+        if (popMap) E *= 1 - 0.55 * bm;
         // the burn kicks the crank: a torque impulse over the rotating inertia (only the deviation from the mean; the
         // physics already holds the average rpm)
         if (this.mode === 'run' && fuelOn) {
@@ -10152,7 +10245,22 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
         // a misfire on a hot overrun: the fuel lights in the header (pops). Fuel-injected cars cut fuel on decel, so it's the
         // last few cycles before the cut (and carbs keep feeding)
         if (fuelOn && p.thr < 0.05 && rpm > c.idle * 1.8 && b < 0.6 && p.hot > 0.35 && c.pop > 0 && this.rnd() < c.pop * 0.35 * (1 - b) * p.hot) {
-          this.pops.push({ t: -(0.004 + this.rnd() * 0.02), A: (0.7 + this.rnd() * 0.8) * c.amp * c.popA * 0.8, b: e[1] & 1, td: 0.003 + this.rnd() * 0.006 }); this.stat.pops++;
+          const A = (0.7 + this.rnd() * 0.8) * c.amp * c.popA * 0.8; this.pops.push({ t: -(0.004 + this.rnd() * 0.02), A, b: e[1] & 1, td: 0.003 + this.rnd() * 0.006 }); this.stat.pops++;
+          if (this.pq.length < 32) this.pq.push([Math.round(A / c.amp * 100) / 100, e[1] & 1, 0, 0]);
+        }
+        // tuned pops: the pop map's overrun burble, fuel left on through a spark cut (limiter / 2-step flame map, the
+        // flat-shift cut) that goes out raw and lights in the hot pipe, and anti-lag (late spark and air past the throttle)
+        if (this.mode === 'run') {
+          let k = 0, src = 1;
+          if (popMap) k = pm.r * bm;
+          else if (p.cut && p.lf) { k = 0.3; src = 2; }
+          else if (p.fc) { k = 0.45; src = 3; }
+          else if (p.als > 0 && p.thr < 0.35) { k = 0.05 * p.als; src = 4; }
+          if (k > 0 && this.rnd() < k && this.pops.length < 24) {
+            const big = this.rnd() < (src === 1 ? pm.bg : 0.45), A = c.amp * Math.max(0.7, pm.A) * (0.55 + 0.9 * this.rnd()) * (big ? 1.6 : 1) * (src === 1 ? 0.65 + 0.35 * bm : 1.05);
+            this.pops.push({ t: -(0.002 + this.rnd() * 0.012), A, b: e[1] & 1, td: Math.max(0.005, pm.td) * (0.7 + 0.6 * this.rnd()) * (big ? 1.8 : 1), k: Math.min(1, (src === 1 ? pm.k : 0.5) + (big ? 0.4 : 0)) }); this.stat.pops++;
+            if (this.pq.length < 32) this.pq.push([Math.round(A / c.amp * 100) / 100, e[1] & 1, big ? 1 : 0, src]);
+          }
         }
         this.stat.fires++; if (b < 0.7 && fuelOn) this.stat.weak++; this.stat.sumE += E; this.stat.sumE2 += E * E;
       }
@@ -10216,7 +10324,8 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
             for (let j = this.pops.length - 1; j >= 0; j--) {
               const q = this.pops[j]; if (q.b !== bk) continue; q.t += dt; if (q.t < 0) continue;
               if (q.t > q.td * 6) { this.pops.splice(j, 1); continue; }
-              v += q.A * Math.exp(-q.t / q.td) * (nh * 0.8 + nl * 0.9) * (q.t < 0.0006 ? q.t / 0.0006 : 1);
+              const qk = q.k || 0, ev = q.A * Math.exp(-q.t / q.td) * (q.t < 0.0006 ? q.t / 0.0006 : 1);
+              v += ev * (nh * 0.8 * (1 - 0.4 * qk) + nl * (0.9 + 1.2 * qk) + 0.9 * qk);   // a bang has a low pressure thump in it, a crackle is all top
             }
             // the header: the pulse runs down the primaries to the collector, part of it bounces back (negative: the
             // collector opens up, that's the scavenging pull) and rings at the primaries' length
@@ -10320,7 +10429,8 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
     const gen = { ev: FO[D.fo] || FO.sbc, ncyl: D.cyl, Ie: R.Ie, idle: R.idle, red: R.red, res: R.res, rc: 0.28, mapIdle: clamp(1 - R.vac / 29.9, 0.2, 0.85), cov: R.cov,
       tInd: fr * 3.0, amp: 0.32 * Math.pow(cylL / 0.7, 0.5), cylT: Math.pow(cylL / 0.7, 0.33), hdrT: H.t, pop, popA: 0.5 + ex.open.o, sc, scRoots: pw && pw.kind === 'roots', turbo: pw && pw.kind === 'turbo', carb: D.fuel === 'carb' };
     Object.assign(gen, eaPipeCfg(c, D, R, b, H, ex, gen));
-    return { key: R.key + '|' + (c.eb && c.eb.valve), D, R, gen, H, ex, valve: b.valve == null ? 1 : b.valve, turbo: gen.turbo, boostKind: R.boostKind, carb: gen.carb, flat: D.fo === 'flat8' };
+    const pm = popsCfg(c, D, b, ex, gen); gen.pm = pm;
+    return { key: R.key + '|' + (c.eb && c.eb.valve) + '|' + pm.key, pm, D, R, gen, H, ex, valve: b.valve == null ? 1 : b.valve, turbo: gen.turbo, boostKind: R.boostKind, carb: gen.carb, flat: D.fo === 'flat8' };
   }
   // the exhaust + cam pass (2026-11-27): the real pipes and the cam's own sound for the generator.
   // Header: the primaries' length from their ring (a long tube rings low, a log manifold high), how hard the collector
@@ -10363,7 +10473,7 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
 class MWEngProc extends AudioWorkletProcessor {
   constructor(o) { super(); this.g = new MWGen(sampleRate); this.n = 0; const po = o && o.processorOptions; if (po && po.cfg) this.g.config(po.cfg); if (po && po.seq) this.g.seq = po.seq;
     this.port.onmessage = e => { try { const m = e.data; if (m.cfg) this.g.config(m.cfg); if (m.p) this.g.set(m.p); if (m.start) this.g.start(); if (m.stop) this.g.stop(); if (m.bov) { this.g.bov = m.bov; this.g.bovT = 0; } if (m.run) { this.g.mode = 'run'; this.g.ws = this.g.w = (this.g.p.rpm || 0) * Math.PI / 30; } if (m.stat) { this.port.postMessage({ stat: this.g.stat, mode: this.g.mode, rpm: this.g.w * 30 / Math.PI }); } } catch (er) { this.port.postMessage({ err: String(er && er.stack || er) }); } }; }
-  process(i, o) { const out = o[0]; try { if (out.length >= 4) this.g.process(out[0], out[1], out[2], out[0].length, out[3]); else if (out.length >= 3) this.g.process(out[0], out[1], out[2], out[0].length); } catch (er) { if (!this.e) { this.e = 1; this.port.postMessage({ err: String(er && er.stack || er) }); } } return true; }
+  process(i, o) { const out = o[0]; try { if (out.length >= 4) this.g.process(out[0], out[1], out[2], out[0].length, out[3]); else if (out.length >= 3) this.g.process(out[0], out[1], out[2], out[0].length); if (this.g.pq.length) { this.port.postMessage({ pp: this.g.pq }); this.g.pq = []; } } catch (er) { if (!this.e) { this.e = 1; this.port.postMessage({ err: String(er && er.stack || er) }); } } return true; }
 }
 registerProcessor('mw-engine', MWEngProc);`;
   }
@@ -10380,8 +10490,9 @@ registerProcessor('mw-engine', MWEngProc);`;
   // valvetrain sit in the engine bay, centered; then the cabin, a compressor, the distance and the side
   function eaBuild(cfg, opts) {
     const ctx = EA.ctx; let src, gen = null;
-    if (EA.st === 'worklet') { src = new AudioWorkletNode(ctx, 'mw-engine', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [4], processorOptions: opts || {} }); src.port.onmessage = e => { if (e.data.stat) EA.stat = e.data; if (e.data.err) { EA.err = e.data.err; console.warn('engine sound: ' + e.data.err); } }; EA.gen = null; }
-    else if (ctx.createScriptProcessor) { gen = new MWGen(ctx.sampleRate); src = ctx.createScriptProcessor(1024, 0, 4); src.onaudioprocess = ev => { const B = ev.outputBuffer; gen.process(B.getChannelData(0), B.getChannelData(1), B.getChannelData(2), B.length, B.numberOfChannels > 3 ? B.getChannelData(3) : null); }; EA.gen = gen; }
+    const pq = [], pqAdd = L => { for (const x of L) if (pq.length < 48) pq.push(x); };   // pops the generator fired (for the flames)
+    if (EA.st === 'worklet') { src = new AudioWorkletNode(ctx, 'mw-engine', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [4], processorOptions: opts || {} }); src.port.onmessage = e => { if (e.data.pp) { pqAdd(e.data.pp); return; } if (e.data.stat) EA.stat = e.data; if (e.data.err) { EA.err = e.data.err; console.warn('engine sound: ' + e.data.err); } }; EA.gen = null; }
+    else if (ctx.createScriptProcessor) { gen = new MWGen(ctx.sampleRate); src = ctx.createScriptProcessor(1024, 0, 4); src.onaudioprocess = ev => { const B = ev.outputBuffer; gen.process(B.getChannelData(0), B.getChannelData(1), B.getChannelData(2), B.length, B.numberOfChannels > 3 ? B.getChannelData(3) : null); if (gen.pq.length) { pqAdd(gen.pq); gen.pq = []; } }; EA.gen = gen; }
     else return null;
     const post = m => { if (src.port) src.port.postMessage(m); else if (gen) { if (m.cfg) gen.config(m.cfg); if (m.p) gen.set(m.p); if (m.start) gen.start(); if (m.stop) gen.stop(); if (m.bov) { gen.bov = m.bov; gen.bovT = 0; } if (m.run) { gen.mode = 'run'; gen.ws = gen.w = (gen.p.rpm || 0) * Math.PI / 30; } } };
     const sp = ctx.createChannelSplitter(4), mg = ctx.createChannelMerger(2); src.connect(sp);
@@ -10402,7 +10513,7 @@ registerProcessor('mw-engine', MWEngProc);`;
     mg.connect(cab).connect(boom).connect(comp).connect(out); if (pan) out.connect(pan).connect(ctx.destination); else out.connect(ctx.destination);
     // and off the buildings and the street around you (one shared reverb per audio context)
     const sp2 = eaSpace(ctx), rv = G(0.12); if (sp2) { out.connect(rv).connect(sp2); }
-    return { src, sp, mg, side, ib, ilp, ig, mgn, cab, comp, out, pan, post, gbg, boom, rv };
+    return { src, sp, mg, side, ib, ilp, ig, mgn, cab, comp, out, pan, post, gbg, boom, rv, pq, pqAdd };
   }
   // the street: a few early reflections (a wall, a parked car, the building across) and a short tail, a little darker
   function eaSpace(ctx) {
@@ -10447,7 +10558,13 @@ registerProcessor('mw-engine', MWEngProc);`;
     if (overrun) map = chg = 0.17; map += (st.psi || 0) / 14.7; chg += (st.psi || 0) / 14.7;
     // exhaust heat (pops need a hot header) and decel fuel cut on fuel-injected motors
     S.hot += ((thr * Math.min(1, rpm / R.red) * 1.4) - S.hot) * Math.min(1, dt * (thr > S.hot ? 0.8 : 0.35)); S.hot = clamp(S.hot, 0, 1);
-    S.dfcoT = overrun ? S.dfcoT + dt : 0; const dfco = !cfg.carb && S.dfcoT > 0.45 ? 1 : 0;
+    S.dfcoT = overrun ? S.dfcoT + dt : 0;
+    // the ECU pop map: for its burble time after you lift (above its rpm), the injectors keep firing into a late spark.
+    // It pops hardest right after a hard pull and tails off; a cold pipe off a cruise only mumbles
+    const pm = cfg.pm; let bm = 0;
+    S.pk = Math.max((S.pk || 0) * Math.exp(-dt / 5), thr * Math.min(1, rpm / (R.red * 0.6)));
+    if (pm && pm.r > 0) { S.ovT = overrun ? (S.ovT || 0) + dt : 0; if (overrun && rpm > pm.lo && S.ovT < pm.d) bm = (1 - 0.6 * S.ovT / pm.d) * (0.35 + 0.65 * Math.min(1, S.pk * 1.3)); }
+    const dfco = !cfg.carb && S.dfcoT > 0.45 && !(bm > 0) ? 1 : 0;
     // blow-off valve: the throttle snaps shut on boost
     // (no blow-off valve: the boost has nowhere to go but back out through the compressor, and it flutters)
     let bov = 0, flutter = false;
@@ -10457,7 +10574,7 @@ registerProcessor('mw-engine', MWEngProc);`;
     // the valve: auto opens on load / revs; the Engine Lab can pin it open or shut
     const v = cfg.ex.valved ? (cfg.valve === 2 ? 1 : cfg.valve === 0 ? 0 : (thr > 0.55 || rpm > R.red * 0.55 ? 1 : 0)) : 0;
     S.vk = S.vk == null ? v : S.vk + (v - S.vk) * Math.min(1, dt * 5);
-    return { p: { rpm, map, chg, thr, cut: st.cut ? 1 : 0, dfco, hot: S.hot, spool: S.spool, sc: scK, cold: st.cold || 0, ev: 0 }, bov, flutter, vk: S.vk,
+    return { p: { rpm, map, chg, thr, cut: st.cut ? 1 : 0, dfco, hot: S.hot, spool: S.spool, sc: scK, cold: st.cold || 0, ev: 0, bm, lf: pm && pm.lim ? 1 : 0, fc: pm && pm.sh && st.fc ? 1 : 0, als: st.als ? (pm && pm.als) || 1 : 0 }, bov, flutter, vk: S.vk,
       ig: (0.25 + 0.75 * thr) * (st.inCar ? 0.8 : 0.5) * (R.X.kin < 0.02 ? 1.4 : 1), ibf: 500 + 1600 * Math.min(1, rpm / R.red) };
   }
   // every frame: what the engine is doing right now -> the generator; the throttle and load -> the pipes and the intake
@@ -10524,7 +10641,9 @@ registerProcessor('mw-engine', MWEngProc);`;
       const F = stepEngFree(dt, R, gas, on); rpm = F.rpm; cut = F.cut; psi = F.psi || 0; boost = R.boostKind === 'turbo' ? clamp(gas * rpm / (R.red * 0.5), 0, 1) : 1; load = F.load || 0;
     }
     stepEngTemp(dt, c, on && !ev, clamp(load * rpm / Math.max(1, R ? R.red : 6000), 0, 1));
-    const ok = eaFrame(dt, c, { on, rpm, thr: gas, cut, psi, boost, inCar, vol, pan, evRpm: Math.abs(v) * 160 });
+    const fc = popShiftCut(dt, inCar, gas), als = inCar && typeof NOSI !== 'undefined' && NOSI.als && hasTurbo(c);
+    const ok = eaFrame(dt, c, { on, rpm, thr: gas, cut, psi, boost, inCar, vol, pan, evRpm: Math.abs(v) * 160, fc, als });
+    EA.fc = fc; EA.als = als;
     EA.rpm = rpm; EA.thr = gas; EA.cut = cut; EA.psi = psi; EA.boost = boost;   // (online: other players hear these)
   }
   const ENGLAB = { prev: false, thr: 0 };
@@ -17034,7 +17153,7 @@ c11|Sauber-Mercedes 5.0 twin turbo V8 (Group C)|v8f|96.5x85|8.5|tt15|720@7000|60
       // (Phase 4D: the heat wears the turbo in dmgStep, with damage on)
       if (drv.gas < 0.3 && (NOSI.popT -= dt) <= 0) {
         NOSI.popT = 0.06 + Math.random() * 0.18;
-        if (au) noisePop(ctx, ctx.currentTime, 700 + Math.random() * 900, 0.16 + Math.random() * 0.1, 0.09, ctx.destination);
+        if (au && !(EA.node && EA.on)) noisePop(ctx, ctx.currentTime, 700 + Math.random() * 900, 0.16 + Math.random() * 0.1, 0.09, ctx.destination);   // (the engine voice bangs it itself, with flames)
       }
     }
     nosButtons(on, X, S0, turbo); lcbFrame(on);
@@ -18849,12 +18968,12 @@ body.phoning #ridepill,body.creating #ridepill{display:none}body.riding #em-btn,
   const NES = { sent: null, key: '', keyF: -1 };
   function myRevs() {
     const on = !!(S.car && driving && !foot.on && !inside && EA.on && !ENGLAB.prev && (EA.rpm || 0) > 50);
-    return on ? { r: Math.round((EA.rpm || 0) / 25) * 25, g: Math.round(clamp(EA.thr || 0, 0, 1) * 20) / 20, c: EA.cut ? 1 : 0, b: Math.round(clamp(EA.boost || 0, 0, 1) * 10) / 10 } : null;
+    return on ? { r: Math.round((EA.rpm || 0) / 25) * 25, g: Math.round(clamp(EA.thr || 0, 0, 1) * 20) / 20, c: EA.cut ? 1 : 0, b: Math.round(clamp(EA.boost || 0, 0, 1) * 10) / 10, f: EA.fc ? 1 : 0, a: EA.als ? 1 : 0 } : null;
   }
   NET_HOOK.hello.push(() => ({ es: myEngSnd() }));
   NET_HOOK.key.push(() => { if (NES.keyF !== frame >> 4) { NES.keyF = frame >> 4; NES.key = JSON.stringify(myEngSnd()); } return NES.key; });
-  NET_HOOK.state.push(() => { const m = myRevs(); NES.sent = m; return m ? { er: m.r, eg: m.g, ec: m.c, eb: m.b } : { er: 0 }; });
-  NET_HOOK.urgent.push(() => { const m = myRevs(), s = NES.sent; if (!m !== !s) return true; if (!m) return false; return Math.abs(m.r - s.r) > 600 || Math.abs(m.g - s.g) > 0.3 || m.c !== s.c; });
+  NET_HOOK.state.push(() => { const m = myRevs(); NES.sent = m; return m ? Object.assign({ er: m.r, eg: m.g, ec: m.c, eb: m.b }, m.f ? { ef: 1 } : {}, m.a ? { ea: 1 } : {}) : { er: 0 }; });
+  NET_HOOK.urgent.push(() => { const m = myRevs(), s = NES.sent; if (!m !== !s) return true; if (!m) return false; return Math.abs(m.r - s.r) > 600 || Math.abs(m.g - s.g) > 0.3 || m.c !== s.c || m.f !== s.f || m.a !== s.a; });
   // what they sent, checked: plain values only, short keys, nothing nested deep, no prototype keys
   const ES_BAD = { __proto__: 1, constructor: 1, prototype: 1 };
   function esVal(v, d) {
@@ -18878,7 +18997,7 @@ body.phoning #ridepill,body.creating #ridepill{display:none}body.riding #em-btn,
     else if (m.k === 's') {
       if (m.er === undefined) { p.er = undefined; return; }   // a 2D player (or an older 3D one): we guess their revs from their speed
       const er = nNum(m.er, 0, 20000, 0); if (er > 0 && !(p.er > 0)) p.eOnT = now;
-      p.er = er; p.eg = nNum(m.eg, 0, 1, 0); p.ec = !!m.ec; p.eB = nNum(m.eb, 0, 1, 0);
+      p.er = er; p.eg = nNum(m.eg, 0, 1, 0); p.ec = !!m.ec; p.eB = nNum(m.eb, 0, 1, 0); p.eF = !!m.ef; p.eA = !!m.ea;
     }
   });
   // ---------- the hood (_hood.js): sets that claim blocks, their people on the corners, and AI players around town ----------
@@ -30640,7 +30759,7 @@ body.yd-fight #stick,body.yd-fight #walkhint,body.yd-fight #prompt,body.yd-fight
     const ctx = EA.ctx; if (!ctx || ctx.state !== 'running') return null;
     let cfg; try { cfg = eaCfgOf(nvCar(p)); } catch (e) { return null; } if (!cfg || cfg.ev || !cfg.R) return null;
     const keepGen = EA.gen, keepStat = EA.stat, n = eaBuild(cfg), gen = EA.gen; EA.gen = keepGen; EA.stat = keepStat; if (!n) return null;
-    if (n.src.port) n.src.port.onmessage = null;
+    if (n.src.port) n.src.port.onmessage = e => { if (e.data && e.data.pp) n.pqAdd(e.data.pp); };   // their pops (for their flames)
     const send = m => { if (n.post) n.post(m); else if (n.src.port) n.src.port.postMessage(m); else if (gen) { if (m.cfg) gen.config(m.cfg); if (m.p) gen.set(m.p); if (m.start) gen.start(); if (m.stop) gen.stop(); if (m.bov) { gen.bov = m.bov; gen.bovT = 0; } if (m.run) { gen.mode = 'run'; gen.ws = gen.w = (gen.p.rpm || 0) * Math.PI / 30; } } };
     send({ cfg: cfg.gen });
     // they just fired it up: you hear it crank; otherwise it's already running
@@ -30685,8 +30804,9 @@ body.yd-fight #stick,body.yd-fight #walkhint,body.yd-fight #prompt,body.yd-fight
       o.rpm += (want.rpm - o.rpm) * Math.min(1, dt * (want.rpm > o.rpm ? 9 : 6)); o.thr += (want.thr - o.thr) * Math.min(1, dt * 12);
       const rpm = o.rpm, thr = o.thr;
       let psi = 0; if (R.psiTab) { const i = Math.min(R.psiTab.length - 1, Math.max(0, Math.round(rpm / R.step))); psi = (R.psiTab[i] || 0) * Math.min(1, thr * 1.4) * (R.boostKind === 'turbo' ? want.boost : 1); }
-      const P = eaParams(dt, o.cfg, { rpm, thr, cut: want.cut, psi, boost: want.boost, inCar: false }, o.S);
+      const P = eaParams(dt, o.cfg, { rpm, thr, cut: want.cut, psi, boost: want.boost, inCar: false, fc: !!p.eF, als: !!p.eA }, o.S);
       if (P.bov) o.send({ bov: P.bov }); o.send({ p: P.p });
+      if (o.n.pq.length) { const L = o.n.pq.splice(0); if (p.view && p.view.model) flameKicks(p.view.model, p.car, o.cfg.pm, L); }
       if (Math.abs(P.vk - o.vkSent) > 0.02) { o.vkSent = P.vk; const keep = EA.node; EA.node = o.n; try { eaPipes(o.cfg, P.vk, false, t); } finally { EA.node = keep; } }
       // where their car is from where you're listening: louder up close, quieter from inside your own car, nothing indoors
       const dx = p.x - cam.x, dz = p.z - cam.z, d = Math.hypot(dx, dz);
@@ -32784,6 +32904,10 @@ float envCloudShade( vec3 vp ) {
   window.__egNoGrass = (key, rects) => { if (rects && rects.length) EGX.set(key, rects); else if (!EGX.delete(key)) return; try { EG.tiles.clear(); EG.at = [1e9, 1e9]; } catch (e) {} };
   function groundKind(x, z) {
     if (EGX.size) for (const A of EGX.values()) if (inR(A, x, z)) return 0;
+    return groundKindNoX(x, z);
+  }
+  const nearX = (x, z, p) => { for (const A of EGX.values()) for (const r of A) if (x >= r[0] - p && x <= r[2] + p && z >= r[1] - p && z <= r[3] + p) return true; return false; };   // clumps lean, so keep them off the edge
+  function groundKindNoX(x, z) {   // the ground with nothing a player built on it
     let k = null; for (const o of EGL.lots.at(x, z)) if (x >= o.x0 && x <= o.x1 && z >= o.z0 && z <= o.z1) { k = o.k; if (!GRASS_LOT[k]) return 0; }
     if (k) return GRASS_LOT[k];
     if (inR(EGL.towns, x, z)) return 0;
@@ -32854,9 +32978,11 @@ float envCloudShade( vec3 vp ) {
       // town ground with no lot (Stop Six, the neighborhoods) reads as mowed verge, not pasture
       const urban = L.solidIn(x0 - 45, z0 - 45, x0 + TS + 45, z0 + TS + 45);
       const kind = (x, z) => { let k = groundKind(x, z); if (urban && (k === 2 || k === 5)) k = 6; return k; };
-      const kc = kind(x0 + TS / 2, z0 + TS / 2), want = kc === 1 ? 90 : kc === 6 ? 110 : kc === 2 || kc === 5 ? 170 : kc === 3 ? 120 : kc === 4 ? 40 : 0;
+      // a player's yard, garden, pad or strip cuts into this tile: check every clump, not just the tile's middle
+      let cut = false; if (EGX.size) for (const A of EGX.values()) for (const r of A) if (r[0] < x0 + TS && r[2] > x0 && r[1] < z0 + TS && r[3] > z0) { cut = true; break; }
+      const kc0 = kind(x0 + TS / 2, z0 + TS / 2), kc = cut && !kc0 ? (k => urban && (k === 2 || k === 5) ? 6 : k)(groundKindNoX(x0 + TS / 2, z0 + TS / 2)) : kc0, want = kc === 1 ? 90 : kc === 6 ? 110 : kc === 2 || kc === 5 ? 170 : kc === 3 ? 120 : kc === 4 ? 40 : 0;
       for (let i = 0; i < want; i++) {
-        const x = x0 + rn() * TS, z = z0 + rn() * TS, k = kc === 1 || kc === 6 || i % 6 === 0 ? kind(x, z) : kc; if (!k) continue;
+        const x = x0 + rn() * TS, z = z0 + rn() * TS, k = cut && nearX(x, z, 0.4) ? 0 : kc === 1 || kc === 6 || cut || i % 6 === 0 ? kind(x, z) : kc; if (!k) continue;
         const r = 0.3; if (L.roadIn(x - r, z - r, x + r, z + r, 0.4) || L.solidIn(x - r, z - r, x + r, z + r) || L.driveIn(x - r, z - r, x + r, z + r) || L.featIn(x - r, z - r, x + r, z + r) || inWater(x, z)) continue;
         const p = rn(); let cell, sz, cr, cg, cb;
         const dry = k === 5 || k === 4, v = 0.85 + rn() * 0.3;
@@ -34766,6 +34892,186 @@ body.ks-on > *:not(#stage):not(#ks):not(#toast):not(#menu):not(#englab):not(#par
   };
   window.__em = { emOf, emSwitch, emSync, emName, EM_NAMES };
   // ==== ECU map slots (end) ====
+  // ==== pops & flames (begin) ====
+  // Pop and burble tunes (Kimari 2026-11-30: "flames in tuning options, burbles and tunes of that nature"). A new tab on
+  // the ECU: the overrun map (Factory, Burble, Crackle, Pops & bangs, Flame map) with how hard and how long it goes and
+  // from what rpm, flat-shift crackle (the shift cut leaves the fuel on), limiter / 2-step flames, and the anti-lag map
+  // (turbo cars, the ANTI-LAG button). How it works like the real thing: off the throttle the ECU keeps the injectors
+  // firing and the spark goes way late, so the charge burns in the header instead of the cylinder; a spark cut with the
+  // fuel on sends raw charge into a hot pipe. The pops happen in the engine-sound generator (real pulses down the real
+  // pipes, so the muffler and the cats soften them), and every pop it fires comes back here to light a flame at that
+  // bank's tailpipes. Cats choke the flames (and the bang maps cook them), open pipes let them out. Online, everybody
+  // hears your pops and sees your flames. Valet map: off.
+  const POP_MAPS = {
+    off: { n: 'Factory', r: 0, A: 1, td: 0.006, bg: 0.1, k: 0, fl: 0, d: 0, blurb: 'Decel fuel cut: quiet off the gas. Only open pipes pop now and then.' },
+    burble: { n: 'Burble', r: 0.07, A: 0.75, td: 0.005, bg: 0.05, k: 0.12, fl: 0.25, d: 2.2, blurb: 'A soft, rumbly crackle when you lift. The factory AMG / M sport-mode sound.' },
+    crackle: { n: 'Crackle', r: 0.12, A: 0.95, td: 0.0042, bg: 0.12, k: 0.05, fl: 0.45, d: 2.6, blurb: 'Fast, sharp crackles like popcorn. Stage 2 crackle map.' },
+    bang: { n: 'Pops & bangs', r: 0.06, A: 1.2, td: 0.009, bg: 0.35, k: 0.45, fl: 0.75, d: 3, blurb: 'Fewer but loud bangs, a flame on the big ones.' },
+    flame: { n: 'Flame map', r: 0.1, A: 1.35, td: 0.011, bg: 0.5, k: 0.55, fl: 1, d: 3.5, blurb: 'Fuel dumped on the overrun: gunshot bangs and flames every lift. Hard on cats and exhaust valves.' },
+  };
+  const POP_DEF = { m: 'off', l: 60, d: 0, lo: 2500, sh: 0, lim: 0, als: 1 };
+  const popsOf = c => Object.assign({}, POP_DEF, c && c.eb && c.eb.pops || {});
+  // what the generator and the flames get for this car's pop tune (from c.eb.pops: it rides along online with the build)
+  function popsCfg(c, D, b, ex, gen) {
+    const P = popsOf(c), valet = !!(c && c.ecuM && c.ecuM.valet), M = POP_MAPS[valet ? 'off' : P.m] || POP_MAPS.off, l = clamp(P.l, 0, 100) / 100;
+    const cat = (b && b.cats) || 'stock', catA = cat === 'off' ? 1 : cat === 'hfc' ? 0.88 : 0.72, catF = cat === 'off' ? 1 : cat === 'hfc' ? 0.6 : 0.28;
+    const o = ex ? Math.max(ex.open.o, ex.shut.o) : 0.3, tb = gen && gen.turbo ? 0.8 : 1;
+    const pm = { m: valet ? 'off' : P.m, r: M.r * (0.45 + 1.1 * l), A: M.A * (0.6 + 0.8 * l) * catA * tb, td: M.td, bg: M.bg * (0.6 + 0.8 * l), k: M.k,
+      d: P.d || M.d, lo: P.lo, sh: valet ? 0 : P.sh ? 1 : 0, lim: valet ? 0 : P.lim ? 1 : 0, als: P.als === 2 ? 1.6 : 1,
+      fl: (M.fl || 0.15) * catF * (0.55 + 0.6 * o), flN: 0.12 * catF * (0.4 + 0.8 * o), cat };
+    pm.key = [pm.m, P.l, pm.d, pm.lo, pm.sh, pm.lim, P.als, cat].join(',');
+    return pm;
+  }
+  // the flat-shift cut: a shift at more than 60% throttle (the automatic's own shift, or yours on the manual)
+  const PF = { sh: 0, fcT: 0, tips: {}, mat: null, geo: null, t: 0, n: 0 };
+  function popShiftCut(dt, inCar, gas) {
+    const sh = Math.max(TIRE.shT || 0, (typeof GBX !== 'undefined' && GBX.cut) || 0);
+    if (inCar && sh > PF.sh + 0.02 && gas > 0.6) PF.fcT = 0.13; PF.sh = sh; PF.fcT -= dt; return PF.fcT > 0;
+  }
+  // ---- where each car's tailpipes are (model space: +x front, +y up, +z the car's right; r = tip radius; s = side exit) ----
+  // Measured off each model (scripts/pops-test.cjs renders them with markers); anything else is found from its metal
+  // parts low on the rear bumper, or a pair under the bumper corners
+  const TIP_HAND = {
+    bmw_m5_g90_2025: [[-2.62, 0.31, -0.62, 0.05], [-2.62, 0.31, -0.45, 0.05], [-2.62, 0.31, 0.45, 0.05], [-2.62, 0.31, 0.62, 0.05]],
+    chevrolet_camaro_ss_2016: [[-2.46, 0.4, -0.64, 0.045], [-2.46, 0.4, -0.51, 0.045], [-2.46, 0.4, 0.51, 0.045], [-2.46, 0.4, 0.64, 0.045]],
+    chevrolet_caprice_classic_box_chevy_1986: [[-2.8, 0.24, 0.58, 0.04]],
+    chevrolet_corvette_stingray_c8_2020: [[-2.35, 0.44, -0.62, 0.05], [-2.35, 0.44, -0.52, 0.05], [-2.35, 0.44, 0.52, 0.05], [-2.35, 0.44, 0.62, 0.05]],
+    chevrolet_corvette_z06_c7_2019: [[-2.13, 0.3, -0.2, 0.045], [-2.13, 0.3, -0.07, 0.045], [-2.13, 0.3, 0.07, 0.045], [-2.13, 0.3, 0.2, 0.045]],
+    chevrolet_nova_1972: [[-2.56, 0.24, -0.48, 0.045], [-2.56, 0.24, 0.48, 0.045]],
+    chevrolet_tahoe_2021: [[-2.5, 0.36, 0.74, 0.05]],
+    dodge_challenger_rt_scat_pack_widebody_2019: [[-2.44, 0.25, -0.53, 0.06], [-2.44, 0.25, 0.53, 0.06]],
+    dodge_charger_scat_pack_2015: [[-2.62, 0.4, -0.62, 0.055], [-2.62, 0.4, 0.62, 0.055]],
+    dodge_charger_srt_hellcat_widebody_2020: [[-2.62, 0.4, -0.62, 0.055], [-2.62, 0.4, 0.62, 0.055]],
+    dodge_copperhead_1997: [[-2.04, 0.33, -0.5, 0.045], [-2.04, 0.33, 0.5, 0.045]],
+    ford_f_150_regular_cab_2021: [[-2.45, 0.37, 0.76, 0.05]],
+    ford_mustang_gt_2019: [[-2.53, 0.35, -0.66, 0.045], [-2.53, 0.35, -0.5, 0.045], [-2.53, 0.35, 0.5, 0.045], [-2.53, 0.35, 0.66, 0.045]],
+    jeep_grand_cherokee_trackhawk_2018: [[-2.43, 0.4, -0.61, 0.05], [-2.43, 0.4, -0.47, 0.05], [-2.43, 0.4, 0.47, 0.05], [-2.43, 0.4, 0.61, 0.05]],
+    kia_stinger_gt2_2022: [[-2.42, 0.28, -0.62, 0.045], [-2.42, 0.28, -0.48, 0.045], [-2.42, 0.28, 0.48, 0.045], [-2.42, 0.28, 0.62, 0.045]],
+    mercedes_amg_g63_2019: [[-0.8, 0.36, -1.0, 0.045, 1], [-0.8, 0.36, 1.0, 0.045, 1]],
+    mercedes_maybach_gls600_2021: [[-2.63, 0.43, -0.64, 0.05], [-2.63, 0.43, -0.48, 0.05], [-2.63, 0.43, 0.48, 0.05], [-2.63, 0.43, 0.64, 0.05]],
+    ram_1500_trx_2021: [[-2.9, 0.38, 0.66, 0.055]],
+    suzuki_hayabusa_2025: [[-0.8, 0.45, -0.2, 0.04], [-0.8, 0.45, 0.2, 0.04]],
+  };
+  function tipsOf(id) {
+    if (PF.tips[id]) return PF.tips[id];
+    let L = TIP_HAND[id]; const T = CARS3D.done[id]; if (!L && !T) return null;
+    if (!L) {
+      const x0 = T.box[0][0], P = [];
+      for (const p of T.body) { const m = T.mats[p.mat]; if (m.userData.paint || m.metalness < 0.55 || m.transparent) continue; const a = p.geo.attributes.position && p.geo.attributes.position.array; if (!a) continue;
+        for (let i = 0; i < a.length; i += 3) { const x = a[i], y = a[i + 1], z = a[i + 2]; if (x < x0 + 0.5 && y > 0.08 && y < 0.75) P.push([x, y, z]); } }
+      P.sort((a, b) => a[2] - b[2]); const C = []; let cur = []; for (const p of P) { if (cur.length && p[2] - cur[cur.length - 1][2] > 0.06) { C.push(cur); cur = []; } cur.push(p); } if (cur.length) C.push(cur);
+      L = [];
+      for (const c of C) { let xa = 9, ya = 9, yb = -9, za = 9, zb = -9; for (const [x, y, z] of c) { xa = Math.min(xa, x); ya = Math.min(ya, y); yb = Math.max(yb, y); za = Math.min(za, z); zb = Math.max(zb, z); }
+        if (c.length >= 9 && zb - za <= 0.3 && yb - ya <= 0.3 && zb - za > 0.02) L.push([xa, (ya + yb) / 2, (za + zb) / 2, clamp(Math.max(zb - za, yb - ya) / 2, 0.03, 0.08)]); }
+      if (L.length > 4) L = L.sort((a, b) => a[0] - b[0]).slice(0, 4);
+      if (!L.length) { const hw = (T.box[1][2] - T.box[0][2]) / 2, bike = hw < 0.5; L = bike ? [[x0 + 0.15, 0.4, 0.12, 0.035]] : [[x0 + 0.04, 0.3, -hw * 0.55, 0.045], [x0 + 0.04, 0.3, hw * 0.55, 0.045]]; }
+    }
+    return (PF.tips[id] = L.map(t => ({ x: t[0], y: t[1], z: t[2], r: t[3], side: !!t[4] })));
+  }
+  // ---- the flame: two crossed sheets out of each tip, a shader for the shape (a blue core at the tip, yellow to orange
+  // out to a flickering, tearing end), additive so it glows at night and barely shows in the sun ----
+  function flameMat() {
+    if (PF.mat) return PF.mat;
+    PF.geo = new THREE.PlaneGeometry(1, 1).translate(-0.5, 0, 0);
+    PF.mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false, toneMapped: false,
+      uniforms: { uK: { value: 0 }, uT: { value: 0 }, uS: { value: 0 }, uB: { value: 0 } },
+      vertexShader: 'varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `uniform float uK, uT, uS, uB; varying vec2 vU;
+void main(){
+  float a = 1.0 - vU.x, y = (vU.y - 0.5) * 2.0;
+  float n = sin(a * 13.0 - uT * 55.0 + uS) * 0.5 + sin(a * 29.0 + uT * 37.0 + uS * 2.3) * 0.3 + sin(a * 53.0 - uT * 71.0 + uS * 4.1) * 0.15;
+  float w = (0.42 + 0.58 * sin(min(a, 1.0) * 2.7 + 0.35)) * (1.0 - a * 0.55) + n * 0.1 * a;
+  float body = smoothstep(w, w * 0.35, abs(y + n * 0.22 * a));
+  float tail = smoothstep(1.0, 0.45 + 0.25 * n, a);
+  float core = smoothstep(0.42, 0.0, a) * smoothstep(0.5, 0.0, abs(y));
+  vec3 col = mix(vec3(1.0, 0.36, 0.05), vec3(1.0, 0.82, 0.4), smoothstep(0.75, 0.12, a));
+  col = mix(col, vec3(0.5, 0.62, 1.0), core * (0.75 - 0.4 * uB));
+  float al = body * tail * uK;
+  gl_FragColor = vec4(col * al * 2.4, al);
+}` });
+    return PF.mat;
+  }
+  // the flames on one car model: one per tip, built the first time it pops
+  function flamesOn(m, id) {
+    const u = m.userData; if (u.flm && u.flm.id === id) return u.flm;
+    const tips = tipsOf(id), inner = m.children[0]; if (!tips || !inner) return null;
+    const mat = flameMat(), list = tips.map((t, i) => {
+      const g = new THREE.Group(); g.position.set(t.x - 0.01, t.y, t.z); if (t.side) g.rotation.y = t.z > 0 ? Math.PI / 2 : -Math.PI / 2;
+      const mm = mat.clone(); mm.uniforms.uS.value = i * 1.7 + Math.random() * 6;
+      for (let k = 0; k < 3; k++) { const s = new THREE.Mesh(PF.geo, mm); s.rotation.x = k * Math.PI / 3; s.frustumCulled = false; s.renderOrder = 5; s.castShadow = false; g.add(s); }
+      g.visible = false; inner.add(g); return { g, mm, t, k: 0, tau: 0.05, len: 0.4, w: 0.12 };
+    });
+    return (u.flm = { id, list, side: tips.map(t => t.z < -0.01 ? 0 : t.z > 0.01 ? 1 : 2) });
+  }
+  // pops the generator fired -> flames. L = [[strength, bank, big, source]...]; source 0 = a natural pop through open pipes
+  function flameKicks(m, id, pm, L) {
+    if (!m || !pm || !L.length) return; const F = flamesOn(m, id); if (!F) return; let lit = 0;
+    for (const [a, bank, big, src] of L) {
+      const pf = src === 0 ? pm.flN : src === 4 ? Math.max(pm.fl, 0.5) : src >= 2 ? Math.max(pm.fl, 0.45) : pm.fl;
+      if (Math.random() > pf * clamp(0.35 + a * 0.45, 0, 1) * (big ? 1.6 : 1)) continue;
+      const k = clamp(0.45 + a * 0.3 + (big ? 0.25 : 0), 0, 1), len = (0.18 + 0.2 * a) * (big ? 1.5 : 1) * (src === 4 ? 1.3 : 1);
+      F.list.forEach((f, i) => { if (F.side[i] !== 2 && F.side[i] !== bank && Math.random() < 0.7) return;
+        f.k = Math.max(f.k, k * (0.8 + 0.4 * Math.random())); f.len = Math.max(f.len * (f.k > 0.1 ? 1 : 0), Math.min(1.6, len * (0.8 + 0.4 * Math.random()))); f.tau = big || src === 4 ? 0.085 : 0.05; f.w = clamp(f.t.r * 4.6, 0.16, 0.32); f.blue = src === 4 ? 0 : 1; lit++; });
+    }
+    if (lit) PF.n += lit;
+  }
+  function flamesStep(dt, m) {
+    const F = m && m.userData.flm; if (!F) return;
+    for (const f of F.list) {
+      if (f.k <= 0.015) { if (f.g.visible) f.g.visible = false; f.k = 0; continue; }
+      f.k *= Math.exp(-dt / f.tau); f.g.visible = true; const j = 0.85 + 0.3 * Math.random();
+      f.g.scale.set(f.len * (0.75 + 0.35 * f.k) * j, f.w * (0.7 + 0.5 * f.k), f.w * (0.7 + 0.5 * f.k));
+      f.mm.uniforms.uK.value = Math.min(1, f.k * 1.3); f.mm.uniforms.uT.value = PF.t; f.mm.uniforms.uB.value = f.blue ? 0 : 1;
+    }
+  }
+  // every frame: your car's pops -> its flames, and every peer car's flames burn down
+  const _pfSES = stepEngineSound;
+  stepEngineSound = function (dt) { const r = _pfSES.apply(this, arguments); pfFrame(dt); return r; };
+  function pfFrame(dt) {
+    PF.t += dt;
+    try {
+      const m = car && car.userData.model, n = EA.node;
+      if (n && n.pq && n.pq.length) { const L = n.pq.splice(0); if (m && S.car && EA.cfg && EA.cfg.pm && !ENGLAB.prev) flameKicks(m, S.car.id, EA.cfg.pm, L); }
+      flamesStep(dt, m);
+      if (NET.peers) for (const p of NET.peers.values()) if (p.view && p.view.model) flamesStep(dt, p.view.model);
+    } catch (e) { if (!PF.warned) { PF.warned = true; console.warn('flames: ' + e.message); } }
+  }
+  // ---- the ECU tab ----
+  ECU_TABS.pops = 'Pops & flames';
+  const _pfEcuRender = ecuRender;
+  ecuRender = function () {
+    const r = _pfEcuRender.apply(this, arguments);
+    try { if (ECL.tab === 'pops') popsTab(); } catch (e) { console.warn('pops tab', e); }
+    return r;
+  };
+  function popsEdit(fn) { const c = S.car, P = popsOf(c); fn(P); c.eb = Object.assign({}, c.eb || {}, { pops: P }); save(); ecuRender(); }
+  function popsTab() {
+    const el = $('englab'), c = S.car; if (!el || !c || !hasPart(c, 'ecu')) return; const tabs = el.querySelector('[data-tab]'); if (!tabs) return;
+    const P = popsOf(c), D = engDefOf(c), R = engOf(c), b = R ? R.b : {}, cat = (b && b.cats) || 'stock', turbo = typeof hasTurbo === 'function' && hasTurbo(c), M = POP_MAPS[P.m] || POP_MAPS.off;
+    const ex = exhSnd(D, b), pm = popsCfg(c, D, b, ex, { turbo }), valet = !!(c.ecuM && c.ecuM.valet), red = R ? R.red : 6500;
+    const sl = (k, lab, mn, mx, st, v, f) => `<div class="row"><span class="note" style="width:120px">${lab}</span><input type="range" data-pop="${k}" min="${mn}" max="${mx}" step="${st}" value="${v}"><output>${f(v)}</output></div>`;
+    let h = `<div id="popstab"><h3>Overrun map (off the gas)</h3><div class="row">${Object.entries(POP_MAPS).map(([k, o]) => `<button data-popm="${k}" class="${P.m === k ? 'on' : ''}">${o.n}</button>`).join('')}</div><div class="note">${M.blurb}</div>`;
+    if (P.m !== 'off') h += sl('l', 'Aggression', 0, 100, 5, P.l, v => v + '%') + sl('d', 'Burble time', 0.5, 6, 0.1, P.d || M.d, v => v.toFixed(1) + ' s') + sl('lo', 'Above', 1500, Math.max(2000, Math.round(red * 0.7 / 100) * 100), 100, Math.min(P.lo, Math.round(red * 0.7 / 100) * 100), v => v.toLocaleString() + ' rpm');
+    h += `<h3>Spark cut flames</h3><div class="row"><button data-popt="sh" class="${P.sh ? 'on' : ''}">Flat-shift crackle: ${P.sh ? 'on' : 'off'}</button><button data-popt="lim" class="${P.lim ? 'on' : ''}">Limiter / 2-step flames: ${P.lim ? 'on' : 'off'}</button></div>`;
+    h += `<div class="note">Flat-shift: on a shift at full throttle the ECU cuts spark instead of fuel for a blink, so it bangs between gears. Limiter / 2-step: the rev limiter (and launch control) cuts spark with the fuel still on, so it spits flames bouncing off it.</div>`;
+    if (turbo) h += `<h3>Anti-lag map</h3><div class="row"><button data-popals="1" class="${P.als !== 2 ? 'on' : ''}">Soft (street)</button><button data-popals="2" class="${P.als === 2 ? 'on' : ''}">Hard (race)</button></div><div class="note">What the ANTI-LAG button (L) runs: late spark and air past the throttle keep the turbo spinning off the gas. Hard bangs more and keeps more boost, and cooks the turbo and the exhaust valves faster.</div>`;
+    const catTxt = cat === 'off' ? 'No cats: nothing in the way. The flames come right out.' : cat === 'hfc' ? 'High-flow cats: louder than factory, the flames are smaller.' : 'Factory cats soak up most of it: muffled pops, small flames. Off-road pipes or high-flow cats (Engine Lab, Parts) let it out.';
+    h += `<h3>What you get on this car</h3><div class="g"><div class="s"><span>Sound</span><b>${P.m === 'off' ? 'Factory' : Math.round(pm.A * 100) + '%'}</b></div><div class="s"><span>Flames</span><b>${Math.round(pm.fl * 100)}%</b></div><div class="s"><span>Exhaust</span><b>${Math.round(Math.max(ex.open.o, ex.shut.o) * 100)}% open</b></div></div><div class="note">${catTxt}</div>`;
+    if (valet) h += `<div class="warn">⚠ Valet map is on: pops and flames are off until you switch maps.</div>`;
+    if ((P.m === 'bang' || P.m === 'flame') && cat === 'stock') h += `<div class="warn">⚠ A bang map on factory cats overheats them. Real tuners pull the cats first.</div>`;
+    h += `<div class="row"><button data-popprev>Hear it (rev and lift in the Engine Lab)</button><button data-popx>Pops back to factory</button></div></div>`;
+    const box = document.createElement('div'); box.innerHTML = h; const row = tabs.parentElement; row.parentElement.insertBefore(box, row.nextSibling);
+    const q = s => box.querySelectorAll(s);
+    q('[data-popm]').forEach(x => x.onclick = () => popsEdit(p => { p.m = x.dataset.popm; p.d = 0; }));
+    q('[data-popt]').forEach(x => x.onclick = () => popsEdit(p => { p[x.dataset.popt] = p[x.dataset.popt] ? 0 : 1; }));
+    q('[data-popals]').forEach(x => x.onclick = () => popsEdit(p => { p.als = +x.dataset.popals; }));
+    q('[data-pop]').forEach(i => { const k = i.dataset.pop, f = k === 'l' ? v => v + '%' : k === 'd' ? v => v.toFixed(1) + ' s' : v => v.toLocaleString() + ' rpm';
+      i.oninput = () => { i.nextElementSibling.textContent = f(+i.value); }; i.onchange = () => popsEdit(p => { p[k] = +i.value; }); });
+    q('[data-popx]').forEach(x => x.onclick = () => popsEdit(p => { Object.assign(p, POP_DEF); }));
+    q('[data-popprev]').forEach(x => x.onclick = () => { if (typeof elOpen === 'function') elOpen('build'); });
+  }
+  window.__pf = { PF, pfFrame, popShiftCut, POP_MAPS, POP_DEF, popsOf, popsCfg, popsEdit, tipsOf, flamesOn, flameKicks, flamesStep, TIP_HAND };
+  // ==== pops & flames (end) ====
   // ==== bulletproof (begin) ====
   // Bulletproofing a motor (2026-11-26): the Engine Lab's Bulletproofing parts (block, valves, coatings, engine safety,
   // turbo / blower protection, transmission build) feed the same wear model as everything else. bpStr works out what
@@ -50660,8 +50966,8 @@ body.phoning #lopill,body.creating #lopill{display:none}
     const dz = Math.floor(eggs() / 12), eg = dz * EGG.dozen, pl = platesWorth(true), Pn = pantry();
     let use = Object.values(plates()).reduce((t, p) => t + (p.n | 0), 0), side = 0;   // corn and jalapeños that go on the plates aren't sold twice
     for (const k of ['corn', 'pepper']) { const t = Math.min(use, Pn[k] | 0); side += t * CROP_BY[k].per; use -= t; }
-    const cr = Math.round(crWorth() - side), hn = (S.honey | 0) * HONEY.jar;
-    return { cr, dz, eg, pl, hn, all: cr + eg + pl + hn };
+    const cr = Math.round(crWorth() - side), hn = (S.honey | 0) * HONEY.jar, fr = orWorth();
+    return { cr, dz, eg, pl, hn, fr, all: cr + eg + pl + hn + fr };
   }
   function ranchSellAll() {
     const G = ranchGoods(); if (!G.all) return 0;
@@ -50669,6 +50975,7 @@ body.phoning #lopill,body.creating #lopill{display:none}
     const cr = Math.round(crWorth()); if (cr) { earn(cr, 'Farmers market'); S.pantry = {}; }
     if (G.dz) { earn(G.eg, 'Eggs at the market'); S.eggs = eggs() - G.dz * 12; }
     if (G.hn) { earn(G.hn, 'Honey at the market'); S.honey = 0; }
+    if (G.fr) { earn(G.fr, 'Orchard at the market'); S.fruit = {}; }
     save(); toast(`🧺 Sold the lot at the market: ${money(G.all)}.`, 'good'); return G.all;
   }
   function ranchRow(q) {
@@ -50688,19 +50995,23 @@ body.phoning #lopill,body.creating #lopill{display:none}
       if (H.bales.length) return { t: `🚜 ${q.name}`, s: s0 + '. Call the hay buyer to load them.', btn: `Sell ${money(H.bales.length * HAY.perBale)}`, act: () => { haySell(q); renderMenu(); } };
       return { t: `🚜 ${q.name}`, s: s0, ...gps };
     }
+    if (q.type === 'pigpen') { const H = hgS(q.id), n = H.pigs.length, R = hgReady(H).length; return { t: `🐖 ${q.name}`, s: n ? `${n} hog${n === 1 ? '' : 's'} · ${H.pigs.map(p => p.lb + ' lb').join(', ')}${R ? ` · ${R} at market weight` : ''} · ${H.fed === S.day ? 'slopped ✓' : 'not fed today'}` : 'Empty pen.', ...gps }; }
+    if (q.type === 'deerblind') { const D = dS(q.id); return { t: `🦌 ${q.name}`, s: D.feed > 0 ? `Feeder full ${D.feed} more night${D.feed === 1 ? '' : 's'} · deer coming ${D.streak | 0} night${D.streak === 1 ? '' : 's'} running` : 'The feeder\'s empty.', ...gps }; }
+    if (q.type === 'stand') { const T = stS(q.id), box = Math.round(T.box), n = stCount(T); return box ? { t: `🧺 ${q.name}`, s: `${n} things on the counter · ${money(box)} in the honesty box.`, btn: `Collect ${money(box)}`, act: () => { stCollect(q); renderMenu(); } } : { t: `🧺 ${q.name}`, s: n ? `${n} things on the counter.` : 'Bare counter: put your goods out.', ...gps }; }
+    if (q.type === 'orchard') { const O = orS(q.id), n = O.t.filter(Boolean).length, ripe = O.t.reduce((a, t) => a + (t ? t.fruit : 0), 0), young = O.t.filter(t => t && t.age < TREE[t.k].bear).length; return { t: `🍑 ${q.name}`, s: n ? `${n} tree${n === 1 ? '' : 's'}${young ? ` · ${young} still growing` : ''}${ripe ? ` · ${ripe} ripe to pick` : ''}` : 'No trees planted.', ...gps }; }
     if (q.type === 'apiary') { const B = beeS(q.id), lb = Math.floor(B.honey); return { t: `🐝 ${q.name}`, s: `${B.hives} hive${B.hives === 1 ? '' : 's'} · ${lb} lb of honey in the supers${lb >= beeCap(B) ? ' · full! Pull it before they swarm' : ''}`, ...gps }; }
     if (q.type === 'firepit') { const F = (S.fires || {})[q.id]; return { t: `🔥 ${q.name}`, s: F && F.left > 0 ? `Burning, about ${Math.ceil(F.left / 60)} min left.` : 'Cold.', ...gps }; }
     if (q.type === 'pond') return { t: `🎣 ${q.name}`, s: fsStocked(q.land) ? `Stocked through day ${S.pondStock[q.land]}.` : 'Bass, crappie, bluegill and catfish.', ...gps };
     if (q.type === 'arena') { const b = brBest(q.land); return { t: `🤠 ${q.name}`, s: b ? `Your best barrel run: ${b.toFixed(2)} s.` : 'No barrel runs yet.', ...gps }; }
     return null;
   }
-  const RANCH_ORDER = { herd: 0, garden: 1, coop: 2, apiary: 3, meadow: 4, smoker: 5, firepit: 6, pond: 7, arena: 8 };
+  const RANCH_ORDER = { stand: -1, herd: 0, garden: 1, orchard: 2, coop: 3, pigpen: 3.5, apiary: 4, meadow: 5, smoker: 6, firepit: 7, pond: 8, deerblind: 9, arena: 10 };
   MENUS.ranch = () => {
     const Hh = window.__home && window.__home.PAY && window.__home.PAY.HERDS, list = Hh ? [...Hh.values()].filter(q => RANCH_ORDER[q.type] != null) : [];
     list.sort((a, b) => (a.land < b.land ? -1 : a.land > b.land ? 1 : RANCH_ORDER[a.type] - RANCH_ORDER[b.type]));
     const G = ranchGoods(), P = pantry(), L = plates(), pc = Object.entries(P).filter(([k, n]) => n > 0 && CROP_BY[k]).map(([k, n]) => `${n} ${CROP_BY[k].ico}`), pn = Object.values(L).reduce((t, p) => t + (p.n | 0), 0);
-    const goods = [...pc, eggs() ? `${eggs()} 🥚` : '', S.honey > 0 ? `${S.honey | 0} 🍯` : '', pn ? `${pn} 🍽️` : ''].filter(Boolean).join(' · ');
-    const rows = [{ t: '🧺 Your goods', s: goods ? goods + (G.all ? ` · ${money(G.all)} at the market` : ' · eggs sell by the dozen') : 'Nothing to sell yet: crops, eggs, honey and BBQ plates show up here.', btn: G.all ? `Sell ${money(G.all)}` : 'Sell', off: !G.all, act: () => { ranchSellAll(); renderMenu(); } }];
+    const goods = [...pc, eggs() ? `${eggs()} 🥚` : '', S.honey > 0 ? `${S.honey | 0} 🍯` : '', fruit().peach ? `${S.fruit.peach} 🍑` : '', fruit().pecan ? `${S.fruit.pecan} lb 🌰` : '', fruit().pie ? `${S.fruit.pie} 🥧` : '', pn ? `${pn} 🍽️` : ''].filter(Boolean).join(' · ');
+    const rows = [{ t: '🧺 Your goods', s: goods ? goods + (G.all ? ` · ${money(G.all)} at the market` : ' · eggs sell by the dozen') : 'Nothing to sell yet: crops, fruit, eggs, honey and BBQ plates show up here.', btn: G.all ? `Sell ${money(G.all)}` : 'Sell', off: !G.all, act: () => { ranchSellAll(); renderMenu(); } }];
     if (!list.length) rows.push({ t: 'No ranch yet', s: 'Buy land, open its planner and put down pens, a garden, a coop, a BBQ pit or a hay meadow.', btn: '', off: true, act: () => {} });
     let land = null;
     for (const q of list) { const r = ranchRow(q); if (!r) continue; if (q.land !== land) { land = q.land; const lp = (window.__map && window.__map.places ? window.__map.places() : []).find(p => p.id === q.land); rows.push({ t: `📍 ${lp ? lp.name : 'Your land'}`, s: '', btn: '', off: true, act: () => {} }); } rows.push(r); }
@@ -50911,6 +51222,579 @@ body.phoning #lopill,body.creating #lopill{display:none}
   const _beeStepFoot = stepFoot; stepFoot = function (dt) { const r = _beeStepFoot.apply(this, arguments); try { beeSync(); } catch (e) { console.warn('bees draw: ' + e.message); } return r; };
   const _beeStepDrive = stepDrive; stepDrive = function (dt) { const r = _beeStepDrive.apply(this, arguments); try { beeSync(); } catch (e) {} return r; };
   window.__bees = { HONEY, beeS, smoke: beeSmoke, harvest: beeHarvest, buy: beeBuy, night: beeNight, jars, sync: beeSync, BEV };
+  // ===== ORCHARD (Kimari 2026-11-30, the ranch's "and more"): twelve tree spots. Plant Texas peach or pecan saplings;
+  // they grow a little every night (rain or a bee yard on the land helps nothing: trees just take time), then bear.
+  // Peaches ripen a few a night, pecans drop slower; a full tree stops. Pick them, sell them at the market, eat a
+  // peach, bake a peach cobbler (6 peaches) or a pecan pie (8 lb pecans and a jar of your honey). =====
+  const TREE = { peach: { k: 'peach', name: 'Peach tree', ico: '🍑', fruit: 'peaches', cost: 25, bear: 5, per: 6, max: 24, price: 2, food: 6 },
+    pecan: { k: 'pecan', name: 'Pecan tree', ico: '🌰', fruit: 'lb of pecans', cost: 35, bear: 7, per: 3, max: 30, price: 4, food: 4 } };
+  const ORC = { cobbler: 6, cobblerFood: 35, pie: 8, pieFood: 40, pieSell: 60, fruitMax: 400 };
+  const orS = id => { S.orchards = S.orchards || {}; const O = S.orchards[id] || (S.orchards[id] = { t: [] }); while (O.t.length < 12) O.t.push(null); return O; };
+  const fruit = () => { const F = S.fruit && typeof S.fruit === 'object' ? S.fruit : (S.fruit = {}); F.peach = Math.max(0, F.peach | 0); F.pecan = Math.max(0, F.pecan | 0); F.pie = Math.max(0, F.pie | 0); return F; };
+  const orWorth = () => { const F = fruit(); return F.peach * TREE.peach.price + F.pecan * TREE.pecan.price + F.pie * ORC.pieSell; };
+  let orDirty = true;
+  function orPlant(q, i, k) { const O = orS(q.id), T = TREE[k]; if (!T || O.t[i]) return false; if (!spend(T.cost, `${T.name} sapling`)) return false; O.t[i] = { k, age: 0, fruit: 0 }; save(); orDirty = true; toast(`${T.ico} Planted a ${T.name.toLowerCase()} sapling. It bears in ${T.bear} nights.`, 'good'); return true; }
+  function orPick(q) {
+    const O = orS(q.id), F = fruit(); let pe = 0, pc = 0;
+    for (const t of O.t) { if (!t || !t.fruit) continue; const room = ORC.fruitMax - F.peach - F.pecan; const n = Math.min(t.fruit, room); if (n <= 0) break; t.fruit -= n; if (t.k === 'peach') { F.peach += n; pe += n; } else { F.pecan += n; pc += n; } }
+    if (!pe && !pc) { toast('Nothing ripe yet.'); return 0; }
+    save(); orDirty = true; toast(`🧺 Picked ${[pe ? `${pe} peach${pe === 1 ? '' : 'es'}` : '', pc ? `${pc} lb of pecans` : ''].filter(Boolean).join(' and ')}.`, 'good'); return pe + pc;
+  }
+  function orCut(q, i) { const O = orS(q.id); if (!O.t[i]) return false; O.t[i] = null; save(); orDirty = true; toast('🪓 Took the tree out.'); return true; }
+  function orNight(day) {   // a night's sleep: trees grow, grown trees bear
+    let grew = 0, fr = 0;
+    for (const O of Object.values(S.orchards || {})) for (const t of O.t || []) { if (!t) continue; const T = TREE[t.k]; if (!T) continue; if (t.age < T.bear) { t.age++; grew++; } else { const n = Math.min(T.max - t.fruit, T.per); if (n > 0) { t.fruit += n; fr += n; } } }
+    if (grew || fr) { save(); orDirty = true; }
+    return { grew, fr };
+  }
+  const _orSleep = sleep;
+  sleep = function () { const d0 = S.day, r = _orSleep.apply(this, arguments); try { if (S.day !== d0) orNight(d0); } catch (e) { console.warn('orchard: ' + e.message); } return r; };
+  MENUS.orchard = q => {
+    const O = orS(q.id), F = fruit(), ripe = O.t.reduce((n, t) => n + (t ? t.fruit : 0), 0), w = orWorth(), rows = [];
+    rows.push({ t: `🧺 Pick the ripe fruit${ripe ? ` · ${ripe}` : ''}`, s: ripe ? 'Peaches by the each, pecans by the pound.' : 'Nothing ripe yet. Grown trees bear every night.', btn: ripe ? 'Pick' : '', off: !ripe, act: () => { orPick(q); renderMenu(); } });
+    for (let i = 0; i < 12; i++) {
+      const t = O.t[i], row = Math.floor(i / 4) + 1, sp = i % 4 + 1;
+      if (!t) rows.push({ t: `Row ${row}, spot ${sp} · empty`, s: 'Plant a sapling.', btn: 'Plant', act: () => openMenu(() => ({ title: `Plant row ${row}, spot ${sp}`, sub: q.name, rows: Object.values(TREE).map(T => ({ t: `${T.ico} ${T.name}`, s: `Bears in ${T.bear} nights, then ${T.per} ${T.fruit} a night (holds ${T.max}) · ${money(T.price)} each at the market`, btn: money(T.cost), act: () => { if (orPlant(q, i, T.k)) openMenu(() => MENUS.orchard(q)); } })).concat([{ t: 'Back', s: '', btn: 'Back', act: () => openMenu(() => MENUS.orchard(q)) }]) })) });
+      else { const T = TREE[t.k]; rows.push({ t: `Row ${row}, spot ${sp} · ${T.ico} ${T.name}`, s: t.age < T.bear ? `Growing: ${T.bear - t.age} more night${T.bear - t.age === 1 ? '' : 's'} till it bears.` : t.fruit ? `${t.fruit} ${T.fruit} ripe${t.fruit >= T.max ? ' (full)' : ''}.` : 'Bearing. More ripe tomorrow.', btn: 'Cut', act: () => { orCut(q, i); renderMenu(); } }); }
+    }
+    const have = [F.peach ? `${F.peach} 🍑` : '', F.pecan ? `${F.pecan} lb 🌰` : '', F.pie ? `${F.pie} 🥧` : ''].filter(Boolean).join(' · ');
+    rows.push({ t: '🧺 Your fruit', s: have ? `${have} · ${money(w)} at the market` : 'Nothing picked yet.', btn: w ? `Sell ${money(w)}` : 'Sell', off: !w, act: () => { const v = orWorth(); if (!v) return; earn(v, 'Orchard at the market'); S.fruit = {}; save(); renderMenu(); } });
+    rows.push({ t: '🍑 Eat a peach', s: F.peach ? `Juicy: food +${TREE.peach.food}.` : 'Needs a peach.', btn: 'Eat', off: !F.peach, act: () => { if (!fruit().peach) return; S.fruit.peach--; S.hunger = clamp100(S.hunger + TREE.peach.food); save(); toast(`🍑 Food ${Math.round(S.hunger)}.`, 'good'); renderMenu(); } });
+    rows.push({ t: '🥘 Bake a peach cobbler', s: F.peach >= ORC.cobbler ? `${ORC.cobbler} peaches: food +${ORC.cobblerFood}.` : `Needs ${ORC.cobbler} peaches.`, btn: 'Bake', off: F.peach < ORC.cobbler, act: () => { if (fruit().peach < ORC.cobbler) return; S.fruit.peach -= ORC.cobbler; S.hunger = clamp100(S.hunger + ORC.cobblerFood); save(); toast(`🥘 Hot peach cobbler. Food ${Math.round(S.hunger)}.`, 'good'); renderMenu(); } });
+    const hj = S.honey | 0;
+    rows.push({ t: '🥧 Bake a pecan pie', s: F.pecan >= ORC.pie && hj ? `${ORC.pie} lb pecans and a jar of your honey: sells for ${money(ORC.pieSell)} or eat it (food +${ORC.pieFood}).` : `Needs ${ORC.pie} lb of pecans and a jar of honey from a bee yard.`, btn: 'Bake', off: F.pecan < ORC.pie || !hj, act: () => { if (fruit().pecan < ORC.pie || !(S.honey | 0)) return; S.fruit.pecan -= ORC.pie; S.honey--; S.fruit.pie++; save(); toast('🥧 A pecan pie, sweetened with your own honey.', 'good'); renderMenu(); } });
+    if (F.pie) rows.push({ t: '🥧 Eat a slice… or the whole pie', s: `Food +${ORC.pieFood}.`, btn: 'Eat', act: () => { if (!fruit().pie) return; S.fruit.pie--; S.hunger = clamp100(S.hunger + ORC.pieFood); save(); toast(`🥧 Food ${Math.round(S.hunger)}.`, 'good'); renderMenu(); } });
+    return { title: `🍑 ${q.name}`, sub: `Day ${S.day} · ${O.t.filter(Boolean).length}/12 trees`, rows };
+  };
+  // ---- the trees drawn: sized by age, peaches round and light with orange fruit, pecans tall and dark with green nuts
+  const ORV = new Map();
+  function orTreeParts(T, t, x, z, parts, seed) {
+    // peaches: a short trunk that opens into three scaffold limbs and a wide, low, lumpy crown (pruned open in the middle);
+    // pecans: a tall straight trunk and a big rounded crown of dark leaf clusters. Fruit hangs on the outside of the crown.
+    const g = Math.min(1, 0.25 + 0.75 * t.age / T.bear), pecan = T.k === 'pecan', tr = (pecan ? 2.0 : 0.75) * g, r = (pecan ? 1.7 : 1.15) * g, cy = tr + r * (pecan ? 0.85 : 0.6);
+    let gg = new THREE.CylinderGeometry(0.045 + 0.09 * g, 0.07 + 0.13 * g, tr, 7); gg.translate(x, tr / 2, z); parts.push([gg, pecan ? '#5a4a3a' : '#6a4a3a']);
+    for (let k = 0; k < 3; k++) {   // scaffold limbs up into the crown
+      const a = seed + k * 2.094, L = r * (pecan ? 0.9 : 1.0); gg = new THREE.CylinderGeometry(0.025 + 0.04 * g, 0.04 + 0.06 * g, L, 5); gg.translate(0, L / 2, 0); gg.rotateZ(pecan ? 0.45 : 0.75); gg.rotateY(a); gg.translate(x, tr - 0.05, z); parts.push([gg, pecan ? '#5a4a3a' : '#6a4a3a']);
+    }
+    const C = pecan ? ['#3a5a24', '#46682c', '#34521f'] : ['#5a8a32', '#6a9a3a', '#4e7a2c'], n = pecan ? 9 : 8;
+    for (let k = 0; k < n; k++) {   // leaf clusters round the crown, one on top
+      const a = seed * 2 + k * 2.39, top = k === n - 1, o = top ? 0 : r * (pecan ? 0.55 : 0.62), cr = r * (top ? 0.62 : pecan ? 0.55 : 0.5) * (0.85 + (k % 3) * 0.1);
+      gg = new THREE.SphereGeometry(cr, 8, 6); gg.scale(1, pecan ? 0.95 : 0.75, 1); gg.translate(x + Math.cos(a) * o, cy + (top ? r * 0.35 : (k % 2 ? 0.12 : -0.12) * r), z + Math.sin(a) * o); parts.push([gg, C[k % 3]]);
+    }
+    if (t.age >= T.bear && t.fruit) {
+      const m = Math.min(pecan ? 14 : 18, Math.ceil(t.fruit / (pecan ? 2 : 1.3)));
+      for (let k = 0; k < m; k++) {
+        const a = seed * 3 + k * 2.39, rr = r * (pecan ? 1.08 : 1.12), y = cy + (((k * 37) % 7) / 6 - 0.6) * r * (pecan ? 0.8 : 0.6);
+        gg = new THREE.SphereGeometry(pecan ? 0.07 : 0.11, 7, 5); if (pecan) gg.scale(0.8, 1.2, 0.8); gg.translate(x + Math.cos(a) * rr, y, z + Math.sin(a) * rr); parts.push([gg, pecan ? '#7a8a2e' : (k % 3 ? '#f2913a' : '#e2583a')]);
+      }
+    }
+  }
+  function orSync() {
+    const Hh = window.__home && window.__home.PAY && window.__home.PAY.HERDS, EA = window.__epAnim; if (!Hh || !EA) return;
+    const px = foot.on ? foot.x : drv.x, pz = foot.on ? foot.z : drv.z, seen = new Set();
+    for (const q of Hh.values()) {
+      if (q.type !== 'orchard' || Math.hypot(q.x - px, q.z - pz) > 260) continue; seen.add(q.id);
+      const O = orS(q.id), sig = JSON.stringify(O.t), v = ORV.get(q.id);
+      if (v && v.sig === sig) continue;
+      if (v && v.m) { scene.remove(v.m); v.m.geometry.dispose(); v.m.material.dispose(); }
+      const parts = []; O.t.forEach((t, i) => { const T = t && TREE[t.k]; if (T) orTreeParts(T, t, q.spots[i][0], q.spots[i][1], parts, i * 1.31); });
+      if (!parts.length) { ORV.set(q.id, { m: null, sig }); continue; }
+      const m = new THREE.Mesh(EA.evMerge(parts), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 })); m.castShadow = true; m.receiveShadow = true; scene.add(m); ORV.set(q.id, { m, sig });
+    }
+    for (const [id, v] of [...ORV]) if (!seen.has(id)) { if (v.m) { scene.remove(v.m); v.m.geometry.dispose(); v.m.material.dispose(); } ORV.delete(id); }
+    orDirty = false;
+  }
+  let orT = 0;
+  const _orStepFoot = stepFoot; stepFoot = function (dt) { const r = _orStepFoot.apply(this, arguments); orT -= dt; if (orT <= 0 || orDirty) { orT = 1.5; try { orSync(); } catch (e) { console.warn('orchard draw: ' + e.message); } } return r; };
+  const _orStepDrive = stepDrive; stepDrive = function (dt) { const r = _orStepDrive.apply(this, arguments); orT -= dt; if (orT <= 0) { orT = 2.5; try { orSync(); } catch (e) {} } return r; };
+  window.__orchard = { TREE, ORC, orS, plant: orPlant, pick: orPick, cut: orCut, night: orNight, fruit, worth: orWorth, sync: orSync, ORV };
+  // ===== FARM STAND (Kimari 2026-11-30, the ranch's "and more"): a roadside stand on your land. Put your goods out
+  // (vegetables, eggs, honey, peaches, pecans, pies) and folks driving by buy some every night at a quarter more than
+  // the market pays, leaving the money in the honesty box. Collect it, or take your goods back in. =====
+  const STAND = { markup: 1.25, cap: 300 };
+  const GOODS = [
+    ...CROP.map(c => ({ k: c.k, ico: c.ico, name: c.name, price: c.per, have: () => pantry()[c.k] | 0, take: n => { pantry()[c.k] = (pantry()[c.k] | 0) - n; }, give: n => { pantry()[c.k] = (pantry()[c.k] | 0) + n; } })),
+    { k: 'egg', ico: '🥚', name: 'Eggs', price: EGG.dozen / 12, have: () => eggs(), take: n => { S.eggs = eggs() - n; }, give: n => { S.eggs = eggs() + n; } },
+    { k: 'honey', ico: '🍯', name: 'Honey', price: HONEY.jar, have: () => jars(), take: n => { S.honey = jars() - n; }, give: n => { S.honey = jars() + n; } },
+    { k: 'peach', ico: '🍑', name: 'Peaches', price: TREE.peach.price, have: () => fruit().peach, take: n => { fruit().peach -= n; }, give: n => { fruit().peach += n; } },
+    { k: 'pecan', ico: '🌰', name: 'Pecans', price: TREE.pecan.price, have: () => fruit().pecan, take: n => { fruit().pecan -= n; }, give: n => { fruit().pecan += n; } },
+    { k: 'pie', ico: '🥧', name: 'Pecan pies', price: ORC.pieSell, have: () => fruit().pie, take: n => { fruit().pie -= n; }, give: n => { fruit().pie += n; } } ];
+  const GOOD_BY = Object.fromEntries(GOODS.map(g => [g.k, g]));
+  const stS = id => { S.stands = S.stands || {}; const T = S.stands[id] || (S.stands[id] = { stock: {}, box: 0, last: 0 }); T.stock = T.stock || {}; return T; };
+  const stCount = T => Object.values(T.stock).reduce((a, n) => a + (n | 0), 0);
+  const stWorth = T => Object.entries(T.stock).reduce((a, [k, n]) => a + (GOOD_BY[k] ? n * GOOD_BY[k].price * STAND.markup : 0), 0);
+  let stDirty = true;
+  function stPut(q) {   // everything you've got goes out on the counter
+    const T = stS(q.id); let moved = 0;
+    for (const g of GOODS) { const n = Math.min(g.have(), STAND.cap - (T.stock[g.k] | 0)); if (n > 0) { g.take(n); T.stock[g.k] = (T.stock[g.k] | 0) + n; moved += n; } }
+    if (!moved) { toast('Nothing to put out. Pick, gather or bake something first.'); return 0; }
+    save(); stDirty = true; toast(`🧺 Put ${moved} things out on the stand.`, 'good'); return moved;
+  }
+  function stBack(q) { const T = stS(q.id); let n = 0; for (const [k, c] of Object.entries(T.stock)) { if (GOOD_BY[k] && c > 0) { GOOD_BY[k].give(c); n += c; } } T.stock = {}; save(); stDirty = true; if (n) toast(`Took ${n} things back in.`); return n; }
+  function stCollect(q) { const T = stS(q.id), v = Math.round(T.box); if (!v) { toast('The honesty box is empty.'); return 0; } earn(v, 'Farm stand honesty box'); T.box = 0; save(); toast(`💵 ${money(v)} in the honesty box.`, 'good'); return v; }
+  function stNight(day) {   // folks stop by overnight: each kind sells 35-75%, paid at a quarter over market
+    let got = 0, sold = 0;
+    for (const [id, T] of Object.entries(S.stands || {})) {
+      let h = 0; for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+      for (const [k, c] of Object.entries(T.stock || {})) {
+        const g = GOOD_BY[k]; if (!g || !(c > 0)) continue; h = (h * 1103515245 + 12345 + day) >>> 0;
+        const f = 0.35 + ((h >>> 8) % 1000) / 1000 * 0.4, n = Math.max(1, Math.min(c, Math.round(c * f)));
+        T.stock[k] = c - n; T.box = (T.box || 0) + n * g.price * STAND.markup; got += n * g.price * STAND.markup; sold += n;
+      }
+      T.last = Math.round(got);
+    }
+    if (sold) { save(); stDirty = true; setTimeout(() => toast(`🧺 Folks bought ${sold} things off your farm stand overnight: ${money(Math.round(got))} in the honesty box.`, 'good'), 4200); }
+    return { sold, got: Math.round(got * 100) / 100 };
+  }
+  const _stSleep = sleep;
+  sleep = function () { const d0 = S.day, r = _stSleep.apply(this, arguments); try { if (S.day !== d0) stNight(d0); } catch (e) { console.warn('farm stand: ' + e.message); } return r; };
+  MENUS.stand = q => {
+    const T = stS(q.id), on = Object.entries(T.stock).filter(([k, n]) => n > 0 && GOOD_BY[k]), mine = GOODS.filter(g => g.have() > 0), box = Math.round(T.box);
+    const rows = [
+      { t: `💵 Honesty box · ${money(box)}`, s: box ? 'Folks paid on the honor system.' : 'Empty. Folks stop by overnight.', btn: box ? 'Collect' : '', off: !box, act: () => { stCollect(q); renderMenu(); } },
+      { t: '🧺 Put your goods out', s: mine.length ? mine.map(g => `${g.have()} ${g.ico}`).join(' · ') : 'You don\'t have anything to sell right now.', btn: mine.length ? 'Put out' : '', off: !mine.length, act: () => { stPut(q); renderMenu(); } },
+      { t: `🪧 On the stand · ${stCount(T)}`, s: on.length ? on.map(([k, n]) => `${n} ${GOOD_BY[k].ico}`).join(' · ') + ` · about ${money(Math.round(stWorth(T)))} if it all sells` : 'Bare counter.', btn: on.length ? 'Take back' : '', off: !on.length, act: () => { stBack(q); renderMenu(); } } ];
+    return { title: `🧺 ${q.name}`, sub: `Folks pay ${Math.round((STAND.markup - 1) * 100)}% over market · a little more sells every night`, rows };
+  };
+  // ---- the counter drawn: a crate in each of six slots with whatever's on the stand piled in it
+  const STV = new Map(), ST_COL = { corn: '#e8c840', tomato: '#d83a2a', pepper: '#3a8a2a', melon: '#3a7a3a', pumpkin: '#e87a20', egg: '#f2ece0', honey: '#d8961a', peach: '#f2913a', pecan: '#7a5a3a', pie: '#c8883a' };
+  function stSync() {
+    const Hh = window.__home && window.__home.PAY && window.__home.PAY.HERDS, EA = window.__epAnim; if (!Hh || !EA) return;
+    const px = foot.on ? foot.x : drv.x, pz = foot.on ? foot.z : drv.z, seen = new Set();
+    for (const q of Hh.values()) {
+      if (q.type !== 'stand' || Math.hypot(q.x - px, q.z - pz) > 200) continue; seen.add(q.id);
+      const T = stS(q.id), on = Object.entries(T.stock).filter(([k, n]) => n > 0 && GOOD_BY[k]).sort((a, b) => b[1] - a[1]).slice(0, 6), sig = JSON.stringify(on.map(([k, n]) => [k, Math.min(6, Math.ceil(n / 4))])), v = STV.get(q.id);
+      if (v && v.sig === sig) continue;
+      if (v && v.m) { scene.remove(v.m); v.m.geometry.dispose(); v.m.material.dispose(); }
+      const parts = [], cy = Math.cos(q.yaw), sy = Math.sin(q.yaw);
+      on.forEach(([k, n], i) => {
+        const [x, z] = q.slots[i]; let gg = new THREE.BoxGeometry(0.52, 0.16, 0.42); gg.rotateY(q.yaw); gg.translate(x, 1.02, z); parts.push([gg, '#b8884e']);   // the crate
+        const fill = Math.min(6, Math.ceil(n / 4)), big = k === 'melon' || k === 'pumpkin';
+        for (let j = 0; j < (big ? Math.min(2, fill) : fill * 2); j++) {
+          const ox = ((j % 4) - 1.5) * (big ? 0.24 : 0.11), oz = (Math.floor(j / 4) % 3 - 1) * 0.11, y = 1.12 + Math.floor(j / 12) * 0.06, wx = x + ox * cy + oz * sy, wz = z - ox * sy + oz * cy;
+          if (k === 'honey') { gg = new THREE.CylinderGeometry(0.045, 0.045, 0.12, 8); gg.translate(wx, y + 0.02, wz); }
+          else if (k === 'pie') { gg = new THREE.CylinderGeometry(0.12, 0.1, 0.05, 12); gg.translate(wx, y, wz); }
+          else if (k === 'corn') { gg = new THREE.CylinderGeometry(0.03, 0.025, 0.2, 6); gg.rotateZ(Math.PI / 2); gg.rotateY(q.yaw + j); gg.translate(wx, y, wz); }
+          else { const r = big ? 0.13 : k === 'egg' ? 0.035 : k === 'pecan' ? 0.03 : k === 'pepper' ? 0.03 : 0.05; gg = new THREE.SphereGeometry(r, 7, 5); if (k === 'egg') gg.scale(1, 1.3, 1); if (k === 'melon') gg.scale(1, 0.85, 1.3); gg.translate(wx, y + r * 0.6, wz); }
+          parts.push([gg, ST_COL[k] || '#c8a878']);
+        }
+      });
+      if (!parts.length) { STV.set(q.id, { m: null, sig }); continue; }
+      const m = new THREE.Mesh(EA.evMerge(parts), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 })); m.castShadow = true; scene.add(m); STV.set(q.id, { m, sig });
+    }
+    for (const [id, v] of [...STV]) if (!seen.has(id)) { if (v.m) { scene.remove(v.m); v.m.geometry.dispose(); v.m.material.dispose(); } STV.delete(id); }
+    stDirty = false;
+  }
+  let stT = 0;
+  const _stStepFoot = stepFoot; stepFoot = function (dt) { const r = _stStepFoot.apply(this, arguments); stT -= dt; if (stT <= 0 || stDirty) { stT = 1.5; try { stSync(); } catch (e) { console.warn('farm stand draw: ' + e.message); } } return r; };
+  const _stStepDrive = stepDrive; stepDrive = function (dt) { const r = _stStepDrive.apply(this, arguments); stT -= dt; if (stT <= 0) { stT = 2.5; try { stSync(); } catch (e) {} } return r; };
+  window.__stand = { STAND, GOODS, stS, put: stPut, back: stBack, collect: stCollect, night: stNight, worth: stWorth, sync: stSync, STV };
+  // ===== DEER (Kimari 2026-11-30, the ranch's "and more"): a corn feeder and a ground blind. Keep the feeder full and
+  // whitetails come out at sunset and through the night, more each night it stays full, a buck after three. Walk up on
+  // them and they bolt; sit in the blind and they don't know you're there. With a hunting license you can take a buck:
+  // venison for the table (Texas doesn't let you sell wild game) and a mount on your wall count. =====
+  const DEER = { fill: 15, nights: 3, license: 48, spook: 28, venison: 45, meal: 4, mealFood: 30, hit: 0.75 };
+  const dS = id => { S.deer = S.deer || {}; return S.deer[id] || (S.deer[id] = { feed: 0, streak: 0 }); };
+  const DV = new Map(); let dSpook = 0, dLast = 0;
+  function dFill(q) { const D = dS(q.id); if (D.feed >= DEER.nights) { toast('The feeder\'s full.'); return false; } if (!spend(DEER.fill, 'A sack of deer corn')) return false; D.feed = DEER.nights; save(); toast('🌽 Filled the feeder. It throws corn at sunrise and sunset.', 'good'); return true; }
+  function dNight(day) { let n = 0; for (const D of Object.values(S.deer || {})) { if (D.feed > 0) { D.feed--; D.streak = Math.min(9, (D.streak | 0) + 1); n++; } else D.streak = 0; } if (n) save(); return n; }
+  const _dSleep = sleep;
+  sleep = function () { const d0 = S.day, r = _dSleep.apply(this, arguments); try { if (S.day !== d0) dNight(d0); } catch (e) { console.warn('deer: ' + e.message); } return r; };
+  const dOut = () => timeName !== 'day';
+  const dWant = D => (D.feed > 0 || D.streak > 0) ? Math.min(5, 2 + Math.floor((D.streak | 0) / 2)) : 0;
+  const dBuck = D => (D.streak | 0) >= 3 && !D.took;
+  const inBlind = q => SIT.on && SIT.q && SIT.q.id === q.id + ':seat';
+  function dSit(q) { const sq = { id: q.id + ':seat', seats: [q.seat] }; return fpSit(sq, 0); }
+  function dShoot(q) {
+    const D = dS(q.id), v = DV.get(q.id), buck = v && v.deer.find(d => d.buck && d.mode !== 'flee');
+    if (!S.huntLic) { toast('You need a Texas hunting license.', 'bad'); return 0; }
+    if (!inBlind(q)) { toast('Get in the blind first.', 'bad'); return 0; }
+    if (!buck) { toast('No buck at the feeder right now.'); return 0; }
+    let h = 0; for (const ch of q.id + S.day + (D.shots = (D.shots | 0) + 1)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+    const hit = (h % 1000) / 1000 < DEER.hit;
+    for (const d of v.deer) if (!(hit && d === buck)) { d.mode = 'flee'; d.t = 3.5; }
+    if (!hit) { save(); toast('💨 Missed. Every deer in the clearing blew out of there.', 'bad'); return -1; }
+    buck.mode = 'down'; buck.t = 0; D.took = S.day; const pts = 6 + (h >> 10) % 7;
+    S.venison = (S.venison | 0) + DEER.venison; S.bucks = (S.bucks | 0) + 1; S.buckBest = Math.max(S.buckBest | 0, pts); save();
+    toast(`🦌 Clean shot. A ${pts}-point buck: ${DEER.venison} lb of venison in the freezer.`, 'good'); return pts;
+  }
+  MENUS.deerblind = q => {
+    const D = dS(q.id), v = DV.get(q.id), here = v ? v.deer.filter(d => d.mode !== 'flee' && d.mode !== 'down') : [], buck = here.some(d => d.buck), blind = inBlind(q), ven = S.venison | 0;
+    const rows = [
+      { t: D.feed > 0 ? `🌽 Feeder · ${D.feed} night${D.feed === 1 ? '' : 's'} of corn` : '🌽 Fill the feeder', s: D.feed > 0 ? `Deer have been coming ${D.streak | 0} night${D.streak === 1 ? '' : 's'} running${D.streak >= 3 ? ': a buck\'s showing up' : ''}.` : 'A sack of deer corn lasts three nights. They come out at sunset.', btn: D.feed >= DEER.nights ? '' : money(DEER.fill), off: D.feed >= DEER.nights, act: () => { dFill(q); renderMenu(); } },
+      blind ? { t: '🏕️ Climb out of the blind', s: here.length ? `${here.length} deer at the feeder${buck ? ', a buck with them' : ''}.` : dOut() ? 'Quiet. Give it a minute.' : 'They\'re bedded down till sunset.', btn: 'Get out', act: () => { fpUp(); renderMenu(); } }
+        : { t: '🏕️ Sit in the blind', s: 'They can\'t see or smell you in there.', btn: 'Sit', act: () => { if (dSit(q)) closeMenu(); } } ];
+    if (!S.huntLic) rows.push({ t: '🪪 Texas hunting license', s: 'Lets you take a buck off your own land.', btn: money(DEER.license), act: () => { if (!spend(DEER.license, 'Texas hunting license')) return; S.huntLic = 1; save(); toast('🪪 Licensed. Tag your buck.', 'good'); renderMenu(); } });
+    else rows.push({ t: '🎯 Take the shot', s: !blind ? 'From the blind.' : buck ? 'The buck\'s broadside at the feeder.' : 'Wait for the buck.', btn: 'Shoot', off: !blind || !buck, act: () => { dShoot(q); renderMenu(); } });
+    rows.push({ t: `🥩 Venison · ${ven} lb`, s: ven >= DEER.meal ? `Cook a backstrap: ${DEER.meal} lb, food +${DEER.mealFood}. (Texas law: wild game isn't for sale.)` : (S.bucks ? `${S.bucks} buck${S.bucks === 1 ? '' : 's'} on the wall, best ${S.buckBest} points.` : 'Nothing in the freezer.'), btn: 'Cook', off: ven < DEER.meal, act: () => { if ((S.venison | 0) < DEER.meal) return; S.venison -= DEER.meal; S.hunger = clamp100(S.hunger + DEER.mealFood); save(); toast(`🥩 Bacon-wrapped backstrap. Food ${Math.round(S.hunger)}.`, 'good'); renderMenu(); } });
+    return { title: `🦌 ${q.name}`, sub: dOut() ? (timeName === 'night' ? 'Night: deer move' : 'Sunset: prime time') : 'Day: the deer are bedded down', rows };
+  };
+  // ---- whitetails drawn: graze with the head down, look up, flick, bolt
+  let dG = null;
+  function dGeo() {
+    const EA = window.__epAnim; if (!EA) return null; const B = [], H = [], A = [];
+    const sp = (arr, r, sx, sy, sz, x, y, z, c) => { const g = new THREE.SphereGeometry(r, 10, 8); g.scale(sx, sy, sz); g.translate(x, y, z); arr.push([g, c]); };
+    const cy = (arr, r0, r1, h, x, y, z, rx, c) => { const g = new THREE.CylinderGeometry(r0, r1, h, 6); g.translate(0, -h / 2, 0); g.rotateX(rx); g.translate(x, y, z); arr.push([g, c]); };
+    sp(B, 0.3, 0.85, 0.9, 1.7, 0, 0.94, 0, '#7a5a3c'); sp(B, 0.26, 0.72, 0.5, 1.5, 0, 0.78, 0, '#d8c8b0');   // body, white belly
+    for (const [x, z] of [[-0.13, 0.36], [0.13, 0.36], [-0.13, -0.36], [0.13, -0.36]]) { cy(B, 0.06, 0.035, 0.44, x, 0.86, z, 0, '#6a4c32'); cy(B, 0.032, 0.024, 0.42, x, 0.43, z, 0, '#4a3624'); }
+    sp(B, 0.07, 1, 1.4, 0.8, 0, 1.0, -0.52, '#f2efe8');   // the white flag
+    const up = (arr, r0, r1, h, x, y, z, rx, rz, c) => { const g = new THREE.CylinderGeometry(r0, r1, h, 6); g.translate(0, h / 2, 0); g.rotateX(rx); g.rotateZ(rz); g.translate(x, y, z); arr.push([g, c]); };
+    up(H, 0.08, 0.13, 0.52, 0, 0, 0, 0.8, 0, '#7a5a3c');   // the neck, up and forward from the shoulder pivot
+    sp(H, 0.11, 0.9, 0.95, 1.55, 0, 0.4, 0.46, '#7a5a3c'); sp(H, 0.055, 0.9, 0.8, 1.1, 0, 0.36, 0.62, '#2a1e18'); sp(H, 0.07, 1, 0.9, 1, 0, 0.31, 0.47, '#e8e0d0');   // head, black nose, white throat
+    for (const sx of [-1, 1]) { const g = new THREE.ConeGeometry(0.055, 0.18, 6); g.scale(1, 1, 0.45); g.rotateZ(-sx * 0.85); g.translate(sx * 0.13, 0.5, 0.4); H.push([g, '#6a4c32']); sp(H, 0.02, 1, 1, 1, sx * 0.075, 0.44, 0.53, '#0a0a0a'); }   // ears, eyes
+    for (const sx of [-1, 1]) {   // the rack: main beams up and out, sweeping forward, three tines each
+      up(A, 0.013, 0.024, 0.3, sx * 0.06, 0.49, 0.42, -0.35, -sx * 0.55, '#d8cca8');
+      up(A, 0.01, 0.015, 0.34, sx * 0.21, 0.72, 0.32, 1.25, -sx * 0.15, '#d8cca8');
+      for (const k of [0, 1, 2]) up(A, 0.006, 0.011, 0.14 - k * 0.02, sx * (0.22 - k * 0.01), 0.75 + k * 0.02, 0.38 + k * 0.09, 0.1, -sx * 0.1, '#e0d6b8');
+    }
+    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
+    return { body: EA.evMerge(B), head: EA.evMerge(H), rack: EA.evMerge(A), mat };
+  }
+  function dMake(buck, scale) {
+    const g = new THREE.Group(), body = new THREE.Mesh(dG.body, dG.mat), neck = new THREE.Group(); body.castShadow = true; g.add(body);
+    neck.position.set(0, 0.92, 0.42); g.add(neck); const head = new THREE.Mesh(dG.head, dG.mat); head.castShadow = true; neck.add(head);
+    if (buck) neck.add(new THREE.Mesh(dG.rack, dG.mat));
+    g.scale.setScalar(scale); return { g, neck };
+  }
+  function dSync(step) {
+    const now = performance.now(), dt = step > 0 ? step : dLast ? Math.min(0.25, (now - dLast) / 1000) : 0.016; dLast = now;
+    const Hh = window.__home && window.__home.PAY && window.__home.PAY.HERDS; if (!Hh) return; if (!dG) { dG = dGeo(); if (!dG) return; }
+    const px = foot.on ? foot.x : drv.x, pz = foot.on ? foot.z : drv.z, seen = new Set();
+    for (const q of Hh.values()) {
+      if (q.type !== 'deerblind') continue; const dq = Math.hypot(q.feeder[0] - px, q.feeder[1] - pz); if (dq > 160) continue; seen.add(q.id);
+      const D = dS(q.id); let v = DV.get(q.id); if (!v) { v = { grp: new THREE.Group(), deer: [], gone: 0 }; scene.add(v.grp); DV.set(q.id, v); }
+      const want = dOut() && v.gone <= 0 ? dWant(D) : 0;
+      v.gone = Math.max(0, v.gone - dt);
+      while (v.deer.filter(d => d.mode !== 'flee' && d.mode !== 'down').length < want && v.deer.length < 6) {   // walk in from the brush
+        const i = v.deer.length, a = i * 2.4 + (S.day % 7), buck = i === 0 && dBuck(D), M = dMake(buck, buck ? 1.12 : 0.92 + (i % 3) * 0.05);
+        const d = { ...M, buck, x: q.feeder[0] + Math.cos(a) * 22, z: q.feeder[1] + Math.sin(a) * 22, tx: q.feeder[0] + Math.cos(a) * (1.2 + i * 0.5), tz: q.feeder[1] + Math.sin(a) * (1.2 + i * 0.5), yaw: 0, mode: 'walk', t: 0, ph: i * 1.3 };
+        v.grp.add(d.g); v.deer.push(d);
+      }
+      const spooky = foot.on && !inBlind(q) && dq < DEER.spook && !(window.__hbk === 0.0001 && SIT.on);
+      if (spooky && v.deer.some(d => d.mode !== 'flee' && d.mode !== 'down')) { for (const d of v.deer) if (d.mode !== 'down') { d.mode = 'flee'; d.t = 3.5; } v.gone = 40; }
+      for (const d of [...v.deer]) {
+        d.t += dt; let sp = 0, hd = 0;
+        if (d.mode === 'walk') { const ddx = d.tx - d.x, ddz = d.tz - d.z, L = Math.hypot(ddx, ddz); if (L < 0.2) { d.mode = 'graze'; d.t = 0; } else { sp = 1.1; d.yaw = Math.atan2(ddx, ddz); } hd = 0.25; }
+        else if (d.mode === 'graze') { hd = 1.45; if (d.t > 5 + d.ph) { d.mode = 'look'; d.t = 0; } }
+        else if (d.mode === 'look') { hd = -0.15; if (d.t > 2.5) { d.mode = 'graze'; d.t = 0; d.yaw += Math.sin(d.ph + S.day) * 0.6; } }
+        else if (d.mode === 'flee') { sp = 9; hd = -0.3; const ax = d.x - px, az = d.z - pz; d.yaw = Math.atan2(ax, az) + Math.sin(d.ph) * 0.4; d.t2 = (d.t2 || 0) + dt; if (d.t2 > 3.5) { v.grp.remove(d.g); v.deer.splice(v.deer.indexOf(d), 1); continue; } }
+        else if (d.mode === 'down') { d.g.rotation.z = Math.min(Math.PI / 2, d.t * 3); if (d.t > 6) { v.grp.remove(d.g); v.deer.splice(v.deer.indexOf(d), 1); continue; } }
+        d.x += Math.sin(d.yaw) * sp * dt; d.z += Math.cos(d.yaw) * sp * dt;
+        const bob = sp > 3 ? Math.abs(Math.sin(d.t * 9)) * 0.25 : 0;
+        d.g.position.set(d.x, bob, d.z); d.g.rotation.y = d.yaw;
+        d.neck.rotation.x += (hd + (d.mode === 'graze' ? Math.sin(d.t * 2 + d.ph) * 0.06 : 0) - d.neck.rotation.x) * Math.min(1, dt * 4);
+      }
+      if (!dOut() && v.deer.length) for (const d of v.deer) if (d.mode !== 'flee' && d.mode !== 'down') { d.mode = 'flee'; d.t = 0; }   // daylight: back to the brush
+    }
+    for (const [id, v] of [...DV]) if (!seen.has(id)) { scene.remove(v.grp); DV.delete(id); }
+  }
+  const _dStepFoot = stepFoot; stepFoot = function (dt) { const r = _dStepFoot.apply(this, arguments); try { dSync(); } catch (e) { console.warn('deer: ' + e.message); } return r; };
+  const _dStepDrive = stepDrive; stepDrive = function (dt) { const r = _dStepDrive.apply(this, arguments); try { dSync(); } catch (e) {} return r; };
+  window.__deer = { DEER, dS, fill: dFill, night: dNight, sit: dSit, shoot: dShoot, sync: dSync, DV, inBlind };
+  // ===== HOGS (Kimari 2026-11-30, the ranch's "and more"): buy feeder pigs (50 lb), slop them every day and they put on
+  // 35 lb a night (unfed, 8), market weight is 250 lb. Sell at the sale barn by the pound, or butcher one: rib racks and
+  // sausage for your BBQ pit (no meat to buy) and pork chops for the table. They root, trot, and lie in the mud. =====
+  const HOG = { pig: 60, max: 6, slop: 4, start: 50, gain: 35, hungry: 8, market: 250, perLb: 1.1, ribs: 2, links: 3, chops: 4, chopFood: 25 };
+  const hgS = id => { S.hogs = S.hogs || {}; const H = S.hogs[id] || (S.hogs[id] = { pigs: [], fed: -1 }); H.pigs = H.pigs || []; return H; };
+  const pork = () => { const P = S.pork && typeof S.pork === 'object' ? S.pork : (S.pork = {}); P.ribs = P.ribs | 0; P.sausage = P.sausage | 0; P.chops = P.chops | 0; return P; };
+  let hgDirty = true;
+  function hgBuy(q) { const H = hgS(q.id); if (H.pigs.length >= HOG.max) { toast('The pen\'s full.'); return false; } if (!spend(HOG.pig, 'A feeder pig')) return false; H.pigs.push({ lb: HOG.start, s: (Math.random() * 1e6) | 0 }); save(); hgDirty = true; toast(`🐖 A ${HOG.start} lb feeder pig. Slop it every day.`, 'good'); return true; }
+  function hgSlop(q) { const H = hgS(q.id); if (!H.pigs.length) { toast('No pigs to feed.'); return false; } if (H.fed === S.day) { toast('They\'ve been slopped today.'); return false; } if (!spend(HOG.slop * H.pigs.length, 'Hog feed')) return false; H.fed = S.day; H.eat = 25; save(); toast('🪣 Slopped the hogs. Listen to them go.', 'good'); return true; }
+  function hgNight(day) { let n = 0; for (const H of Object.values(S.hogs || {})) { const fed = H.fed === day; for (const p of H.pigs) { p.lb = Math.min(320, p.lb + (fed ? HOG.gain : HOG.hungry)); n++; } } if (n) { save(); hgDirty = true; } return n; }
+  const _hgSleep = sleep;
+  sleep = function () { const d0 = S.day, r = _hgSleep.apply(this, arguments); try { if (S.day !== d0) hgNight(d0); } catch (e) { console.warn('hogs: ' + e.message); } return r; };
+  const hgReady = H => H.pigs.filter(p => p.lb >= HOG.market);
+  function hgSell(q) { const H = hgS(q.id), R = hgReady(H); if (!R.length) { toast('None at market weight yet.'); return 0; } const lb = R.reduce((a, p) => a + p.lb, 0), v = Math.round(lb * HOG.perLb); H.pigs = H.pigs.filter(p => p.lb < HOG.market); earn(v, `${R.length} hog${R.length === 1 ? '' : 's'} at the sale barn`); save(); hgDirty = true; toast(`🐖 Sold ${R.length} hog${R.length === 1 ? '' : 's'}, ${lb} lb: ${money(v)}.`, 'good'); return v; }
+  function hgButcher(q) { const H = hgS(q.id), R = hgReady(H); if (!R.length) { toast('None at market weight yet.'); return false; } H.pigs.splice(H.pigs.indexOf(R[0]), 1); const P = pork(); P.ribs += HOG.ribs; P.sausage += HOG.links; P.chops += HOG.chops; save(); hgDirty = true; toast(`🔪 Back from the processor: ${HOG.ribs} rib racks and ${HOG.links} batches of hot links for the pit, ${HOG.chops} packs of chops.`, 'good'); return true; }
+  // your own pork goes on the BBQ pit instead of buying it
+  { const _pitPut = pitPut; pitPut = function (q, k) { const P = pork(); if ((k === 'ribs' || k === 'sausage') && P[k] > 0 && !pitS(q.id).k) { P[k]--; const r = (() => { const c = S.cash; S.cash += MEAT_BY[k].cost; const ok = _pitPut(q, k); if (!ok) S.cash = c; return ok; })(); if (!r) P[k]++; else toast(`${MEAT_BY[k].ico} Your own ${k === 'ribs' ? 'rib racks' : 'hot links'} on the pit.`, 'good'); return r; } return _pitPut(q, k); }; }
+  MENUS.pigpen = q => {
+    const H = hgS(q.id), R = hgReady(H), P = pork(), fed = H.fed === S.day, n = H.pigs.length;
+    const rows = [
+      { t: fed ? '🪣 Slopped today' : '🪣 Slop the hogs', s: !n ? 'No pigs yet.' : fed ? 'Fed hogs put on 35 lb tonight.' : `Feed for ${n} hog${n === 1 ? '' : 's'}: they put on 35 lb a night fed, hardly any hungry.`, btn: fed || !n ? '' : money(HOG.slop * n), off: fed || !n, act: () => { hgSlop(q); renderMenu(); } },
+      { t: `🐖 The hogs · ${n}/${HOG.max}`, s: n ? H.pigs.map(p => `${p.lb} lb`).join(' · ') + ` (market ${HOG.market})` : 'Buy feeder pigs at 50 lb.', btn: n >= HOG.max ? '' : `+1 ${money(HOG.pig)}`, off: n >= HOG.max, act: () => { hgBuy(q); renderMenu(); } },
+      { t: `💰 Sale barn${R.length ? ` · ${R.length} ready` : ''}`, s: R.length ? `${R.reduce((a, p) => a + p.lb, 0)} lb at ${money(HOG.perLb)}/lb live weight.` : 'Hogs sell at 250 lb.', btn: R.length ? `Sell ${money(Math.round(R.reduce((a, p) => a + p.lb, 0) * HOG.perLb))}` : '', off: !R.length, act: () => { hgSell(q); renderMenu(); } },
+      { t: '🔪 Butcher one', s: R.length ? `${HOG.ribs} rib racks + ${HOG.links} batches of hot links (free on your BBQ pit) and ${HOG.chops} packs of chops.` : 'Needs a hog at market weight.', btn: 'Butcher', off: !R.length, act: () => { hgButcher(q); renderMenu(); } },
+      { t: `🥩 Your pork · ${P.ribs} ribs · ${P.sausage} links · ${P.chops} chops`, s: P.chops ? `Fry a pork chop: food +${HOG.chopFood}.` : 'Ribs and links go on the BBQ pit.', btn: 'Cook', off: !P.chops, act: () => { if (!pork().chops) return; S.pork.chops--; S.hunger = clamp100(S.hunger + HOG.chopFood); save(); toast(`🥩 Smothered pork chop. Food ${Math.round(S.hunger)}.`, 'good'); renderMenu(); } } ];
+    return { title: `🐖 ${q.name}`, sub: `Day ${S.day}`, rows };
+  };
+  // ---- the hogs drawn: pink, spotted and black-belted, sized by weight; they trot, root, crowd the trough when slopped, lie in the mud
+  const HGV = new Map(); let hgG = null, hgLast = 0;
+  function hgGeo(kind) {
+    const EA = window.__epAnim; if (!EA) return null; const B = [], L4 = [];
+    const base = kind === 1 ? '#3a3230' : kind === 2 ? '#e8b8a8' : '#e8b0a0', sp = (r, sx, sy, sz, x, y, z, c, arr = B) => { const g = new THREE.SphereGeometry(r, 12, 9); g.scale(sx, sy, sz); g.translate(x, y, z); arr.push([g, c]); };
+    sp(0.36, 0.95, 0.85, 1.55, 0, 0.48, 0, base);   // body
+    if (kind === 1) sp(0.365, 0.96, 0.86, 0.32, 0, 0.48, 0.05, '#e8dcd4');   // a white belt (Hampshire)
+    if (kind === 2) { sp(0.14, 0.6, 0.8, 1, 0.22, 0.6, -0.15, '#3a3230'); sp(0.12, 0.6, 0.7, 1, -0.2, 0.55, 0.2, '#3a3230'); }   // spots
+    sp(0.22, 1, 0.92, 1, 0, 0.5, 0.56, base); sp(0.11, 1, 0.8, 0.5, 0, 0.45, 0.76, kind === 1 ? '#5a4a48' : '#d88a84');   // head, snout
+    for (const sx of [-1, 1]) { const g = new THREE.ConeGeometry(0.08, 0.16, 6); g.scale(1, 1, 0.35); g.rotateX(0.7); g.rotateZ(-sx * 0.4); g.translate(sx * 0.12, 0.68, 0.56); B.push([g, base]); sp(0.018, 1, 1, 1, sx * 0.09, 0.56, 0.7, '#101010'); }   // ears, eyes
+    { const g = new THREE.TorusGeometry(0.05, 0.012, 5, 10, 4.5); g.translate(0, 0.55, -0.56); B.push([g, base]); }   // curly tail
+    for (const [x, z] of [[-0.17, 0.3], [0.17, 0.3], [-0.17, -0.3], [0.17, -0.3]]) { const g = new THREE.CylinderGeometry(0.06, 0.045, 0.3, 6); g.translate(x, 0.15, z); L4.push([g, base]); sp(0.045, 1, 0.5, 1.2, x, 0.02, z + 0.02, '#3a2a22', L4); }
+    return { body: EA.evMerge(B), legs: EA.evMerge(L4) };
+  }
+  function hgBuild(q) {
+    if (!hgG) { hgG = [0, 1, 2].map(hgGeo); if (!hgG[0]) { hgG = null; return null; } hgG.mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75 }); hgG.mud = new THREE.MeshStandardMaterial({ color: '#4a3826', roughness: 1 }); hgG.mudGeo = new THREE.SphereGeometry(0.36, 10, 6, 0, Math.PI * 2, Math.PI * 0.55, Math.PI * 0.45); }
+    const H = hgS(q.id), g = new THREE.Group(), pigs = [];
+    H.pigs.forEach((p, i) => {
+      const G = hgG[p.s % 3], grp = new THREE.Group(), b = new THREE.Mesh(G.body, hgG.mat), l = new THREE.Mesh(G.legs, hgG.mat), mud = new THREE.Mesh(hgG.mudGeo, hgG.mud);
+      b.castShadow = true; mud.scale.set(0.97, 0.87, 1.57); mud.position.y = 0.48; mud.visible = false; grp.add(b, l, mud);
+      const sc = 0.55 + 0.6 * Math.min(1, (p.lb - 40) / 260); grp.scale.setScalar(sc);
+      const [x, z] = q.W(-2 + (i % 3) * 1.6, -0.5 + Math.floor(i / 3) * 1.4); grp.position.set(x, 0, z); g.add(grp);
+      pigs.push({ grp, body: b, legs: l, mud, x, z, yaw: i * 1.7, tx: x, tz: z, mode: 'stand', t: i * 0.7, ph: (p.s % 100) / 15, muddy: 0 });
+    });
+    return { g, pigs, sig: H.pigs.map(p => p.lb).join(',') };
+  }
+  function hgStep(q, v, dt) {
+    const H = hgS(q.id), eat = (H.eat || 0) > 0, hot = timeName === 'day';
+    for (const p of v.pigs) {
+      p.t -= dt; let sp = 0;
+      if (eat && p.mode !== 'eat' && p.mode !== 'go-eat') { const k = v.pigs.indexOf(p); const [tx, tz] = q.W(-0.9 + k * 0.36, 2.55); Object.assign(p, { tx, tz, mode: 'go-eat' }); }
+      if (p.mode === 'go-eat' || p.mode === 'walk' || p.mode === 'go-wallow') {
+        const dx = p.tx - p.x, dz = p.tz - p.z, L = Math.hypot(dx, dz);
+        if (L < 0.12) { p.mode = p.mode === 'go-eat' ? 'eat' : p.mode === 'go-wallow' ? 'wallow' : 'root'; p.t = p.mode === 'wallow' ? 12 : 3 + (p.ph % 3); }
+        else { sp = p.mode === 'go-eat' ? 1.6 : 0.7; const want = Math.atan2(dx, dz); let d = want - p.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); p.yaw += d * Math.min(1, dt * 5); }
+      } else if (p.t <= 0) {
+        if (p.mode === 'eat' && eat) p.t = 2;
+        else { const r = Math.random(), wallow = hot && r < 0.35;
+          const [tx, tz] = wallow ? q.W(1.2 + Math.cos(p.ph) * 0.6, 1.0 + Math.sin(p.ph) * 0.5) : q.W(-4 + ((r * 97) % 8), -3.2 + ((r * 61) % 6.4)); Object.assign(p, { tx, tz, mode: wallow ? 'go-wallow' : 'walk' }); }
+      }
+      p.x += Math.sin(p.yaw) * sp * dt; p.z += Math.cos(p.yaw) * sp * dt;
+      const lie = p.mode === 'wallow' ? 1 : 0; if (lie) p.muddy = 1; else p.muddy = Math.max(0, p.muddy - dt * 0.01);
+      p.grp.position.set(p.x, sp ? Math.abs(Math.sin(p.t * 14)) * 0.03 : -lie * 0.14, p.z); p.grp.rotation.y = p.yaw;
+      p.body.rotation.z = lie * 1.25; p.body.position.y = -lie * 0.05; p.legs.visible = !lie; p.mud.visible = p.muddy > 0.2; p.mud.rotation.z = p.body.rotation.z;
+      p.body.rotation.x = (p.mode === 'root' || p.mode === 'eat') ? 0.12 + Math.sin(p.t * 6) * 0.04 : 0;
+    }
+    if (H.eat > 0) H.eat -= dt;
+  }
+  function hgSync(step) {
+    const now = performance.now(), dt = step > 0 ? step : hgLast ? Math.min(0.25, (now - hgLast) / 1000) : 0.016; hgLast = now;
+    const Hh = window.__home && window.__home.PAY && window.__home.PAY.HERDS; if (!Hh) return;
+    const px = foot.on ? foot.x : drv.x, pz = foot.on ? foot.z : drv.z, seen = new Set();
+    for (const q of Hh.values()) {
+      if (q.type !== 'pigpen') continue; const d = Math.hypot(q.x - px, q.z - pz); if (d > 140) continue; seen.add(q.id);
+      let v = HGV.get(q.id); const sig = hgS(q.id).pigs.map(p => p.lb).join(',');
+      if (v && v.sig !== sig) { scene.remove(v.g); HGV.delete(q.id); v = null; }
+      if (!v) { v = hgBuild(q); if (!v) continue; scene.add(v.g); HGV.set(q.id, v); }
+      for (let t = dt; t > 1e-4; t -= 0.1) hgStep(q, v, Math.min(t, 0.1));
+      if (d < 14 && v.pigs.length && Math.random() < dt * 0.25) hgGrunt(1 - d / 14);
+    }
+    for (const [id, v] of [...HGV]) if (!seen.has(id)) { scene.remove(v.g); HGV.delete(id); }
+    hgDirty = false;
+  }
+  function hgGrunt(vol) {   // a low snorty grunt
+    const ctx = audioCtx(); if (!ctx || ctx.state !== 'running' || vol <= 0.02) return;
+    const o = ctx.createOscillator(), f = ctx.createBiquadFilter(), gn = ctx.createGain(), t = ctx.currentTime; o.type = 'sawtooth'; o.frequency.setValueAtTime(110 + Math.random() * 40, t); o.frequency.exponentialRampToValueAtTime(70, t + 0.25);
+    f.type = 'lowpass'; f.frequency.value = 600; gn.gain.setValueAtTime(0, t); gn.gain.linearRampToValueAtTime(vol * 0.08, t + 0.03); gn.gain.exponentialRampToValueAtTime(0.001, t + 0.3); o.connect(f); f.connect(gn); gn.connect(ctx.destination); o.start(t); o.stop(t + 0.32);
+  }
+  const _hgStepFoot = stepFoot; stepFoot = function (dt) { const r = _hgStepFoot.apply(this, arguments); try { hgSync(); } catch (e) { console.warn('hogs draw: ' + e.message); } return r; };
+  const _hgStepDrive = stepDrive; stepDrive = function (dt) { const r = _hgStepDrive.apply(this, arguments); try { hgSync(); } catch (e) {} return r; };
+  window.__hogs = { HOG, hgS, buy: hgBuy, slop: hgSlop, night: hgNight, sell: hgSell, butcher: hgButcher, pork, sync: hgSync, HGV };
+  // ===== HOOPS (Kimari 2026-11-30, the ranch's "and more"): the basketball court on your land plays. Walk on, hold Shoot
+  // and let go at the top of the meter (the green gets smaller the farther out you are). Real arcs, swishes that kick
+  // the net, rattles, rim-outs, airballs and bricks off the glass. Shoot around, 10 free throws, or the three-point
+  // contest: 5 racks round the arc, 60 seconds, the last ball on each rack is the money ball (2). Bests are kept. =====
+  const HOOP = { rimX: 11.9, rimY: 3.05, ballR: 0.12, boardX: 12.35, ft: 4.2, three: 6.25, clock: 60, floor: 0.19, g: 9.8, center: 0.85 };
+  const HPS = { on: false, q: null, mode: 'free', balls: [], wait: 0, charging: false, ct: 0, meter: 0, shot: 0, made: 0, score: 0, streak: 0, t: 0, spot: null, rack: 0, ui: null, held: null, racks: null, freeze: false, last: '' };
+  const hoopS = () => { const H = S.hoops && typeof S.hoops === 'object' ? S.hoops : (S.hoops = {}); for (const k of ['best3', 'bestFT', 'made', 'att', 'streak']) H[k] = H[k] | 0; return H; };
+  const hpLoc = (q, x, z) => { const c = q.W(0, 0), a = q.W(1, 0), b = q.W(0, 1), dx = x - c[0], dz = z - c[1]; return [dx * (a[0] - c[0]) + dz * (a[1] - c[1]), dx * (b[0] - c[0]) + dz * (b[1] - c[1])]; };
+  const hpRim = sx => [sx * HOOP.rimX, HOOP.rimY, 0];
+  let hpGeo = null;
+  function hpTex(money) {
+    const c = document.createElement('canvas'); c.width = 128; c.height = 64; const x = c.getContext('2d');
+    if (money) { for (let i = 0; i < 6; i++) { x.fillStyle = ['#c8202a', '#f2efe8', '#1a3a9a'][i % 3]; x.fillRect(i * 22, 0, 22, 64); } }
+    else { x.fillStyle = '#d0601e'; x.fillRect(0, 0, 128, 64); for (let i = 0; i < 400; i++) { x.fillStyle = `rgba(0,0,0,${Math.random() * 0.08})`; x.fillRect(Math.random() * 128, Math.random() * 64, 1.5, 1.5); } }
+    x.strokeStyle = '#1a1210'; x.lineWidth = 2.2; x.beginPath(); x.moveTo(0, 32); x.lineTo(128, 32); for (const v of [0, 32, 64, 96]) { x.moveTo(v, 0); x.lineTo(v, 64); } x.stroke();
+    x.beginPath(); x.arc(32, 32, 20, -1.2, 1.2); x.stroke(); x.beginPath(); x.arc(96, 32, 20, Math.PI - 1.2, Math.PI + 1.2); x.stroke();
+    const t = new THREE.CanvasTexture(c); t.anisotropy = 4; return t;
+  }
+  function hpBallMesh(money) {
+    if (!hpGeo) hpGeo = { g: new THREE.SphereGeometry(HOOP.ballR, 18, 12), m: new THREE.MeshStandardMaterial({ map: hpTex(false), roughness: 0.75 }), mm: new THREE.MeshStandardMaterial({ map: hpTex(true), roughness: 0.6 }) };
+    const m = new THREE.Mesh(hpGeo.g, money ? hpGeo.mm : hpGeo.m); m.castShadow = true; return m;
+  }
+  // ---- nets on every court near you; they kick when a ball goes through
+  const NETS = new Map();
+  function hpNetGeo() {
+    const P = [], n = 12, top = (i, r, y) => [Math.cos(i / n * Math.PI * 2) * r, y, Math.sin(i / n * Math.PI * 2) * r];
+    for (let i = 0; i < n; i++) { const a = top(i, 0.235, 0), b = top(i + 1, 0.235, 0), m = top(i + 0.5, 0.19, -0.2), m2 = top(i + 1.5, 0.19, -0.2), bt = top(i + 1, 0.14, -0.42); P.push(...a, ...m, ...b, ...m, ...m, ...bt, ...m2, ...bt); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); return g;
+  }
+  function hpNets(dt) {
+    const Hh = window.__home && window.__home.PAY && window.__home.PAY.HERDS; if (!Hh) return;
+    const px = foot.on ? foot.x : drv.x, pz = foot.on ? foot.z : drv.z, seen = new Set();
+    for (const q of Hh.values()) {
+      if (q.type !== 'bball' || Math.hypot(q.x - px, q.z - pz) > 160) continue; seen.add(q.id);
+      let v = NETS.get(q.id);
+      if (!v) { const geo = hpNetGeo(), mat = new THREE.LineBasicMaterial({ color: 0xf2f2f2, transparent: true, opacity: 0.85 }), g = new THREE.Group(); v = { g, nets: {} };
+        for (const sx of [-1, 1]) { const r = hpRim(sx), [x, z] = q.W(r[0], r[2]), m = new THREE.LineSegments(geo, mat); m.position.set(x, r[1] - 0.01, z); g.add(m); v.nets[sx] = { m, sw: 0 }; }
+        scene.add(g); NETS.set(q.id, v); }
+      for (const k in v.nets) { const N = v.nets[k]; if (N.sw > 0) { N.sw = Math.max(0, N.sw - dt * 2.2); const w = Math.sin(N.sw * 16) * N.sw; N.m.scale.set(1 - w * 0.12, 1 + w * 0.4, 1 - w * 0.12); } else N.m.scale.set(1, 1, 1); }
+    }
+    for (const [id, v] of [...NETS]) if (!seen.has(id)) { scene.remove(v.g); NETS.delete(id); }
+  }
+  // ---- sounds: the swish, the rim, the glass, the bounce
+  let hpNoise = null;
+  function hpSnd(k, vol = 1) {
+    const ctx = audioCtx(); if (!ctx || ctx.state !== 'running') return; const t = ctx.currentTime, out = ctx.createGain(); out.connect(ctx.destination);
+    if (k === 'swish') {
+      if (!hpNoise) { hpNoise = ctx.createBuffer(1, ctx.sampleRate * 0.4, ctx.sampleRate); const d = hpNoise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+      const n = ctx.createBufferSource(), f = ctx.createBiquadFilter(); n.buffer = hpNoise; f.type = 'bandpass'; f.frequency.setValueAtTime(2400, t); f.frequency.exponentialRampToValueAtTime(5200, t + 0.25); f.Q.value = 0.9;
+      out.gain.setValueAtTime(0, t); out.gain.linearRampToValueAtTime(0.22 * vol, t + 0.05); out.gain.exponentialRampToValueAtTime(0.001, t + 0.34); n.connect(f); f.connect(out); n.start(t); n.stop(t + 0.36); return;
+    }
+    const spec = k === 'rim' ? [[620, 'square', 0.05], [1310, 'triangle', 0.06], [2150, 'sine', 0.04]] : k === 'board' ? [[180, 'triangle', 0.12], [95, 'sine', 0.1]] : [[140, 'sine', 0.16], [78, 'sine', 0.12]];
+    const dur = k === 'rim' ? 0.45 : 0.18;
+    for (const [fq, ty, a] of spec) { const o = ctx.createOscillator(), gn = ctx.createGain(); o.type = ty; o.frequency.setValueAtTime(fq, t); if (k === 'bounce') o.frequency.exponentialRampToValueAtTime(fq * 0.6, t + dur); gn.gain.setValueAtTime(a * vol, t); gn.gain.exponentialRampToValueAtTime(0.0008, t + dur); o.connect(gn); gn.connect(out); o.start(t); o.stop(t + dur + 0.02); }
+  }
+  // ---- the HUD: what's going on, the meter (green = let go), Done, Shoot (hold)
+  function hpUI() {
+    if (HPS.ui) return HPS.ui;
+    const d = HPS.ui = document.createElement('div'); d.id = 'hoopui';
+    d.style.cssText = 'position:fixed;right:112px;bottom:calc(150px + env(safe-area-inset-bottom));z-index:31;display:flex;flex-direction:column;align-items:flex-end;gap:8px;font:800 16px system-ui,sans-serif';
+    d.innerHTML = '<div id="hoopmsg" style="padding:6px 12px;border-radius:12px;background:rgba(12,10,8,.78);color:#fff;max-width:62vw;text-align:right"></div>'
+      + '<div id="hoopbar" style="position:relative;width:200px;height:14px;border-radius:7px;background:rgba(255,255,255,.18);overflow:hidden"><div id="hoopzone" style="position:absolute;top:0;bottom:0;background:rgba(61,220,132,.55)"></div><div id="hoopfill" style="position:absolute;top:0;bottom:0;left:0;width:0;background:#ffd23f;opacity:.9"></div></div>'
+      + '<div style="display:flex;gap:8px"><button id="hoopdone" class="btn" style="padding:10px 12px;border-radius:14px;background:rgba(20,16,12,.78);color:#fff;border:1px solid rgba(255,255,255,.25)">Done</button>'
+      + '<button id="hoopgo" class="btn" style="padding:16px 22px;border-radius:18px;background:#b8501a;color:#fff;border:1px solid rgba(255,255,255,.3);font-size:19px;touch-action:none">🏀 Shoot</button></div>';
+    document.body.appendChild(d);
+    const go = d.querySelector('#hoopgo');
+    go.addEventListener('pointerdown', e => { e.preventDefault(); hpPress(true); });
+    for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) go.addEventListener(ev, () => hpPress(false));
+    d.querySelector('#hoopdone').onclick = () => hpStop();
+    return d;
+  }
+  const hpHW = D => clamp(0.12 - D * 0.006, 0.035, 0.11);   // half the green, by distance
+  function hpDraw() {
+    const d = hpUI(); d.style.display = HPS.on ? 'flex' : 'none'; if (!HPS.on) return;
+    const H = hoopS(), D = hpDist(), hw = hpHW(D);
+    const msg = HPS.mode === 'three' ? `🔥 Rack ${Math.min(5, HPS.rack + 1)}/5 · ${HPS.score} pts · ⏱ ${Math.ceil(HPS.t)}s` : HPS.mode === 'ft' ? `🎯 Free throws ${HPS.made}/${HPS.shot} of 10${H.bestFT ? ` · best ${H.bestFT}` : ''}` : `🏀 ${HPS.made}/${HPS.shot}${HPS.streak > 1 ? ` · 🔥 ${HPS.streak} straight` : ''} · ${D.toFixed(1)} m${D > HOOP.three - 0.05 ? ' (three)' : ''}`;
+    const full = HPS.last ? `${msg}<br><span style="font-weight:600;font-size:14px;opacity:.85">${HPS.last}</span>` : msg;
+    if (HPS._m !== full) { d.querySelector('#hoopmsg').innerHTML = full; HPS._m = full; }
+    const z = d.querySelector('#hoopzone'); z.style.left = ((HOOP.center - hw) * 100) + '%'; z.style.width = (hw * 200) + '%';
+    d.querySelector('#hoopfill').style.width = Math.round(clamp(HPS.meter, 0, 1) * 100) + '%';
+    d.querySelector('#hoopgo').style.opacity = hpCan() || HPS.charging ? 1 : 0.5;
+  }
+  function hpDist() { if (!HPS.q) return 0; const [lx, lz] = hpLoc(HPS.q, foot.x, foot.z), sx = lx >= 0 ? 1 : -1, r = hpRim(sx); return Math.hypot(r[0] - lx, r[2] - lz); }
+  const hpCan = () => HPS.on && HPS.wait <= 0 && !HPS.charging && (HPS.mode === 'free' || (HPS.mode === 'ft' && HPS.shot < 10) || (HPS.mode === 'three' && HPS.shot < 25 && HPS.t > 0));
+  function hpFace(q, lx, lz) { const sx = lx >= 0 ? 1 : -1, r = hpRim(sx), [rx, rz] = q.W(r[0], r[2]); foot.yaw = foot.camYaw = Math.atan2(foot.x - rx, foot.z - rz); foot.holder.rotation.y = foot.yaw; }
+  function hpPut(q, lx, lz) { const [x, z] = q.W(lx, lz); foot.x = x; foot.z = z; foot.vx = foot.vz = 0; foot.target = null; foot.holder.position.set(x, foot.holder.position.y, z); hpFace(q, lx, lz); HPS.spot = [lx, lz]; }
+  const hpThreeSpot = (sx, k) => { const a = [-75, -38, 0, 38, 75][k] * Math.PI / 180, r = hpRim(sx); return [r[0] - sx * Math.cos(a) * (HOOP.three + 0.3), Math.sin(a) * (HOOP.three + 0.3)]; };
+  function hpStart(q, mode = 'free') {
+    if (HPS.on) hpStop(true);
+    if (!foot.on || inside) { toast('Get out and walk onto the court.', 'bad'); return false; }
+    try { if (window.__horse && window.__horse.HRS.on) window.__horse.off(true); } catch (e) {}
+    try { if (window.__fish && window.__fish.stop) window.__fish.stop(true); } catch (e) {}
+    const [lx, lz] = hpLoc(q, foot.x, foot.z), sx = lx >= 0 ? 1 : -1;
+    Object.assign(HPS, { on: true, q, mode, balls: [], wait: 0.3, charging: false, ct: 0, meter: 0, shot: 0, made: 0, score: 0, streak: 0, t: mode === 'three' ? HOOP.clock : 0, spot: null, rack: 0, sx, last: '', _m: '' });
+    HPS.held = hpBallMesh(false); HPS.held.position.set(0, 1.15, -0.38); foot.holder.add(HPS.held);
+    if (mode === 'ft') hpPut(q, sx * (HOOP.rimX - HOOP.ft), 0);
+    else if (mode === 'three') {
+      hpPut(q, ...hpThreeSpot(sx, 0));
+      const g = HPS.racks = new THREE.Group(), wood = new THREE.MeshStandardMaterial({ color: 0x3a3a3e, metalness: 0.6, roughness: 0.4 }); g.balls = [];
+      for (let k = 0; k < 5; k++) { const [x0, z0] = hpThreeSpot(sx, k), r = hpRim(sx), dx = x0 - r[0], dz = z0 - r[2], L = Math.hypot(dx, dz), ox = x0 + dx / L * 0.9 + (-dz / L) * 0.7, oz = z0 + dz / L * 0.9 + (dx / L) * 0.7, [wx, wz] = q.W(ox, oz);
+        const rk = new THREE.Group(); rk.position.set(wx, 0, wz); rk.rotation.y = Math.atan2(dx, dz); g.add(rk);   // a ball rack: two rails on four legs
+        for (const sx2 of [-1, 1]) { const rail = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 1.34), wood); rail.position.set(sx2 * 0.1, 0.8, 0); rk.add(rail); for (const sz of [-1, 1]) { const lg = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.8, 6), wood); lg.position.set(sx2 * 0.13, 0.4, sz * 0.62); lg.rotation.z = -sx2 * 0.06; rk.add(lg); } }
+        for (let i = 0; i < 5; i++) { const b = hpBallMesh(i === 4); const off = (i - 2) * 0.25; b.position.set(wx + Math.sin(rk.rotation.y) * off, 0.93, wz + Math.cos(rk.rotation.y) * off); g.add(b); g.balls.push(b); } }
+      scene.add(g);
+    } else hpFace(q, lx, lz);
+    hpDraw(); toast(mode === 'three' ? '🔥 Three-point contest: 60 seconds, 5 racks, money ball last. Hold Shoot, let go in the green.' : mode === 'ft' ? '🎯 Ten free throws. Hold Shoot, let go in the green.' : '🏀 Hold Shoot, let go in the green. The farther out, the smaller it gets.', 'good');
+    return true;
+  }
+  function hpStop(quiet) {
+    if (!HPS.on) return; HPS.on = false; HPS.charging = false;
+    if (HPS.held) { if (HPS.held.parent) HPS.held.parent.remove(HPS.held); HPS.held = null; }
+    if (HPS.racks) { scene.remove(HPS.racks); HPS.racks.traverse(o => { if (o.geometry && o.geometry !== (hpGeo && hpGeo.g)) o.geometry.dispose(); }); HPS.racks = null; }
+    for (const b of HPS.balls) if (b.m.parent) b.m.parent.remove(b.m); HPS.balls = [];
+    if (HPS.ui) HPS.ui.style.display = 'none';
+    if (!quiet) toast(HPS.shot ? `🏀 ${HPS.made} of ${HPS.shot}.` : 'Ball\'s up.');
+  }
+  function hpPress(down) { if (!HPS.on) return; if (down && hpCan()) { HPS.charging = true; HPS.ct = 0; HPS.meter = 0; } else if (!down && HPS.charging) hpRelease(); }
+  // let go: where it's going is decided by how close to the middle of the green you let go
+  function hpRelease(v) {
+    if (v == null) v = HPS.meter; else if (!hpCan() && !HPS.charging) return null;
+    HPS.charging = false; HPS.meter = v;
+    const q = HPS.q, [lx, lz] = hpLoc(q, foot.x, foot.z), sx = lx >= 0 ? 1 : -1, rc = hpRim(sx);
+    let dx = rc[0] - lx, dz = rc[2] - lz; const D = Math.hypot(dx, dz) || 1; dx /= D; dz /= D; hpFace(q, lx, lz);
+    const err = (v - HOOP.center) / hpHW(D), a = Math.abs(err);
+    const kind = a <= 0.35 ? 'swish' : a <= 1 ? 'roll' : a <= 1.8 ? (Math.random() < 0.4 ? 'roll' : 'rim') : a <= 3 ? 'rim' : 'air';
+    const long = err > 0, R = [lx + dx * 0.3, 2.35, lz + dz * 0.3];
+    let T;
+    if (kind === 'swish') T = [rc[0], rc[1] + 0.02, rc[2]];
+    else if (kind === 'roll') T = [rc[0] - dx * 0.12 * (long ? -1 : 1), rc[1] + 0.06, rc[2] - dz * 0.12 * (long ? -1 : 1)];
+    else if (kind === 'rim') T = [rc[0] - dx * 0.22 * (long ? -1 : 1), rc[1] + 0.06, rc[2] - dz * 0.22 * (long ? -1 : 1)];
+    else T = long ? [sx * (HOOP.boardX - HOOP.ballR), rc[1] + 0.55, rc[2] + (Math.random() - 0.5) * 0.6] : [rc[0] - dx * 1.1, rc[1] - 0.7, rc[2] - dz * 1.1];
+    const ft = 0.75 + D * 0.05, V = [(T[0] - R[0]) / ft, (T[1] - R[1]) / ft + 0.5 * HOOP.g * ft, (T[2] - R[2]) / ft];
+    const money = HPS.mode === 'three' && HPS.shot % 5 === 4, pts = HPS.mode === 'three' ? (money ? 2 : 1) : HPS.mode === 'ft' ? 1 : D > HOOP.three - 0.05 ? 3 : 2;
+    const m = hpBallMesh(money); scene.add(m);
+    if (HPS.racks) { const rb = HPS.racks.balls[HPS.shot]; if (rb) rb.visible = false; }
+    HPS.balls.push({ m, ph: 'fly', R, V, T, ft, t: 0, p: R.slice(), v: [0, 0, 0], kind, long, sx, d: [dx, dz], pts, res: null, inb: false, age: 0, bn: 0 });
+    HPS.shot++; hoopS().att++; HPS.wait = HPS.mode === 'three' ? 0.55 : 0.9;
+    if (HPS.mode === 'three' && HPS.shot % 5 === 0 && HPS.shot < 25) HPS.moveTo = HPS.shot / 5;
+    save(); return kind;
+  }
+  function hpScore(b) {
+    const H = hoopS(); b.res = 'in'; HPS.made++; H.made++; HPS.streak++; if (HPS.streak > H.streak) H.streak = HPS.streak; HPS.score += b.pts;
+    HPS.last = b.kind === 'swish' ? '💦 Cash. Nothing but net.' : 'In off the rim.';
+    const v = NETS.get(HPS.q.id); if (v && v.nets[b.sx]) v.nets[b.sx].sw = 1; hpSnd('swish', b.kind === 'swish' ? 1 : 0.6);
+  }
+  function hpMiss(b, why) { if (b.res) return; b.res = 'out'; HPS.streak = 0; HPS.last = why; }
+  function hpBall(q, b, dt) {
+    b.age += dt; const rc = hpRim(b.sx);
+    if (b.ph === 'fly') {
+      b.t = Math.min(b.ft, b.t + dt); const k = b.t;
+      b.p = [b.R[0] + b.V[0] * k, b.R[1] + b.V[1] * k - 0.5 * HOOP.g * k * k, b.R[2] + b.V[2] * k];
+      if (b.t >= b.ft) {   // it gets there
+        b.ph = 'free'; b.v = [b.V[0], b.V[1] - HOOP.g * b.ft, b.V[2]]; const [dx, dz] = b.d, side = (Math.random() - 0.5) * 1.6;
+        if (b.kind === 'swish') { b.inb = true; b.v[0] = dx * 0.25; b.v[2] = dz * 0.25; }
+        else if (b.kind === 'roll') { b.inb = true; b.v = [dx * 0.5 * (b.long ? -1 : 1), 1.1, dz * 0.5 * (b.long ? -1 : 1)]; hpSnd('rim', 0.55); }
+        else if (b.kind === 'rim') { b.v = [-dx * (b.long ? 2.6 : 1.7) - dz * side, b.long ? 2.9 : 2.2, -dz * (b.long ? 2.6 : 1.7) + dx * side]; hpSnd('rim', 1); hpMiss(b, b.long ? 'Back iron. Rimmed out.' : 'Front rim. Short.'); }
+        else if (b.long) { b.v = [-dx * 1.8, 0.4, -dz * 1.8]; hpSnd('board', 1); hpMiss(b, 'Brick off the glass.'); }
+      }
+    } else {
+      b.v[1] -= HOOP.g * dt;
+      if (b.inb && b.p[1] > rc[1] - 0.3) { const f = Math.min(1, dt * 10); b.p[0] += (rc[0] - b.p[0]) * f; b.p[2] += (rc[2] - b.p[2]) * f; b.v[0] *= 1 - f * 0.5; b.v[2] *= 1 - f * 0.5; }
+      b.p[0] += b.v[0] * dt; b.p[1] += b.v[1] * dt; b.p[2] += b.v[2] * dt;
+      if (b.inb && !b.res && b.p[1] < rc[1] - 0.22) hpScore(b);
+      if (b.p[1] < HOOP.floor) { b.p[1] = HOOP.floor; if (!b.res) hpMiss(b, b.kind === 'air' ? '😬 Airball.' : 'Missed.');
+        if (b.v[1] < -0.9) { b.v[1] = -b.v[1] * 0.62; b.bn++; hpSnd('bounce', Math.min(1, b.bn === 1 ? 0.9 : 0.5)); } else b.v[1] = 0;
+        b.v[0] *= 0.86; b.v[2] *= 0.86; }
+      if (b.age > b.ft + 3.2) b.dead = true;
+    }
+    const [x, z] = q.W(b.p[0], b.p[2]); b.m.position.set(x, b.p[1], z); b.m.rotation.x -= dt * 9;
+  }
+  function hpEnd() {
+    const H = hoopS(), q = HPS.q, mode = HPS.mode;
+    if (mode === 'three') { const pb = HPS.score > H.best3; if (pb) H.best3 = HPS.score; save(); toast(`🔥 Three-point contest: ${HPS.score} of 30${pb ? ' · a new best!' : ` · best ${H.best3}`}.`, 'good'); }
+    else if (mode === 'ft') { const pb = HPS.made > H.bestFT; if (pb) H.bestFT = HPS.made; save(); toast(`🎯 ${HPS.made} of 10 at the line${pb ? ' · a new best!' : ` · best ${H.bestFT}`}.`, 'good'); }
+    HPS.result = { mode, made: HPS.made, score: HPS.score };
+    hpStop(true); if (q) hpStart(q, 'free'); HPS.last = mode === 'three' ? `Contest: ${HPS.result.score}/30` : `Free throws: ${HPS.result.made}/10`;
+  }
+  function hpStep(dt, manual) {
+    if (!HPS.on || (HPS.freeze && !manual)) return;
+    if (!foot.on || inside || (window.__horse && window.__horse.HRS.on)) { hpStop(true); return; }
+    const q = HPS.q, [lx, lz] = hpLoc(q, foot.x, foot.z);
+    if (Math.abs(lx) > 15.5 || Math.abs(lz) > 9) { hpStop(); return; }   // walked off the court
+    if (HPS.spot && HPS.mode !== 'free' && Math.hypot(lx - HPS.spot[0], lz - HPS.spot[1]) > 1.6) { HPS.mode = 'free'; HPS.spot = null; HPS.last = 'Walked off the line: just shooting around now.'; if (HPS.racks) { scene.remove(HPS.racks); HPS.racks = null; } }
+    if (HPS.mode === 'three' && HPS.t > 0) HPS.t = Math.max(0, HPS.t - dt);
+    if (HPS.wait > 0) HPS.wait -= dt;
+    if (HPS.moveTo != null && HPS.wait <= 0.2) { HPS.rack = HPS.moveTo; hpPut(q, ...hpThreeSpot(HPS.sx, HPS.moveTo)); HPS.moveTo = null; }
+    if (HPS.charging) { HPS.ct += dt; const m = HPS.ct / 0.8; HPS.meter = m <= 1 ? m : Math.max(0, 2 - m); if (m >= 2) hpRelease(0); }
+    else if (HPS.meter > 0 && HPS.wait <= 0) HPS.meter = 0;
+    for (const b of HPS.balls) hpBall(q, b, dt);
+    HPS.balls = HPS.balls.filter(b => { if (b.dead && b.m.parent) b.m.parent.remove(b.m); return !b.dead; });
+    if (HPS.held) { HPS.held.visible = hpCan() || HPS.charging; HPS.held.position.y = 1.15 + (HPS.charging ? Math.min(1, HPS.meter * 1.3) * 0.95 : 0); HPS.held.position.z = HPS.charging ? -0.2 : -0.38; }
+    const open = HPS.balls.some(b => !b.res);
+    if (!open && ((HPS.mode === 'three' && (HPS.shot >= 25 || HPS.t <= 0)) || (HPS.mode === 'ft' && HPS.shot >= 10))) { hpEnd(); return; }
+    hpDraw();
+  }
+  MENUS.bball = q => {
+    const H = hoopS();
+    return { title: `🏀 ${q.name.split(' · ')[0]}`, sub: H.att ? `${H.made} of ${H.att} all time · longest streak ${H.streak}` : 'Your own court.', rows: [
+      { t: '🏀 Shoot around', s: 'Shoot from anywhere on the court. Hold Shoot, let go in the green.', btn: 'Play', act: () => { closeMenu(); hpStart(q, 'free'); } },
+      { t: `🎯 Free throws${H.bestFT ? ` · best ${H.bestFT}/10` : ''}`, s: 'Ten from the line.', btn: 'Shoot 10', act: () => { closeMenu(); hpStart(q, 'ft'); } },
+      { t: `🔥 Three-point contest${H.best3 ? ` · best ${H.best3}/30` : ''}`, s: '60 seconds, 5 racks round the arc, the money ball counts 2.', btn: 'Start', act: () => { closeMenu(); hpStart(q, 'three'); } } ] };
+  };
+  { const _hpFoot = stepFoot; stepFoot = function (dt) { const r = _hpFoot.apply(this, arguments); try { hpStep(Math.min(0.1, dt || 0.016)); hpNets(Math.min(0.1, dt || 0.016)); } catch (e) { console.warn('hoops: ' + e.message); } return r; }; }
+  { const _hpDrive = stepDrive; stepDrive = function (dt) { const r = _hpDrive.apply(this, arguments); try { hpNets(Math.min(0.1, dt || 0.016)); } catch (e) {} return r; }; }
+  { const _hpEnter = enterInterior; enterInterior = function () { hpStop(true); return _hpEnter.apply(this, arguments); }; }
+  window.__hoops = { HOOP, HPS, hoopS, start: hpStart, stop: hpStop, press: hpPress, shoot: hpRelease, step: hpStep, loc: hpLoc, NETS, threeSpot: hpThreeSpot };
   window.__ranchApp = { menu: () => MENUS.ranch(), sellAll: ranchSellAll, goods: ranchGoods };
   window.__bbq = { MEAT, BBQ, pitS, put: pitPut, wood: pitWood, step: pitStep, pull: pitPull, plates, worth: platesWorth, sell: platesSell, eat: plateEat, sync: pitSync, PITV };
   window.__fish = { FSH, FISH, start: fsStart, cast: fsCast, hook: fsHook, press: fsPress, stop: fsStop, worth: fsWorth, cooler };
