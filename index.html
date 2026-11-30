@@ -49500,7 +49500,7 @@ body.phoning #lopill,body.creating #lopill{display:none}
   }
   function hbMount(coatIdx) {
     if (HRS.on || !foot.on || inside) return false;
-    const c = HRS_COATS[(coatIdx | 0) % HRS_COATS.length]; HRS.coat = c[0]; HRS.mane = c[1];
+    HRS.ci = (coatIdx | 0) % HRS_COATS.length; const c = HRS_COATS[HRS.ci]; HRS.coat = c[0]; HRS.mane = c[1];
     const R = hbBuild(HRS.coat, HRS.mane); if (!R) { toast('The horses aren\'t ready yet. Try again in a second.', 'bad'); return false; }
     Object.assign(HRS, R, { on: true, ph: 0, gait: 'stand', bob: 0, pitch: 0, spd: 0 });
     foot.holder.add(R.g); window.__hbk = HRS_K; foot.target = null;
@@ -49522,50 +49522,73 @@ body.phoning #lopill,body.creating #lopill{display:none}
     if (!quiet) toast('You got down. The horse heads back to the pen.');
   }
   const _hbq = new THREE.Quaternion(), _hbA = new THREE.Vector3(), _hbB = new THREE.Vector3(), _hbF = new THREE.Vector3(), _hbP = new THREE.Vector3();
-  function hbStep(dt) {
-    if (!HRS.on) return;
-    if (!foot.on || inside || !driving) { hbOff(true); return; }
-    const spd = Math.hypot(foot.vx || 0, foot.vz || 0); HRS.spd = spd;
+  // ---- one horse's legs, body, neck and tail for a speed; R is HRS (yours) or a friend's horse. Returns the gait.
+  function hbAnim(R, spd, dt, snd) {
     const gait = spd < 0.25 ? 'stand' : spd < 3.2 ? 'walk' : spd < 6.2 ? 'trot' : spd < 9.6 ? 'canter' : 'gallop';
-    HRS.gait = gait; const G = HRS_GAIT[gait === 'stand' ? 'walk' : gait], t = performance.now() / 1000;
-    HRS.ph = (HRS.ph + dt * spd / G.len) % 1;
+    R.gait = gait; const G = HRS_GAIT[gait === 'stand' ? 'walk' : gait], t = performance.now() / 1000;
+    const ph0 = R.ph; R.ph = (R.ph + dt * spd / G.len) % 1;
     const still = gait === 'stand' ? 1 - clamp(spd / 0.25, 0, 1) : 0;
     for (let i = 0; i < 4; i++) {
-      const L = HRS.legs[i], p = (HRS.ph + G.off[i]) % 1, a = Math.sin(p * Math.PI * 2);
+      const L = R.legs[i], p = (R.ph + G.off[i]) % 1, a = Math.sin(p * Math.PI * 2);
       const lift = Math.max(0, Math.cos(p * Math.PI * 2 - 0.6));   // knee folds as the leg comes forward
       L.up.rotation.z = a * G.amp * (1 - still) * (L.back ? 0.85 : 1);
       L.kn.rotation.z = -(lift * G.knee * (1 - still)) * (L.back ? -0.7 : 1);
+      // a hoof lands where the leg is furthest back-to-forward crossing (phase 0.75): clop
+      if (snd && spd > 0.25) { const q0 = (ph0 + G.off[i]) % 1, step = (p - q0 + 1) % 1; if (step < 0.5 && (p - 0.75 + 1) % 1 < step) hbClop(snd, gait, i); }
     }
-    // the body: bobs on each beat (twice a stride at the trot), rocks fore and aft at the canter / gallop
     const beats = gait === 'trot' ? 2 : gait === 'walk' ? 2 : 1;
-    const bobT = Math.abs(Math.sin(HRS.ph * Math.PI * beats)) * G.bob * (1 - still);
-    HRS.bob += (bobT - HRS.bob) * Math.min(1, dt * 18);
-    const rock = (gait === 'canter' || gait === 'gallop') ? Math.sin(HRS.ph * Math.PI * 2) * 0.05 : 0;
-    HRS.pitch += (rock - HRS.pitch) * Math.min(1, dt * 10);
-    HRS.body.position.y = HRS.bob; HRS.body.rotation.z = HRS.pitch;
-    HRS.neck.rotation.z = -HRS.pitch * 1.6 + (gait === 'gallop' ? -0.18 : 0) + (still ? Math.sin(t * 0.5) * 0.05 : 0);
-    HRS.tail.rotation.z = 0.2 + Math.sin(t * 1.3) * 0.08 + clamp(spd / 13, 0, 1) * 0.5; HRS.tail.rotation.x = Math.sin(t * 0.9) * 0.15;
-    // the holder leans with foot's turn lean; the horse banks less than a person would
-    // you in the saddle: hips on the seat, feet in the stirrups, hands on the horn
-    const P = ME, IK = window.__ik; if (!P || !P.root || !IK) return;
-    const Hs = P.root.scale.y || 1, H = foot.holder;
-    P.root.position.set(0, 1.7 + HRS.bob - 0.86 * Hs, 0.1);
+    const bobT = Math.abs(Math.sin(R.ph * Math.PI * beats)) * G.bob * (1 - still);
+    R.bob += (bobT - R.bob) * Math.min(1, dt * 18);
+    const rock = (gait === 'canter' || gait === 'gallop') ? Math.sin(R.ph * Math.PI * 2) * 0.05 : 0;
+    R.pitch += (rock - R.pitch) * Math.min(1, dt * 10);
+    R.body.position.y = R.bob; R.body.rotation.z = R.pitch;
+    R.neck.rotation.z = -R.pitch * 1.6 + (gait === 'gallop' ? -0.18 : 0) + (still ? Math.sin(t * 0.5) * 0.05 : 0);
+    R.tail.rotation.z = 0.2 + Math.sin(t * 1.3) * 0.08 + clamp(spd / 13, 0, 1) * 0.5; R.tail.rotation.x = Math.sin(t * 0.9) * 0.15;
+    return gait;
+  }
+  // ---- a rider P in the saddle of the horse in holder H: hips on the seat, feet in the stirrups, hands on the reins
+  function hbSeat(P, H, R, gait) {
+    const IK = window.__ik; if (!P || !P.root || !IK) return;
+    const Hs = P.root.scale.y || 1;
+    P.root.position.set(0, 1.7 + R.bob - 0.86 * Hs, 0.1);
     if (P.upper) P.upper.rotation.set(gait === 'gallop' ? 0.22 : gait === 'canter' ? 0.12 : 0.04, 0, 0);
     if (P.head) P.head.rotation.set(gait === 'gallop' ? -0.18 : -0.04, 0, 0);
     H.updateMatrixWorld(true);
-    // the knees point forward, a little out
     H.getWorldQuaternion(_hbq); _hbF.set(0, 0, -1).applyQuaternion(_hbq); P.root.getWorldQuaternion(_hbq); _hbq.invert(); _hbF.applyQuaternion(_hbq);
     for (let i = 0; i < 2; i++) {
       const sd = i === 0 ? 1 : -1;   // [0] is the right side
-      _hbA.set(sd * 0.36, 1.08 + HRS.bob, 0.1); H.localToWorld(_hbA); P.root.worldToLocal(_hbA);
+      _hbA.set(sd * 0.36, 1.08 + R.bob, 0.1); H.localToWorld(_hbA); P.root.worldToLocal(_hbA);
       _hbP.copy(_hbF); _hbP.x += sd * 0.35; _hbP.normalize();
       IK.legIK(P, i, _hbA.clone(), _hbP.clone(), 1);
       if (P.upper) {
         P.root.updateMatrixWorld(true);
-        _hbB.set(sd * 0.1, 1.96 + HRS.bob, -0.32); H.localToWorld(_hbB); P.upper.worldToLocal(_hbB);
+        _hbB.set(sd * 0.1, 1.96 + R.bob, -0.32); H.localToWorld(_hbB); P.upper.worldToLocal(_hbB);
         IK.armIK(P, i, _hbB, IK.POLE_A[i], 1);
       }
     }
+  }
+  // ---- hoof sounds: a short thump with a hard click on top; louder and sharper the faster you go, quieter on grass
+  const HB_SND = { buf: null };
+  function hbClop(snd, gait, leg) {
+    const ctx = audioCtx(); if (!ctx || ctx.state !== 'running') return;
+    if (!HB_SND.buf) { const n = Math.floor(ctx.sampleRate * 0.12), b = ctx.createBuffer(1, n, ctx.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3); HB_SND.buf = b; }
+    const t = ctx.currentTime + Math.random() * 0.012, vol = (snd.vol == null ? 1 : snd.vol) * ({ walk: 0.22, trot: 0.3, canter: 0.38, gallop: 0.46 }[gait] || 0.2);
+    if (vol < 0.01) return;
+    const src = ctx.createBufferSource(); src.buffer = HB_SND.buf; src.playbackRate.value = 0.8 + Math.random() * 0.25 + (leg > 1 ? -0.08 : 0);
+    const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = (gait === 'gallop' ? 520 : 380) + Math.random() * 120; f.Q.value = 1.4;
+    const g = ctx.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.11);
+    src.connect(f); f.connect(g); g.connect(ctx.destination); src.start(t); src.stop(t + 0.13);
+    // the thud underneath
+    const o = ctx.createOscillator(), og = ctx.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(110, t); o.frequency.exponentialRampToValueAtTime(55, t + 0.08);
+    og.gain.setValueAtTime(vol * 0.7, t); og.gain.exponentialRampToValueAtTime(0.001, t + 0.09); o.connect(og); og.connect(ctx.destination); o.start(t); o.stop(t + 0.1);
+    HB_SND.n = (HB_SND.n || 0) + 1;
+  }
+  function hbStep(dt) {
+    if (!HRS.on) return;
+    if (!foot.on || inside || !driving) { hbOff(true); return; }
+    const spd = Math.hypot(foot.vx || 0, foot.vz || 0); HRS.spd = spd;
+    const gait = hbAnim(HRS, spd, dt, HRS.snd || (HRS.snd = { vol: 1 }));
+    hbSeat(ME, foot.holder, HRS, gait);
     // the camera sits further back and higher than on foot
     const cx = camera.position.x - foot.x, cz = camera.position.z - foot.z, cd = Math.hypot(cx, cz) || 1, want = 6.4;
     camera.position.set(foot.x + cx / cd * want, Math.max(camera.position.y, 3.1), foot.z + cz / cd * want);
@@ -49573,7 +49596,26 @@ body.phoning #lopill,body.creating #lopill{display:none}
   }
   const _hbStepFoot = stepFoot;
   stepFoot = function (dt) { const r = _hbStepFoot.apply(this, arguments); try { hbStep(dt); } catch (e) { console.warn('horse: ' + e.message); hbOff(true); } return r; };
-  window.__horse = { HRS, mount: hbMount, off: hbOff, step: hbStep, GAIT: HRS_GAIT, joy: typeof joy !== 'undefined' ? joy : null };
+  // ---- online: friends see you on your horse (coat, gait from your speed, you in the saddle) and hear it
+  const hbNetK = () => HRS.on ? HRS.ci + 1 : 0;
+  NET_HOOK.urgent.push(() => hbNetK() !== (HRS.sentK || 0));
+  NET_HOOK.state.push(() => { const k = hbNetK(); HRS.sentK = k; return k ? { hrs: k, hsp: +HRS.spd.toFixed(1) } : {}; });
+  NET_HOOK.recv.push((p, m) => { if (m.k === 's') { const k = m.hrs | 0; p.hrs = k > 0 && k <= HRS_COATS.length ? k : 0; p.hsp = clamp(+m.hsp || 0, 0, 16); } });
+  function hbPeerDrop(v) { if (!v || !v.hrs) return; const R = v.hrs; if (R.g.parent) R.g.parent.remove(R.g); R.g.traverse(o => { if (o.geometry) o.geometry.dispose(); }); if (R.mat) R.mat.dispose(); v.hrs = null; if (v.P) v.P.root.position.set(0, 0, 0); }
+  NET_HOOK.draw.push((p, v, dt) => {
+    const P = v.P, want = p.hrs && !p.inCar && P && P.wrap.visible ? p.hrs : 0;
+    if (!want || (v.hrs && v.hrs.k !== want)) hbPeerDrop(v);
+    if (!want) return;
+    if (!v.hrs) { const c = HRS_COATS[want - 1], R = hbBuild(c[0], c[1]); if (!R) return; Object.assign(R, { k: want, ph: 0, bob: 0, pitch: 0, snd: { vol: 0 } }); v.hrs = R; P.wrap.add(R.g); }
+    if (v.hrs.g.parent !== P.wrap) P.wrap.add(v.hrs.g);   // their look changed and the model was rebuilt
+    const R = v.hrs, me = foot.on ? [foot.x, foot.z] : [drv.x, drv.z], d = Math.hypot(p.x - me[0], p.z - me[1]);
+    R.snd.vol = clamp(1 - d / 45, 0, 1) * 0.8;   // you hear them coming
+    const gait = hbAnim(R, p.hsp || 0, dt, R.snd);
+    hbSeat(P, P.wrap, R, gait);
+    if (v.label) v.label.position.y = 3.1;
+  });
+  NET_HOOK.kill.push(v => hbPeerDrop(v));
+  window.__horse = { HRS, mount: hbMount, off: hbOff, step: hbStep, anim: hbAnim, seat: hbSeat, clop: hbClop, SND: HB_SND, ctx: () => audioCtx(), GAIT: HRS_GAIT, joy: typeof joy !== 'undefined' ? joy : null };
   { const _hbEnter = enterInterior; enterInterior = function () { hbOff(true); return _hbEnter.apply(this, arguments); }; }
   { const _hbGetIn = getIn; getIn = function () { hbOff(true); return _hbGetIn.apply(this, arguments); }; }
   boot();
