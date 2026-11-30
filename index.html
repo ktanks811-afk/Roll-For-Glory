@@ -51806,6 +51806,129 @@ body.phoning #lopill,body.creating #lopill{display:none}
   { const _hpFoot = stepFoot; stepFoot = function (dt) { const r = _hpFoot.apply(this, arguments); try { hpStep(Math.min(0.1, dt || 0.016)); hpNets(Math.min(0.1, dt || 0.016)); } catch (e) { console.warn('hoops: ' + e.message); } return r; }; }
   { const _hpDrive = stepDrive; stepDrive = function (dt) { const r = _hpDrive.apply(this, arguments); try { hpNets(Math.min(0.1, dt || 0.016)); } catch (e) {} return r; }; }
   { const _hpEnter = enterInterior; enterInterior = function () { hpStop(true); return _hpEnter.apply(this, arguments); }; }
+  // ===== BULL RIDING (Kimari 2026-11-30, the ranch's "and more"): in your rodeo arena. Pick a bull, it comes out of the
+  // chute bucking and spinning, you stay on 8 seconds by leaning against it (⬅ / ➡ buttons, A/D or arrow keys). Lean too
+  // far and you're in the dirt. Ride him to the buzzer for a score: half the bull, half how you rode him. =====
+  const BULLS = [
+    { k: 'steer', name: 'Practice steer', fee: 0, pay: 0, diff: 0.55, coat: '#8a6a4a', hump: 0.04, rank: 35 },
+    { k: 'tex', name: 'Big Tex', fee: 100, pay: 6, diff: 1.0, coat: '#3a2a22', hump: 0.12, rank: 42 },
+    { k: 'widow', name: 'Widowmaker', fee: 250, pay: 12, diff: 1.45, coat: '#1e1a18', hump: 0.16, rank: 48 } ];
+  const BLR = { on: false, q: null, b: null, t: 0, bal: 0, bv: 0, in: 0, ph: 0, next: 0, spin: 1, buck: 0, R: null, ui: null, st: '', fly: 0, sum: 0, n: 0, auto: false, keys: { l: 0, r: 0 }, freeze: false };
+  const bullS = () => { const B = S.bullRides && typeof S.bullRides === 'object' ? S.bullRides : (S.bullRides = {}); B.rides = B.rides | 0; B.falls = B.falls | 0; B.best = B.best | 0; return B; };
+  function blBuild(B) {
+    const EA = window.__epAnim; if (!EA) return null; const { evLoft, evCyl, evBox, evMerge } = EA;
+    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75 }), mesh = parts => { const m = new THREE.Mesh(evMerge(parts), mat); m.castShadow = true; return m; };
+    const g = new THREE.Group(), inner = new THREE.Group(); inner.rotation.y = Math.PI / 2; g.add(inner);   // nose +x, like the horse
+    const body = new THREE.Group(); inner.add(body); const c = B.coat, ROPE = '#c8a860';
+    body.add(mesh([
+      evLoft([[-0.95, 1.3, 0.12, 0.1], [-0.88, 1.28, 0.32, 0.28], [-0.55, 1.3, 0.42, 0.34], [-0.1, 1.34, 0.44, 0.36], [0.3, 1.42 + B.hump, 0.46, 0.36], [0.6, 1.4, 0.42, 0.3], [0.8, 1.32, 0.3, 0.22]], c, 14),   // deep body, the hump over the shoulders
+      evLoft([[0.62, 1.68 + B.hump, 0.05, 0.16], [0.78, 1.62, 0.04, 0.12]], c, 8),
+      evBox(0.06, 0.08, 0.92, -0.05, 1.3, 0, ROPE), evBox(0.06, 0.08, 0.9, -0.72, 1.18, 0, '#a83a2a'),   // bull rope, flank strap
+      evCyl(0.07, 0.07, 0.14, -0.05, 0.86, 0, '#c8a020'),   // the bell
+      evLoft([[0.5, 1.06, 0.14, 0.06], [0.72, 1.04, 0.1, 0.04]], c, 8) ]));   // dewlap
+    const head = new THREE.Group(); head.position.set(0.86, 1.36, 0); body.add(head);
+    head.add(mesh([
+      evLoft([[0, 0, 0.2, 0.19], [0.18, -0.06, 0.18, 0.17], [0.34, -0.16, 0.14, 0.12], [0.44, -0.22, 0.11, 0.1]], c, 10),
+      evCyl(0.06, 0.035, 0.34, 0.06, 0.16, 0.25, '#d8ccb0', 0, 1.1), evCyl(0.06, 0.035, 0.34, 0.06, 0.16, -0.25, '#d8ccb0', 0, -1.1),   // horns out to the sides
+      evCyl(0.03, 0.012, 0.14, 0.08, 0.3, 0.38, '#2a2420', 0, -0.2), evCyl(0.03, 0.012, 0.14, 0.08, 0.3, -0.38, '#2a2420', 0, 0.2),
+      evBox(0.08, 0.06, 0.2, 0.46, -0.24, 0, '#2a2220') ]));
+    const tail = new THREE.Group(); tail.position.set(-0.96, 1.32, 0); body.add(tail); tail.add(mesh([evCyl(0.03, 0.05, 0.8, -0.04, -0.4, 0, c, 0.1), evCyl(0.06, 0.02, 0.18, -0.06, -0.85, 0, '#1a1410')]));
+    const legs = [];
+    for (const [lx, lz, back] of [[0.5, -0.2, 0], [0.5, 0.2, 0], [-0.62, -0.2, 1], [-0.62, 0.2, 1]]) {
+      const up = new THREE.Group(); up.position.set(lx, 1.0, lz); inner.add(up);
+      up.add(mesh([evCyl(back ? 0.16 : 0.13, 0.07, 0.5, 0, -0.25, 0, c), evCyl(0.06, 0.05, 0.42, 0, -0.68, 0, c), evCyl(0.06, 0.07, 0.08, 0, -0.93, 0, '#1a1410')]));
+      legs.push({ up, back });
+    }
+    return { g, inner, body, head, tail, legs, mat, bob: 0 };
+  }
+  function blUI() {
+    if (BLR.ui) return BLR.ui;
+    const d = BLR.ui = document.createElement('div'); d.id = 'bullui';
+    d.style.cssText = 'position:fixed;left:0;right:0;bottom:calc(92px + env(safe-area-inset-bottom));z-index:31;display:flex;flex-direction:column;align-items:center;gap:8px;font:800 16px system-ui,sans-serif;pointer-events:none';
+    const bt = 'pointer-events:auto;touch-action:none;padding:18px 26px;border-radius:20px;background:rgba(20,16,12,.82);color:#fff;border:1px solid rgba(255,255,255,.3);font-size:20px';
+    d.innerHTML = '<div id="bullmsg" style="padding:6px 14px;border-radius:12px;background:rgba(12,10,8,.78);color:#fff;font-size:22px"></div>'
+      + '<div style="position:relative;width:260px;height:16px;border-radius:8px;background:linear-gradient(90deg,#c8302a 0,#ffd23f 18%,#3ddc84 38%,#3ddc84 62%,#ffd23f 82%,#c8302a 100%);opacity:.9"><div id="bullpin" style="position:absolute;top:-4px;width:6px;height:24px;margin-left:-3px;border-radius:3px;background:#fff;box-shadow:0 0 6px #000;left:50%"></div></div>'
+      + `<div style="display:flex;gap:120px"><button id="bull-l" class="btn" style="${bt}">⬅ Lean</button><button id="bull-r" class="btn" style="${bt}">Lean ➡</button></div>`;
+    document.body.appendChild(d);
+    for (const [id, k] of [['bull-l', 'l'], ['bull-r', 'r']]) { const b = d.querySelector('#' + id); b.addEventListener('pointerdown', e => { e.preventDefault(); BLR.keys[k] = 1; }); for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(ev, () => { BLR.keys[k] = 0; }); }
+    addEventListener('keydown', e => { if (!BLR.on) return; if (e.code === 'KeyA' || e.code === 'ArrowLeft') BLR.keys.l = 1; if (e.code === 'KeyD' || e.code === 'ArrowRight') BLR.keys.r = 1; });
+    addEventListener('keyup', e => { if (e.code === 'KeyA' || e.code === 'ArrowLeft') BLR.keys.l = 0; if (e.code === 'KeyD' || e.code === 'ArrowRight') BLR.keys.r = 0; });
+    return d;
+  }
+  function blSnd(k) {
+    const ctx = audioCtx(); if (!ctx || ctx.state !== 'running') return; const t = ctx.currentTime;
+    if (k === 'buzz') { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sawtooth'; o.frequency.value = 220; g.gain.setValueAtTime(0.12, t); g.gain.setValueAtTime(0.12, t + 0.9); g.gain.exponentialRampToValueAtTime(0.001, t + 1.1); o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + 1.15); return; }
+    if (k === 'bell') { for (const f of [880, 1320]) { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'triangle'; o.frequency.value = f + Math.random() * 40; g.gain.setValueAtTime(0.05, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.3); o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + 0.32); } return; }
+    const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(k === 'dirt' ? 90 : 120, t); o.frequency.exponentialRampToValueAtTime(45, t + 0.2); g.gain.setValueAtTime(k === 'dirt' ? 0.4 : 0.22, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.25); o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + 0.27);
+  }
+  function blStart(q, k) {
+    if (BLR.on) return false;
+    const B = BULLS.find(b => b.k === k) || BULLS[0];
+    if (!foot.on || inside) { toast('Walk over to the arena first.', 'bad'); return false; }
+    try { if (window.__horse && window.__horse.HRS.on) window.__horse.off(true); } catch (e) {}
+    try { if (window.__hoops) window.__hoops.stop(true); } catch (e) {}
+    if (B.fee && !spend(B.fee, `Mount fee: ${B.name}`)) return false;
+    const R = blBuild(B); if (!R) { toast('The bulls aren\'t ready yet. Try again in a second.', 'bad'); return false; }
+    foot.x = q.x; foot.z = q.z; foot.vx = foot.vz = 0; foot.target = null; foot.holder.position.set(q.x, foot.holder.position.y, q.z);
+    foot.holder.add(R.g); window.__hbk = 0.0001;
+    Object.assign(BLR, { on: true, q, b: B, R, t: 0, bal: 0, bv: 0, in: 0, ph: 0, next: 0.5, spin: Math.random() < 0.5 ? -1 : 1, buck: 0, st: 'ride', fly: 0, sum: 0, n: 0, keys: { l: 0, r: 0 }, res: null });
+    blUI().style.display = 'flex'; blSnd('bell');
+    toast(`🐂 ${B.name} out of the chute! Lean against him: ⬅ / ➡ (A / D). 8 seconds.`, 'good');
+    return true;
+  }
+  function blOff(quiet) {
+    if (!BLR.on && !BLR.R) return; BLR.on = false; delete window.__hbk;
+    if (BLR.R) { if (BLR.R.g.parent) BLR.R.g.parent.remove(BLR.R.g); BLR.R.g.traverse(o => { if (o.geometry) o.geometry.dispose(); }); BLR.R.mat.dispose(); BLR.R = null; }
+    if (ME && ME.root) { ME.root.position.set(0, 0, 0); ME.root.rotation.set(0, 0, 0); if (ME.upper) ME.upper.rotation.set(0, 0, 0); }
+    if (BLR.ui) BLR.ui.style.display = 'none';
+  }
+  function blEnd(rode) {
+    const Bs = bullS(), B = BLR.b;
+    if (rode) {
+      const ctrl = BLR.n ? 1 - Math.min(1, BLR.sum / BLR.n / 0.6) : 0.5, score = Math.round(B.rank + 8 * B.diff + ctrl * 42);
+      Bs.rides++; if (score > Bs.best) Bs.best = score; const won = B.pay ? score * B.pay : 0; if (won) earn(won, `${B.name}: ${score} points`);
+      BLR.res = { rode: true, score, won, t: 8 }; blSnd('buzz');
+      toast(`🔔 8 seconds! ${B.name}: ${score} points${won ? ` · ${money(won)}` : ''}${score >= Bs.best ? ' · your best' : ''}.`, 'good');
+    } else { Bs.falls++; BLR.res = { rode: false, t: +BLR.t.toFixed(1) }; blSnd('dirt'); toast(`💥 Bucked off at ${BLR.t.toFixed(1)} s. Dust off and get back on.`, 'bad'); }
+    save(); BLR.st = rode ? 'jump' : 'fly'; BLR.fly = 0; BLR.flyDir = BLR.bal >= 0 ? 1 : -1;
+  }
+  function blStep(dt, manual) {
+    if (!BLR.on) return; if (BLR.freeze && !manual) dt = 0;   // frozen (tests): hold the pose
+    if (!foot.on || inside) { blOff(true); return; }
+    const R = BLR.R, B = BLR.b; foot.vx = foot.vz = 0;
+    if (BLR.st === 'ride') {
+      BLR.t += dt;
+      // the bull: a buck every ~0.7 s (harder bulls faster), each one throws you one way; the spin keeps pulling you to the outside
+      BLR.next -= dt; if (BLR.next <= 0) { BLR.next = (0.85 - 0.18 * B.diff) * (0.75 + Math.random() * 0.5); const dir = Math.random() < 0.65 ? BLR.spin : -BLR.spin; BLR.bv += dir * (0.7 + Math.random() * 0.6) * B.diff; BLR.buck = 1; if (Math.random() < 0.15) BLR.spin = -BLR.spin; if (Math.random() < 0.5) blSnd('bell'); }
+      const inp = BLR.auto ? -Math.sign(BLR.bal + BLR.bv * 0.35) : (BLR.keys.r ? 1 : 0) - (BLR.keys.l ? 1 : 0);
+      BLR.in += (inp - BLR.in) * Math.min(1, dt * 12);
+      BLR.bv += (BLR.spin * 0.55 * B.diff + BLR.in * 3.0) * dt; BLR.bv *= 1 - Math.min(1, dt * 2.2); BLR.bal += BLR.bv * dt;
+      BLR.sum += Math.abs(BLR.bal) * dt * 10; BLR.n += dt * 10;
+      if (Math.abs(BLR.bal) > 1) blEnd(false); else if (BLR.t >= 8) blEnd(true);
+    } else { BLR.fly += dt; if (BLR.fly > 2.2) { blOff(true); return; } }
+    // the bull moves: rears and kicks on each buck, spins, legs off the ground
+    BLR.buck = Math.max(0, BLR.buck - dt * 1.6); BLR.ph += dt * (6 + B.diff * 3);
+    const riding = BLR.st === 'ride', kick = riding ? Math.sin(BLR.ph) * (0.18 + 0.22 * BLR.buck) * B.diff : Math.sin(BLR.ph) * 0.05;
+    R.inner.rotation.z = kick; R.inner.position.y = riding ? Math.max(0, Math.sin(BLR.ph)) * 0.35 * (0.5 + BLR.buck) * B.diff : 0;
+    R.bob = R.inner.position.y; R.head.rotation.z = -0.3 - kick * 0.8; R.tail.rotation.z = 0.6 + Math.sin(BLR.ph * 1.7) * 0.5;
+    for (const L of R.legs) L.up.rotation.z = (L.back ? -1 : 1) * Math.max(0, Math.sin(BLR.ph + (L.back ? Math.PI : 0))) * 0.5 * (riding ? 1 : 0.3);
+    if (riding) { foot.yaw += BLR.spin * dt * (0.9 + 0.6 * B.diff); foot.holder.rotation.y = foot.yaw; }
+    // you: in the saddle (one hand in the rope, free arm up), leaning with the balance; thrown, you fly off to the side
+    const P = ME;
+    if (riding) { try { window.__horse.seat(P, foot.holder, { bob: R.bob }, 'trot'); } catch (e) {} if (P && P.upper) P.upper.rotation.z = -BLR.bal * 0.7; if (P && P.root) P.root.position.x = BLR.bal * 0.3; }
+    else if (P && P.root) { const u = Math.min(1, BLR.fly / 0.6), side = BLR.flyDir * (BLR.st === 'fly' ? 2.2 : 1.6); P.root.position.set(side * u, Math.max(BLR.st === 'fly' ? 0.12 * u : 0, 1.7 * (1 - u) + Math.sin(u * Math.PI) * 0.9), 0); P.root.rotation.z = BLR.st === 'fly' ? -BLR.flyDir * u * 1.4 : 0; if (P.upper) P.upper.rotation.z = 0;
+      if (BLR.st === 'fly' && u >= 1 && !BLR.landed) { BLR.landed = true; } }
+    // the HUD
+    if (BLR.ui) { const m = BLR.ui.querySelector('#bullmsg'), t = riding ? `🐂 ${B.name} · ${Math.min(8, BLR.t).toFixed(1)} s` : BLR.res && BLR.res.rode ? `🔔 ${BLR.res.score} points` : `💥 Off at ${BLR.res ? BLR.res.t : 0} s`; if (m.textContent !== t) m.textContent = t; BLR.ui.querySelector('#bullpin').style.left = (50 + clamp(BLR.bal, -1, 1) * 50) + '%'; }
+    const cx = camera.position.x - foot.x, cz = camera.position.z - foot.z, cd = Math.hypot(cx, cz) || 1;
+    camera.position.set(foot.x + cx / cd * 7, Math.max(camera.position.y, 3.0), foot.z + cz / cd * 7); camera.lookAt(foot.x, 1.6, foot.z);
+  }
+  { const _ar = MENUS.arena; MENUS.arena = q => { const m = _ar(q), Bs = bullS();
+      m.rows.splice(1, 0, ...BULLS.map(B => ({ t: `🐂 Ride ${B.name}`, s: (B.fee ? `Mount fee ${money(B.fee)}. Ride him 8 seconds and he pays your score x ${money(B.pay)}.` : 'A gentle one to learn on. Lean against the buck.') + (B.k === 'steer' && Bs.rides + Bs.falls ? ` · ${Bs.rides} rides, ${Bs.falls} falls${Bs.best ? `, best ${Bs.best}` : ''}` : ''), btn: B.fee ? money(B.fee) : 'Ride', act: () => { closeMenu(); blStart(q, B.k); } })));
+      return m; }; }
+  { const _blFoot = stepFoot; stepFoot = function (dt) { const r = _blFoot.apply(this, arguments); try { blStep(Math.min(0.1, dt || 0.016)); } catch (e) { console.warn('bull: ' + e.message); blOff(true); } return r; }; }
+  { const _blEnter = enterInterior; enterInterior = function () { blOff(true); return _blEnter.apply(this, arguments); }; }
+  window.__bull = { BULLS, BLR, bullS, start: blStart, off: blOff, step: blStep, me: () => ME };
   window.__hoops = { HOOP, HPS, hoopS, start: hpStart, stop: hpStop, press: hpPress, shoot: hpRelease, step: hpStep, loc: hpLoc, NETS, threeSpot: hpThreeSpot };
   window.__ranchApp = { menu: () => MENUS.ranch(), sellAll: ranchSellAll, goods: ranchGoods };
   window.__bbq = { MEAT, BBQ, pitS, put: pitPut, wood: pitWood, step: pitStep, pull: pitPull, plates, worth: platesWorth, sell: platesSell, eat: plateEat, sync: pitSync, PITV };
