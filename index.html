@@ -1350,6 +1350,7 @@ body.indoors.has-garage:not(.creating):not(.phoning) #garbtn { display: block; }
     pond: ['Stock pond', 'Cast a line.'],
     garden: ['Garden', 'Plant, water, harvest.'],
     coop: ['Chicken coop', 'Feed the hens, gather the eggs.'],
+    smoker: ['BBQ pit', 'Low and slow. Keep the fire right.'],
   };
   const typeLabel = t => (TYPE_INFO[t] || [t])[0];
   const placeGrid = new Grid(60);
@@ -4419,7 +4420,7 @@ uniform mat3 normalMatrix;
   const STYLE = { repair: 'shop', perf: 'shop', visual: 'shop', rims: 'shop', chop: 'shop', gas: 'store', corner: 'store', food: 'diner', clothing: 'boutique', mall: 'mall', pawn: 'pawn', dispensary: 'pawn', plug: 'trap', trap: 'trap',
     bank: 'bank', dealer: 'showroom', usedlot: 'showroom', trailers: 'office', marina: 'office', realty: 'office', police: 'office', court: 'court', hospital: 'clinic', work: 'office', studio: 'studio', airport: 'airport',
     salebarn: 'office', kennel: 'office', growfarm: 'office', home: 'house', property: 'house' };
-  const OUTDOOR = { land: 'buyProp', meet: 'meet', carshow: 'meet', expo: 'meet', sprint: 'race', roll: 'race', drag: 'strip', pstrip: 'pstrip', herd: 'herd', arena: 'arena', pond: 'pond', garden: 'garden', coop: 'coop', hoghunt: 'dogs', baypen: 'dogs', rig: 'jobs' };
+  const OUTDOOR = { land: 'buyProp', meet: 'meet', carshow: 'meet', expo: 'meet', sprint: 'race', roll: 'race', drag: 'strip', pstrip: 'pstrip', herd: 'herd', arena: 'arena', pond: 'pond', garden: 'garden', coop: 'coop', smoker: 'smoker', hoghunt: 'dogs', baypen: 'dogs', rig: 'jobs' };
   const IN = { scene: null, cam: null, place: null, avatar: null, stations: [], solids: [], W: 0, D: 0, pos: new THREE.Vector3(), target: null, yaw: 0, walk: 0, near: null, camPos: new THREE.Vector3() };
   let inside = false;
   const FLOORS = {};
@@ -8641,6 +8642,7 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
       { k: 'hay', name: 'Hay bales', ico: '🟫', w: 8, d: 6, pay: 60, payWhy: 'bales sold', price: 1500, s: 'Six round bales' },
       { k: 'coop', name: 'Chicken coop', ico: '🐔', w: 5, d: 4, pay: 25, payWhy: 'eggs', price: 3500, solid: [3, 2.4], s: 'Six hens and a rooster that range round the coop. Feed them, gather eggs, sell by the dozen or cook breakfast' },
       { k: 'garden', name: 'Garden', ico: '🥬', w: 12, d: 10, pay: 40, payWhy: 'farmers market', price: 2000, s: 'Five raised rows and a hose. Plant corn, tomatoes, peppers, watermelons and pumpkins' },
+      { k: 'smoker', name: 'BBQ pit', ico: '🔥', w: 10, d: 8, price: 9000, solid: [3.6, 1.4], s: 'Offset smoker, wood pile and two picnic tables. Smoke brisket, ribs and sausage low and slow, eat good, sell plates' },
       { k: 'arch', name: 'Entrance arch', ico: '⛩️', w: 12, d: 2, price: 12000, s: 'Your ranch\'s name over the gate' },
       { k: 'road', name: 'Gravel road', ico: '🛣️', w: 8, d: 40, price: 3000, flat: 1, s: 'Forty metres of drive. Turn it to run the other way' },
       { k: 'court', name: 'Basketball court', ico: '🏀', w: 28, d: 15, price: 18000, flat: 1, s: 'Full court with lines and two hoops' },
@@ -8789,7 +8791,7 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
       }
       for (const [id, v] of [...STRIPS]) if (v.land === land.id && !want.has(id)) { placeGrid.del(v.p); STRIPS.delete(id); stripGone.push(id); }
       // no grass growing through the asphalt
-      { const L = lotOfLand(land), rects = plan ? plan.items.filter(it => RK_BY[it.k].len || it.k === 'arena' || it.k === 'court' || it.k === 'helipad' || it.k === 'pond' || it.k === 'garden' || it.k === 'coop').map(it => { const b = itBox(it); return [L.cx + b.x0, L.cz + b.z0, L.cx + b.x1, L.cz + b.z1]; }) : [];
+      { const L = lotOfLand(land), rects = plan ? plan.items.filter(it => RK_BY[it.k].len || it.k === 'arena' || it.k === 'court' || it.k === 'helipad' || it.k === 'pond' || it.k === 'garden' || it.k === 'coop' || it.k === 'smoker').map(it => { const b = itBox(it); return [L.cx + b.x0, L.cz + b.z0, L.cx + b.x1, L.cz + b.z1]; }) : [];
         NOGRASS.set('strip:' + land.id, rects); grassPush();
         const all = plan ? plan.items.map(it => { const b = itBox(it, 1); return [L.cx + b.x0, L.cz + b.z0, L.cx + b.x1, L.cz + b.z1]; }) : [];
         if (all.length) NOTREE.set('land:' + land.id, all); else NOTREE.delete('land:' + land.id); treePush(); }
@@ -8819,6 +8821,12 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
           const q = { id: `coop:${land.id}:${it.x}:${it.z}`, type: 'coop', name: `Chicken coop · ${land.name}`, land: land.id, k: it.k, x: L.cx + it.x, z: L.cz + it.z, r: it.r, nest: [L.cx + nx, L.cz + nz], blurb: 'Feed the hens, gather the eggs.',
             x0: L.cx + b.x0, z0: L.cz + b.z0, x1: L.cx + b.x1, z1: L.cz + b.z1 };
           void ix; void iz; placeGrid.add(q, q.x0, q.z0, q.x1, q.z1); HERDS.set(q.id, q); continue;
+        }
+        if (it.k === 'smoker') {   // the BBQ pit: where the smoke comes out and where the fire glows
+          const b = itBox(it, 2), [sx, sz] = rotXZ(it, -1.0, -2.0), [fx, fz] = rotXZ(it, 1.86, -2.0);
+          const q = { id: `smoker:${land.id}:${it.x}:${it.z}`, type: 'smoker', name: `BBQ pit · ${land.name}`, land: land.id, k: it.k, x: L.cx + it.x, z: L.cz + it.z, stack: [L.cx + sx, L.cz + sz], fire: [L.cx + fx, L.cz + fz], blurb: 'Low and slow. Keep the fire right.',
+            x0: L.cx + b.x0, z0: L.cz + b.z0, x1: L.cx + b.x1, z1: L.cz + b.z1 };
+          placeGrid.add(q, q.x0, q.z0, q.x1, q.z1); HERDS.set(q.id, q); continue;
         }
         if (it.k === 'pond') {   // fishing: the water is an ellipse (w-1.6 by d-1.4 in its own frame)
           const R = RK_BY.pond, b = itBox(it, 3), odd = it.r % 2 === 1, rx = (odd ? R.d / 2 - 1.4 : R.w / 2 - 1.6), rz = (odd ? R.w / 2 - 1.6 : R.d / 2 - 1.4);
@@ -9138,6 +9146,23 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
           g.cyl(-2.0, -1.2, 0.2, 0, 0.08, '#9aa0a4', 12); g.cyl(-2.0, -1.2, 0.14, 0.08, 0.45, '#d8dcdc', 10);   // waterer
           break;
         }
+        case 'smoker': {   // offset smoker on a slab: cook chamber, firebox on the right, stack on the left, wood pile, picnic tables
+          g.box(-w + 0.4, 0, -d + 0.4, w - 0.4, 0.1, d - 0.4, '#9a968c');
+          for (const [x, z] of [[-1.0, -2.4], [1.0, -2.4], [-1.0, -1.6], [1.0, -1.6]]) g.box(x - 0.04, 0.1, z - 0.04, x + 0.04, 0.6, z + 0.04, '#2a2a2a');
+          g.cylX(0, 1.05, -2.0, 0.46, 2.3, '#262626', 18); g.cylX(0, 1.05, -2.0, 0.47, 0.06, '#3a3a3a', 18);   // cook chamber, a seam
+          g.box(-1.1, 1.05, -2.52, 1.1, 1.08, -2.47, '#3a3a3a'); g.box(-0.5, 1.3, -1.48, 0.5, 1.34, -1.42, '#8a6a4a');   // lid line, handle
+          g.box(1.15, 0.55, -2.4, 1.85, 1.3, -1.6, '#222222'); g.box(1.84, 0.7, -2.2, 1.87, 1.1, -1.8, '#3a3a3a');   // firebox, its door
+          g.cyl(-1.0, -2.0, 0.11, 1.4, 2.75, '#1e1e1e', 10); g.cyl(-1.0, -2.0, 0.14, 2.7, 2.78, '#2a2a2a', 10);   // stack
+          g.cyl(0.5, -1.55, 0.06, 1.45, 1.5, '#d8d8d8', 10);   // the thermometer
+          g.cylX(-1.05, 0.25, -1.5, 0.22, 0.08, '#1a1a1a', 12, Math.PI / 2); g.cylX(-1.05, 0.25, -2.5, 0.22, 0.08, '#1a1a1a', 12, Math.PI / 2);   // wheels
+          g.box(-1.1, 0.62, -2.45, 1.1, 0.66, -1.55, '#3a3a3a');   // the shelf under it
+          for (let i = 0; i < 9; i++) { const x = 3.0 + (i % 3) * 0.36, y = 0.3 + Math.floor(i / 3) * 0.3; g.cylX(x, y, -2.1, 0.14, 1.0, i % 2 ? '#8a6a42' : '#7a5a3a', 8, Math.PI / 2); }   // split oak
+          for (const x of [-2.2, 2.2]) {   // picnic tables
+            g.box(x - 0.9, 0.72, 0.9, x + 0.9, 0.78, 2.1, '#9a6a3a'); g.box(x - 0.9, 0.42, 0.45, x + 0.9, 0.47, 0.75, '#8a5a32'); g.box(x - 0.9, 0.42, 2.25, x + 0.9, 0.47, 2.55, '#8a5a32');
+            for (const sx of [-0.7, 0.7]) g.boxR(x + sx, 0.38, 1.5, 0.08, 0.9, 0.08, 0, '#7a4a2a', 0.55), g.boxR(x + sx, 0.38, 1.5, 0.08, 0.9, 0.08, 0, '#7a4a2a', -0.55);
+          }
+          break;
+        }
         case 'garden': {
           g.box(-w + 0.3, 0, -d + 0.3, w - 0.3, 0.08, d - 0.3, '#6a5a42');
           for (let z = -d + 1.5; z < d - 1; z += 1.6) { g.box(-w + 1, 0, z - 0.45, w - 1, 0.3, z + 0.45, '#5a3a22'); for (let x = -w + 1.3; x < w - 1; x += 1.1) g.box(x - 0.05, 0.3, z - 0.3, x + 0.05, 0.31, z + 0.3, '#4a3020'); }
@@ -9321,7 +9346,7 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
     function planZoom(k) { const L = lotOfLand(LP.p), cv = document.getElementById('lp-cv'), mn = Math.min(cv.clientWidth / (L.hw * 2 + 16), cv.clientHeight / (L.hd * 2 + 16)) * 0.8; LP.sc = Math.max(mn, Math.min(12, LP.sc * k)); planDraw(); }
     const toScr = (x, z) => { const cv = document.getElementById('lp-cv'); return [cv.clientWidth / 2 + (x - LP.vx) * LP.sc, cv.clientHeight / 2 + (z - LP.vz) * LP.sc]; };
     const toLot = (sx, sy) => { const cv = document.getElementById('lp-cv'); return [(sx - cv.clientWidth / 2) / LP.sc + LP.vx, (sy - cv.clientHeight / 2) / LP.sc + LP.vz]; };
-    const ITEM_COL = { plot: '#c8b08a', barn: '#9a2a22', stable: '#7a5a3a', shop: '#a8aeb4', silo: '#c8ccd0', windmill: '#8a8e92', pond: '#2f6a8a', paddock: '#8aa05a', cattle: '#6a8a3a', horses: '#7a9a4a', hay: '#c8a85a', coop: '#c8b48a', garden: '#5a7a2a', arch: '#6a4a2a', road: '#9a8c74', court: '#b86a3a', helipad: '#7a7e82', pumpjack: '#2a3a5a', strip8: '#3a3c40', strip4: '#3a3c40' };
+    const ITEM_COL = { smoker: '#5a5a5a', plot: '#c8b08a', barn: '#9a2a22', stable: '#7a5a3a', shop: '#a8aeb4', silo: '#c8ccd0', windmill: '#8a8e92', pond: '#2f6a8a', paddock: '#8aa05a', cattle: '#6a8a3a', horses: '#7a9a4a', hay: '#c8a85a', coop: '#c8b48a', garden: '#5a7a2a', arch: '#6a4a2a', road: '#9a8c74', court: '#b86a3a', helipad: '#7a7e82', pumpjack: '#2a3a5a', strip8: '#3a3c40', strip4: '#3a3c40' };
     function planDraw() {
       const cv = document.getElementById('lp-cv'); if (!cv || !LP.on) return;
       const dpr = Math.min(2, devicePixelRatio || 1), W = cv.clientWidth, Hh = cv.clientHeight;
@@ -50243,6 +50268,107 @@ body.phoning #lopill,body.creating #lopill{display:none}
   const _ckStepFoot = stepFoot; stepFoot = function (dt) { const r = _ckStepFoot.apply(this, arguments); try { ckSync(); } catch (e) { console.warn('coop draw: ' + e.message); } return r; };
   const _ckStepDrive = stepDrive; stepDrive = function (dt) { const r = _ckStepDrive.apply(this, arguments); try { ckSync(); } catch (e) {} return r; };
   window.__coop = { EGG, ckS, feed: ckFeed, gather: ckGather, buy: ckBuy, lay: ckLay, eggs, sync: ckSync, CKV };
+  // ===== BBQ PIT (Kimari 2026-11-30, the ranch's "and more"): an offset smoker. Put a brisket, ribs or sausage on, then
+  // keep the fire right: split oak burns down over time, the pit drifts toward what the fire gives it. 225-275°F cooks
+  // and builds bark; too cold stalls the cook, over 300 dries it out and burns the bark. Pull it when it's done: plates
+  // to eat (food) or sell (price by how good it came out), and corn or jalapeños from your garden go on as sides. =====
+  const MEAT = [
+    { k: 'sausage', name: 'Hot links', ico: '🌭', cost: 18, cook: 90, plates: 10, per: 9, food: 20 },
+    { k: 'ribs', name: 'Pork ribs', ico: '🍖', cost: 35, cook: 180, plates: 8, per: 16, food: 30 },
+    { k: 'brisket', name: 'Brisket', ico: '🥩', cost: 60, cook: 300, plates: 14, per: 20, food: 45 } ];
+  const MEAT_BY = Object.fromEntries(MEAT.map(m => [m.k, m]));
+  const BBQ = { wood: 4, fuelMax: 6, burn: 45, sides: 3 };   // a split's price, most splits in the box, seconds a split lasts
+  const pitS = id => { S.pits = S.pits || {}; return S.pits[id] || (S.pits[id] = { k: null, t: 0, q: 100, temp: 80, fuel: 0 }); };
+  const plates = () => (S.plates && typeof S.plates === 'object' ? S.plates : (S.plates = {}));
+  const pitWant = P => 80 + P.fuel * 48;   // what the fire would hold the pit at
+  function pitPut(q, k) { const P = pitS(q.id), m = MEAT_BY[k]; if (!m || P.k) return false; if (!spend(m.cost, m.name)) return false; P.k = k; P.t = 0; P.q = 100; save(); toast(`${m.ico} ${m.name} on the pit. Hold it 225-275°F.`, 'good'); return true; }
+  function pitWood(q, n = 1) { const P = pitS(q.id); if (P.fuel >= BBQ.fuelMax) { toast('The firebox is full.'); return false; } if (!spend(BBQ.wood * n, 'Split oak')) return false; P.fuel = Math.min(BBQ.fuelMax, P.fuel + n); save(); return true; }
+  function pitStep(dt) {   // every pit, every frame: the fire burns down, the pit drifts, the meat cooks
+    let any = false;
+    for (const P of Object.values(S.pits || {})) {
+      if (P.fuel > 0) { P.fuel = Math.max(0, P.fuel - dt / BBQ.burn); any = true; }
+      const want = pitWant(P), a = 1 - Math.exp(-dt / 20); P.temp += (want - P.temp) * a;
+      if (!P.k) continue; any = true; const m = MEAT_BY[P.k];
+      if (P.temp >= 225 && P.temp <= 275) P.t += dt;
+      else if (P.temp > 275 && P.temp <= 300) P.t += dt * 1.25;
+      else if (P.temp > 300) { P.t += dt * 1.4; P.q = Math.max(0, P.q - dt * (P.temp - 300) / 25); }
+      else if (P.temp > 180) P.t += dt * 0.35;
+      if (P.t > m.cook * 1.35) P.q = Math.max(0, P.q - dt * 0.6);   // left on too long: drying out
+    }
+    return any;
+  }
+  const pitDone = P => P.k && P.t >= MEAT_BY[P.k].cook;
+  function pitPull(q) {
+    const P = pitS(q.id), m = P.k && MEAT_BY[P.k]; if (!m) return false;
+    if (!pitDone(P)) { toast(`Not done. ${Math.round(100 * P.t / m.cook)}% there.`); return false; }
+    const L = plates(), qq = Math.round(P.q);
+    L[m.k] = L[m.k] || { n: 0, q: 0 }; L[m.k].q = Math.round((L[m.k].q * L[m.k].n + qq * m.plates) / (L[m.k].n + m.plates)); L[m.k].n += m.plates;
+    P.k = null; P.t = 0; save(); toast(`${m.ico} Pulled the ${m.name.toLowerCase()}: ${m.plates} plates, ${qq >= 90 ? 'perfect bark' : qq >= 70 ? 'good' : qq >= 45 ? 'a little dry' : 'burnt'}.`, qq >= 70 ? 'good' : 'bad'); return true;
+  }
+  const grade = q => q >= 90 ? 'competition' : q >= 70 ? 'good' : q >= 45 ? 'dry' : 'burnt';
+  function sidesHave() { const P = pantry(); return (P.corn | 0) + (P.pepper | 0); }
+  function platesWorth(useSides) {
+    let v = 0, sides = useSides ? sidesHave() : 0;
+    for (const [k, p] of Object.entries(plates())) { const m = MEAT_BY[k]; if (!m || !p.n) continue; v += p.n * m.per * (0.4 + 0.6 * p.q / 100); const s = Math.min(sides, p.n); v += s * BBQ.sides; sides -= s; }
+    return Math.round(v);
+  }
+  function platesSell() {
+    const v = platesWorth(true); if (!v) return 0; let n = 0; for (const p of Object.values(plates())) n += p.n | 0;
+    const P = pantry(); let use = n; for (const k of ['corn', 'pepper']) { const t = Math.min(use, P[k] | 0); P[k] = (P[k] | 0) - t; use -= t; }
+    earn(v, 'BBQ plates'); S.plates = {}; save(); return v;
+  }
+  function plateEat() {
+    const L = plates(), k = Object.keys(L).find(k => L[k].n > 0 && MEAT_BY[k]); if (!k) return false; const m = MEAT_BY[k];
+    L[k].n--; S.hunger = clamp100(S.hunger + m.food * (0.6 + 0.4 * L[k].q / 100)); save(); toast(`${m.ico} A plate of ${m.name.toLowerCase()}. Food ${Math.round(S.hunger)}.`, 'good'); return true;
+  }
+  MENUS.smoker = q => {
+    const P = pitS(q.id), m = P.k && MEAT_BY[P.k], T = Math.round(P.temp), L = plates(), have = Object.entries(L).filter(([k, p]) => p.n > 0 && MEAT_BY[k]);
+    const zone = T < 180 ? 'cold, the cook stalls' : T < 225 ? 'a little low' : T <= 275 ? 'right in the pocket' : T <= 300 ? 'running hot' : 'too hot, it\'s drying out';
+    const rows = [{ t: `🌡️ ${T}°F · ${zone}`, s: `${P.fuel > 0 ? Math.ceil(P.fuel) + ' split' + (Math.ceil(P.fuel) === 1 ? '' : 's') + ' burning' : 'No fire'}. Each split of oak burns about ${BBQ.burn} s. Two or three holds 225-275.`, btn: P.fuel >= BBQ.fuelMax ? '' : `+1 split ${money(BBQ.wood)}`, off: P.fuel >= BBQ.fuelMax, act: () => { pitWood(q); renderMenu(); } }];
+    if (!m) for (const mm of MEAT) rows.push({ t: `${mm.ico} Put on ${mm.name.toLowerCase()}`, s: `About ${Math.round(mm.cook / 60 * 10) / 10} min in the pocket · ${mm.plates} plates · ${money(mm.per)} a plate`, btn: money(mm.cost), act: () => { pitPut(q, mm.k); renderMenu(); } });
+    else if (pitDone(P)) rows.push({ t: `${m.ico} ${m.name} · done!`, s: `${grade(P.q)} (${Math.round(P.q)}). Pull it before it dries out.`, btn: 'Pull it', act: () => { pitPull(q); renderMenu(); } });
+    else rows.push({ t: `${m.ico} ${m.name} · ${Math.round(100 * P.t / m.cook)}%`, s: `Bark ${grade(P.q)} (${Math.round(P.q)}). ${T < 225 ? 'Add wood.' : T > 275 ? 'Let it come down.' : 'Leave it be.'}`, btn: '', off: true, act: () => {} });
+    const n = have.reduce((t, [, p]) => t + p.n, 0), sd = Math.min(n, sidesHave());
+    rows.push({ t: `🍽️ Plates · ${n}`, s: n ? have.map(([k, p]) => `${p.n} ${MEAT_BY[k].ico} ${grade(p.q)}`).join(' · ') + (sd ? ` · ${sd} with elote/jalapeños from your garden` : '') : 'Nothing pulled yet.', btn: n ? `Sell ${money(platesWorth(true))}` : 'Sell', off: !n, act: () => { platesSell(); renderMenu(); } });
+    if (n) rows.push({ t: '😋 Eat a plate', s: 'Sit at the picnic table and eat good.', btn: 'Eat', act: () => { plateEat(); renderMenu(); } });
+    return { title: `🔥 ${q.name}`, sub: m ? `${m.name} on` : 'Cold pit', rows };
+  };
+  // ---- smoke out the stack (thin blue in the pocket, thick white when it's choking or cold-starting) and the firebox glow
+  const PITV = new Map();
+  let pitMats = null;
+  function pitVis(q) {
+    if (!pitMats) pitMats = { puff: new THREE.SphereGeometry(0.22, 8, 6), glow: new THREE.MeshBasicMaterial({ color: '#ff7a1a', transparent: true, opacity: 0 }) };
+    const g = new THREE.Group(), puffs = [];
+    for (let i = 0; i < 14; i++) { const mt = new THREE.MeshBasicMaterial({ color: '#d8dce0', transparent: true, opacity: 0, depthWrite: false }), m = new THREE.Mesh(pitMats.puff, mt); m.visible = false; g.add(m); puffs.push({ m, a: i / 14 * 4, vx: 0, vz: 0 }); }
+    const glow = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.3, 0.3), pitMats.glow.clone()); glow.position.set(q.fire[0], 0.9, q.fire[1]); g.add(glow);
+    return { g, puffs, glow };
+  }
+  let pitLast = 0;
+  function pitSync(step) {
+    const now = performance.now(), dt = step > 0 ? step : pitLast ? Math.min(0.5, (now - pitLast) / 1000) : 0.016; pitLast = now;
+    pitStep(dt);
+    const H = window.__home && window.__home.PAY && window.__home.PAY.HERDS; if (!H) return;
+    const px = foot.on ? foot.x : drv.x, pz = foot.on ? foot.z : drv.z, seen = new Set();
+    for (const q of H.values()) {
+      if (q.type !== 'smoker' || Math.hypot(q.x - px, q.z - pz) > 260) continue; seen.add(q.id);
+      let v = PITV.get(q.id); if (!v) { v = pitVis(q); scene.add(v.g); PITV.set(q.id, v); }
+      const P = pitS(q.id), lit = P.fuel > 0.02, good = P.temp >= 225 && P.temp <= 290, thick = lit && (P.temp < 200 || P.fuel > 4.5);
+      v.glow.material.opacity = lit ? 0.35 + 0.1 * P.fuel + Math.sin(now / 90) * 0.05 : 0;
+      for (const f of v.puffs) {
+        f.a += dt * (lit ? 1 : 0.5);
+        if (f.a > 4) { f.a -= 4; f.vx = (Math.random() - 0.5) * 0.3 + 0.25; f.vz = (Math.random() - 0.5) * 0.3; }
+        if (!lit && f.a < 0.1) { f.m.visible = false; continue; }
+        const t = f.a / 4, sz = 0.6 + t * (thick ? 5 : 3.4);
+        f.m.visible = lit || f.m.visible; f.m.position.set(q.stack[0] + f.vx * f.a * 1.6, 2.85 + f.a * 0.9, q.stack[1] + f.vz * f.a * 1.6); f.m.scale.setScalar(sz);
+        f.m.material.opacity = lit ? Math.min(1, t * 8) * (1 - t) * (thick ? 0.8 : good ? 0.42 : 0.6) : 0;
+        f.m.material.color.set(thick ? '#f0f0f0' : good ? '#9aa6bc' : '#c0c4c8');
+      }
+    }
+    for (const [id, v] of [...PITV]) if (!seen.has(id)) { scene.remove(v.g); v.puffs.forEach(f => f.m.material.dispose()); v.glow.material.dispose(); v.glow.geometry.dispose(); PITV.delete(id); }
+  }
+  const _pitStepFoot = stepFoot; stepFoot = function (dt) { const r = _pitStepFoot.apply(this, arguments); try { pitSync(); } catch (e) { console.warn('bbq: ' + e.message); } return r; };
+  const _pitStepDrive = stepDrive; stepDrive = function (dt) { const r = _pitStepDrive.apply(this, arguments); try { pitSync(); } catch (e) {} return r; };
+  window.__bbq = { MEAT, BBQ, pitS, put: pitPut, wood: pitWood, step: pitStep, pull: pitPull, plates, worth: platesWorth, sell: platesSell, eat: plateEat, sync: pitSync, PITV };
   window.__fish = { FSH, FISH, start: fsStart, cast: fsCast, hook: fsHook, press: fsPress, stop: fsStop, worth: fsWorth, cooler };
   // ---- online: friends see you on your horse (coat, gait from your speed, you in the saddle) and hear it
   const hbNetK = () => HRS.on ? HRS.ci + 1 : 0;
