@@ -1360,6 +1360,7 @@ body.indoors.has-garage:not(.creating):not(.phoning) #garbtn { display: block; }
     pigpen: ['Hog pen', 'Raise hogs to market weight.'],
     bball: ['Basketball court', 'Shoot around.'],
     clays: ['Trap range', 'Pull! Break clays.'],
+    drange: ['Driving range', 'Hit a bucket of balls.'],
   };
   const typeLabel = t => (TYPE_INFO[t] || [t])[0];
   const placeGrid = new Grid(60);
@@ -4441,7 +4442,7 @@ uniform mat3 normalMatrix;
   const STYLE = { repair: 'shop', perf: 'shop', visual: 'shop', rims: 'shop', chop: 'shop', gas: 'store', corner: 'store', food: 'diner', clothing: 'boutique', mall: 'mall', pawn: 'pawn', dispensary: 'pawn', plug: 'trap', trap: 'trap',
     bank: 'bank', dealer: 'showroom', usedlot: 'showroom', trailers: 'office', marina: 'office', realty: 'office', police: 'office', court: 'court', hospital: 'clinic', work: 'office', studio: 'studio', airport: 'airport',
     salebarn: 'office', kennel: 'office', growfarm: 'office', home: 'house', property: 'house' };
-  const OUTDOOR = { land: 'buyProp', meet: 'meet', carshow: 'meet', expo: 'meet', sprint: 'race', roll: 'race', drag: 'strip', pstrip: 'pstrip', herd: 'herd', arena: 'arena', pond: 'pond', garden: 'garden', coop: 'coop', smoker: 'smoker', meadow: 'meadow', firepit: 'firepit', apiary: 'apiary', orchard: 'orchard', stand: 'stand', deerblind: 'deerblind', pigpen: 'pigpen', bball: 'bball', clays: 'clays', hoghunt: 'dogs', baypen: 'dogs', rig: 'jobs' };
+  const OUTDOOR = { land: 'buyProp', meet: 'meet', carshow: 'meet', expo: 'meet', sprint: 'race', roll: 'race', drag: 'strip', pstrip: 'pstrip', herd: 'herd', arena: 'arena', pond: 'pond', garden: 'garden', coop: 'coop', smoker: 'smoker', meadow: 'meadow', firepit: 'firepit', apiary: 'apiary', orchard: 'orchard', stand: 'stand', deerblind: 'deerblind', pigpen: 'pigpen', bball: 'bball', clays: 'clays', drange: 'drange', hoghunt: 'dogs', baypen: 'dogs', rig: 'jobs' };
   const IN = { scene: null, cam: null, place: null, avatar: null, stations: [], solids: [], W: 0, D: 0, pos: new THREE.Vector3(), target: null, yaw: 0, walk: 0, near: null, camPos: new THREE.Vector3() };
   let inside = false;
   const FLOORS = {};
@@ -8664,6 +8665,7 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
       { k: 'coop', name: 'Chicken coop', ico: '🐔', w: 5, d: 4, pay: 25, payWhy: 'eggs', price: 3500, solid: [3, 2.4], s: 'Six hens and a rooster that range round the coop. Feed them, gather eggs, sell by the dozen or cook breakfast' },
       { k: 'garden', name: 'Garden', ico: '🥬', w: 12, d: 10, pay: 40, payWhy: 'farmers market', price: 2000, s: 'Five raised rows and a hose. Plant corn, tomatoes, peppers, watermelons and pumpkins' },
       { k: 'meadow', name: 'Hay meadow', ico: '🚜', w: 40, d: 30, price: 8000, max: 3, s: 'Forty metres of coastal bermuda and a tractor shed. Mow it, rake it into windrows, round-bale it, sell the bales or feed the herd. Grows back in three days' },
+      { k: 'golf', name: 'Driving range', ico: '⛳', w: 36, d: 120, price: 15000, s: 'A hitting mat, a mown range and three target greens at 50, 80 and 110 m with flags. Driver, 7-iron and wedge: hit a bucket, play closest to the pin' },
       { k: 'trap', name: 'Trap range', ico: '🎯', w: 14, d: 40, price: 9000, s: 'A trap house, a concrete shooting station and a shell cart. Call "Pull!" and break clays with a 12-gauge over-under, rounds of 25' },
       { k: 'pigpen', name: 'Hog pen', ico: '🐖', w: 10, d: 8, price: 2500, s: 'A board-fenced pen with a mud wallow, a feed trough and a tin lean-to. Raise feeder pigs to market weight, sell them at the sale barn or butcher one for your BBQ pit' },
       { k: 'deerblind', name: 'Deer feeder + blind', ico: '🦌', w: 12, d: 16, price: 3200, s: 'A tripod corn feeder in a clearing and a pop-up ground blind 9 m off. Keep the feeder full and whitetails come out at sunset and night; sit in the blind to watch them, or hunt a buck' },
@@ -8820,7 +8822,7 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
       }
       for (const [id, v] of [...STRIPS]) if (v.land === land.id && !want.has(id)) { placeGrid.del(v.p); STRIPS.delete(id); stripGone.push(id); }
       // no grass growing through the asphalt
-      { const L = lotOfLand(land), rects = plan ? plan.items.filter(it => RK_BY[it.k].len || it.k === 'arena' || it.k === 'court' || it.k === 'helipad' || it.k === 'pond' || it.k === 'garden' || it.k === 'coop' || it.k === 'smoker' || it.k === 'meadow' || it.k === 'firepit' || it.k === 'apiary' || it.k === 'orchard' || it.k === 'stand' || it.k === 'deerblind' || it.k === 'pigpen' || it.k === 'trap').map(it => { const b = itBox(it); return [L.cx + b.x0, L.cz + b.z0, L.cx + b.x1, L.cz + b.z1]; }) : [];
+      { const L = lotOfLand(land), rects = plan ? plan.items.filter(it => RK_BY[it.k].len || it.k === 'arena' || it.k === 'court' || it.k === 'helipad' || it.k === 'pond' || it.k === 'garden' || it.k === 'coop' || it.k === 'smoker' || it.k === 'meadow' || it.k === 'firepit' || it.k === 'apiary' || it.k === 'orchard' || it.k === 'stand' || it.k === 'deerblind' || it.k === 'pigpen' || it.k === 'trap' || it.k === 'golf').map(it => { const b = itBox(it); return [L.cx + b.x0, L.cz + b.z0, L.cx + b.x1, L.cz + b.z1]; }) : [];
         NOGRASS.set('strip:' + land.id, rects); grassPush();
         const all = plan ? plan.items.map(it => { const b = itBox(it, 1); return [L.cx + b.x0, L.cz + b.z0, L.cx + b.x1, L.cz + b.z1]; }) : [];
         if (all.length) NOTREE.set('land:' + land.id, all); else NOTREE.delete('land:' + land.id); treePush(); }
@@ -8850,6 +8852,12 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
           const q = { id: `coop:${land.id}:${it.x}:${it.z}`, type: 'coop', name: `Chicken coop · ${land.name}`, land: land.id, k: it.k, x: L.cx + it.x, z: L.cz + it.z, r: it.r, nest: [L.cx + nx, L.cz + nz], blurb: 'Feed the hens, gather the eggs.',
             x0: L.cx + b.x0, z0: L.cz + b.z0, x1: L.cx + b.x1, z1: L.cz + b.z1 };
           void ix; void iz; placeGrid.add(q, q.x0, q.z0, q.x1, q.z1); HERDS.set(q.id, q); continue;
+        }
+        if (it.k === 'golf') {   // the tee and the three greens, in the range's own frame
+          const b = itBox(it, 0), W = (lx, lz) => { const [ax, az] = rotXZ(it, lx, lz); return [L.cx + ax, L.cz + az]; }, c = W(0, 56);
+          const q = { id: `drange:${land.id}:${it.x}:${it.z}`, type: 'drange', name: `Driving range · ${land.name}`, land: land.id, k: it.k, x: c[0], z: c[1], r: it.r, W, blurb: 'Hit a bucket, closest to the pin.',
+            greens: [{ d: 50, z: 6, c: 'red' }, { d: 80, z: -24, c: 'white' }, { d: 110, z: -54, c: 'blue' }], x0: L.cx + b.x0, z0: L.cz + b.z0, x1: L.cx + b.x1, z1: L.cz + b.z1 };
+          const s0 = W(-4, 52), s1 = W(4, 60); placeGrid.add(q, Math.min(s0[0], s1[0]), Math.min(s0[1], s1[1]), Math.max(s0[0], s1[0]), Math.max(s0[1], s1[1])); HERDS.set(q.id, q); continue;
         }
         if (it.k === 'trap') {   // the station you shoot from and the trap house the clays come out of
           const b = itBox(it, 0), W = (lx, lz) => { const [ax, az] = rotXZ(it, lx, lz); return [L.cx + ax, L.cz + az]; }, c = W(0, 16);
@@ -9235,6 +9243,18 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
           g.cyl(-2.0, -1.2, 0.2, 0, 0.08, '#9aa0a4', 12); g.cyl(-2.0, -1.2, 0.14, 0.08, 0.45, '#d8dcdc', 10);   // waterer
           break;
         }
+        case 'golf': {   // the tee at the back (+z), the range runs out to -z: a mown strip, three greens with flags and rings
+          g.box(-w + 1, 0, -d + 1, w - 1, 0.025, d - 1, '#6aa84a');   // mown range
+          for (let z = -d + 1; z < d - 1; z += 8) g.box(-w + 1, 0.025, z, w - 1, 0.03, z + 4, '#78b456');   // mowing stripes
+          g.box(-2.5, 0, 53.5, 2.5, 0.08, 58.5, '#3a7a3a'); g.box(-0.8, 0.08, 55.2, 0.8, 0.1, 56.8, '#2a5a2a');   // tee box, the hitting mat
+          g.cyl(1.6, 57.2, 0.22, 0, 0.32, '#c8302a', 10); g.cyl(1.6, 57.2, 0.2, 0.3, 0.36, '#f2efe8', 10);   // a bucket of balls
+          g.box(-2.6, 0, 58.6, 2.6, 1.0, 58.7, '#3a5a3a'); g.box(2.8, 0.45, 57, 3.2, 0.5, 58.4, '#6a5034');   // divider, bench
+          for (const [z, c] of [[6, '#c8302a'], [-24, '#f2efe8'], [-54, '#2a5ac8']]) {
+            g.cyl(0, z, 6, 0.03, 0.06, '#48b048', 28); g.ring(0, 0.065, z, 2.0, 2.15, '#f2efe8'); g.ring(0, 0.065, z, 4.0, 4.15, '#f2efe8');
+            g.cyl(0, z, 0.06, 0.06, 0.07, '#1a1a1a', 10); g.cyl(0, z, 0.02, 0.06, 2.5, '#e8e4da', 6); g.box(0.02, 2.0, z - 0.01, 0.62, 2.42, z + 0.01, c);   // cup, pin, flag
+          }
+          break;
+        }
         case 'trap': {   // the shooting station at the back (+z), the trap house 15 m out in front, the clays go out over the field (-z)
           g.box(-1.3, 0, 14.7, 1.3, 0.12, 17.3, '#b8b4aa'); g.box(-0.05, 0.12, 15.6, 0.05, 0.13, 16.4, '#f2efe8');   // the pad, a toe line
           for (const x of [-4, -2, 2, 4]) g.box(x - 0.5, 0, 15.5, x + 0.5, 0.06, 16.5, '#a8a49a');   // the other four stations
@@ -9543,7 +9563,7 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
     function planZoom(k) { const L = lotOfLand(LP.p), cv = document.getElementById('lp-cv'), mn = Math.min(cv.clientWidth / (L.hw * 2 + 16), cv.clientHeight / (L.hd * 2 + 16)) * 0.8; LP.sc = Math.max(mn, Math.min(12, LP.sc * k)); planDraw(); }
     const toScr = (x, z) => { const cv = document.getElementById('lp-cv'); return [cv.clientWidth / 2 + (x - LP.vx) * LP.sc, cv.clientHeight / 2 + (z - LP.vz) * LP.sc]; };
     const toLot = (sx, sy) => { const cv = document.getElementById('lp-cv'); return [(sx - cv.clientWidth / 2) / LP.sc + LP.vx, (sy - cv.clientHeight / 2) / LP.sc + LP.vz]; };
-    const ITEM_COL = { trap: '#7a8a6a', pigpen: '#8a6a4a', deerblind: '#6a5a3a', stand: '#b8783a', orchard: '#6a8a3a', apiary: '#d8b040', firepit: '#8a6a4a', meadow: '#9aa84a', smoker: '#5a5a5a', plot: '#c8b08a', barn: '#9a2a22', stable: '#7a5a3a', shop: '#a8aeb4', silo: '#c8ccd0', windmill: '#8a8e92', pond: '#2f6a8a', paddock: '#8aa05a', cattle: '#6a8a3a', horses: '#7a9a4a', hay: '#c8a85a', coop: '#c8b48a', garden: '#5a7a2a', arch: '#6a4a2a', road: '#9a8c74', court: '#b86a3a', helipad: '#7a7e82', pumpjack: '#2a3a5a', strip8: '#3a3c40', strip4: '#3a3c40' };
+    const ITEM_COL = { golf: '#5aa84a', trap: '#7a8a6a', pigpen: '#8a6a4a', deerblind: '#6a5a3a', stand: '#b8783a', orchard: '#6a8a3a', apiary: '#d8b040', firepit: '#8a6a4a', meadow: '#9aa84a', smoker: '#5a5a5a', plot: '#c8b08a', barn: '#9a2a22', stable: '#7a5a3a', shop: '#a8aeb4', silo: '#c8ccd0', windmill: '#8a8e92', pond: '#2f6a8a', paddock: '#8aa05a', cattle: '#6a8a3a', horses: '#7a9a4a', hay: '#c8a85a', coop: '#c8b48a', garden: '#5a7a2a', arch: '#6a4a2a', road: '#9a8c74', court: '#b86a3a', helipad: '#7a7e82', pumpjack: '#2a3a5a', strip8: '#3a3c40', strip4: '#3a3c40' };
     function planDraw() {
       const cv = document.getElementById('lp-cv'); if (!cv || !LP.on) return;
       const dpr = Math.min(2, devicePixelRatio || 1), W = cv.clientWidth, Hh = cv.clientHeight;
@@ -52286,6 +52306,154 @@ body.phoning #lopill,body.creating #lopill{display:none}
   };
   { const _skFoot = stepFoot; stepFoot = function (dt) { const r = _skFoot.apply(this, arguments); try { skStep(Math.min(0.1, dt || 0.016)); } catch (e) { console.warn('trap: ' + e.message); skOff(true); } return r; }; }
   { const _skEnter = enterInterior; enterInterior = function () { skOff(true); return _skEnter.apply(this, arguments); }; }
+  // ===== DRIVING RANGE (Kimari 2026-11-30, the ranch's "and more"): a range on your land with greens at 50, 80 and
+  // 110 m. Pick a club, aim, then the three-tap swing: tap to start the backswing, tap to set the power, tap again as the
+  // meter comes back through the sweet spot (early = hook left, late = slice right). Real flight with side spin, a bounce
+  // and a roll, a tracer line. Closest to the pin scores: 10 in the 2 m ring, 5 on the green, 2 inside 10 m. =====
+  const GOLF = { bucket: 8, balls: 30, g: 9.8, sweet: 0.04, sw: 0.05, teeZ: 56 };
+  const CLUBS = [
+    { k: 'wedge', name: 'Wedge', carry: 95, loft: 40, roll: 0.03 },
+    { k: 'iron', name: '7-iron', carry: 150, loft: 26, roll: 0.07 },
+    { k: 'driver', name: 'Driver', carry: 235, loft: 16, roll: 0.16 } ];
+  const GLF = { on: false, q: null, ci: 0, aim: 0, st: 'ready', m: 0, power: 0, acc: 0, ball: null, n: 0, pts: 0, best: null, club: null, ui: null, trace: null, freeze: false, last: '', res: null };
+  const golfS = () => { const G = S.golf && typeof S.golf === 'object' ? S.golf : (S.golf = {}); G.balls = G.balls | 0; G.best = G.best | 0; G.long = G.long | 0; G.near = typeof G.near === 'number' ? G.near : 0; return G; };
+  function gfClub() {
+    const g = new THREE.Group(), steel = new THREE.MeshStandardMaterial({ color: 0xc8ccd0, metalness: 0.9, roughness: 0.25 }), grip = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.9 });
+    const sh = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.008, 1.0, 6), steel); sh.position.y = -0.5; g.add(sh);
+    const gr = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.011, 0.26, 8), grip); gr.position.y = -0.1; g.add(gr);
+    const hd = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.05, 0.03), new THREE.MeshStandardMaterial({ color: 0x2a2a2e, metalness: 0.7, roughness: 0.35 })); hd.position.set(0.04, -1.0, 0); g.add(hd); g.head = hd;
+    return g;
+  }
+  function gfBall() {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(0.06, 12, 9), new THREE.MeshBasicMaterial({ color: 0xffffff })); m.castShadow = true;   // bigger than life to follow it
+    const cv = document.createElement('canvas'); cv.width = cv.height = 64; const x = cv.getContext('2d'), gr = x.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,0.9)'); gr.addColorStop(0.4, 'rgba(255,255,230,0.35)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64);
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), depthWrite: false, transparent: true })); sp.scale.setScalar(0.7); m.add(sp); return m;
+  }
+  function gfUI() {
+    if (GLF.ui) return GLF.ui;
+    const d = GLF.ui = document.createElement('div'); d.id = 'golfui';
+    d.style.cssText = 'position:fixed;right:112px;bottom:calc(150px + env(safe-area-inset-bottom));z-index:31;display:flex;flex-direction:column;align-items:flex-end;gap:8px;font:800 16px system-ui,sans-serif';
+    const sb = 'padding:10px 12px;border-radius:14px;background:rgba(20,16,12,.78);color:#fff;border:1px solid rgba(255,255,255,.25)';
+    d.innerHTML = '<div id="golfmsg" style="padding:6px 12px;border-radius:12px;background:rgba(12,10,8,.78);color:#fff;max-width:62vw;text-align:right"></div>'
+      + '<div style="position:relative;width:220px;height:14px;border-radius:7px;background:rgba(255,255,255,.18);overflow:hidden"><div id="golfsweet" style="position:absolute;top:0;bottom:0;left:0;background:rgba(61,220,132,.7)"></div><div id="golfpow" style="position:absolute;top:0;bottom:0;left:0;width:0;background:rgba(255,210,63,.55)"></div><div id="golfpin" style="position:absolute;top:0;bottom:0;width:5px;margin-left:-2px;background:#fff;left:0"></div></div>'
+      + `<div style="display:flex;gap:6px"><button id="golfl" class="btn" style="${sb}">◀</button><button id="golfr" class="btn" style="${sb}">▶</button><button id="golfc" class="btn" style="${sb}">🏌️ Club</button><button id="golfdone" class="btn" style="${sb}">Done</button>`
+      + '<button id="golfgo" class="btn" style="padding:16px 20px;border-radius:18px;background:#2a6a2a;color:#fff;border:1px solid rgba(255,255,255,.3);font-size:19px;touch-action:none">⛳ Swing</button></div>';
+    document.body.appendChild(d);
+    d.querySelector('#golfgo').addEventListener('pointerdown', e => { e.preventDefault(); gfPress(); });
+    d.querySelector('#golfl').onclick = () => gfAim(-1); d.querySelector('#golfr').onclick = () => gfAim(1);
+    d.querySelector('#golfc').onclick = () => { if (GLF.st === 'ready') { GLF.ci = (GLF.ci + 1) % CLUBS.length; GLF.last = `${CLUBS[GLF.ci].name}: about ${CLUBS[GLF.ci].carry} m carry.`; } };
+    d.querySelector('#golfdone').onclick = () => gfOff();
+    addEventListener('keydown', e => { if (!GLF.on || e.repeat) return; if (e.code === 'Space') { e.preventDefault(); gfPress(); } if (e.code === 'ArrowLeft' || e.code === 'KeyA') gfAim(-1); if (e.code === 'ArrowRight' || e.code === 'KeyD') gfAim(1); if (e.code === 'KeyC' && GLF.st === 'ready') GLF.ci = (GLF.ci + 1) % CLUBS.length; });
+    return d;
+  }
+  function gfAim(s) { if (!GLF.on || GLF.st !== 'ready') return; GLF.aim = clamp(GLF.aim + s * 0.02, -0.35, 0.35); gfFace(); }
+  function gfFace() { const q = GLF.q, [tx, tz] = q.W(0, GOLF.teeZ), dz = -1, a = GLF.aim, [fx, fz] = q.W(Math.sin(a) * 50, GOLF.teeZ + dz * Math.cos(a) * 50); foot.yaw = foot.camYaw = Math.atan2(tx - fx, tz - fz); foot.holder.rotation.y = foot.yaw; }
+  function gfSnd(k) {
+    const ctx = audioCtx(); if (!ctx || ctx.state !== 'running') return; const t = ctx.currentTime;
+    const o = ctx.createOscillator(), g = ctx.createGain(); o.type = k === 'hit' ? 'triangle' : 'sine'; o.frequency.setValueAtTime(k === 'hit' ? 1800 : k === 'cup' ? 1300 : 220, t); o.frequency.exponentialRampToValueAtTime(k === 'hit' ? 600 : k === 'cup' ? 900 : 120, t + 0.08);
+    g.gain.setValueAtTime(k === 'hit' ? 0.35 : 0.12, t); g.gain.exponentialRampToValueAtTime(0.001, t + (k === 'cup' ? 0.3 : 0.12)); o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + 0.32);
+  }
+  function gfStart(q) {
+    if (GLF.on) return false;
+    if (!foot.on || inside) { toast('Walk up to the tee.', 'bad'); return false; }
+    try { if (window.__horse && window.__horse.HRS.on) window.__horse.off(true); } catch (e) {}
+    const G = golfS(); if (G.balls < 1) { if (!spend(GOLF.bucket, 'A bucket of range balls')) return false; G.balls += GOLF.balls; }
+    const [x, z] = q.W(-0.45, GOLF.teeZ + 0.1);   // you stand beside the ball
+    foot.x = x; foot.z = z; foot.vx = foot.vz = 0; foot.target = null; foot.holder.position.set(x, foot.holder.position.y, z);
+    const club = gfClub(); foot.holder.add(club); window.__hbk = 0.0001;
+    const tg = new THREE.BufferGeometry(); tg.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(600), 3)); tg.setDrawRange(0, 0);
+    const trace = new THREE.Line(tg, new THREE.LineBasicMaterial({ color: 0xffe080, transparent: true, opacity: 0.8 })); trace.frustumCulled = false; scene.add(trace);
+    Object.assign(GLF, { on: true, q, aim: 0, st: 'ready', m: 0, power: 0, acc: 0, ball: null, n: 0, pts: 0, best: null, club, trace, last: '', res: null, _m: '' });
+    gfFace(); gfUI().style.display = 'flex'; save();
+    toast('⛳ Tap Swing to start the backswing, tap to set power, tap again in the green as it comes back.', 'good');
+    return true;
+  }
+  function gfOff(quiet) {
+    if (!GLF.on) return; GLF.on = false; delete window.__hbk;
+    for (const k of ['club', 'trace']) { const o = GLF[k]; if (o) { if (o.parent) o.parent.remove(o); GLF[k] = null; } }
+    if (GLF.ball && GLF.ball.m.parent) GLF.ball.m.parent.remove(GLF.ball.m); GLF.ball = null;
+    if (GLF.ui) GLF.ui.style.display = 'none';
+    if (ME && ME.upper) ME.upper.rotation.set(0, 0, 0);
+    if (!quiet) toast(GLF.n ? `⛳ ${GLF.n} balls, ${GLF.pts} points.` : 'Put the clubs up.');
+  }
+  function gfPress() {
+    if (!GLF.on) return;
+    if (GLF.st === 'ready') { if (golfS().balls < 1 && !gfBucket()) return; GLF.st = 'power'; GLF.m = 0; }
+    else if (GLF.st === 'power') { GLF.power = Math.min(1, GLF.m); GLF.st = 'acc'; }
+    else if (GLF.st === 'acc') gfHit(GLF.power, GLF.m);
+  }
+  function gfBucket() { if (!spend(GOLF.bucket, 'A bucket of range balls')) { toast('Out of balls.', 'bad'); return false; } golfS().balls += GOLF.balls; save(); return true; }
+  // the strike: power sets the distance, where the meter was on the way back sets the curve
+  function gfHit(power, accM) {
+    if (!GLF.on) return null; const C = CLUBS[GLF.ci], q = GLF.q, G = golfS();
+    if (G.balls < 1 && !gfBucket()) return null; G.balls--;
+    const err = (accM - GOLF.sweet) / GOLF.sw;   // <0: late = slice right; >0: early = hook left
+    const pw = clamp(power, 0.05, 1) * (Math.abs(err) > 3 ? 0.7 : 1), carry = C.carry * pw, th = C.loft * Math.PI / 180;
+    const v0 = Math.sqrt(carry * GOLF.g / Math.sin(2 * th)), a = GLF.aim, dx = Math.sin(a), dz = -Math.cos(a);
+    const m = gfBall(); scene.add(m);
+    GLF.ball = { m, p: [0, 0.05, GOLF.teeZ], v: [dx * v0 * Math.cos(th), v0 * Math.sin(th), dz * v0 * Math.cos(th)], side: -clamp(err, -4, 4) * 2.2, dir: [dx, dz], air: true, bn: 0, t: 0, n: 0, C };
+    GLF.st = 'fly'; GLF.swingT = 0; GLF.n++; gfSnd('hit'); GLF.trace.geometry.setDrawRange(0, 0); GLF.trace.visible = true;
+    GLF.shotErr = err; save(); return { carry: Math.round(carry), err: +err.toFixed(2) };
+  }
+  function gfLanded() {
+    const B = GLF.ball, q = GLF.q, G = golfS(), dist = Math.hypot(B.p[0], B.p[2] - GOLF.teeZ);
+    let best = null; for (const g of q.greens) { const d = Math.hypot(B.p[0], B.p[2] - g.z); if (!best || d < best.d) best = { d, g }; }
+    const pts = best.d < 0.15 ? 25 : best.d <= 2 ? 10 : best.d <= 6 ? 5 : best.d <= 10 ? 2 : 0; GLF.pts += pts;
+    if (Math.round(dist) > G.long) G.long = Math.round(dist); if (!G.near || best.d < G.near) G.near = +best.d.toFixed(2);
+    GLF.res = { dist: Math.round(dist), pin: +best.d.toFixed(1), green: best.g.d, pts };
+    GLF.last = pts === 25 ? `🎯 IN THE HOLE at ${best.g.d} m!` : best.d <= 6 ? `⛳ On the ${best.g.c} green, ${best.d.toFixed(1)} m from the pin (+${pts}).` : `${Math.round(dist)} m. ${best.d.toFixed(0)} m from the ${best.g.c} flag${pts ? ` (+${pts})` : ''}.`;
+    if (pts === 25) gfSnd('cup');
+    if (GLF.n % 10 === 0) { if (GLF.pts > G.best) G.best = GLF.pts; GLF.last += ` · 10 balls: ${GLF.pts} pts${GLF.pts >= G.best ? ' (best)' : ''}`; GLF.round = GLF.pts; GLF.pts = 0; }
+    save();
+  }
+  const _gfA = new THREE.Vector3(), _gfB = new THREE.Vector3();
+  function gfStep(dt, manual) {
+    if (!GLF.on) return; if (GLF.freeze && !manual) dt = 0;
+    if (!foot.on || inside) { gfOff(true); return; }
+    const q = GLF.q; foot.vx = foot.vz = 0;
+    if (GLF.st === 'power') { GLF.m += dt / 1.1; if (GLF.m >= 1.08) { GLF.power = 1; GLF.st = 'acc'; GLF.last = 'Overswung!'; } }
+    else if (GLF.st === 'acc') { GLF.m -= dt * 1.5; if (GLF.m < -0.25) gfHit(GLF.power, GLF.m); }
+    const B = GLF.ball;
+    if (B) {
+      for (let t = dt; t > 1e-5; t -= 0.02) { const h = Math.min(0.02, t); B.t += h;
+        if (B.air) { B.v[1] -= GOLF.g * h; const px = -B.dir[1], pz = B.dir[0]; B.v[0] += px * B.side * h; B.v[2] += pz * B.side * h; const dr = 1 - 0.035 * h; B.v[0] *= dr; B.v[2] *= dr; }
+        for (let i = 0; i < 3; i++) B.p[i] += B.v[i] * h;
+        if (B.p[1] < 0.05) { B.p[1] = 0.05; if (B.air) { const vy = Math.abs(B.v[1]) * 0.3, keep = B.bn ? 0.7 : 0.15 + B.C.roll * 1.5; B.v[0] *= keep; B.v[2] *= keep; if (B.bn < 2 && vy > 1.5) { B.v[1] = vy; B.bn++; } else { B.air = false; B.v[1] = 0; } if (B.bn < 2) gfSnd('land'); } }
+        if (!B.air) { B.v[1] = 0; B.p[1] = 0.05; }
+        if (!B.air) { const sp = Math.hypot(B.v[0], B.v[2]), f = Math.max(0, sp - 6 * h) / (sp || 1); B.v[0] *= f; B.v[2] *= f; if (sp < 0.05 && B.p[1] <= 0.051) { B.v = [0, 0, 0]; if (GLF.st === 'fly') { GLF.st = 'stop'; GLF.stopT = 0; gfLanded(); } } }
+        if (B.n < 199 && B.air && (B.t * 20 | 0) > B.n) { const [wx, wz] = q.W(B.p[0], B.p[2]), arr = GLF.trace.geometry.attributes.position.array; arr[B.n * 3] = wx; arr[B.n * 3 + 1] = B.p[1]; arr[B.n * 3 + 2] = wz; B.n++; GLF.trace.geometry.setDrawRange(0, B.n); GLF.trace.geometry.attributes.position.needsUpdate = true; }
+      }
+      const [wx, wz] = q.W(B.p[0], B.p[2]); B.m.position.set(wx, B.p[1], wz);
+    }
+    if (GLF.st === 'stop') { GLF.stopT += dt; if (GLF.stopT > 1.6) { if (B && B.m.parent) B.m.parent.remove(B.m); GLF.ball = null; GLF.st = 'ready'; GLF.m = 0; GLF.trace.visible = false; } }
+    // the swing: club back over your shoulder with the meter, through the ball on the hit
+    if (GLF.st === 'fly' || GLF.st === 'stop') GLF.swingT = Math.min(1, (GLF.swingT || 0) + dt * 4);
+    const back = GLF.st === 'power' ? GLF.m : GLF.st === 'acc' ? Math.max(0, GLF.m) : 0, thru = GLF.st === 'fly' || GLF.st === 'stop' ? GLF.swingT : 0;
+    const ang = back * 2.6 - thru * 2.4, CL = GLF.club; CL.position.set(-0.05, 1.32, -0.18); CL.rotation.set(0, 0, 0); CL.rotateX(-0.25); CL.rotateZ(-ang); CL.rotateY(0);
+    const P = ME, IK = window.__ik, H = foot.holder;
+    if (P && P.upper && IK) { H.updateMatrixWorld(true); P.root.updateMatrixWorld(true); P.upper.rotation.set(0.25, -ang * 0.35, 0);
+      for (let i = 0; i < 2; i++) { _gfA.set(0, -0.06 - i * 0.07, 0); CL.localToWorld(_gfA); P.upper.worldToLocal(_gfA); IK.armIK(P, i, _gfA, IK.POLE_A[i], 1); } }
+    // camera: behind the tee looking down the range, then after the ball
+    const [cx, cz] = q.W(Math.sin(GLF.aim) * -4.5 + 0.4, GOLF.teeZ + Math.cos(GLF.aim) * 4.5);
+    if (B && (GLF.st === 'fly' || GLF.st === 'stop')) { _gfB.copy(B.m.position); camera.position.set(cx, 2.6, cz); camera.lookAt(_gfB.x, Math.max(1, _gfB.y), _gfB.z); }
+    else { const [lx, lz] = q.W(Math.sin(GLF.aim) * 60, GOLF.teeZ - Math.cos(GLF.aim) * 60); camera.position.set(cx, 2.4, cz); camera.lookAt(lx, 0.5, lz); }
+    // HUD
+    const d = gfUI(), C = CLUBS[GLF.ci], msg = `⛳ ${C.name} · ${golfS().balls} balls · ${GLF.pts} pts${GLF.last ? `<br><span style="font-weight:600;font-size:14px;opacity:.85">${GLF.last}</span>` : ''}`;
+    if (GLF._m !== msg) { d.querySelector('#golfmsg').innerHTML = msg; GLF._m = msg; }
+    d.querySelector('#golfsweet').style.width = ((GOLF.sweet + GOLF.sw) * 100) + '%';
+    d.querySelector('#golfpow').style.width = ((GLF.st === 'acc' || GLF.st === 'fly' ? GLF.power : GLF.st === 'power' ? Math.min(1, GLF.m) : 0) * 100) + '%';
+    d.querySelector('#golfpin').style.left = (clamp(GLF.m, 0, 1) * 100) + '%';
+    const lab = GLF.st === 'ready' ? '⛳ Swing' : GLF.st === 'power' ? '💪 Power' : GLF.st === 'acc' ? '🎯 Hit' : '…', go = d.querySelector('#golfgo'); if (go.textContent !== lab) go.textContent = lab;
+  }
+  MENUS.drange = q => {
+    const G = golfS();
+    return { title: `⛳ ${q.name.split(' · ')[0]}`, sub: G.long ? `Longest ${G.long} m · closest ${G.near} m · best 10 balls ${G.best} pts` : 'Greens at 50, 80 and 110 m.', rows: [
+      { t: '⛳ Hit balls', s: G.balls ? `${G.balls} balls in your bucket.` : `A bucket of ${GOLF.balls} is ${money(GOLF.bucket)}.`, btn: G.balls ? 'Tee up' : money(GOLF.bucket), act: () => { closeMenu(); gfStart(q); } },
+      { t: '🪣 A bucket of balls', s: `${GOLF.balls} range balls.`, btn: money(GOLF.bucket), act: () => { gfBucket(); renderMenu(); } } ] };
+  };
+  { const _gfFoot = stepFoot; stepFoot = function (dt) { const r = _gfFoot.apply(this, arguments); try { gfStep(Math.min(0.1, dt || 0.016)); } catch (e) { console.warn('golf: ' + e.message); gfOff(true); } return r; }; }
+  { const _gfEnter = enterInterior; enterInterior = function () { gfOff(true); return _gfEnter.apply(this, arguments); }; }
+  window.__golf = { GOLF, CLUBS, GLF, golfS, start: gfStart, off: gfOff, press: gfPress, hit: gfHit, step: gfStep, aim: gfAim };
   window.__trap = { SKX, SKT, trapS, shells, start: skStart, off: skOff, pull: skPull, fire: skFire, step: skStep };
   window.__bull = { BULLS, BLR, bullS, start: blStart, off: blOff, step: blStep, me: () => ME };
   window.__hoops = { HOOP, HPS, hoopS, start: hpStart, stop: hpStop, press: hpPress, shoot: hpRelease, step: hpStep, loc: hpLoc, NETS, threeSpot: hpThreeSpot };
