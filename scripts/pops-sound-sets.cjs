@@ -10,4 +10,10 @@ module.exports = [
   { id: 'hellcat-flame-cats', car: hell, eb: { pops: pops('flame') }, label: 'Hellcat, Flame map on factory cats' },
   { id: 'mustang-crackle', car: mus, eb: { cats: 'off', hdr: 'longtube', exh: 'xpipe', pops: pops('crackle') }, label: 'Mustang GT, long tubes, X-pipe, Crackle map' },
   { id: 'm5-burble', car: m5, eb: { pops: pops('burble') }, label: 'M5 G90, Burble map (factory cats)' },
+  // pass 2: the flamethrower kit (held during the idle, the limiter and the coast), the limiter styles, cutouts open
+  { id: 'hellcat-flamethrower', car: hell, eb: { pops: pops('off', { lim: 0, sh: 0, fk: 1 }) }, fk: [[2.5, 4.2], [10, 11.8], [24, 25.5]], label: 'Hellcat, factory cats, flamethrower kit held three times' },
+  { id: 'hellcat-limiter-bounce', car: hell, eb: { cats: 'off', exh: 'perf', pops: pops('flame', { ls: 'bounce' }) }, label: 'Hellcat, Flame map, bouncing limiter' },
+  { id: 'hellcat-limiter-soft', car: hell, eb: { cats: 'off', exh: 'perf', pops: pops('flame', { ls: 'soft' }) }, label: 'Hellcat, Flame map, soft-cut limiter' },
+  { id: 'hellcat-cutouts-closed', car: hell, eb: { pops: pops('crackle', { cut: 1, co: 0 }) }, label: 'Hellcat, factory cats, Crackle map, cutouts closed' },
+  { id: 'hellcat-cutouts-open', car: hell, eb: { pops: pops('crackle', { cut: 1, co: 1 }) }, label: 'Hellcat, factory cats, Crackle map, cutouts open' },
 ];
