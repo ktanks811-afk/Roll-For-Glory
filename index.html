@@ -1352,6 +1352,7 @@ body.indoors.has-garage:not(.creating):not(.phoning) #garbtn { display: block; }
     coop: ['Chicken coop', 'Feed the hens, gather the eggs.'],
     smoker: ['BBQ pit', 'Low and slow. Keep the fire right.'],
     meadow: ['Hay meadow', 'Mow, rake and bale.'],
+    firepit: ['Fire pit', 'Light it up and sit a while.'],
   };
   const typeLabel = t => (TYPE_INFO[t] || [t])[0];
   const placeGrid = new Grid(60);
@@ -4421,7 +4422,7 @@ uniform mat3 normalMatrix;
   const STYLE = { repair: 'shop', perf: 'shop', visual: 'shop', rims: 'shop', chop: 'shop', gas: 'store', corner: 'store', food: 'diner', clothing: 'boutique', mall: 'mall', pawn: 'pawn', dispensary: 'pawn', plug: 'trap', trap: 'trap',
     bank: 'bank', dealer: 'showroom', usedlot: 'showroom', trailers: 'office', marina: 'office', realty: 'office', police: 'office', court: 'court', hospital: 'clinic', work: 'office', studio: 'studio', airport: 'airport',
     salebarn: 'office', kennel: 'office', growfarm: 'office', home: 'house', property: 'house' };
-  const OUTDOOR = { land: 'buyProp', meet: 'meet', carshow: 'meet', expo: 'meet', sprint: 'race', roll: 'race', drag: 'strip', pstrip: 'pstrip', herd: 'herd', arena: 'arena', pond: 'pond', garden: 'garden', coop: 'coop', smoker: 'smoker', meadow: 'meadow', hoghunt: 'dogs', baypen: 'dogs', rig: 'jobs' };
+  const OUTDOOR = { land: 'buyProp', meet: 'meet', carshow: 'meet', expo: 'meet', sprint: 'race', roll: 'race', drag: 'strip', pstrip: 'pstrip', herd: 'herd', arena: 'arena', pond: 'pond', garden: 'garden', coop: 'coop', smoker: 'smoker', meadow: 'meadow', firepit: 'firepit', hoghunt: 'dogs', baypen: 'dogs', rig: 'jobs' };
   const IN = { scene: null, cam: null, place: null, avatar: null, stations: [], solids: [], W: 0, D: 0, pos: new THREE.Vector3(), target: null, yaw: 0, walk: 0, near: null, camPos: new THREE.Vector3() };
   let inside = false;
   const FLOORS = {};
@@ -8644,6 +8645,7 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
       { k: 'coop', name: 'Chicken coop', ico: '🐔', w: 5, d: 4, pay: 25, payWhy: 'eggs', price: 3500, solid: [3, 2.4], s: 'Six hens and a rooster that range round the coop. Feed them, gather eggs, sell by the dozen or cook breakfast' },
       { k: 'garden', name: 'Garden', ico: '🥬', w: 12, d: 10, pay: 40, payWhy: 'farmers market', price: 2000, s: 'Five raised rows and a hose. Plant corn, tomatoes, peppers, watermelons and pumpkins' },
       { k: 'meadow', name: 'Hay meadow', ico: '🚜', w: 40, d: 30, price: 8000, max: 3, s: 'Forty metres of coastal bermuda and a tractor shed. Mow it, rake it into windrows, round-bale it, sell the bales or feed the herd. Grows back in three days' },
+      { k: 'firepit', name: 'Fire pit', ico: '🔥', w: 10, d: 10, price: 3500, s: 'Stone fire ring, three log benches and string lights on cedar poles. Light a fire, sit around it at night, roast s\'mores' },
       { k: 'smoker', name: 'BBQ pit', ico: '🔥', w: 10, d: 8, price: 9000, solid: [3.6, 1.4], s: 'Offset smoker, wood pile and two picnic tables. Smoke brisket, ribs and sausage low and slow, eat good, sell plates' },
       { k: 'arch', name: 'Entrance arch', ico: '⛩️', w: 12, d: 2, price: 12000, s: 'Your ranch\'s name over the gate' },
       { k: 'road', name: 'Gravel road', ico: '🛣️', w: 8, d: 40, price: 3000, flat: 1, s: 'Forty metres of drive. Turn it to run the other way' },
@@ -8793,7 +8795,7 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
       }
       for (const [id, v] of [...STRIPS]) if (v.land === land.id && !want.has(id)) { placeGrid.del(v.p); STRIPS.delete(id); stripGone.push(id); }
       // no grass growing through the asphalt
-      { const L = lotOfLand(land), rects = plan ? plan.items.filter(it => RK_BY[it.k].len || it.k === 'arena' || it.k === 'court' || it.k === 'helipad' || it.k === 'pond' || it.k === 'garden' || it.k === 'coop' || it.k === 'smoker' || it.k === 'meadow').map(it => { const b = itBox(it); return [L.cx + b.x0, L.cz + b.z0, L.cx + b.x1, L.cz + b.z1]; }) : [];
+      { const L = lotOfLand(land), rects = plan ? plan.items.filter(it => RK_BY[it.k].len || it.k === 'arena' || it.k === 'court' || it.k === 'helipad' || it.k === 'pond' || it.k === 'garden' || it.k === 'coop' || it.k === 'smoker' || it.k === 'meadow' || it.k === 'firepit').map(it => { const b = itBox(it); return [L.cx + b.x0, L.cz + b.z0, L.cx + b.x1, L.cz + b.z1]; }) : [];
         NOGRASS.set('strip:' + land.id, rects); grassPush();
         const all = plan ? plan.items.map(it => { const b = itBox(it, 1); return [L.cx + b.x0, L.cz + b.z0, L.cx + b.x1, L.cz + b.z1]; }) : [];
         if (all.length) NOTREE.set('land:' + land.id, all); else NOTREE.delete('land:' + land.id); treePush(); }
@@ -8823,6 +8825,13 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
           const q = { id: `coop:${land.id}:${it.x}:${it.z}`, type: 'coop', name: `Chicken coop · ${land.name}`, land: land.id, k: it.k, x: L.cx + it.x, z: L.cz + it.z, r: it.r, nest: [L.cx + nx, L.cz + nz], blurb: 'Feed the hens, gather the eggs.',
             x0: L.cx + b.x0, z0: L.cz + b.z0, x1: L.cx + b.x1, z1: L.cz + b.z1 };
           void ix; void iz; placeGrid.add(q, q.x0, q.z0, q.x1, q.z1); HERDS.set(q.id, q); continue;
+        }
+        if (it.k === 'firepit') {   // the fire, its three bench seats (facing the fire) and the string-light poles
+          const b = itBox(it, 1), W = (lx, lz) => { const [ax, az] = rotXZ(it, lx, lz); return [L.cx + ax, L.cz + az]; }, c = W(0, 0);
+          const seats = [Math.PI / 2, Math.PI / 2 + 2.094, Math.PI / 2 + 4.189].map(a => { const [sx, sz] = W(Math.cos(a) * 2.45, Math.sin(a) * 2.45); return [sx, sz, Math.atan2(sx - c[0], sz - c[1])]; });
+          const q = { id: `firepit:${land.id}:${it.x}:${it.z}`, type: 'firepit', name: `Fire pit · ${land.name}`, land: land.id, k: it.k, x: c[0], z: c[1], seats, poles: [[-4.2, -4.2], [4.2, -4.2], [4.2, 4.2], [-4.2, 4.2]].map(([a, d]) => W(a, d)), blurb: 'Light it up and sit a while.',
+            x0: L.cx + b.x0, z0: L.cz + b.z0, x1: L.cx + b.x1, z1: L.cz + b.z1 };
+          placeGrid.add(q, q.x0, q.z0, q.x1, q.z1); HERDS.set(q.id, q); continue;
         }
         if (it.k === 'meadow') {   // hay: a grid of 2 m cells in the meadow's own frame (axes ux, uz), the shed corner left out
           const R = RK_BY.meadow, b = itBox(it, 1), o = rotXZ(it, 0, 0), ax = rotXZ(it, 1, 0), az = rotXZ(it, 0, 1);
@@ -9155,6 +9164,19 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
           g.cyl(-2.0, -1.2, 0.2, 0, 0.08, '#9aa0a4', 12); g.cyl(-2.0, -1.2, 0.14, 0.08, 0.45, '#d8dcdc', 10);   // waterer
           break;
         }
+        case 'firepit': {   // a ring of stones on an ash bed, three log benches round it, four cedar poles for the string lights
+          g.cyl(0, 0, 3.6, 0, 0.03, '#8a7a62', 24);   // packed dirt
+          g.cyl(0, 0, 0.82, 0.02, 0.06, '#3a3430', 16);   // ash bed
+          for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; g.boxR(Math.cos(a) * 0.95, 0.16, Math.sin(a) * 0.95, 0.42, 0.3, 0.3, -a, i % 3 ? '#8a8680' : '#7a766e'); }
+          for (let i = 0; i < 4; i++) { const a = i * 1.7; g.cylX(Math.cos(a) * 0.25, 0.12, Math.sin(a) * 0.25, 0.07, 0.8, '#4a3626', 8, a); }   // a few half-burnt logs
+          for (const a of [Math.PI / 2, Math.PI / 2 + 2.094, Math.PI / 2 + 4.189]) {   // log benches, tangent to the ring
+            const x = Math.cos(a) * 2.7, z = Math.sin(a) * 2.7;
+            g.cylX(x, 0.36, z, 0.2, 1.9, '#7a5a3a', 12, -a + Math.PI / 2); g.cylX(x, 0.36, z, 0.205, 0.04, '#c8a878', 12, -a + Math.PI / 2);
+            for (const o of [-0.7, 0.7]) { const px = x + Math.cos(a + Math.PI / 2) * o, pz = z + Math.sin(a + Math.PI / 2) * o; g.box(px - 0.12, 0, pz - 0.12, px + 0.12, 0.2, pz + 0.12, '#6a4a30'); }
+          }
+          for (const [x, z] of [[-4.2, -4.2], [4.2, -4.2], [4.2, 4.2], [-4.2, 4.2]]) g.cyl(x, z, 0.09, 0, 3.3, '#7a5a3a', 8);
+          break;
+        }
         case 'meadow': {   // the hay meadow's ground and its tractor shed (the hay itself is drawn live, cell by cell)
           g.box(-w + 0.2, 0, -d + 0.2, w - 0.2, 0.04, d - 0.2, '#6a7a3a');
           for (const z of [-d + 0.3, d - 0.3]) for (let x = -w + 0.3; x <= w - 0.2; x += 4) g.box(x - 0.06, 0, z - 0.06, x + 0.06, 1.2, z + 0.06, '#6a5236');
@@ -9367,7 +9389,7 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
     function planZoom(k) { const L = lotOfLand(LP.p), cv = document.getElementById('lp-cv'), mn = Math.min(cv.clientWidth / (L.hw * 2 + 16), cv.clientHeight / (L.hd * 2 + 16)) * 0.8; LP.sc = Math.max(mn, Math.min(12, LP.sc * k)); planDraw(); }
     const toScr = (x, z) => { const cv = document.getElementById('lp-cv'); return [cv.clientWidth / 2 + (x - LP.vx) * LP.sc, cv.clientHeight / 2 + (z - LP.vz) * LP.sc]; };
     const toLot = (sx, sy) => { const cv = document.getElementById('lp-cv'); return [(sx - cv.clientWidth / 2) / LP.sc + LP.vx, (sy - cv.clientHeight / 2) / LP.sc + LP.vz]; };
-    const ITEM_COL = { meadow: '#9aa84a', smoker: '#5a5a5a', plot: '#c8b08a', barn: '#9a2a22', stable: '#7a5a3a', shop: '#a8aeb4', silo: '#c8ccd0', windmill: '#8a8e92', pond: '#2f6a8a', paddock: '#8aa05a', cattle: '#6a8a3a', horses: '#7a9a4a', hay: '#c8a85a', coop: '#c8b48a', garden: '#5a7a2a', arch: '#6a4a2a', road: '#9a8c74', court: '#b86a3a', helipad: '#7a7e82', pumpjack: '#2a3a5a', strip8: '#3a3c40', strip4: '#3a3c40' };
+    const ITEM_COL = { firepit: '#8a6a4a', meadow: '#9aa84a', smoker: '#5a5a5a', plot: '#c8b08a', barn: '#9a2a22', stable: '#7a5a3a', shop: '#a8aeb4', silo: '#c8ccd0', windmill: '#8a8e92', pond: '#2f6a8a', paddock: '#8aa05a', cattle: '#6a8a3a', horses: '#7a9a4a', hay: '#c8a85a', coop: '#c8b48a', garden: '#5a7a2a', arch: '#6a4a2a', road: '#9a8c74', court: '#b86a3a', helipad: '#7a7e82', pumpjack: '#2a3a5a', strip8: '#3a3c40', strip4: '#3a3c40' };
     function planDraw() {
       const cv = document.getElementById('lp-cv'); if (!cv || !LP.on) return;
       const dpr = Math.min(2, devicePixelRatio || 1), W = cv.clientWidth, Hh = cv.clientHeight;
@@ -50604,11 +50626,12 @@ body.phoning #lopill,body.creating #lopill{display:none}
       if (H.bales.length) return { t: `🚜 ${q.name}`, s: s0 + '. Call the hay buyer to load them.', btn: `Sell ${money(H.bales.length * HAY.perBale)}`, act: () => { haySell(q); renderMenu(); } };
       return { t: `🚜 ${q.name}`, s: s0, ...gps };
     }
+    if (q.type === 'firepit') { const F = (S.fires || {})[q.id]; return { t: `🔥 ${q.name}`, s: F && F.left > 0 ? `Burning, about ${Math.ceil(F.left / 60)} min left.` : 'Cold.', ...gps }; }
     if (q.type === 'pond') return { t: `🎣 ${q.name}`, s: fsStocked(q.land) ? `Stocked through day ${S.pondStock[q.land]}.` : 'Bass, crappie, bluegill and catfish.', ...gps };
     if (q.type === 'arena') { const b = brBest(q.land); return { t: `🤠 ${q.name}`, s: b ? `Your best barrel run: ${b.toFixed(2)} s.` : 'No barrel runs yet.', ...gps }; }
     return null;
   }
-  const RANCH_ORDER = { herd: 0, garden: 1, coop: 2, meadow: 3, smoker: 4, pond: 5, arena: 6 };
+  const RANCH_ORDER = { herd: 0, garden: 1, coop: 2, meadow: 3, smoker: 4, firepit: 5, pond: 6, arena: 7 };
   MENUS.ranch = () => {
     const Hh = window.__home && window.__home.PAY && window.__home.PAY.HERDS, list = Hh ? [...Hh.values()].filter(q => RANCH_ORDER[q.type] != null) : [];
     list.sort((a, b) => (a.land < b.land ? -1 : a.land > b.land ? 1 : RANCH_ORDER[a.type] - RANCH_ORDER[b.type]));
@@ -50623,6 +50646,102 @@ body.phoning #lopill,body.creating #lopill{display:none}
   PHONE_APPS.splice(Math.max(0, PHONE_APPS.findIndex(a => a.id === 'realty') + 1), 0, { id: 'ranch', name: 'Ranch', icon: '🤠', bg: 'linear-gradient(135deg,#c8862a,#5a3a12)' });
   const _rnPhoneApp = phoneApp;
   phoneApp = function (id) { if (id !== 'ranch') return _rnPhoneApp.apply(this, arguments); closePhone(); openMenu(MENUS.ranch); };
+  // ===== FIRE PIT (Kimari 2026-11-30, the ranch's "and more"): light a fire (a split of oak, it burns about four
+  // minutes, add logs to keep it going), sit on a log bench, roast s'mores. Sitting by a lit fire brings your energy
+  // back. Flames, embers and a warm glow on the ground; the string lights come on at sunset. =====
+  const FP = { light: 4, log: 4, burn: 240, logAdd: 120, max: 600, smore: 3, smoreFood: 10, rest: 0.5 };
+  const fpS = id => { S.fires = S.fires || {}; return S.fires[id] || (S.fires[id] = { left: 0 }); };
+  const SIT = { on: false, q: null, i: 0, btn: null };
+  function fpLight(q) { const F = fpS(q.id); if (F.left > 0) { toast('It\'s already going.'); return false; } if (!spend(FP.light, 'Oak and kindling')) return false; F.left = FP.burn; save(); toast('🔥 The fire caught. Pull up a log.', 'good'); return true; }
+  function fpLog(q) { const F = fpS(q.id); if (F.left <= 0) return fpLight(q); if (F.left >= FP.max - 1) { toast('That\'s plenty of wood on it.'); return false; } if (!spend(FP.log, 'Another log')) return false; F.left = Math.min(FP.max, F.left + FP.logAdd); save(); return true; }
+  function fpSmore(q) { if (fpS(q.id).left <= 0) { toast('Light the fire first.', 'bad'); return false; } if (!spend(FP.smore, 'S\'mores')) return false; S.hunger = clamp100(S.hunger + FP.smoreFood); save(); toast(`🍫 Golden brown marshmallow. Food ${Math.round(S.hunger)}.`, 'good'); return true; }
+  function fpSit(q, i) {
+    if (!foot.on || inside) return false; try { if (HRS.on) hbOff(true); if (TRC.on) trOff(true); } catch (e) {}
+    if (i == null) { let bd = 1e9; q.seats.forEach(([x, z], k) => { const d = Math.hypot(x - foot.x, z - foot.z); if (d < bd) { bd = d; i = k; } }); }
+    const [x, z, yaw] = q.seats[i]; foot.x = x; foot.z = z; foot.vx = foot.vz = 0; foot.target = null; foot.yaw = foot.camYaw = yaw; foot.holder.position.set(x, 0, z); foot.holder.rotation.y = foot.yaw;
+    Object.assign(SIT, { on: true, q, i }); window.__hbk = 0.0001;
+    if (!SIT.btn) { const b = SIT.btn = document.createElement('button'); b.id = 'fpbtn'; b.className = 'btn'; b.textContent = '🪵 Get up'; b.style.cssText = 'position:fixed;right:16px;bottom:calc(150px + env(safe-area-inset-bottom));z-index:30;padding:10px 14px;border-radius:14px;font-weight:800;background:rgba(20,16,12,.78);color:#fff;border:1px solid rgba(255,255,255,.25)'; b.onclick = () => fpUp(); document.body.appendChild(b); }
+    SIT.btn.style.display = ''; return true;
+  }
+  function fpUp(quiet) { if (!SIT.on) return; SIT.on = false; delete window.__hbk; if (ME && ME.root) ME.root.position.set(0, 0, 0); if (SIT.btn) SIT.btn.style.display = 'none'; save(); if (!quiet) toast('You got up off the log.'); }
+  const _fpA = new THREE.Vector3(), _fpB = new THREE.Vector3(), _fpF = new THREE.Vector3(), _fpQ = new THREE.Quaternion();
+  function fpSeat(P, H) {   // sitting on a log: hips on the bench, feet out in front, hands on the knees
+    const IK = window.__ik; if (!P || !P.root || !IK) return; const Hs = P.root.scale.y || 1;
+    P.root.position.set(0, 0.52 - 0.86 * Hs, 0.05); if (P.upper) P.upper.rotation.set(0.12, 0, 0); if (P.head) P.head.rotation.set(-0.08, 0, 0);
+    H.updateMatrixWorld(true); H.getWorldQuaternion(_fpQ); _fpF.set(0, 0, -1).applyQuaternion(_fpQ); P.root.getWorldQuaternion(_fpQ); _fpQ.invert(); _fpF.applyQuaternion(_fpQ);
+    for (let k = 0; k < 2; k++) {
+      const sd = k === 0 ? 1 : -1; _fpA.set(sd * 0.2, 0.02, -0.5); H.localToWorld(_fpA); P.root.worldToLocal(_fpA);
+      IK.legIK(P, k, _fpA.clone(), _fpF.clone(), 1);
+      if (P.upper) { P.root.updateMatrixWorld(true); _fpB.set(sd * 0.2, 0.62, -0.42); H.localToWorld(_fpB); P.upper.worldToLocal(_fpB); IK.armIK(P, k, _fpB, IK.POLE_A[k], 1); }
+    }
+  }
+  function fpStep(dt) {
+    for (const F of Object.values(S.fires || {})) if (F.left > 0) F.left = Math.max(0, F.left - dt);
+    if (!SIT.on) return;
+    if (!foot.on || inside || !driving) { fpUp(true); return; }
+    const [x, z] = SIT.q.seats[SIT.i]; if (Math.hypot(foot.x - x, foot.z - z) > 0.6) { fpUp(true); return; }
+    fpSeat(ME, foot.holder);
+    if (fpS(SIT.q.id).left > 0) S.energy = Math.min(100, (S.energy || 0) + dt * FP.rest);
+  }
+  MENUS.firepit = q => {
+    const F = fpS(q.id), lit = F.left > 0, mm = Math.ceil(F.left / 60);
+    const rows = [
+      { t: lit ? `🔥 Burning · about ${mm} min left` : '🔥 Light the fire', s: lit ? 'Throw another log on to keep it going.' : 'Oak and kindling: it burns about four minutes.', btn: lit ? (F.left >= FP.max - 1 ? '' : `+ log ${money(FP.log)}`) : money(FP.light), off: lit && F.left >= FP.max - 1, act: () => { fpLog(q); renderMenu(); } },
+      SIT.on && SIT.q === q ? { t: '🪵 Get up', s: lit ? 'Your energy\'s coming back by the fire.' : 'The fire\'s out.', btn: 'Get up', act: () => { fpUp(); renderMenu(); } }
+        : { t: '🪵 Sit by the fire', s: lit ? 'Pull up a log. Sitting by a fire brings your energy back.' : 'Take a load off on a log bench.', btn: 'Sit', act: () => { if (fpSit(q)) closeMenu(); } },
+      { t: '🍫 Roast s\'mores', s: lit ? `Marshmallow, chocolate, graham cracker: food +${FP.smoreFood}.` : 'Needs a fire.', btn: money(FP.smore), off: !lit, act: () => { fpSmore(q); renderMenu(); } } ];
+    return { title: `🔥 ${q.name}`, sub: timeName === 'night' ? 'A clear Texas night' : timeName === 'sunset' ? 'The string lights are coming on' : 'Day', rows };
+  };
+  // ---- the fire drawn: flames, embers, a glow on the dirt, the string lights (warm bulbs at sunset and night)
+  const FPV = new Map(); let fpG = null, fpLast = 0;
+  function fpBuild(q) {
+    if (!fpG) fpG = { flame: new THREE.ConeGeometry(0.28, 1, 8, 1, true).translate(0, 0.5, 0), ember: new THREE.SphereGeometry(0.03, 5, 4), glow: new THREE.CircleGeometry(3.2, 24).rotateX(-Math.PI / 2), bulb: new THREE.SphereGeometry(0.06, 6, 5), wire: new THREE.MeshBasicMaterial({ color: '#2a2a2a' }) };
+    const g = new THREE.Group(), flames = [], embers = [];
+    const fm = [new THREE.MeshBasicMaterial({ color: '#ff6a10', transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }), new THREE.MeshBasicMaterial({ color: '#ffc040', transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })];
+    for (let i = 0; i < 7; i++) { const m = new THREE.Mesh(fpG.flame, fm[i < 4 ? 0 : 1]), a = i * 2.4, r = i < 4 ? 0.28 : 0.1; m.position.set(q.x + Math.cos(a) * r, 0.1, q.z + Math.sin(a) * r); g.add(m); flames.push({ m, ph: i * 1.7, s: i < 4 ? 1 : 0.6 }); }
+    const em = new THREE.MeshBasicMaterial({ color: '#ffa040', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+    for (let i = 0; i < 14; i++) { const m = new THREE.Mesh(fpG.ember, em); g.add(m); embers.push({ m, a: i / 14 * 3, vx: 0, vz: 0 }); }
+    const glowM = new THREE.MeshBasicMaterial({ color: '#ff8a30', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }), glow = new THREE.Mesh(fpG.glow, glowM); glow.position.set(q.x, 0.06, q.z); g.add(glow);
+    const bulbM = new THREE.MeshBasicMaterial({ color: '#8a7a5a' }), bulbs = [], P = q.poles, links = [[0, 1], [1, 2], [2, 3], [3, 0], [0, 2]];
+    for (const [a, b] of links) for (let k = 1; k < 10; k++) {
+      const t = k / 10, x = P[a][0] + (P[b][0] - P[a][0]) * t, z = P[a][1] + (P[b][1] - P[a][1]) * t, y = 3.25 - Math.sin(t * Math.PI) * 0.55;
+      const m = new THREE.Mesh(fpG.bulb, bulbM); m.position.set(x, y - 0.08, z); g.add(m); bulbs.push(m);
+      if (k < 10) { const t2 = (k - 1) / 10, x2 = P[a][0] + (P[b][0] - P[a][0]) * t2, z2 = P[a][1] + (P[b][1] - P[a][1]) * t2, y2 = 3.25 - Math.sin(t2 * Math.PI) * 0.55, L = Math.hypot(x - x2, z - z2, y - y2);
+        const w = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, L, 3), fpG.wire); w.position.set((x + x2) / 2, (y + y2) / 2, (z + z2) / 2); w.lookAt(x, y, z); w.rotateX(Math.PI / 2); g.add(w); }
+    }
+    return { g, flames, embers, glow, glowM, bulbM, fm, em };
+  }
+  function fpSync(step) {
+    const now = performance.now(), dt = step > 0 ? step : fpLast ? Math.min(0.5, (now - fpLast) / 1000) : 0.016; fpLast = now;
+    fpStep(dt);
+    const Hh = window.__home && window.__home.PAY && window.__home.PAY.HERDS; if (!Hh) return;
+    const px = foot.on ? foot.x : drv.x, pz = foot.on ? foot.z : drv.z, seen = new Set(), dark = timeName === 'night' ? 1 : timeName === 'sunset' ? 0.6 : 0, t = now / 1000;
+    for (const q of Hh.values()) {
+      if (q.type !== 'firepit' || Math.hypot(q.x - px, q.z - pz) > 220) continue; seen.add(q.id);
+      let v = FPV.get(q.id); if (!v) { v = fpBuild(q); scene.add(v.g); FPV.set(q.id, v); }
+      const F = fpS(q.id), lit = F.left > 0, k = lit ? Math.min(1, F.left / 30) : 0;
+      for (const f of v.flames) { f.m.visible = lit; if (!lit) continue; const fl = 0.75 + Math.sin(t * 9 + f.ph) * 0.15 + Math.sin(t * 23 + f.ph * 3) * 0.1; f.m.scale.set(f.s * (0.9 + fl * 0.2), f.s * fl * 1.3 * (0.5 + k * 0.5), f.s * (0.9 + fl * 0.2)); f.m.rotation.y = t * 0.6 + f.ph; }
+      for (const e of v.embers) {
+        e.a += dt; if (e.a > 3) { e.a -= 3; e.vx = (Math.random() - 0.5) * 0.5; e.vz = (Math.random() - 0.5) * 0.5; }
+        e.m.visible = lit; if (lit) e.m.position.set(q.x + e.vx * e.a, 0.5 + e.a * 1.1, q.z + e.vz * e.a);
+      }
+      v.em.opacity = 0.9; v.glowM.opacity = lit ? (0.1 + dark * 0.22) * (0.85 + Math.sin(t * 11) * 0.15) * (0.4 + 0.6 * k) : 0;
+      v.bulbM.color.set(dark ? '#ffd27a' : '#8a7a5a');
+      if (lit && Math.hypot(q.x - px, q.z - pz) < 18 && Math.random() < dt * 6) fpCrackle(1 - Math.hypot(q.x - px, q.z - pz) / 18);
+    }
+    for (const [id, v] of [...FPV]) if (!seen.has(id)) { scene.remove(v.g); [v.glowM, v.bulbM, v.em, ...v.fm].forEach(m => m.dispose()); FPV.delete(id); }
+  }
+  let fpBuf = null;
+  function fpCrackle(vol) {   // a pop of burning oak
+    const ctx = audioCtx(); if (!ctx || ctx.state !== 'running' || vol <= 0.02) return;
+    if (!fpBuf) { const n = Math.floor(ctx.sampleRate * 0.04), b = ctx.createBuffer(1, n, ctx.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 6); fpBuf = b; }
+    const src = ctx.createBufferSource(); src.buffer = fpBuf; src.playbackRate.value = 0.7 + Math.random() * 0.9;
+    const f = ctx.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 900 + Math.random() * 1500;
+    const gn = ctx.createGain(); gn.gain.value = vol * (0.06 + Math.random() * 0.12); src.connect(f); f.connect(gn); gn.connect(ctx.destination); src.start();
+  }
+  const _fpStepFoot = stepFoot; stepFoot = function (dt) { const r = _fpStepFoot.apply(this, arguments); try { fpSync(); } catch (e) { console.warn('fire pit: ' + e.message); } return r; };
+  const _fpStepDrive = stepDrive; stepDrive = function (dt) { const r = _fpStepDrive.apply(this, arguments); try { fpSync(); } catch (e) {} return r; };
+  window.__fire = { FP, fpS, light: fpLight, log: fpLog, smore: fpSmore, sit: fpSit, up: fpUp, SIT, sync: fpSync, FPV };
   window.__ranchApp = { menu: () => MENUS.ranch(), sellAll: ranchSellAll, goods: ranchGoods };
   window.__bbq = { MEAT, BBQ, pitS, put: pitPut, wood: pitWood, step: pitStep, pull: pitPull, plates, worth: platesWorth, sell: platesSell, eat: plateEat, sync: pitSync, PITV };
   window.__fish = { FSH, FISH, start: fsStart, cast: fsCast, hook: fsHook, press: fsPress, stop: fsStop, worth: fsWorth, cooler };
