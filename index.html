@@ -4053,6 +4053,7 @@ uniform mat3 normalMatrix;
     const sk3 = hex3(look.skin), lum = sk3[0] * 0.3 + sk3[1] * 0.59 + sk3[2] * 0.11, sheen = smooth(0.75, 0.15, lum);
     for (const m of [skinMat, neckMat]) { m.roughness = lerp(0.56, 0.44, sheen); m.envMapIntensity = lerp(0.45, 0.85, sheen); }
     headMat.envMapIntensity = lerp(0.5, 0.95, sheen);
+    { const deep = smooth(0.3, 0.06, lum); if (deep > 0) { const k = 1 + 0.65 * deep; for (const m of [skinMat, headMat, neckMat]) { m.color.r = Math.min(1, m.color.r * (k + 0.08 * deep)); m.color.g *= k; m.color.b *= k * 0.96; m.envMapIntensity += 0.6 * deep; } for (const m of [skinMat, neckMat]) m.roughness -= 0.08 * deep; } } /*REAL12 deep*/
     const root = new THREE.Group(); root.scale.setScalar(Hs);
     const upper = new THREE.Group(); upper.position.set(0, 0.95, 0); root.add(upper);   // sways from the hips
     const U = (y) => y - 0.95;

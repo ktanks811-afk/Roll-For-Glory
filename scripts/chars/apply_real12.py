@@ -29,3 +29,9 @@ rep("""    afro: H => {""", """    afro: H => {
       const afroBall = (d, h) => { const p = headPoint(d[0], d[1], d[2]), rs = Math.hypot(p[0], p[1], p[2]), o = [0, 0.032 * rs / 0.1, -0.012 * rs / 0.1], R = 1.62 * rs, b = d[0] * o[0] + d[1] * o[1] + d[2] * o[2], t = b + Math.sqrt(Math.max(0, b * b - (o[0] * o[0] + o[1] * o[1] + o[2] * o[2]) + R * R)); /*REAL12 ball*/
         return Math.max(0.012, t - rs) * Math.sqrt(smooth(h - 0.03, h + 0.36, d[1])); };""", 'REAL12 ball')
 P.write_text(s); print('ok2')
+# C. the darkest skin tones stay readable in dim or cloudy light: lift the albedo a little toward real deep-skin
+# reflectance (rich, not grey) and give a bit more sheen so cheekbones, brow and nose catch light
+rep("""    headMat.envMapIntensity = lerp(0.5, 0.95, sheen);""",
+"""    headMat.envMapIntensity = lerp(0.5, 0.95, sheen);
+    { const deep = smooth(0.3, 0.06, lum); if (deep > 0) { const k = 1 + 0.65 * deep; for (const m of [skinMat, headMat, neckMat]) { m.color.r = Math.min(1, m.color.r * (k + 0.08 * deep)); m.color.g *= k; m.color.b *= k * 0.96; m.envMapIntensity += 0.6 * deep; } for (const m of [skinMat, neckMat]) m.roughness -= 0.08 * deep; } } /*REAL12 deep*/""", 'REAL12 deep')
+P.write_text(s); print('ok3')
