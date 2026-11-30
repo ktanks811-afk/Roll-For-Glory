@@ -10282,13 +10282,13 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
         // flat-shift cut) that goes out raw and lights in the hot pipe, and anti-lag (late spark and air past the throttle)
         if (this.mode === 'run') {
           let k = 0, src = 1;
-          if (p.fk) { k = 0.18; src = 5; }   // the flamethrower kit: a cylinder's spark cut and a plug in the tailpipe
+          if (p.fk) { k = p.fk === 2 ? 0.34 : p.fk === 3 ? 0.09 : 0.18; src = 5; }   // the flamethrower kit: a cylinder's spark cut and a plug in the tailpipe
           else if (popMap) k = pm.r * bm;
           else if (p.cut && p.lf) { k = 0.3 * p.lf; src = 2; }
           else if (p.fc) { k = 0.45; src = 3; }
           else if (p.als > 0 && p.thr < 0.35) { k = 0.05 * p.als; src = 4; }
           if (k > 0 && this.rnd() < k && this.pops.length < 24) {
-            const big = this.rnd() < (src === 1 ? pm.bg : src === 5 ? 0.7 : 0.45), A = c.amp * Math.max(0.7, pm.A) * (0.55 + 0.9 * this.rnd()) * (big ? 1.6 : 1) * (src === 1 ? 0.65 + 0.35 * bm : 1.05);
+            const big = this.rnd() < (src === 1 ? pm.bg : src === 5 ? (p.fk === 3 ? 1 : p.fk === 2 ? 0.25 : 0.7) : 0.45), A = c.amp * Math.max(0.7, pm.A) * (0.55 + 0.9 * this.rnd()) * (big ? 1.6 : 1) * (src === 1 ? 0.65 + 0.35 * bm : 1.05);
             this.pops.push({ t: -(0.002 + this.rnd() * 0.012), A, b: e[1] & 1, td: Math.max(0.005, pm.td) * (0.7 + 0.6 * this.rnd()) * (big ? 1.8 : 1), k: Math.min(1, (src === 1 ? pm.k : 0.5) + (big ? 0.4 : 0)) }); this.stat.pops++;
             if (this.pq.length < 32) this.pq.push([Math.round(A / c.amp * 100) / 100, e[1] & 1, big ? 1 : 0, src]);
           }
@@ -10605,7 +10605,7 @@ registerProcessor('mw-engine', MWEngProc);`;
     // the valve: auto opens on load / revs; the Engine Lab can pin it open or shut
     const v = cfg.ex.valved ? (cfg.valve === 2 ? 1 : cfg.valve === 0 ? 0 : (thr > 0.55 || rpm > R.red * 0.55 ? 1 : 0)) : 0;
     S.vk = S.vk == null ? v : S.vk + (v - S.vk) * Math.min(1, dt * 5);
-    return { p: { rpm, map, chg, thr, cut: st.cut ? 1 : 0, dfco, hot: S.hot, spool: S.spool, sc: scK, cold: st.cold || 0, ev: 0, bm, lf: pm && pm.lim ? pm.lfK || 1 : 0, fc: pm && pm.sh && st.fc ? 1 : 0, fk: st.fk ? 1 : 0, als: st.als ? (pm && pm.als) || 1 : 0 }, bov, flutter, vk: S.vk,
+    return { p: { rpm, map, chg, thr, cut: st.cut ? 1 : 0, dfco, hot: S.hot, spool: S.spool, sc: scK, cold: st.cold || 0, ev: 0, bm, lf: pm && pm.lim ? pm.lfK || 1 : 0, fc: pm && pm.sh && st.fc ? 1 : 0, fk: st.fk ? (pm && pm.fpN) || 1 : 0, als: st.als ? (pm && pm.als) || 1 : 0 }, bov, flutter, vk: S.vk,
       ig: (0.25 + 0.75 * thr) * (st.inCar ? 0.8 : 0.5) * (R.X.kin < 0.02 ? 1.4 : 1), ibf: 500 + 1600 * Math.min(1, rpm / R.red) };
   }
   // every frame: what the engine is doing right now -> the generator; the throttle and load -> the pipes and the intake
@@ -34951,8 +34951,8 @@ body.ks-on > *:not(#stage):not(#ks):not(#toast):not(#menu):not(#englab):not(#par
     const o = ex ? Math.max(ex.open.o, ex.shut.o) : 0.3, tb = gen && gen.turbo ? 0.8 : 1;
     const pm = { m: valet ? 'off' : P.m, r: M.r * (0.45 + 1.1 * l), A: M.A * (0.6 + 0.8 * l) * catA * tb, td: M.td, bg: M.bg * (0.6 + 0.8 * l), k: M.k,
       d: P.d || M.d, lo: P.lo, sh: valet ? 0 : P.sh ? 1 : 0, lim: valet ? 0 : P.lim ? 1 : 0, als: P.als === 2 ? 1.6 : 1,
-      fl: (M.fl || 0.15) * catF * (0.55 + 0.6 * o), flN: 0.12 * catF * (0.4 + 0.8 * o), cat, lfK: (LIM_STY[P.ls] || LIM_STY.hard).lf };
-    pm.key = [pm.m, P.l, pm.d, pm.lo, pm.sh, pm.lim, P.als, cat, P.ls, P.cut && P.co ? 1 : 0].join(',');
+      fl: (M.fl || 0.15) * catF * (0.55 + 0.6 * o), flN: 0.12 * catF * (0.4 + 0.8 * o), cat, lfK: (LIM_STY[P.ls] || LIM_STY.hard).lf, fpN: P.fp === 'mg' ? 2 : P.fp === 'long' ? 3 : 1, fcol: P.fcl && P.fcl !== 'orange' ? FLAME_COL[P.fcl] || null : null };   // (only set once bought; online only the pick rides along)
+    pm.key = [pm.m, P.l, pm.d, pm.lo, pm.sh, pm.lim, P.als, cat, P.ls, P.cut && P.co ? 1 : 0, P.fp, P.fcl].join(',');
     return pm;
   }
   // the flat-shift cut: a shift at more than 60% throttle (the automatic's own shift, or yours on the manual)
@@ -35007,9 +35007,9 @@ body.ks-on > *:not(#stage):not(#ks):not(#toast):not(#menu):not(#englab):not(#par
     if (PF.mat) return PF.mat;
     PF.geo = new THREE.PlaneGeometry(1, 1).translate(-0.5, 0, 0);
     PF.mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false, toneMapped: false,
-      uniforms: { uK: { value: 0 }, uT: { value: 0 }, uS: { value: 0 }, uB: { value: 0 } },
+      uniforms: { uK: { value: 0 }, uT: { value: 0 }, uS: { value: 0 }, uB: { value: 0 }, uLo: { value: new THREE.Vector3(1, 0.36, 0.05) }, uHi: { value: new THREE.Vector3(1, 0.82, 0.4) } },
       vertexShader: 'varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: `uniform float uK, uT, uS, uB; varying vec2 vU;
+      fragmentShader: `uniform float uK, uT, uS, uB; uniform vec3 uLo, uHi; varying vec2 vU;
 void main(){
   float a = 1.0 - vU.x, y = (vU.y - 0.5) * 2.0;
   float n = sin(a * 13.0 - uT * 55.0 + uS) * 0.5 + sin(a * 29.0 + uT * 37.0 + uS * 2.3) * 0.3 + sin(a * 53.0 - uT * 71.0 + uS * 4.1) * 0.15;
@@ -35017,7 +35017,7 @@ void main(){
   float body = smoothstep(w, w * 0.35, abs(y + n * 0.22 * a));
   float tail = smoothstep(1.0, 0.45 + 0.25 * n, a);
   float core = smoothstep(0.42, 0.0, a) * smoothstep(0.5, 0.0, abs(y));
-  vec3 col = mix(vec3(1.0, 0.36, 0.05), vec3(1.0, 0.82, 0.4), smoothstep(0.75, 0.12, a));
+  vec3 col = mix(uLo, uHi, smoothstep(0.75, 0.12, a));
   col = mix(col, vec3(0.5, 0.62, 1.0), core * (0.75 - 0.4 * uB));
   float al = body * tail * uK;
   gl_FragColor = vec4(col * al * 2.4, al);
@@ -35044,7 +35044,7 @@ void main(){
       if (Math.random() > pf * clamp(0.35 + a * 0.45, 0, 1) * (big ? 1.6 : 1)) continue;
       const k = clamp(0.45 + a * 0.3 + (big ? 0.25 : 0), 0, 1), len = (0.18 + 0.2 * a) * (big ? 1.5 : 1) * (src === 4 ? 1.3 : src === 5 ? 1.9 : 1);
       F.list.forEach((f, i) => { if (F.side[i] !== 2 && F.side[i] !== bank && Math.random() < 0.7) return;
-        f.k = Math.max(f.k, k * (0.8 + 0.4 * Math.random())); f.len = Math.max(f.len * (f.k > 0.1 ? 1 : 0), Math.min(1.6, len * (0.8 + 0.4 * Math.random()))); f.tau = src === 5 ? 0.11 : big || src === 4 ? 0.085 : 0.05; f.w = clamp(f.t.r * 4.6, 0.16, 0.32); f.blue = src >= 4 ? 0 : 1; lit++; });
+        f.k = Math.max(f.k, k * (0.8 + 0.4 * Math.random())); f.len = Math.max(f.len * (f.k > 0.1 ? 1 : 0), Math.min(1.6, len * (0.8 + 0.4 * Math.random()))); f.tau = src === 5 ? (pm.fpN === 3 ? 0.2 : pm.fpN === 2 ? 0.06 : 0.11) : big || src === 4 ? 0.085 : 0.05; f.col = src === 5 && pm.fcol ? pm.fcol : null; if (src === 5 && pm.fpN === 2) f.len *= 0.7; f.w = clamp(f.t.r * 4.6, 0.16, 0.32); f.blue = src >= 4 ? 0 : 1; lit++; });
     }
     if (lit) PF.n += lit;
   }
@@ -35055,6 +35055,7 @@ void main(){
       f.k *= Math.exp(-dt / f.tau); f.g.visible = true; const j = 0.85 + 0.3 * Math.random();
       f.g.scale.set(f.len * (0.75 + 0.35 * f.k) * j, f.w * (0.7 + 0.5 * f.k), f.w * (0.7 + 0.5 * f.k));
       f.mm.uniforms.uK.value = Math.min(1, f.k * 1.3); f.mm.uniforms.uT.value = PF.t; f.mm.uniforms.uB.value = f.blue ? 0 : 1;
+      const fc = f.col || FLAME_COL.orange; if (f.colK !== fc) { f.colK = fc; f.mm.uniforms.uLo.value.set(...fc.lo); f.mm.uniforms.uHi.value.set(...fc.hi); }   // (pass 3: the kit's flame colour)
     }
   }
   // every frame: your car's pops -> its flames, and every peer car's flames burn down
@@ -35292,6 +35293,109 @@ body.pfcut-ok #pfcut,body.pffk-ok #pffk,body.lay-edit #pfcut,body.lay-edit #pffk
   Object.assign(window.__pf, { flameKicks, pfFrame });
   window.__pf2 = { PF_LIM, LIM_STY, PF_HW, pfCutEx, pfKitOn, pfBlip, pfSmoke, pfHeatStep, pfOwn, pfCops, pfCrowd, pfHud, pfCutToggle, pfBuy, pfTab2 };
   // ==== pops & flames pass 2 (end) ====
+  // ==== pops & flames pass 3 (begin) ====
+  // Kimari 2026-11-30 "Deploy and continue": the flamethrower kit gets colors (an additive in the kit's fuel line: the
+  // copper green, the strontium red, all of it) and patterns (burst, machine gun, long burn), the tab gets a sound meter
+  // (dB at a stationary test, the way cities measure it), and the live car meets get a Flame-off: pay in, light it up for
+  // eight seconds, the locals take their turns, the crowd scores it and the winner takes the pot.
+  const FLAME_COL = {
+    orange: { n: 'Orange', lo: [1, 0.36, 0.05], hi: [1, 0.82, 0.4], sw: '#ff7a1a' },
+    blue: { n: 'Blue', lo: [0.1, 0.3, 1], hi: [0.55, 0.82, 1], sw: '#3b7bff' },
+    green: { n: 'Green', lo: [0.08, 0.85, 0.2], hi: [0.6, 1, 0.5], sw: '#2fd35a' },
+    purple: { n: 'Purple', lo: [0.6, 0.14, 1], hi: [0.92, 0.62, 1], sw: '#9b3bff' },
+    pink: { n: 'Pink', lo: [1, 0.14, 0.55], hi: [1, 0.62, 0.86], sw: '#ff3d97' },
+    red: { n: 'Red', lo: [1, 0.05, 0.02], hi: [1, 0.42, 0.26], sw: '#ff2a1a' },
+    white: { n: 'White hot', lo: [0.8, 0.85, 1], hi: [1, 1, 1], sw: '#eef2ff' },
+  };
+  const FLAME_COL_PRICE = 250;
+  const FLAME_PAT = { burst: { n: 'Burst', blurb: 'Big shots, a few a second. The classic.' }, mg: { n: 'Machine gun', blurb: 'Fast short flames, rat-a-tat.' }, long: { n: 'Long burn', blurb: 'Slow, huge, rolling flames out the back.' } };
+  // the sound meter: dB 20 in. from the tip at three quarters of redline (the stationary test cities use) and the pops on top
+  function pfDb(c) {
+    const cfg = eaCfgOf(c); if (!cfg || cfg.ev || !cfg.ex) return null;
+    const ex = cfg.ex.open, P = popsOf(c), pm = cfg.pm || {};
+    const wot = 88 + 20 * Math.log10(Math.max(0.1, ex.g) / 0.55) + 10 * (ex.o || 0) + (cfg.turbo ? -3 : 0);
+    const pop = wot + (pm.m && pm.m !== 'off' ? 5 * (pm.A || 1) : 0) + (P.fk ? 4 : 0) + (P.lim ? 2 : 0);
+    return { wot: Math.round(wot), pop: Math.round(pop) };
+  }
+  // ---- the Flame-off at a live meet ----
+  Object.assign(PF, { fo: null, foDone: '', foBtn: null });
+  const FO_ENTRY = 100, FO_POT = [1500, 500, 0];
+  const FO_SAY = { start: ['FLAME-OFF!! 🔥', 'yall back up, he finna light it', 'everybody record this', 'lets see what it do'], good: ['OHHH 🔥🔥🔥', 'THAT BOY SPITTING', 'nah that was crazy', 'run it back!!'], meh: ['thats it? 😂', 'it popped a lil bit', 'mid fr', 'needs a tune'], win: ['we got a winner!! 🏆', 'pay that man', 'tuned different fr'] };
+  const foSay = (L, e) => { const W = window.__meet; if (!W || !W.MT.live || !W.mtSay) return; const M = W.MT.live; e = e || M.ents.filter(o => !o.gone && !o.down && !o.own && !o.mk.car)[Math.floor(Math.random() * 6)] || M.ents.find(o => !o.gone && !o.own); if (e) try { W.mtSay(e, L[Math.floor(Math.random() * L.length)], false); } catch (er) {} };
+  function foCan(on, c) {
+    const W = window.__meet; if (!on || !c || !W || !W.MT || !W.MT.live || PF.fo) return false;
+    const M = W.MT.live, P = popsOf(c); if (PF.foDone === M.key) return false;
+    return Math.hypot(M.lot.cx - drv.x, M.lot.cz - drv.z) < 45 && Math.abs(drv.v) < 1 && (P.m !== 'off' || P.fk || P.lim);
+  }
+  function foStart() {
+    const c = S.car, W = window.__meet; if (!c || !W || !W.MT.live || PF.fo) return; const M = W.MT.live;
+    if (!spend(FO_ENTRY, 'Flame-off entry')) return;
+    const rivals = M.ents.filter(e => e.mk && e.mk.car && e.model && !e.gone).sort(() => Math.random() - 0.5).slice(0, 3).map(e => ({ e, name: e.name || 'Local', score: Math.round(42 + Math.random() * 50) }));
+    PF.fo = { ph: 'count', t: 0, M, lit: 0, big: 0, rivals, i: 0, kT: 0, said: 0 }; PF.foDone = M.key;
+    toast(`🔥 FLAME-OFF: ${money(FO_ENTRY)} in. Rev it, hold the 🔥, bang the limiter. 8 seconds, starting in 3...`, 'good'); foSay(FO_SAY.start);
+  }
+  function foStep(dt, L, lit) {
+    const F = PF.fo; if (!F) return; F.t += dt;
+    if (F.ph === 'count') { if (F.t >= 3) { F.ph = 'you'; F.t = 0; toast('GO! 🔥', 'good'); } return; }
+    if (F.ph === 'you') {
+      F.lit += lit; F.big += L.filter(e => e[2] || e[3] >= 4).length;
+      if (F.t > 2 + F.said * 2.5 && F.lit > 6) { F.said++; foSay(FO_SAY.good); }
+      if (F.t >= 8) { const db = pfDb(S.car) || { pop: 90 }; F.you = Math.round(100 * (1 - Math.exp(-(F.lit * 0.5 + F.big * 2 + Math.max(0, db.pop - 90) * 2) / 90))); toast(`The crowd gives you ${F.you}. Now the locals...`, ''); if (F.you < 40) foSay(FO_SAY.meh); F.ph = 'npc'; F.t = 0; }
+      return;
+    }
+    if (F.ph === 'npc') {
+      const R = F.rivals[F.i];
+      if (!R) { F.ph = 'done'; foEnd(); return; }
+      if (F.t < 3) { F.kT -= dt; if (F.kT <= 0 && R.e.model && !R.e.gone) { F.kT = 0.1 + Math.random() * 0.25; try { flameKicks(R.e.model, R.e.carId, { fl: 0.95, flN: 0.6, fpN: 1 }, [[1.2 + Math.random() * 1.3, Math.random() < 0.5 ? 0 : 1, Math.random() < 0.35 ? 1 : 0, 1]]); } catch (er) {} } }
+      else { toast(`${R.name}: ${R.score}`, ''); if (R.score > 80) foSay(FO_SAY.good); F.i++; F.t = 0; }
+    }
+  }
+  function foEnd() {
+    const F = PF.fo; PF.fo = null; if (!F) return;
+    const all = [{ me: true, name: 'You', score: F.you }].concat(F.rivals.map(r => ({ name: r.name, score: r.score }))).sort((a, b) => b.score - a.score), place = all.findIndex(o => o.me), won = FO_POT[place] || 0;
+    if (won) earn(won, 'Flame-off');
+    toast(`🏆 Flame-off: ${all.map((o, i) => `${i + 1}. ${o.name} ${o.score}`).join(' · ')}${won ? `. You take ${money(won)}!` : '. No money this time.'}`, won ? 'good' : '');
+    foSay(place === 0 ? FO_SAY.win : FO_SAY.meh);
+  }
+  function foHud(on, c) {
+    if (!PF.foBtn) {
+      const st = document.createElement('style');
+      st.textContent = `#pffo{bottom:calc(env(safe-area-inset-bottom,0px) + 394px);border-color:#ffb21a;font-size:13px}#pffo small{font-size:11px}@media (orientation:portrait){#pffo{bottom:calc(env(safe-area-inset-bottom,0px) + 528px)}}body.pffo-ok #pffo,body.lay-edit #pffo{display:block}`;
+      document.head.append(st); const b = document.createElement('button'); b.id = 'pffo'; b.className = 'pfbtn'; b.innerHTML = 'FLAME-OFF<small>' + money(FO_ENTRY) + ' in</small>';
+      b.addEventListener('pointerdown', e => { e.preventDefault(); foStart(); }); b.addEventListener('contextmenu', e => e.preventDefault()); document.body.append(b); PF.foBtn = b;
+    }
+    document.body.classList.toggle('pffo-ok', foCan(on, c));
+  }
+  const _pfFrame3 = pfFrame;
+  pfFrame = function (dt) {
+    const n = EA.node, L = n && n.pq ? n.pq.slice() : [], n0 = PF.n;
+    _pfFrame3.apply(this, arguments);
+    try {
+      const c = S.car, on = !!(c && driving && !foot.on && !inside && !ENGLAB.prev);
+      if (PF.hud) foHud(on, c);
+      if (PF.fo) { if (!on || !window.__meet || window.__meet.MT.live !== PF.fo.M) { PF.fo = null; toast('Flame-off called off.', ''); } else foStep(dt, L, PF.n - n0); }
+    } catch (e) { if (!PF.warn3) { PF.warn3 = true; console.warn('flames 3: ' + e.message); } }
+  };
+  // the tab: kit colors and pattern, the sound meter
+  function pfTab3() {
+    const box = document.getElementById('popstab2'), c = S.car; if (!box || !c) return;
+    const P = popsOf(c), own = ['orange'].concat(P.fcu || []), db = pfDb(c);
+    let h = '';
+    if (db) h += `<h3>Sound meter</h3><div class="g"><div class="s"><span>At 3/4 redline</span><b>${db.wot} dB</b></div><div class="s"><span>With the pops</span><b>${db.pop} dB</b></div></div><div class="note">Stationary test, 20 in. from the tip. A factory car reads in the 80s, straight pipes 105+. Past about 95 dB, cities write noise tickets.</div>`;
+    if (P.fk) {
+      h += `<h3>Flamethrower kit</h3><div class="row">${Object.entries(FLAME_PAT).map(([k, o]) => `<button data-pffp="${k}" class="${(P.fp || 'burst') === k ? 'on' : ''}">${o.n}</button>`).join('')}</div><div class="note">${FLAME_PAT[P.fp || 'burst'].blurb}</div>`;
+      h += `<div class="row" style="flex-wrap:wrap">${Object.entries(FLAME_COL).map(([k, o]) => { const has = own.includes(k), on = (P.fcl || 'orange') === k; return `<button data-pfcl="${k}" class="${on ? 'on' : ''}"><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${o.sw};margin-right:5px"></span>${o.n}${has ? '' : ' · ' + money(FLAME_COL_PRICE)}</button>`; }).join('')}</div><div class="note">Color additives for the kit's flames (the other flames stay fire-colored). Everybody online sees your color.</div>`;
+    }
+    if (!h) return;
+    const d = document.createElement('div'); d.id = 'popstab3'; d.innerHTML = h; box.insertBefore(d, box.firstChild);
+    d.querySelectorAll('[data-pffp]').forEach(x => x.onclick = () => popsEdit(p => { p.fp = x.dataset.pffp; }));
+    d.querySelectorAll('[data-pfcl]').forEach(x => x.onclick = () => { const k = x.dataset.pfcl; if (!own.includes(k)) { if (!spend(FLAME_COL_PRICE, FLAME_COL[k].n + ' flame additive')) return; popsEdit(p => { p.fcu = (p.fcu || []).concat(k); p.fcl = k; }); toast(`${FLAME_COL[k].n} flames.`, 'good'); } else popsEdit(p => { p.fcl = k; }); });
+  }
+  const _pfTab3 = popsTab;
+  popsTab = function () { const r = _pfTab3.apply(this, arguments); try { pfTab3(); } catch (e) { console.warn('pops tab 3', e); } return r; };
+  Object.assign(window.__pf, { flameKicks, pfFrame });
+  window.__pf3 = { FLAME_COL, FLAME_PAT, pfDb, foCan, foStart, foStep, foEnd, foHud, pfTab3, FO_POT };
+  // ==== pops & flames pass 3 (end) ====
   // ==== bulletproof (begin) ====
   // Bulletproofing a motor (2026-11-26): the Engine Lab's Bulletproofing parts (block, valves, coatings, engine safety,
   // turbo / blower protection, transmission build) feed the same wear model as everything else. bpStr works out what
