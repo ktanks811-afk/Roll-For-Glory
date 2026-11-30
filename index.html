@@ -32759,6 +32759,10 @@ float envCloudShade( vec3 vp ) {
   window.__egNoGrass = (key, rects) => { if (rects && rects.length) EGX.set(key, rects); else if (!EGX.delete(key)) return; try { EG.tiles.clear(); EG.at = [1e9, 1e9]; } catch (e) {} };
   function groundKind(x, z) {
     if (EGX.size) for (const A of EGX.values()) if (inR(A, x, z)) return 0;
+    return groundKindNoX(x, z);
+  }
+  const nearX = (x, z, p) => { for (const A of EGX.values()) for (const r of A) if (x >= r[0] - p && x <= r[2] + p && z >= r[1] - p && z <= r[3] + p) return true; return false; };   // clumps lean, so keep them off the edge
+  function groundKindNoX(x, z) {   // the ground with nothing a player built on it
     let k = null; for (const o of EGL.lots.at(x, z)) if (x >= o.x0 && x <= o.x1 && z >= o.z0 && z <= o.z1) { k = o.k; if (!GRASS_LOT[k]) return 0; }
     if (k) return GRASS_LOT[k];
     if (inR(EGL.towns, x, z)) return 0;
@@ -32829,9 +32833,11 @@ float envCloudShade( vec3 vp ) {
       // town ground with no lot (Stop Six, the neighborhoods) reads as mowed verge, not pasture
       const urban = L.solidIn(x0 - 45, z0 - 45, x0 + TS + 45, z0 + TS + 45);
       const kind = (x, z) => { let k = groundKind(x, z); if (urban && (k === 2 || k === 5)) k = 6; return k; };
-      const kc = kind(x0 + TS / 2, z0 + TS / 2), want = kc === 1 ? 90 : kc === 6 ? 110 : kc === 2 || kc === 5 ? 170 : kc === 3 ? 120 : kc === 4 ? 40 : 0;
+      // a player's yard, garden, pad or strip cuts into this tile: check every clump, not just the tile's middle
+      let cut = false; if (EGX.size) for (const A of EGX.values()) for (const r of A) if (r[0] < x0 + TS && r[2] > x0 && r[1] < z0 + TS && r[3] > z0) { cut = true; break; }
+      const kc0 = kind(x0 + TS / 2, z0 + TS / 2), kc = cut && !kc0 ? (k => urban && (k === 2 || k === 5) ? 6 : k)(groundKindNoX(x0 + TS / 2, z0 + TS / 2)) : kc0, want = kc === 1 ? 90 : kc === 6 ? 110 : kc === 2 || kc === 5 ? 170 : kc === 3 ? 120 : kc === 4 ? 40 : 0;
       for (let i = 0; i < want; i++) {
-        const x = x0 + rn() * TS, z = z0 + rn() * TS, k = kc === 1 || kc === 6 || i % 6 === 0 ? kind(x, z) : kc; if (!k) continue;
+        const x = x0 + rn() * TS, z = z0 + rn() * TS, k = cut && nearX(x, z, 0.4) ? 0 : kc === 1 || kc === 6 || cut || i % 6 === 0 ? kind(x, z) : kc; if (!k) continue;
         const r = 0.3; if (L.roadIn(x - r, z - r, x + r, z + r, 0.4) || L.solidIn(x - r, z - r, x + r, z + r) || L.driveIn(x - r, z - r, x + r, z + r) || L.featIn(x - r, z - r, x + r, z + r) || inWater(x, z)) continue;
         const p = rn(); let cell, sz, cr, cg, cb;
         const dry = k === 5 || k === 4, v = 0.85 + rn() * 0.3;
