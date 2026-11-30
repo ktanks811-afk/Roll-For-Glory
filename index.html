@@ -1349,6 +1349,7 @@ body.indoors.has-garage:not(.creating):not(.phoning) #garbtn { display: block; }
     arena: ['Rodeo arena', 'Saddle up and run the barrels.'],
     pond: ['Stock pond', 'Cast a line.'],
     garden: ['Garden', 'Plant, water, harvest.'],
+    coop: ['Chicken coop', 'Feed the hens, gather the eggs.'],
   };
   const typeLabel = t => (TYPE_INFO[t] || [t])[0];
   const placeGrid = new Grid(60);
@@ -4418,7 +4419,7 @@ uniform mat3 normalMatrix;
   const STYLE = { repair: 'shop', perf: 'shop', visual: 'shop', rims: 'shop', chop: 'shop', gas: 'store', corner: 'store', food: 'diner', clothing: 'boutique', mall: 'mall', pawn: 'pawn', dispensary: 'pawn', plug: 'trap', trap: 'trap',
     bank: 'bank', dealer: 'showroom', usedlot: 'showroom', trailers: 'office', marina: 'office', realty: 'office', police: 'office', court: 'court', hospital: 'clinic', work: 'office', studio: 'studio', airport: 'airport',
     salebarn: 'office', kennel: 'office', growfarm: 'office', home: 'house', property: 'house' };
-  const OUTDOOR = { land: 'buyProp', meet: 'meet', carshow: 'meet', expo: 'meet', sprint: 'race', roll: 'race', drag: 'strip', pstrip: 'pstrip', herd: 'herd', arena: 'arena', pond: 'pond', garden: 'garden', hoghunt: 'dogs', baypen: 'dogs', rig: 'jobs' };
+  const OUTDOOR = { land: 'buyProp', meet: 'meet', carshow: 'meet', expo: 'meet', sprint: 'race', roll: 'race', drag: 'strip', pstrip: 'pstrip', herd: 'herd', arena: 'arena', pond: 'pond', garden: 'garden', coop: 'coop', hoghunt: 'dogs', baypen: 'dogs', rig: 'jobs' };
   const IN = { scene: null, cam: null, place: null, avatar: null, stations: [], solids: [], W: 0, D: 0, pos: new THREE.Vector3(), target: null, yaw: 0, walk: 0, near: null, camPos: new THREE.Vector3() };
   let inside = false;
   const FLOORS = {};
@@ -8638,7 +8639,7 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
       { k: 'horses', name: 'Horses (4)', ico: '🐎', w: 24, d: 18, pay: 400, payWhy: 'boarding and trail rides', price: 28000, s: 'Fenced pen with four horses' },
       { k: 'arena', name: 'Rodeo arena', ico: '🤠', w: 44, d: 34, pay: 300, payWhy: 'jackpot barrel races', price: 60000, max: 2, s: 'Pipe-fenced dirt arena with three barrels, bleachers and a clock. Saddle up and run the cloverleaf' },
       { k: 'hay', name: 'Hay bales', ico: '🟫', w: 8, d: 6, pay: 60, payWhy: 'bales sold', price: 1500, s: 'Six round bales' },
-      { k: 'coop', name: 'Chicken coop', ico: '🐔', w: 5, d: 4, pay: 25, payWhy: 'eggs', price: 3500, solid: [3, 2.4], s: 'Coop and wire run' },
+      { k: 'coop', name: 'Chicken coop', ico: '🐔', w: 5, d: 4, pay: 25, payWhy: 'eggs', price: 3500, solid: [3, 2.4], s: 'Six hens and a rooster that range round the coop. Feed them, gather eggs, sell by the dozen or cook breakfast' },
       { k: 'garden', name: 'Garden', ico: '🥬', w: 12, d: 10, pay: 40, payWhy: 'farmers market', price: 2000, s: 'Five raised rows and a hose. Plant corn, tomatoes, peppers, watermelons and pumpkins' },
       { k: 'arch', name: 'Entrance arch', ico: '⛩️', w: 12, d: 2, price: 12000, s: 'Your ranch\'s name over the gate' },
       { k: 'road', name: 'Gravel road', ico: '🛣️', w: 8, d: 40, price: 3000, flat: 1, s: 'Forty metres of drive. Turn it to run the other way' },
@@ -8788,7 +8789,7 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
       }
       for (const [id, v] of [...STRIPS]) if (v.land === land.id && !want.has(id)) { placeGrid.del(v.p); STRIPS.delete(id); stripGone.push(id); }
       // no grass growing through the asphalt
-      { const L = lotOfLand(land), rects = plan ? plan.items.filter(it => RK_BY[it.k].len || it.k === 'arena' || it.k === 'court' || it.k === 'helipad' || it.k === 'pond' || it.k === 'garden').map(it => { const b = itBox(it); return [L.cx + b.x0, L.cz + b.z0, L.cx + b.x1, L.cz + b.z1]; }) : [];
+      { const L = lotOfLand(land), rects = plan ? plan.items.filter(it => RK_BY[it.k].len || it.k === 'arena' || it.k === 'court' || it.k === 'helipad' || it.k === 'pond' || it.k === 'garden' || it.k === 'coop').map(it => { const b = itBox(it); return [L.cx + b.x0, L.cz + b.z0, L.cx + b.x1, L.cz + b.z1]; }) : [];
         NOGRASS.set('strip:' + land.id, rects); grassPush();
         const all = plan ? plan.items.map(it => { const b = itBox(it, 1); return [L.cx + b.x0, L.cz + b.z0, L.cx + b.x1, L.cz + b.z1]; }) : [];
         if (all.length) NOTREE.set('land:' + land.id, all); else NOTREE.delete('land:' + land.id); treePush(); }
@@ -8812,6 +8813,12 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
           const q = { id: `garden:${land.id}:${it.x}:${it.z}`, type: 'garden', name: `Garden · ${land.name}`, land: land.id, k: it.k, x: L.cx + it.x, z: L.cz + it.z, rows, blurb: 'Plant, water, harvest.',
             x0: L.cx + b.x0, z0: L.cz + b.z0, x1: L.cx + b.x1, z1: L.cz + b.z1 };
           placeGrid.add(q, q.x0, q.z0, q.x1, q.z1); HERDS.set(q.id, q); continue;
+        }
+        if (it.k === 'coop') {   // chickens: the flock ranges round the coop, eggs in the nest box on its side
+          const b = itBox(it, 5), [nx, nz] = rotXZ(it, 1.78, 0), [ix, iz] = rotXZ(it, 0, 0);
+          const q = { id: `coop:${land.id}:${it.x}:${it.z}`, type: 'coop', name: `Chicken coop · ${land.name}`, land: land.id, k: it.k, x: L.cx + it.x, z: L.cz + it.z, r: it.r, nest: [L.cx + nx, L.cz + nz], blurb: 'Feed the hens, gather the eggs.',
+            x0: L.cx + b.x0, z0: L.cz + b.z0, x1: L.cx + b.x1, z1: L.cz + b.z1 };
+          void ix; void iz; placeGrid.add(q, q.x0, q.z0, q.x1, q.z1); HERDS.set(q.id, q); continue;
         }
         if (it.k === 'pond') {   // fishing: the water is an ellipse (w-1.6 by d-1.4 in its own frame)
           const R = RK_BY.pond, b = itBox(it, 3), odd = it.r % 2 === 1, rx = (odd ? R.d / 2 - 1.4 : R.w / 2 - 1.6), rz = (odd ? R.w / 2 - 1.6 : R.d / 2 - 1.4);
@@ -9119,7 +9126,16 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
           g.box(-1.5, 0.5, -1.2, 1.5, 2.0, 1.2, '#c8b48a'); g.endHex = '#c8b48a'; g.gable(-1.5, 1.5, -1.2, 1.2, 2.0, 0.8, '#7a2a22', 0.2);
           for (const [x, z] of [[-1.4, -1.1], [1.4, -1.1], [-1.4, 1.1], [1.4, 1.1]]) g.box(x - 0.06, 0, z - 0.06, x + 0.06, 0.5, z + 0.06, '#5a4632');
           g.boxR(0, 0.3, 1.6, 0.5, 0.06, 1.1, 0, '#8a6a4a', 0.5);
-          g.box(-2.4, 0, -1.9, 2.4, 1.2, -1.85, '#9a9ea2'); g.box(-2.4, 0, 1.85, 2.4, 1.2, 1.9, '#9a9ea2');
+          for (const z of [-1.88, 1.88]) {   // the wire run: cedar posts, a top rail and three strands of wire
+            for (let x = -2.4; x <= 2.41; x += 1.2) g.box(x - 0.05, 0, z - 0.05, x + 0.05, 1.25, z + 0.05, '#7a5a3a');
+            g.box(-2.4, 1.2, z - 0.03, 2.4, 1.25, z + 0.03, '#8a6a4a');
+            for (const y of [0.15, 0.55, 0.95]) g.box(-2.4, y, z - 0.008, 2.4, y + 0.016, z + 0.008, '#b8bcc0');
+          }
+          g.box(1.5, 0.55, -0.7, 2.05, 1.05, 0.7, '#b8a47a'); g.box(1.48, 1.05, -0.78, 2.12, 1.12, 0.78, '#7a2a22');   // nest boxes, lid
+          g.box(1.52, 0.6, -0.66, 2.0, 0.66, 0.66, '#d8c070');   // straw
+          g.box(-0.5, 0.52, 1.21, 0.5, 1.4, 1.23, '#8a6a4a');   // pop door
+          g.cyl(-2.0, 1.2, 0.22, 0, 0.12, '#9aa0a4', 12); g.cyl(-2.0, 1.2, 0.08, 0.12, 0.5, '#c8ccd0', 10);   // feeder
+          g.cyl(-2.0, -1.2, 0.2, 0, 0.08, '#9aa0a4', 12); g.cyl(-2.0, -1.2, 0.14, 0.08, 0.45, '#d8dcdc', 10);   // waterer
           break;
         }
         case 'garden': {
@@ -50103,6 +50119,130 @@ body.phoning #lopill,body.creating #lopill{display:none}
   const _crStepFoot = stepFoot; stepFoot = function (dt) { const r = _crStepFoot.apply(this, arguments); crT -= dt; if (crT <= 0 || crDirty) { crT = 1.5; try { crSync(); } catch (e) { console.warn('crops draw: ' + e.message); } } return r; };
   const _crStepDrive = stepDrive; stepDrive = function (dt) { const r = _crStepDrive.apply(this, arguments); crT -= dt; if (crT <= 0) { crT = 2.5; try { crSync(); } catch (e) {} } return r; };
   window.__crops = { CROP, crS, plant: crPlant, water: crWater, harvest: crHarvest, grow: crGrow, pantry, worth: crWorth, sync: crSync, CRV };
+  // ===== CHICKENS (Kimari 2026-11-30, the ranch's "and more"): every coop has six hens and a rooster that range round
+  // it, peck, scratch and scatter when you walk through. Scatter feed and the hens lay in the nest box overnight (fed
+  // hens nearly an egg each, hungry ones hardly any; a flock left hungry five days loses a hen). Gather the eggs, sell
+  // them by the dozen or cook breakfast. Buy pullets to grow the flock (twelve hens a coop). =====
+  const EGG = { feed: 6, dozen: 6, pullets: 40, maxHens: 12, nestMax: 48, carton: 120 };
+  const ckS = id => { S.coops = S.coops || {}; return S.coops[id] || (S.coops[id] = { hens: 6, fed: -1, nest: 0, hungry: 0 }); };
+  const eggs = () => (S.eggs = Math.max(0, S.eggs | 0));
+  function ckFeed(q) { const C = ckS(q.id); if (C.fed === S.day) return false; if (!spend(EGG.feed, 'Scratch feed')) return false; C.fed = S.day; save(); CKV.scatter = { id: q.id, t: 4 }; toast('🌾 Scattered feed. Fed hens lay tomorrow.', 'good'); return true; }
+  function ckGather(q) { const C = ckS(q.id); if (!C.nest) { toast('No eggs in the nest boxes yet.'); return 0; } const n = Math.min(C.nest, EGG.carton - eggs()); if (n <= 0) { toast('Your egg cartons are full. Sell some.'); return 0; } C.nest -= n; S.eggs = eggs() + n; save(); toast(`🥚 Gathered ${n} egg${n === 1 ? '' : 's'}.`, 'good'); return n; }
+  function ckBuy(q) { const C = ckS(q.id); if (C.hens >= EGG.maxHens) return false; if (!spend(EGG.pullets, 'Three pullets')) return false; C.hens = Math.min(EGG.maxHens, C.hens + 3); save(); toast(`🐔 Three young hens joined the flock (${C.hens}).`, 'good'); return true; }
+  function ckLay(day) {   // a night's sleep after `day`
+    let laid = 0, lost = 0;
+    for (const C of Object.values(S.coops || {})) {
+      const fed = C.fed === day, n = Math.round(C.hens * (fed ? 0.85 : 0.2));
+      C.nest = Math.min(EGG.nestMax, (C.nest | 0) + n); laid += n;
+      if (fed) C.hungry = 0; else if (++C.hungry >= 5 && C.hens > 1) { C.hens--; C.hungry = 0; lost++; }
+    }
+    if (laid || lost) save();
+    if (lost) setTimeout(() => toast(`🐔 A hungry hen wandered off. Feed the flock every day.`, 'bad'), 3400);
+    return { laid, lost };
+  }
+  const _ckSleep = sleep;
+  sleep = function () { const d0 = S.day, r = _ckSleep.apply(this, arguments); try { if (S.day !== d0) ckLay(d0); } catch (e) { console.warn('coop: ' + e.message); } return r; };
+  const ckWorth = n => Math.round((n / 12) * EGG.dozen * 100) / 100;
+  MENUS.coop = q => {
+    const C = ckS(q.id), have = eggs(), fedToday = C.fed === S.day;
+    const rows = [
+      { t: fedToday ? '🌾 Fed today' : '🌾 Scatter feed', s: fedToday ? 'The flock\'s scratching it up. Fed hens lay overnight.' : `A scoop of scratch for ${C.hens} hens. Fed hens lay nearly an egg each overnight.`, btn: fedToday ? '' : money(EGG.feed), off: fedToday, act: () => { ckFeed(q); renderMenu(); } },
+      { t: `🥚 Nest boxes · ${C.nest} egg${C.nest === 1 ? '' : 's'}`, s: C.nest ? 'Reach under the hens and gather them.' : 'Nothing yet. Hens lay overnight.', btn: C.nest ? 'Gather' : '', off: !C.nest, act: () => { ckGather(q); renderMenu(); } },
+      { t: `🐔 The flock · ${C.hens} hen${C.hens === 1 ? '' : 's'} and a rooster`, s: C.hens >= EGG.maxHens ? 'The coop\'s full.' : C.hungry ? `Hungry ${C.hungry} day${C.hungry === 1 ? '' : 's'}. Feed them.` : 'Three young pullets from the feed store, laying in a week… or tonight, out here.', btn: C.hens >= EGG.maxHens ? '' : `+3 ${money(EGG.pullets)}`, off: C.hens >= EGG.maxHens, act: () => { ckBuy(q); renderMenu(); } },
+      { t: `🧺 Your eggs · ${have}`, s: have >= 12 ? `${Math.floor(have / 12)} dozen farm fresh · ${money(EGG.dozen)} a dozen at the market` : 'Sold by the dozen. Gather a few more.', btn: have >= 12 ? `Sell ${money(Math.floor(have / 12) * EGG.dozen)}` : 'Sell', off: have < 12, act: () => { const dz = Math.floor(eggs() / 12); if (!dz) return; earn(dz * EGG.dozen, 'Eggs at the market'); S.eggs = eggs() - dz * 12; save(); renderMenu(); } },
+      { t: '🍳 Cook breakfast', s: have >= 3 ? 'Three eggs scrambled: food +24.' : 'Needs three eggs.', btn: 'Cook', off: have < 3, act: () => { if (eggs() < 3) return; S.eggs -= 3; S.hunger = clamp100(S.hunger + 24); save(); toast(`🍳 Breakfast. Food ${Math.round(S.hunger)}.`, 'good'); renderMenu(); } } ];
+    return { title: `🐔 ${q.name}`, sub: `Day ${S.day}`, rows };
+  };
+  // ---- the flock, drawn round coops near you: hens (red, white, black) and a rooster, walking, pecking, scattering
+  const CKV = new Map(); CKV.scatter = null;
+  let CKG = null;
+  function ckGeo(kind) {
+    const EA = window.__epAnim; if (!EA) return null; const P = [], rooster = kind === 'rooster';
+    const body = rooster ? '#8a3a1a' : kind === 'white' ? '#efece2' : kind === 'black' ? '#2a2a2c' : '#a8562a', k = rooster ? 1.18 : 1;
+    const add = (g, c) => P.push([g, c]);
+    let g = new THREE.SphereGeometry(0.16 * k, 10, 8); g.scale(0.82, 0.86, 1.2); g.translate(0, 0.27 * k, 0); add(g, body);
+    g = new THREE.SphereGeometry(0.1 * k, 8, 6); g.scale(0.8, 1, 0.9); g.translate(0, 0.39 * k, 0.12 * k); add(g, body);   // breast/neck
+    g = new THREE.SphereGeometry(0.068 * k, 8, 6); g.translate(0, 0.47 * k, 0.17 * k); add(g, rooster ? '#c8742a' : body);   // head
+    g = new THREE.BoxGeometry(0.02, (rooster ? 0.08 : 0.04) * k, 0.09 * k); g.translate(0, (rooster ? 0.56 : 0.53) * k, 0.17 * k); add(g, '#c81e1e');   // comb
+    g = new THREE.SphereGeometry(0.022 * k, 6, 4); g.scale(1, 1.6, 1); g.translate(0, 0.41 * k, 0.22 * k); add(g, '#c81e1e');   // wattle
+    g = new THREE.ConeGeometry(0.02 * k, 0.06 * k, 6); g.rotateX(Math.PI / 2); g.translate(0, 0.465 * k, 0.25 * k); add(g, '#e0b030');   // beak
+    for (const sx of [-1, 1]) { g = new THREE.SphereGeometry(0.012 * k, 5, 4); g.translate(sx * 0.05 * k, 0.48 * k, 0.21 * k); add(g, '#111111'); }   // eyes
+    for (const sx of [-1, 1]) { g = new THREE.SphereGeometry(0.1 * k, 8, 6); g.scale(0.3, 0.7, 1.1); g.translate(sx * 0.12 * k, 0.29 * k, -0.01); add(g, rooster ? '#3a2a20' : body); }   // wings
+    if (rooster) for (let j = 0; j < 4; j++) { g = new THREE.BoxGeometry(0.03, 0.34, 0.07); g.translate(0, 0.17, 0); g.rotateX(-0.55 - j * 0.22); g.translate((j - 1.5) * 0.02, 0.33, -0.2); add(g, j % 2 ? '#1a3a2a' : '#141418'); }   // sickle tail
+    else { g = new THREE.BoxGeometry(0.1, 0.16, 0.05); g.translate(0, 0.08, 0); g.rotateX(-0.5); g.translate(0, 0.32, -0.2); add(g, body); }
+    for (const sx of [-1, 1]) { g = new THREE.CylinderGeometry(0.011, 0.011, 0.16 * k, 5); g.translate(sx * 0.05, 0.08 * k, 0); add(g, '#d8a830'); g = new THREE.BoxGeometry(0.05, 0.012, 0.07); g.translate(sx * 0.05, 0.006, 0.02); add(g, '#d8a830'); }
+    return EA.evMerge(P);
+  }
+  function ckMats() {
+    if (CKG) return CKG; CKG = { mat: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }), egg: new THREE.MeshStandardMaterial({ color: '#efe4d0', roughness: 0.5 }), eggG: new THREE.SphereGeometry(0.03, 8, 6).scale(1, 1.3, 1) };
+    for (const k of ['red', 'white', 'black', 'rooster']) CKG[k] = ckGeo(k); return CKG;
+  }
+  const ckRnd = s => { s = Math.sin(s * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
+  function ckBuild(q) {
+    const M = ckMats(); if (!M.red) return null; const C = ckS(q.id), g = new THREE.Group(), birds = [], seed = q.x * 0.37 + q.z * 0.91;
+    const kinds = ['red', 'red', 'white', 'black', 'red', 'white', 'red', 'black', 'white', 'red', 'red', 'white'];
+    for (let i = 0; i <= C.hens; i++) {
+      const kind = i === C.hens ? 'rooster' : kinds[i % kinds.length], m = new THREE.Mesh(M[kind], M.mat), hold = new THREE.Group();
+      m.castShadow = true; hold.add(m); g.add(hold);
+      const a = ckRnd(seed + i) * Math.PI * 2, rr = 2.6 + ckRnd(seed + i * 7) * 3.5;
+      birds.push({ o: hold, m, x: q.x + Math.cos(a) * rr, z: q.z + Math.sin(a) * rr, yaw: a, tx: 0, tz: 0, mode: 'stand', t: ckRnd(seed + i * 3) * 2, ph: ckRnd(seed + i * 5) * 6, run: 0 });
+    }
+    const eg = new THREE.Group(); g.add(eg);
+    return { g, birds, eg, n: C.hens, nest: -1 };
+  }
+  function ckEggs(q, v) {   // up to eight eggs showing in the straw
+    const n = Math.min(8, ckS(q.id).nest); if (v.nest === n) return; v.nest = n; while (v.eg.children.length) v.eg.remove(v.eg.children[0]);
+    const M = ckMats(), side = (q.r | 0) % 2 === 1;
+    for (let j = 0; j < n; j++) { const e = new THREE.Mesh(M.eggG, M.egg), o = (j - (n - 1) / 2) * 0.13; e.position.set(q.nest[0] + (side ? o : 0), 0.7, q.nest[1] + (side ? 0 : o)); e.rotation.z = (j % 3 - 1) * 0.6; v.eg.add(e); }
+  }
+  const ckBlocked = (q, x, z) => { const dx = x - q.x, dz = z - q.z; return Math.abs(dx) < 2.6 && Math.abs(dz) < 2.6; };
+  function ckStep(q, v, dt) {
+    const px = foot.on ? foot.x : drv.x, pz = foot.on ? foot.z : drv.z, sc = CKV.scatter && CKV.scatter.id === q.id && CKV.scatter.t > 0;
+    for (let i = 0; i < v.birds.length; i++) {
+      const B = v.birds[i]; B.t -= dt; B.ph += dt;
+      const dpx = B.x - px, dpz = B.z - pz, dp = Math.hypot(dpx, dpz);
+      if (dp < 1.6) { B.run = 0.8; B.mode = 'walk'; B.tx = B.x + dpx / (dp || 1) * 3; B.tz = B.z + dpz / (dp || 1) * 3; }
+      else if (sc && B.mode !== 'peck' && B.t <= 0) { const a = ckRnd(B.ph * 13 + i) * 6.28; B.mode = 'walk'; B.tx = q.x + 2.6 + Math.cos(a) * 1.2; B.tz = q.z + Math.sin(a) * 1.2; B.t = 3; }
+      else if (B.t <= 0) {
+        const r = ckRnd(B.ph * 7.3 + i);
+        if (r < 0.45) { B.mode = 'peck'; B.t = 1 + r * 3; }
+        else if (r < 0.6) { B.mode = 'stand'; B.t = 0.8 + r * 2; }
+        else { const a = ckRnd(B.ph * 3.1 + i * 2) * 6.28, rr = 2.8 + ckRnd(B.ph + i) * 4.5; B.mode = 'walk'; B.tx = q.x + Math.cos(a) * rr; B.tz = q.z + Math.sin(a) * rr; B.t = 6; }
+      }
+      let pitch = 0, y = 0;
+      if (B.mode === 'walk') {
+        const dx = B.tx - B.x, dz = B.tz - B.z, d = Math.hypot(dx, dz), sp = B.run > 0 ? 2.4 : 0.55;
+        if (d < 0.15) { B.mode = 'peck'; B.t = 1 + ckRnd(B.ph) * 2; }
+        else {
+          const want = Math.atan2(dx, dz); let dy = want - B.yaw; while (dy > Math.PI) dy -= Math.PI * 2; while (dy < -Math.PI) dy += Math.PI * 2;
+          B.yaw += clamp(dy, -(B.run > 0 ? 14 : 6) * dt, (B.run > 0 ? 14 : 6) * dt); const nx = B.x + Math.sin(B.yaw) * sp * dt, nz = B.z + Math.cos(B.yaw) * sp * dt;
+          if (!ckBlocked(q, nx, nz)) { B.x = nx; B.z = nz; } else { B.mode = 'stand'; B.t = 0.3; }
+          y = Math.abs(Math.sin(B.ph * (B.run > 0 ? 18 : 9))) * 0.025; pitch = Math.sin(B.ph * 9) * 0.08 + (B.run > 0 ? 0.25 : 0);
+        }
+        B.run = Math.max(0, B.run - dt);
+      } else if (B.mode === 'peck') pitch = Math.max(0, Math.sin(B.ph * 7)) ** 3 * 0.95 + 0.15;
+      else pitch = Math.sin(B.ph * 2) * 0.05;
+      B.o.position.set(B.x, y, B.z); B.o.rotation.set(0, B.yaw, 0); B.m.rotation.x = pitch;
+    }
+  }
+  let ckLast = 0;
+  function ckSync(step) {   // step: a fixed time step (tests); otherwise the real time since the last frame
+    const now = performance.now(), dt = step > 0 ? step : ckLast ? Math.min(0.25, (now - ckLast) / 1000) : 0.016; ckLast = now;
+    const H = window.__home && window.__home.PAY && window.__home.PAY.HERDS; if (!H) return;
+    const px = foot.on ? foot.x : drv.x, pz = foot.on ? foot.z : drv.z, seen = new Set();
+    if (CKV.scatter) { CKV.scatter.t -= dt; if (CKV.scatter.t <= 0) CKV.scatter = null; }
+    for (const q of H.values()) {
+      if (q.type !== 'coop' || Math.hypot(q.x - px, q.z - pz) > 140) continue; seen.add(q.id);
+      let v = CKV.get(q.id);
+      if (v && v.n !== ckS(q.id).hens) { scene.remove(v.g); CKV.delete(q.id); v = null; }
+      if (!v) { v = ckBuild(q); if (!v) continue; scene.add(v.g); CKV.set(q.id, v); }
+      ckEggs(q, v); for (let t = dt; t > 1e-4; t -= 0.1) ckStep(q, v, Math.min(t, 0.1));
+    }
+    for (const [id, v] of [...CKV]) if (!seen.has(id)) { scene.remove(v.g); CKV.delete(id); }
+  }
+  const _ckStepFoot = stepFoot; stepFoot = function (dt) { const r = _ckStepFoot.apply(this, arguments); try { ckSync(); } catch (e) { console.warn('coop draw: ' + e.message); } return r; };
+  const _ckStepDrive = stepDrive; stepDrive = function (dt) { const r = _ckStepDrive.apply(this, arguments); try { ckSync(); } catch (e) {} return r; };
+  window.__coop = { EGG, ckS, feed: ckFeed, gather: ckGather, buy: ckBuy, lay: ckLay, eggs, sync: ckSync, CKV };
   window.__fish = { FSH, FISH, start: fsStart, cast: fsCast, hook: fsHook, press: fsPress, stop: fsStop, worth: fsWorth, cooler };
   // ---- online: friends see you on your horse (coat, gait from your speed, you in the saddle) and hear it
   const hbNetK = () => HRS.on ? HRS.ci + 1 : 0;
