@@ -1364,6 +1364,7 @@ body.indoors.has-garage:not(.creating):not(.phoning) #garbtn { display: block; }
     chole: ['Cornhole', 'Bags to 21.'],
     swpool: ['Pool', 'Swim, cannonball, soak.'],
     hgym: ['Home gym', 'Lift, get big.'],
+    bcage: ['Batting cage', 'Take some cuts.'],
   };
   const typeLabel = t => (TYPE_INFO[t] || [t])[0];
   const placeGrid = new Grid(60);
@@ -4445,7 +4446,7 @@ uniform mat3 normalMatrix;
   const STYLE = { repair: 'shop', perf: 'shop', visual: 'shop', rims: 'shop', chop: 'shop', gas: 'store', corner: 'store', food: 'diner', clothing: 'boutique', mall: 'mall', pawn: 'pawn', dispensary: 'pawn', plug: 'trap', trap: 'trap',
     bank: 'bank', dealer: 'showroom', usedlot: 'showroom', trailers: 'office', marina: 'office', realty: 'office', police: 'office', court: 'court', hospital: 'clinic', work: 'office', studio: 'studio', airport: 'airport',
     salebarn: 'office', kennel: 'office', growfarm: 'office', home: 'house', property: 'house' };
-  const OUTDOOR = { land: 'buyProp', meet: 'meet', carshow: 'meet', expo: 'meet', sprint: 'race', roll: 'race', drag: 'strip', pstrip: 'pstrip', herd: 'herd', arena: 'arena', pond: 'pond', garden: 'garden', coop: 'coop', smoker: 'smoker', meadow: 'meadow', firepit: 'firepit', apiary: 'apiary', orchard: 'orchard', stand: 'stand', deerblind: 'deerblind', pigpen: 'pigpen', bball: 'bball', clays: 'clays', drange: 'drange', chole: 'chole', swpool: 'swpool', hgym: 'hgym', hoghunt: 'dogs', baypen: 'dogs', rig: 'jobs' };
+  const OUTDOOR = { land: 'buyProp', meet: 'meet', carshow: 'meet', expo: 'meet', sprint: 'race', roll: 'race', drag: 'strip', pstrip: 'pstrip', herd: 'herd', arena: 'arena', pond: 'pond', garden: 'garden', coop: 'coop', smoker: 'smoker', meadow: 'meadow', firepit: 'firepit', apiary: 'apiary', orchard: 'orchard', stand: 'stand', deerblind: 'deerblind', pigpen: 'pigpen', bball: 'bball', clays: 'clays', drange: 'drange', chole: 'chole', swpool: 'swpool', hgym: 'hgym', bcage: 'bcage', hoghunt: 'dogs', baypen: 'dogs', rig: 'jobs' };
   const IN = { scene: null, cam: null, place: null, avatar: null, stations: [], solids: [], W: 0, D: 0, pos: new THREE.Vector3(), target: null, yaw: 0, walk: 0, near: null, camPos: new THREE.Vector3() };
   let inside = false;
   const FLOORS = {};
@@ -8668,6 +8669,7 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
       { k: 'coop', name: 'Chicken coop', ico: '🐔', w: 5, d: 4, pay: 25, payWhy: 'eggs', price: 3500, solid: [3, 2.4], s: 'Six hens and a rooster that range round the coop. Feed them, gather eggs, sell by the dozen or cook breakfast' },
       { k: 'garden', name: 'Garden', ico: '🥬', w: 12, d: 10, pay: 40, payWhy: 'farmers market', price: 2000, s: 'Five raised rows and a hose. Plant corn, tomatoes, peppers, watermelons and pumpkins' },
       { k: 'meadow', name: 'Hay meadow', ico: '🚜', w: 40, d: 30, price: 8000, max: 3, s: 'Forty metres of coastal bermuda and a tractor shed. Mow it, rake it into windrows, round-bale it, sell the bales or feed the herd. Grows back in three days' },
+      { k: 'cage', name: 'Batting cage', ico: '⚾', w: 6, d: 24, price: 7000, s: 'A netted 70 ft tunnel with a pitching machine, home plate and a turf strip. Pick the speed, time your swing, see how far it would have gone' },
       { k: 'gym', name: 'Home gym', ico: '🏋️', w: 10, d: 8, price: 12000, s: 'An open-front gym on rubber floor: bench press, squat rack, heavy bag, dumbbells and a mirror wall. Lift and you get bigger and stronger' },
       { k: 'pool', name: 'Pool + hot tub', ico: '🏊', w: 20, d: 30, price: 45000, s: 'A big oval pool on a concrete deck with a diving board, a ladder, a bubbling hot tub, loungers and an umbrella. Swim, cannonball, dive, soak' },
       { k: 'cornhole', name: 'Cornhole boards', ico: '🎯', w: 6, d: 13, price: 900, s: 'Two regulation boards 27 ft apart, bags, a cooler and chairs. Play your ranch hand Hank to 21, for fun or for money' },
@@ -8828,7 +8830,7 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
       }
       for (const [id, v] of [...STRIPS]) if (v.land === land.id && !want.has(id)) { placeGrid.del(v.p); STRIPS.delete(id); stripGone.push(id); }
       // no grass growing through the asphalt
-      { const L = lotOfLand(land), rects = plan ? plan.items.filter(it => RK_BY[it.k].len || it.k === 'arena' || it.k === 'court' || it.k === 'helipad' || it.k === 'pond' || it.k === 'garden' || it.k === 'coop' || it.k === 'smoker' || it.k === 'meadow' || it.k === 'firepit' || it.k === 'apiary' || it.k === 'orchard' || it.k === 'stand' || it.k === 'deerblind' || it.k === 'pigpen' || it.k === 'trap' || it.k === 'golf' || it.k === 'cornhole' || it.k === 'pool' || it.k === 'gym').map(it => { const b = itBox(it); return [L.cx + b.x0, L.cz + b.z0, L.cx + b.x1, L.cz + b.z1]; }) : [];
+      { const L = lotOfLand(land), rects = plan ? plan.items.filter(it => RK_BY[it.k].len || it.k === 'arena' || it.k === 'court' || it.k === 'helipad' || it.k === 'pond' || it.k === 'garden' || it.k === 'coop' || it.k === 'smoker' || it.k === 'meadow' || it.k === 'firepit' || it.k === 'apiary' || it.k === 'orchard' || it.k === 'stand' || it.k === 'deerblind' || it.k === 'pigpen' || it.k === 'trap' || it.k === 'golf' || it.k === 'cornhole' || it.k === 'pool' || it.k === 'gym' || it.k === 'cage').map(it => { const b = itBox(it); return [L.cx + b.x0, L.cz + b.z0, L.cx + b.x1, L.cz + b.z1]; }) : [];
         NOGRASS.set('strip:' + land.id, rects); grassPush();
         const all = plan ? plan.items.map(it => { const b = itBox(it, 1); return [L.cx + b.x0, L.cz + b.z0, L.cx + b.x1, L.cz + b.z1]; }) : [];
         if (all.length) NOTREE.set('land:' + land.id, all); else NOTREE.delete('land:' + land.id); treePush(); }
@@ -8858,6 +8860,11 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
           const q = { id: `coop:${land.id}:${it.x}:${it.z}`, type: 'coop', name: `Chicken coop · ${land.name}`, land: land.id, k: it.k, x: L.cx + it.x, z: L.cz + it.z, r: it.r, nest: [L.cx + nx, L.cz + nz], blurb: 'Feed the hens, gather the eggs.',
             x0: L.cx + b.x0, z0: L.cz + b.z0, x1: L.cx + b.x1, z1: L.cz + b.z1 };
           void ix; void iz; placeGrid.add(q, q.x0, q.z0, q.x1, q.z1); HERDS.set(q.id, q); continue;
+        }
+        if (it.k === 'cage') {   // behind the plate
+          const b = itBox(it, 0), W = (lx, lz) => { const [ax, az] = rotXZ(it, lx, lz); return [L.cx + ax, L.cz + az]; }, c = W(0, 10.5);
+          const q = { id: `bcage:${land.id}:${it.x}:${it.z}`, type: 'bcage', name: `Batting cage · ${land.name}`, land: land.id, k: it.k, x: c[0], z: c[1], r: it.r, W, blurb: 'Take some cuts.', x0: L.cx + b.x0, z0: L.cz + b.z0, x1: L.cx + b.x1, z1: L.cz + b.z1 };
+          const s0 = W(-2.5, 6.5), s1 = W(2.5, 11.5); placeGrid.add(q, Math.min(s0[0], s1[0]), Math.min(s0[1], s1[1]), Math.max(s0[0], s1[0]), Math.max(s0[1], s1[1])); HERDS.set(q.id, q); continue;
         }
         if (it.k === 'gym') {   // in front of the gym
           const b = itBox(it, 0), W = (lx, lz) => { const [ax, az] = rotXZ(it, lx, lz); return [L.cx + ax, L.cz + az]; }, c = W(0, 3);
@@ -9264,6 +9271,23 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
           g.cyl(-2.0, -1.2, 0.2, 0, 0.08, '#9aa0a4', 12); g.cyl(-2.0, -1.2, 0.14, 0.08, 0.45, '#d8dcdc', 10);   // waterer
           break;
         }
+        case 'cage': {   // turf strip, a net tunnel (poles + see-through net drawn as thin lines), the machine at -z, the plate at +z
+          g.box(-w + 0.2, 0, -d + 0.2, w - 0.2, 0.03, d - 0.2, '#3f7a35');   // turf
+          g.box(-1.6, 0.03, 6.6, 1.6, 0.04, 9.6, '#b89a6a');   // batter's box dirt
+          g.box(-0.22, 0.04, 7.9, 0.22, 0.05, 8.3, '#f2efe8');   // home plate
+          for (const sx of [-0.95, 0.95]) g.box(sx - 0.36, 0.041, 7.2, sx + 0.36, 0.047, 9.0, '#e8e4da');   // boxes (chalk)
+          for (let z = -d + 0.4; z <= d - 0.4; z += 3.95) for (const x of [-w + 0.3, w - 0.3]) g.cyl(x, z, 0.05, 0, 4.0, '#5a5e62', 6);   // poles
+          for (let z = -d + 0.4; z <= d - 0.4; z += 3.95) g.box(-w + 0.3, 3.95, z - 0.03, w - 0.3, 4.0, z + 0.03, '#5a5e62');   // hoops over the top
+          for (const x of [-w + 0.3, w - 0.3]) for (let y = 0.5; y < 4; y += 0.5) g.box(x - 0.006, y, -d + 0.4, x + 0.006, y + 0.012, d - 0.4, '#202224');   // net lines, sides
+          for (let x = -w + 0.6; x < w - 0.3; x += 0.5) g.box(x - 0.006, 3.97, -d + 0.4, x + 0.006, 3.99, d - 0.4, '#202224');   // net lines, roof
+          for (const z of [-d + 0.4, d - 0.4]) { for (let y = 0.5; y < 4; y += 0.5) g.box(-w + 0.3, y, z - 0.006, w - 0.3, y + 0.012, z + 0.006, '#202224'); for (let x = -w + 0.6; x < w - 0.3; x += 0.5) g.box(x - 0.006, 0, z - 0.006, x + 0.006, 4, z + 0.006, '#202224'); }   // end nets
+          // the pitching machine on its stand, an L-screen in front of it
+          g.box(-0.05, 0, -9.35, 0.05, 0.75, -9.25, '#3a3a3e'); g.box(-0.4, 0, -9.7, 0.4, 0.06, -8.9, '#3a3a3e');
+          g.box(-0.28, 0.75, -9.55, 0.28, 1.1, -9.05, '#c8302a'); g.cylX(0, 1.0, -9.0, 0.17, 0.08, '#18181a', 16, Math.PI / 2);
+          g.box(-1.2, 0, -7.8, 1.2, 0.05, -7.75, '#5a5e62'); g.box(-1.2, 0, -7.8, -1.15, 2.0, -7.75, '#5a5e62'); g.box(1.15, 0, -7.8, 1.2, 1.2, -7.75, '#5a5e62'); g.box(-1.2, 1.95, -7.8, 0.0, 2.0, -7.75, '#5a5e62'); g.box(0.0, 1.15, -7.8, 1.2, 1.2, -7.75, '#5a5e62');
+          g.cyl(1.9, 10.5, 0.25, 0, 0.5, '#f2efe8', 12);   // ball bucket
+          break;
+        }
         case 'gym': {   // rubber floor, a back wall with mirrors and a roof; bench at x -2.5, squat rack at x 0.6, heavy bag at x 3.2
           g.box(-w + 0.1, 0, -d + 0.1, w - 0.1, 0.06, d - 0.1, '#26262a');   // rubber floor
           g.box(-w + 0.1, 0, -d + 0.1, w - 0.1, 3.2, -d + 0.35, '#8a8e92');   // back wall
@@ -9630,7 +9654,7 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
     function planZoom(k) { const L = lotOfLand(LP.p), cv = document.getElementById('lp-cv'), mn = Math.min(cv.clientWidth / (L.hw * 2 + 16), cv.clientHeight / (L.hd * 2 + 16)) * 0.8; LP.sc = Math.max(mn, Math.min(12, LP.sc * k)); planDraw(); }
     const toScr = (x, z) => { const cv = document.getElementById('lp-cv'); return [cv.clientWidth / 2 + (x - LP.vx) * LP.sc, cv.clientHeight / 2 + (z - LP.vz) * LP.sc]; };
     const toLot = (sx, sy) => { const cv = document.getElementById('lp-cv'); return [(sx - cv.clientWidth / 2) / LP.sc + LP.vx, (sy - cv.clientHeight / 2) / LP.sc + LP.vz]; };
-    const ITEM_COL = { gym: '#3a3a40', pool: '#3ab0dc', cornhole: '#c8a060', golf: '#5aa84a', trap: '#7a8a6a', pigpen: '#8a6a4a', deerblind: '#6a5a3a', stand: '#b8783a', orchard: '#6a8a3a', apiary: '#d8b040', firepit: '#8a6a4a', meadow: '#9aa84a', smoker: '#5a5a5a', plot: '#c8b08a', barn: '#9a2a22', stable: '#7a5a3a', shop: '#a8aeb4', silo: '#c8ccd0', windmill: '#8a8e92', pond: '#2f6a8a', paddock: '#8aa05a', cattle: '#6a8a3a', horses: '#7a9a4a', hay: '#c8a85a', coop: '#c8b48a', garden: '#5a7a2a', arch: '#6a4a2a', road: '#9a8c74', court: '#b86a3a', helipad: '#7a7e82', pumpjack: '#2a3a5a', strip8: '#3a3c40', strip4: '#3a3c40' };
+    const ITEM_COL = { cage: '#4a7a3a', gym: '#3a3a40', pool: '#3ab0dc', cornhole: '#c8a060', golf: '#5aa84a', trap: '#7a8a6a', pigpen: '#8a6a4a', deerblind: '#6a5a3a', stand: '#b8783a', orchard: '#6a8a3a', apiary: '#d8b040', firepit: '#8a6a4a', meadow: '#9aa84a', smoker: '#5a5a5a', plot: '#c8b08a', barn: '#9a2a22', stable: '#7a5a3a', shop: '#a8aeb4', silo: '#c8ccd0', windmill: '#8a8e92', pond: '#2f6a8a', paddock: '#8aa05a', cattle: '#6a8a3a', horses: '#7a9a4a', hay: '#c8a85a', coop: '#c8b48a', garden: '#5a7a2a', arch: '#6a4a2a', road: '#9a8c74', court: '#b86a3a', helipad: '#7a7e82', pumpjack: '#2a3a5a', strip8: '#3a3c40', strip4: '#3a3c40' };
     function planDraw() {
       const cv = document.getElementById('lp-cv'); if (!cv || !LP.on) return;
       const dpr = Math.min(2, devicePixelRatio || 1), W = cv.clientWidth, Hh = cv.clientHeight;
@@ -52969,6 +52993,130 @@ body.phoning #lopill,body.creating #lopill{display:none}
   };
   { const _gyFoot = stepFoot; stepFoot = function (dt) { const r = _gyFoot.apply(this, arguments); try { gyStep(Math.min(0.1, dt || 0.016)); } catch (e) { console.warn('gym: ' + e.message); gyOff(true); } return r; }; }
   { const _gyEnter = enterInterior; enterInterior = function () { gyOff(true); return _gyEnter.apply(this, arguments); }; }
+  // ===== BATTING CAGE (Kimari 2026-11-30, the ranch's "and more"): a pitching machine at 50 to 80 mph. Tap Pitch, the
+  // machine feeds one, tap Swing as it gets to the plate. Timing picks everything: dead on = barrel (line drive or a bomb),
+  // early = pulled (left), late = the other way, way off = whiff. The ball flies into the net and the board says how far it
+  // would have gone. 10 pitches a round for $5, home runs and your longest are kept. =====
+  const CGM = { speeds: [50, 60, 70, 80], round: 10, cost: 5, plate: 8.0, mach: -9.0, swingT: 0.14, win: 0.06, hr: 350 };
+  const CGS = { on: false, q: null, st: 'ready', si: 1, t: 0, ball: null, swingA: 0, swing: -1, n: 0, hrs: 0, last: '', res: null, ui: null, freeze: false, bat: null, ballM: null };
+  const cageS = () => { const C = S.cage && typeof S.cage === 'object' ? S.cage : (S.cage = {}); C.best = C.best | 0; C.hrs = C.hrs | 0; C.left = C.left | 0; return C; };
+  function cgBall() { if (CGS.ballM) return CGS.ballM; const m = new THREE.Mesh(new THREE.SphereGeometry(0.06, 12, 9), new THREE.MeshStandardMaterial({ color: 0xf6f2ea, roughness: 0.6 })); m.castShadow = true; scene.add(m); return CGS.ballM = m; }
+  function cgBat() {
+    const g = new THREE.Group(), m = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.014, 0.84, 10), new THREE.MeshStandardMaterial({ color: 0xc89a5a, roughness: 0.5 }));
+    m.rotation.z = -Math.PI / 2; m.position.x = 0.42; g.add(m);   // handle at the group origin, barrel out along +x
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.034, 10, 6), m.material); cap.position.x = 0.84; g.add(cap); return g;
+  }
+  const cgW3 = (lx, y, lz) => { const [x, z] = CGS.q.W(lx, lz); return new THREE.Vector3(x, y, z); };
+  function cgUI() {
+    if (CGS.ui) return CGS.ui;
+    const d = CGS.ui = document.createElement('div'); d.id = 'cageui';
+    d.style.cssText = 'position:fixed;right:112px;bottom:calc(150px + env(safe-area-inset-bottom));z-index:31;display:flex;flex-direction:column;align-items:flex-end;gap:8px;font:800 16px system-ui,sans-serif';
+    const sb = 'padding:10px 12px;border-radius:14px;background:rgba(20,16,12,.78);color:#fff;border:1px solid rgba(255,255,255,.25)';
+    d.innerHTML = '<div id="cagemsg" style="padding:6px 12px;border-radius:12px;background:rgba(12,10,8,.78);color:#fff;max-width:62vw;text-align:right"></div>'
+      + `<div style="display:flex;gap:6px"><button id="cagesp" class="btn" style="${sb}">60 mph</button><button id="cagedone" class="btn" style="${sb}">Done</button>`
+      + '<button id="cagego" class="btn" style="padding:16px 20px;border-radius:18px;background:#1f4a8a;color:#fff;border:1px solid rgba(255,255,255,.3);font-size:19px;touch-action:none">⚾ Pitch</button></div>';
+    document.body.appendChild(d);
+    d.querySelector('#cagego').addEventListener('pointerdown', e => { e.preventDefault(); cgPress(); });
+    d.querySelector('#cagesp').onclick = () => { if (CGS.st === 'ready') CGS.si = (CGS.si + 1) % CGM.speeds.length; };
+    d.querySelector('#cagedone').onclick = () => cgOff();
+    addEventListener('keydown', e => { if (!CGS.on || e.repeat) return; if (e.code === 'Space') { e.preventDefault(); cgPress(); } });
+    return d;
+  }
+  function cgSnd(k) {
+    const ctx = audioCtx(); if (!ctx || ctx.state !== 'running') return; const t = ctx.currentTime;
+    const o = ctx.createOscillator(), g = ctx.createGain(); o.type = k === 'crack' ? 'square' : 'sine'; o.frequency.setValueAtTime(k === 'crack' ? 1900 : k === 'foul' ? 700 : 160, t); o.frequency.exponentialRampToValueAtTime(k === 'crack' ? 400 : 90, t + 0.06);
+    g.gain.setValueAtTime(k === 'crack' ? 0.4 : k === 'net' ? 0.12 : 0.25, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.12); o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + 0.14);
+  }
+  function cgStart(q) {
+    if (CGS.on) return false;
+    if (!foot.on || inside) { toast('Walk into the cage.', 'bad'); return false; }
+    try { if (window.__horse && window.__horse.HRS.on) window.__horse.off(true); } catch (e) {}
+    const C = cageS(); if (C.left < 1) { if (!spend(CGM.cost, 'Batting cage tokens')) return false; C.left = CGM.round; }
+    CGS.q = q; const [x, z] = q.W(0.62, CGM.plate + 0.05); foot.x = x; foot.z = z; foot.vx = foot.vz = 0; foot.target = null; foot.holder.position.set(x, foot.holder.position.y, z);
+    foot.yaw = foot.camYaw = (q.r || 0) * Math.PI / 2 - Math.PI / 2; foot.holder.rotation.y = foot.yaw;   // face the plate (-x), left shoulder to the machine
+    window.__hbk = 0.0001; const bat = cgBat(); scene.add(bat);
+    Object.assign(CGS, { on: true, q, st: 'ready', t: 0, ball: null, swingA: 0, swing: -1, n: 0, hrs: 0, last: '', res: null, bat, _m: '' });
+    cgUI().style.display = 'flex'; save();
+    toast('⚾ Tap Pitch, then tap Swing as the ball gets to the plate.', 'good');
+    return true;
+  }
+  function cgOff(quiet) {
+    if (!CGS.on) return; CGS.on = false; delete window.__hbk;
+    if (CGS.bat && CGS.bat.parent) CGS.bat.parent.remove(CGS.bat); CGS.bat = null; if (CGS.ballM && CGS.ballM.parent) CGS.ballM.parent.remove(CGS.ballM); CGS.ballM = null;
+    if (ME && ME.upper) ME.upper.rotation.set(0, 0, 0);
+    if (CGS.ui) CGS.ui.style.display = 'none'; save();
+    if (!quiet) toast(CGS.n ? `⚾ ${CGS.n} swings, ${CGS.hrs} home runs.` : 'Hung the bat up.');
+  }
+  function cgPress() {
+    if (!CGS.on) return;
+    if (CGS.st === 'ready') { const C = cageS(); if (C.left < 1) { if (!spend(CGM.cost, 'Batting cage tokens')) return; C.left = CGM.round; } C.left--; CGS.st = 'feed'; CGS.t = 0; CGS.swing = -1; CGS.res = null; return; }
+    if ((CGS.st === 'feed' || CGS.st === 'pitch') && CGS.swing < 0) { CGS.swing = 0; CGS.swingAt = CGS.st === 'pitch' ? CGS.t : -1; }
+  }
+  // the pitch, in the cage's own frame: from the machine to the plate along -z -> +z at the letters
+  function cgPitch() {
+    const mph = CGM.speeds[CGS.si], v = mph * 0.447, dz = CGM.plate - (CGM.mach + 0.3), tA = dz / v;
+    CGS.ball = { p: [0, 1.0, CGM.mach + 0.3], v: [(Math.random() - 0.5) * 0.12, 0, v], tA, mode: 'pitch', drop: (1.0 - 0.85) / tA }; CGS.ball.v[1] = -CGS.ball.drop; CGS.st = 'pitch'; CGS.t = 0; cgSnd('net');
+    cgBall().visible = true;
+  }
+  // contact: how far off the swing was decides everything
+  function cgContact(err) {
+    const C = cageS(), mph = CGM.speeds[CGS.si], q = 1 - Math.min(1, Math.abs(err) / CGM.win); CGS.n++;
+    if (Math.abs(err) > CGM.win * 1.15) { CGS.res = { kind: 'whiff', err }; CGS.last = err < 0 ? 'Way out in front. Strike.' : 'Late. Strike.'; return false; }
+    const phi = clamp(err / CGM.win, -1.3, 1.3) * 42 * Math.PI / 180;   // early (err < 0) = pulled to the left (-x)
+    let th = 22 + (Math.random() - 0.5) * 14 + (1 - q) * (Math.random() < 0.5 ? -24 : 30); if (CGS.forceTh != null) th = CGS.forceTh;
+    const ev = (75 + mph * 0.4) * (0.55 + 0.45 * q), v = ev * 0.447, thR = th * Math.PI / 180;
+    const ft = th <= 0 ? 60 + ev * 0.5 : Math.round(v * v * Math.sin(2 * Math.min(thR, Math.PI / 4 + 0.2)) / 9.8 * 0.62 * 3.28);
+    const foul = Math.abs(phi) > 45 * Math.PI / 180;
+    const kind = foul ? 'foul' : th < 6 ? 'grounder' : th > 50 ? 'popup' : ft >= CGM.hr && th >= 16 && th <= 42 ? 'hr' : th < 16 ? 'liner' : 'fly';
+    CGS.ball = { p: [0, 0.9, CGM.plate - 0.35], v: [Math.sin(phi) * Math.cos(thR) * v, Math.sin(thR) * v, -Math.cos(phi) * Math.cos(thR) * v], mode: 'hit', t: 0 };
+    CGS.res = { kind, ft, ev: Math.round(ev), th: Math.round(th), phi: Math.round(phi * 180 / Math.PI), err: +err.toFixed(3) };
+    if (kind === 'hr') { CGS.hrs++; C.hrs++; } if (!foul && ft > C.best) C.best = ft;
+    CGS.last = kind === 'hr' ? `💣 GONE! ${ft} ft, ${Math.round(ev)} mph off the bat.` : kind === 'foul' ? `Foul ball${err < 0 ? ', pulled it' : ', late'}.` : kind === 'grounder' ? `Grounder${phi < -0.2 ? ' to short' : phi > 0.2 ? ' to second' : ' up the middle'}.` : kind === 'popup' ? 'Popped it up.' : kind === 'liner' ? `🔥 Line drive, ${Math.round(ev)} mph. Base hit.` : `Fly ball, ${ft} ft. ${ft > 300 ? 'Warning track.' : 'Caught.'}`;
+    cgSnd(foul ? 'foul' : 'crack'); save(); return true;
+  }
+  const _cgA = new THREE.Vector3(), _cgB = new THREE.Vector3(), _cgY = new THREE.Vector3(0, 1, 0);
+  function cgStep(dt, manual) {
+    if (!CGS.on) return; if (CGS.freeze && !manual) dt = 0;
+    if (!foot.on || inside) { cgOff(true); return; }
+    const q = CGS.q, ry = (q.r || 0) * Math.PI / 2; foot.vx = foot.vz = 0; CGS.t += dt;
+    if (CGS.st === 'feed' && CGS.t > 1.0) cgPitch();
+    // the swing: 0.14 s from the tap to the barrel over the plate, then the follow-through
+    if (CGS.swing >= 0) { CGS.swing += dt; if (CGS.ball && CGS.ball.mode === 'pitch' && CGS.swing >= CGM.swingT && !CGS.swung) { CGS.swung = true; cgContact(CGS.t - CGS.ball.tA); } }
+    const B = CGS.ball;
+    if (B) {
+      for (let t = dt; t > 1e-5; t -= 0.01) { const h = Math.min(0.01, t);
+        if (B.mode === 'pitch') { for (let i = 0; i < 3; i++) B.p[i] += B.v[i] * h; if (B.p[2] > CGM.plate + 2.5) { B.mode = 'net'; B.v = [0, -1, 0]; if (!CGS.res) { CGS.n++; CGS.res = { kind: 'take' }; CGS.last = CGS.swing >= 0 ? 'Swing and a miss.' : 'Took it. Strike.'; } } }
+        else { B.v[1] -= 9.8 * h; for (let i = 0; i < 3; i++) B.p[i] += B.v[i] * h;
+          if (B.mode === 'hit' && (Math.abs(B.p[0]) > 2.7 || B.p[1] > 3.85 || B.p[2] < -11.5 || B.p[2] > 11.5)) { B.mode = 'net'; B.v = [B.v[0] * -0.08, Math.min(0, B.v[1]) * 0.2, B.v[2] * -0.08]; B.p[0] = clamp(B.p[0], -2.7, 2.7); B.p[1] = Math.min(B.p[1], 3.85); B.p[2] = clamp(B.p[2], -11.5, 11.5); cgSnd('net'); }
+          if (B.p[1] < 0.06) { B.p[1] = 0.06; B.v[1] = Math.abs(B.v[1]) * 0.3; B.v[0] *= 0.7; B.v[2] *= 0.7; if (Math.abs(B.v[1]) < 0.3) { B.v = [0, 0, 0]; B.mode = 'rest'; } } }
+      }
+      const [wx, wz] = q.W(B.p[0], B.p[2]); cgBall().position.set(wx, B.p[1], wz);
+      if (B.mode === 'rest' || (B.mode === 'net' && B.p[1] <= 0.07)) { if (CGS.st !== 'done') { CGS.st = 'done'; CGS.t = 0; } }
+    }
+    if (CGS.st === 'done' && CGS.t > 1.6) { CGS.st = 'ready'; CGS.ball = null; CGS.swing = -1; CGS.swung = false; if (CGS.ballM) CGS.ballM.visible = false; }
+    // the bat and the hands: loaded high over the back shoulder, around through the zone, wrapped after
+    const s = CGS.swing < 0 ? 0 : Math.min(1.6, CGS.swing / CGM.swingT);   // 0 loaded, 1 contact, 1.6 follow-through
+    const al = s <= 1 ? 2.25 * (1 - s) : -1.5 * Math.min(1, (s - 1) / 0.6), tilt = s <= 1 ? 0.95 * (1 - s) - 0.12 * s : -0.12 + 0.9 * Math.min(1, (s - 1) / 0.6);
+    const piv = cgW3(0.6, 1.12, CGM.plate + 0.05 - 0.05), dir = new THREE.Vector3(-Math.cos(al), 0, Math.sin(al)); dir.applyAxisAngle(_cgY, ry); dir.y = Math.sin(tilt); dir.normalize();
+    const bat = CGS.bat; bat.position.copy(piv).addScaledVector(dir, 0.12); bat.quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), dir);
+    const P = ME, IK = window.__ik;
+    if (P && P.upper && IK) { foot.holder.updateMatrixWorld(true); P.root.updateMatrixWorld(true); P.upper.rotation.set(0.1, -0.35 + Math.min(1, s) * 0.9, 0);
+      for (let i = 0; i < 2; i++) { _cgA.copy(bat.position).addScaledVector(dir, i === 0 ? 0.1 : 0.02); P.upper.worldToLocal(_cgA); IK.armIK(P, i, _cgA, IK.POLE_A[i], 1); } }
+    // camera: behind the catcher's spot, looking out at the machine
+    const [cx, cz] = q.W(1.1, 11.4), [lx, lz] = q.W(0, -6); camera.position.set(cx, 2.1, cz); camera.lookAt(lx, 0.9, lz);
+    const d = cgUI(), C = cageS(), mph = CGM.speeds[CGS.si], msg = `⚾ ${mph} mph · ${C.left} left · ${CGS.hrs} HR${C.best ? ` · longest ${C.best} ft` : ''}${CGS.last ? `<br><span style="font-weight:600;font-size:14px;opacity:.85">${CGS.last}</span>` : ''}`;
+    if (CGS._m !== msg) { d.querySelector('#cagemsg').innerHTML = msg; CGS._m = msg; }
+    const sl = `${mph} mph`, sp = d.querySelector('#cagesp'); if (sp.textContent !== sl) sp.textContent = sl;
+    const lab = CGS.st === 'ready' ? '⚾ Pitch' : CGS.st === 'feed' || CGS.st === 'pitch' ? '🏏 Swing' : '…', go = d.querySelector('#cagego'); if (go.textContent !== lab) go.textContent = lab;
+  }
+  MENUS.bcage = q => {
+    const C = cageS();
+    return { title: '⚾ Batting cage', sub: C.best ? `${C.hrs} home runs · longest ${C.best} ft` : 'The machine throws 50 to 80.', rows: [
+      { t: '🏏 Take some cuts', s: C.left ? `${C.left} pitches left on your token.` : `${CGM.round} pitches for ${money(CGM.cost)}.`, btn: C.left ? 'Bat' : money(CGM.cost), act: () => { closeMenu(); cgStart(q); } } ] };
+  };
+  { const _cgFoot = stepFoot; stepFoot = function (dt) { const r = _cgFoot.apply(this, arguments); try { cgStep(Math.min(0.1, dt || 0.016)); } catch (e) { console.warn('cage: ' + e.message); cgOff(true); } return r; }; }
+  { const _cgEnter = enterInterior; enterInterior = function () { cgOff(true); return _cgEnter.apply(this, arguments); }; }
+  window.__cage = { CGM, CGS, cageS, start: cgStart, off: cgOff, press: cgPress, step: cgStep, contact: cgContact };
   window.__gym = { GYM, GYS, GYP, gymS, start: gyStart, off: gyOff, press: gyPress, punch: gyPunch, step: gyStep, str: gyStr, zone: gyZone, finish: gyFinish };
   window.__pool = { SWM, SWS, swimS, start: swStart, off: swOff, jump: swJump, tub: swTub, swim: swSwim, step: swStep, local: (x, z) => swL(SWS.q, x, z), put: (lx, lz) => swPut(lx, lz) };
   window.__cornhole = { CHB, CHS, choleS, start: chStart, off: chOff, press: chPress, throw: chThrow, step: chStep, ideal: chIdeal, aim: chAim };
