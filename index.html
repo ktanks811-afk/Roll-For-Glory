@@ -1355,6 +1355,7 @@ body.indoors.has-garage:not(.creating):not(.phoning) #garbtn { display: block; }
     firepit: ['Fire pit', 'Light it up and sit a while.'],
     apiary: ['Bee yard', 'Smoke the hives, pull the honey.'],
     orchard: ['Orchard', 'Peaches and pecans.'],
+    stand: ['Farm stand', 'Fresh from the ranch.'],
   };
   const typeLabel = t => (TYPE_INFO[t] || [t])[0];
   const placeGrid = new Grid(60);
@@ -4424,7 +4425,7 @@ uniform mat3 normalMatrix;
   const STYLE = { repair: 'shop', perf: 'shop', visual: 'shop', rims: 'shop', chop: 'shop', gas: 'store', corner: 'store', food: 'diner', clothing: 'boutique', mall: 'mall', pawn: 'pawn', dispensary: 'pawn', plug: 'trap', trap: 'trap',
     bank: 'bank', dealer: 'showroom', usedlot: 'showroom', trailers: 'office', marina: 'office', realty: 'office', police: 'office', court: 'court', hospital: 'clinic', work: 'office', studio: 'studio', airport: 'airport',
     salebarn: 'office', kennel: 'office', growfarm: 'office', home: 'house', property: 'house' };
-  const OUTDOOR = { land: 'buyProp', meet: 'meet', carshow: 'meet', expo: 'meet', sprint: 'race', roll: 'race', drag: 'strip', pstrip: 'pstrip', herd: 'herd', arena: 'arena', pond: 'pond', garden: 'garden', coop: 'coop', smoker: 'smoker', meadow: 'meadow', firepit: 'firepit', apiary: 'apiary', orchard: 'orchard', hoghunt: 'dogs', baypen: 'dogs', rig: 'jobs' };
+  const OUTDOOR = { land: 'buyProp', meet: 'meet', carshow: 'meet', expo: 'meet', sprint: 'race', roll: 'race', drag: 'strip', pstrip: 'pstrip', herd: 'herd', arena: 'arena', pond: 'pond', garden: 'garden', coop: 'coop', smoker: 'smoker', meadow: 'meadow', firepit: 'firepit', apiary: 'apiary', orchard: 'orchard', stand: 'stand', hoghunt: 'dogs', baypen: 'dogs', rig: 'jobs' };
   const IN = { scene: null, cam: null, place: null, avatar: null, stations: [], solids: [], W: 0, D: 0, pos: new THREE.Vector3(), target: null, yaw: 0, walk: 0, near: null, camPos: new THREE.Vector3() };
   let inside = false;
   const FLOORS = {};
@@ -8647,6 +8648,7 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
       { k: 'coop', name: 'Chicken coop', ico: '🐔', w: 5, d: 4, pay: 25, payWhy: 'eggs', price: 3500, solid: [3, 2.4], s: 'Six hens and a rooster that range round the coop. Feed them, gather eggs, sell by the dozen or cook breakfast' },
       { k: 'garden', name: 'Garden', ico: '🥬', w: 12, d: 10, pay: 40, payWhy: 'farmers market', price: 2000, s: 'Five raised rows and a hose. Plant corn, tomatoes, peppers, watermelons and pumpkins' },
       { k: 'meadow', name: 'Hay meadow', ico: '🚜', w: 40, d: 30, price: 8000, max: 3, s: 'Forty metres of coastal bermuda and a tractor shed. Mow it, rake it into windrows, round-bale it, sell the bales or feed the herd. Grows back in three days' },
+      { k: 'stand', name: 'Farm stand', ico: '🧺', w: 6, d: 4, price: 1800, s: 'A roadside produce stand with a tin awning and an honesty box. Stock it with your eggs, honey, fruit, pies and vegetables and folks driving by buy them overnight for more than the market pays' },
       { k: 'orchard', name: 'Orchard', ico: '🍑', w: 16, d: 12, price: 4000, s: 'Twelve tree spots in rows with a drip line: plant Texas peaches and pecans. They grow every night, then bear fruit to pick, sell or bake' },
       { k: 'apiary', name: 'Bee yard', ico: '🐝', w: 8, d: 6, price: 2800, s: 'Four painted bee hives on stands in a patch of wildflowers, room for eight. Smoke the hives, pull the honey, jar it and sell it' },
       { k: 'firepit', name: 'Fire pit', ico: '🔥', w: 10, d: 10, price: 3500, s: 'Stone fire ring, three log benches and string lights on cedar poles. Light a fire, sit around it at night, roast s\'mores' },
@@ -8799,7 +8801,7 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
       }
       for (const [id, v] of [...STRIPS]) if (v.land === land.id && !want.has(id)) { placeGrid.del(v.p); STRIPS.delete(id); stripGone.push(id); }
       // no grass growing through the asphalt
-      { const L = lotOfLand(land), rects = plan ? plan.items.filter(it => RK_BY[it.k].len || it.k === 'arena' || it.k === 'court' || it.k === 'helipad' || it.k === 'pond' || it.k === 'garden' || it.k === 'coop' || it.k === 'smoker' || it.k === 'meadow' || it.k === 'firepit' || it.k === 'apiary' || it.k === 'orchard').map(it => { const b = itBox(it); return [L.cx + b.x0, L.cz + b.z0, L.cx + b.x1, L.cz + b.z1]; }) : [];
+      { const L = lotOfLand(land), rects = plan ? plan.items.filter(it => RK_BY[it.k].len || it.k === 'arena' || it.k === 'court' || it.k === 'helipad' || it.k === 'pond' || it.k === 'garden' || it.k === 'coop' || it.k === 'smoker' || it.k === 'meadow' || it.k === 'firepit' || it.k === 'apiary' || it.k === 'orchard' || it.k === 'stand').map(it => { const b = itBox(it); return [L.cx + b.x0, L.cz + b.z0, L.cx + b.x1, L.cz + b.z1]; }) : [];
         NOGRASS.set('strip:' + land.id, rects); grassPush();
         const all = plan ? plan.items.map(it => { const b = itBox(it, 1); return [L.cx + b.x0, L.cz + b.z0, L.cx + b.x1, L.cz + b.z1]; }) : [];
         if (all.length) NOTREE.set('land:' + land.id, all); else NOTREE.delete('land:' + land.id); treePush(); }
@@ -8829,6 +8831,13 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
           const q = { id: `coop:${land.id}:${it.x}:${it.z}`, type: 'coop', name: `Chicken coop · ${land.name}`, land: land.id, k: it.k, x: L.cx + it.x, z: L.cz + it.z, r: it.r, nest: [L.cx + nx, L.cz + nz], blurb: 'Feed the hens, gather the eggs.',
             x0: L.cx + b.x0, z0: L.cz + b.z0, x1: L.cx + b.x1, z1: L.cz + b.z1 };
           void ix; void iz; placeGrid.add(q, q.x0, q.z0, q.x1, q.z1); HERDS.set(q.id, q); continue;
+        }
+        if (it.k === 'stand') {   // the farm stand: six crates on the counter
+          const b = itBox(it, 1), W = (lx, lz) => { const [ax, az] = rotXZ(it, lx, lz); return [L.cx + ax, L.cz + az]; }, c = W(0, 0), fw = W(0, 1);
+          const slots = []; for (let i = 0; i < 6; i++) slots.push(W(-1.55 + i * 0.62, 0.45));
+          const q = { id: `stand:${land.id}:${it.x}:${it.z}`, type: 'stand', name: `Farm stand · ${land.name}`, land: land.id, k: it.k, x: c[0], z: c[1], yaw: Math.atan2(fw[0] - c[0], fw[1] - c[1]), slots, blurb: 'Fresh from the ranch.',
+            x0: L.cx + b.x0, z0: L.cz + b.z0, x1: L.cx + b.x1, z1: L.cz + b.z1 };
+          placeGrid.add(q, q.x0, q.z0, q.x1, q.z1); HERDS.set(q.id, q); continue;
         }
         if (it.k === 'orchard') {   // twelve tree spots in three rows
           const b = itBox(it, 1), W = (lx, lz) => { const [ax, az] = rotXZ(it, lx, lz); return [L.cx + ax, L.cz + az]; }, c = W(0, 0);
@@ -9183,6 +9192,19 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
           g.cyl(-2.0, -1.2, 0.2, 0, 0.08, '#9aa0a4', 12); g.cyl(-2.0, -1.2, 0.14, 0.08, 0.45, '#d8dcdc', 10);   // waterer
           break;
         }
+        case 'stand': {   // a roadside stand: gravel pad, a plank counter on posts, a slanted tin awning, a chalkboard, an honesty box
+          g.box(-3, 0, -2, 3, 0.03, 2, '#a89a84');
+          g.box(-2, 0.86, 0.05, 2, 0.94, 0.85, '#9a6a3e'); g.box(-2, 0.1, 0.78, 2, 0.86, 0.84, '#8a5a32');   // counter top, front boards
+          for (let x = -1.6; x <= 1.61; x += 0.8) g.box(x - 0.02, 0.12, 0.84, x + 0.02, 0.84, 0.85, '#6a4426');   // board seams
+          for (const [x, z] of [[-1.95, 0.1], [1.95, 0.1], [-1.95, -0.9], [1.95, -0.9]]) g.box(x - 0.06, 0, z - 0.06, x + 0.06, 2.3, z + 0.06, '#7a5232');
+          for (const [x, z] of [[-1.95, 0.85], [1.95, 0.85]]) g.box(x - 0.06, 0, z - 0.06, x + 0.06, 2.05, z + 0.06, '#7a5232');
+          g.boxR(0, 2.2, -0.05, 4.4, 0.05, 2.1, 0, '#a8b0b4', -0.14);   // the tin awning, sloped to the front
+          for (let x = -2.1; x <= 2.11; x += 0.3) g.boxR(x, 2.235, -0.05, 0.03, 0.03, 2.1, 0, '#c0c8cc', -0.14);   // corrugation ribs
+          g.box(-2.4, 0, 1.4, -2.36, 1.0, 1.42, '#5a3a22'); g.box(-1.7, 0, 1.4, -1.66, 1.0, 1.42, '#5a3a22'); g.boxR(-2.03, 0.95, 1.43, 0.9, 0.7, 0.04, 0, '#2a2e2a', -0.18);   // chalkboard A-frame
+          g.box(1.5, 0.94, 0.55, 1.85, 1.2, 0.8, '#3a5a8a'); g.box(1.58, 1.2, 0.62, 1.78, 1.21, 0.64, '#111111');   // the honesty box, its slot
+          for (const x of [-2.6, 2.6]) { g.box(x - 0.3, 0, -1.6, x + 0.3, 0.4, -1.2, '#9a6a3e'); g.box(x - 0.3, 0, -1.15, x + 0.3, 0.4, -0.75, '#9a6a3e'); }   // spare crates
+          break;
+        }
         case 'orchard': {   // the orchard ground: mown rows, a mulch ring at each of the twelve tree spots, a drip line, a sign
           g.box(-8, 0, -6, 8, 0.02, 6, '#7a9a44');
           for (const z of [-3.5, 0, 3.5]) { g.box(-7.6, 0.02, z - 0.7, 7.6, 0.035, z + 0.7, '#8aa452'); g.box(-7.4, 0.035, z + 0.55, 7.4, 0.06, z + 0.58, '#1a1a1a'); }   // mown row, the black drip hose
@@ -9441,7 +9463,7 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
     function planZoom(k) { const L = lotOfLand(LP.p), cv = document.getElementById('lp-cv'), mn = Math.min(cv.clientWidth / (L.hw * 2 + 16), cv.clientHeight / (L.hd * 2 + 16)) * 0.8; LP.sc = Math.max(mn, Math.min(12, LP.sc * k)); planDraw(); }
     const toScr = (x, z) => { const cv = document.getElementById('lp-cv'); return [cv.clientWidth / 2 + (x - LP.vx) * LP.sc, cv.clientHeight / 2 + (z - LP.vz) * LP.sc]; };
     const toLot = (sx, sy) => { const cv = document.getElementById('lp-cv'); return [(sx - cv.clientWidth / 2) / LP.sc + LP.vx, (sy - cv.clientHeight / 2) / LP.sc + LP.vz]; };
-    const ITEM_COL = { orchard: '#6a8a3a', apiary: '#d8b040', firepit: '#8a6a4a', meadow: '#9aa84a', smoker: '#5a5a5a', plot: '#c8b08a', barn: '#9a2a22', stable: '#7a5a3a', shop: '#a8aeb4', silo: '#c8ccd0', windmill: '#8a8e92', pond: '#2f6a8a', paddock: '#8aa05a', cattle: '#6a8a3a', horses: '#7a9a4a', hay: '#c8a85a', coop: '#c8b48a', garden: '#5a7a2a', arch: '#6a4a2a', road: '#9a8c74', court: '#b86a3a', helipad: '#7a7e82', pumpjack: '#2a3a5a', strip8: '#3a3c40', strip4: '#3a3c40' };
+    const ITEM_COL = { stand: '#b8783a', orchard: '#6a8a3a', apiary: '#d8b040', firepit: '#8a6a4a', meadow: '#9aa84a', smoker: '#5a5a5a', plot: '#c8b08a', barn: '#9a2a22', stable: '#7a5a3a', shop: '#a8aeb4', silo: '#c8ccd0', windmill: '#8a8e92', pond: '#2f6a8a', paddock: '#8aa05a', cattle: '#6a8a3a', horses: '#7a9a4a', hay: '#c8a85a', coop: '#c8b48a', garden: '#5a7a2a', arch: '#6a4a2a', road: '#9a8c74', court: '#b86a3a', helipad: '#7a7e82', pumpjack: '#2a3a5a', strip8: '#3a3c40', strip4: '#3a3c40' };
     function planDraw() {
       const cv = document.getElementById('lp-cv'); if (!cv || !LP.on) return;
       const dpr = Math.min(2, devicePixelRatio || 1), W = cv.clientWidth, Hh = cv.clientHeight;
@@ -50686,6 +50708,7 @@ body.phoning #lopill,body.creating #lopill{display:none}
       if (H.bales.length) return { t: `🚜 ${q.name}`, s: s0 + '. Call the hay buyer to load them.', btn: `Sell ${money(H.bales.length * HAY.perBale)}`, act: () => { haySell(q); renderMenu(); } };
       return { t: `🚜 ${q.name}`, s: s0, ...gps };
     }
+    if (q.type === 'stand') { const T = stS(q.id), box = Math.round(T.box), n = stCount(T); return box ? { t: `🧺 ${q.name}`, s: `${n} things on the counter · ${money(box)} in the honesty box.`, btn: `Collect ${money(box)}`, act: () => { stCollect(q); renderMenu(); } } : { t: `🧺 ${q.name}`, s: n ? `${n} things on the counter.` : 'Bare counter: put your goods out.', ...gps }; }
     if (q.type === 'orchard') { const O = orS(q.id), n = O.t.filter(Boolean).length, ripe = O.t.reduce((a, t) => a + (t ? t.fruit : 0), 0), young = O.t.filter(t => t && t.age < TREE[t.k].bear).length; return { t: `🍑 ${q.name}`, s: n ? `${n} tree${n === 1 ? '' : 's'}${young ? ` · ${young} still growing` : ''}${ripe ? ` · ${ripe} ripe to pick` : ''}` : 'No trees planted.', ...gps }; }
     if (q.type === 'apiary') { const B = beeS(q.id), lb = Math.floor(B.honey); return { t: `🐝 ${q.name}`, s: `${B.hives} hive${B.hives === 1 ? '' : 's'} · ${lb} lb of honey in the supers${lb >= beeCap(B) ? ' · full! Pull it before they swarm' : ''}`, ...gps }; }
     if (q.type === 'firepit') { const F = (S.fires || {})[q.id]; return { t: `🔥 ${q.name}`, s: F && F.left > 0 ? `Burning, about ${Math.ceil(F.left / 60)} min left.` : 'Cold.', ...gps }; }
@@ -50693,7 +50716,7 @@ body.phoning #lopill,body.creating #lopill{display:none}
     if (q.type === 'arena') { const b = brBest(q.land); return { t: `🤠 ${q.name}`, s: b ? `Your best barrel run: ${b.toFixed(2)} s.` : 'No barrel runs yet.', ...gps }; }
     return null;
   }
-  const RANCH_ORDER = { herd: 0, garden: 1, orchard: 2, coop: 3, apiary: 4, meadow: 5, smoker: 6, firepit: 7, pond: 8, arena: 9 };
+  const RANCH_ORDER = { stand: -1, herd: 0, garden: 1, orchard: 2, coop: 3, apiary: 4, meadow: 5, smoker: 6, firepit: 7, pond: 8, arena: 9 };
   MENUS.ranch = () => {
     const Hh = window.__home && window.__home.PAY && window.__home.PAY.HERDS, list = Hh ? [...Hh.values()].filter(q => RANCH_ORDER[q.type] != null) : [];
     list.sort((a, b) => (a.land < b.land ? -1 : a.land > b.land ? 1 : RANCH_ORDER[a.type] - RANCH_ORDER[b.type]));
@@ -50996,6 +51019,87 @@ body.phoning #lopill,body.creating #lopill{display:none}
   const _orStepFoot = stepFoot; stepFoot = function (dt) { const r = _orStepFoot.apply(this, arguments); orT -= dt; if (orT <= 0 || orDirty) { orT = 1.5; try { orSync(); } catch (e) { console.warn('orchard draw: ' + e.message); } } return r; };
   const _orStepDrive = stepDrive; stepDrive = function (dt) { const r = _orStepDrive.apply(this, arguments); orT -= dt; if (orT <= 0) { orT = 2.5; try { orSync(); } catch (e) {} } return r; };
   window.__orchard = { TREE, ORC, orS, plant: orPlant, pick: orPick, cut: orCut, night: orNight, fruit, worth: orWorth, sync: orSync, ORV };
+  // ===== FARM STAND (Kimari 2026-11-30, the ranch's "and more"): a roadside stand on your land. Put your goods out
+  // (vegetables, eggs, honey, peaches, pecans, pies) and folks driving by buy some every night at a quarter more than
+  // the market pays, leaving the money in the honesty box. Collect it, or take your goods back in. =====
+  const STAND = { markup: 1.25, cap: 300 };
+  const GOODS = [
+    ...CROP.map(c => ({ k: c.k, ico: c.ico, name: c.name, price: c.per, have: () => pantry()[c.k] | 0, take: n => { pantry()[c.k] = (pantry()[c.k] | 0) - n; }, give: n => { pantry()[c.k] = (pantry()[c.k] | 0) + n; } })),
+    { k: 'egg', ico: '🥚', name: 'Eggs', price: EGG.dozen / 12, have: () => eggs(), take: n => { S.eggs = eggs() - n; }, give: n => { S.eggs = eggs() + n; } },
+    { k: 'honey', ico: '🍯', name: 'Honey', price: HONEY.jar, have: () => jars(), take: n => { S.honey = jars() - n; }, give: n => { S.honey = jars() + n; } },
+    { k: 'peach', ico: '🍑', name: 'Peaches', price: TREE.peach.price, have: () => fruit().peach, take: n => { fruit().peach -= n; }, give: n => { fruit().peach += n; } },
+    { k: 'pecan', ico: '🌰', name: 'Pecans', price: TREE.pecan.price, have: () => fruit().pecan, take: n => { fruit().pecan -= n; }, give: n => { fruit().pecan += n; } },
+    { k: 'pie', ico: '🥧', name: 'Pecan pies', price: ORC.pieSell, have: () => fruit().pie, take: n => { fruit().pie -= n; }, give: n => { fruit().pie += n; } } ];
+  const GOOD_BY = Object.fromEntries(GOODS.map(g => [g.k, g]));
+  const stS = id => { S.stands = S.stands || {}; const T = S.stands[id] || (S.stands[id] = { stock: {}, box: 0, last: 0 }); T.stock = T.stock || {}; return T; };
+  const stCount = T => Object.values(T.stock).reduce((a, n) => a + (n | 0), 0);
+  const stWorth = T => Object.entries(T.stock).reduce((a, [k, n]) => a + (GOOD_BY[k] ? n * GOOD_BY[k].price * STAND.markup : 0), 0);
+  let stDirty = true;
+  function stPut(q) {   // everything you've got goes out on the counter
+    const T = stS(q.id); let moved = 0;
+    for (const g of GOODS) { const n = Math.min(g.have(), STAND.cap - (T.stock[g.k] | 0)); if (n > 0) { g.take(n); T.stock[g.k] = (T.stock[g.k] | 0) + n; moved += n; } }
+    if (!moved) { toast('Nothing to put out. Pick, gather or bake something first.'); return 0; }
+    save(); stDirty = true; toast(`🧺 Put ${moved} things out on the stand.`, 'good'); return moved;
+  }
+  function stBack(q) { const T = stS(q.id); let n = 0; for (const [k, c] of Object.entries(T.stock)) { if (GOOD_BY[k] && c > 0) { GOOD_BY[k].give(c); n += c; } } T.stock = {}; save(); stDirty = true; if (n) toast(`Took ${n} things back in.`); return n; }
+  function stCollect(q) { const T = stS(q.id), v = Math.round(T.box); if (!v) { toast('The honesty box is empty.'); return 0; } earn(v, 'Farm stand honesty box'); T.box = 0; save(); toast(`💵 ${money(v)} in the honesty box.`, 'good'); return v; }
+  function stNight(day) {   // folks stop by overnight: each kind sells 35-75%, paid at a quarter over market
+    let got = 0, sold = 0;
+    for (const [id, T] of Object.entries(S.stands || {})) {
+      let h = 0; for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+      for (const [k, c] of Object.entries(T.stock || {})) {
+        const g = GOOD_BY[k]; if (!g || !(c > 0)) continue; h = (h * 1103515245 + 12345 + day) >>> 0;
+        const f = 0.35 + ((h >>> 8) % 1000) / 1000 * 0.4, n = Math.max(1, Math.min(c, Math.round(c * f)));
+        T.stock[k] = c - n; T.box = (T.box || 0) + n * g.price * STAND.markup; got += n * g.price * STAND.markup; sold += n;
+      }
+      T.last = Math.round(got);
+    }
+    if (sold) { save(); stDirty = true; setTimeout(() => toast(`🧺 Folks bought ${sold} things off your farm stand overnight: ${money(Math.round(got))} in the honesty box.`, 'good'), 4200); }
+    return { sold, got: Math.round(got * 100) / 100 };
+  }
+  const _stSleep = sleep;
+  sleep = function () { const d0 = S.day, r = _stSleep.apply(this, arguments); try { if (S.day !== d0) stNight(d0); } catch (e) { console.warn('farm stand: ' + e.message); } return r; };
+  MENUS.stand = q => {
+    const T = stS(q.id), on = Object.entries(T.stock).filter(([k, n]) => n > 0 && GOOD_BY[k]), mine = GOODS.filter(g => g.have() > 0), box = Math.round(T.box);
+    const rows = [
+      { t: `💵 Honesty box · ${money(box)}`, s: box ? 'Folks paid on the honor system.' : 'Empty. Folks stop by overnight.', btn: box ? 'Collect' : '', off: !box, act: () => { stCollect(q); renderMenu(); } },
+      { t: '🧺 Put your goods out', s: mine.length ? mine.map(g => `${g.have()} ${g.ico}`).join(' · ') : 'You don\'t have anything to sell right now.', btn: mine.length ? 'Put out' : '', off: !mine.length, act: () => { stPut(q); renderMenu(); } },
+      { t: `🪧 On the stand · ${stCount(T)}`, s: on.length ? on.map(([k, n]) => `${n} ${GOOD_BY[k].ico}`).join(' · ') + ` · about ${money(Math.round(stWorth(T)))} if it all sells` : 'Bare counter.', btn: on.length ? 'Take back' : '', off: !on.length, act: () => { stBack(q); renderMenu(); } } ];
+    return { title: `🧺 ${q.name}`, sub: `Folks pay ${Math.round((STAND.markup - 1) * 100)}% over market · a little more sells every night`, rows };
+  };
+  // ---- the counter drawn: a crate in each of six slots with whatever's on the stand piled in it
+  const STV = new Map(), ST_COL = { corn: '#e8c840', tomato: '#d83a2a', pepper: '#3a8a2a', melon: '#3a7a3a', pumpkin: '#e87a20', egg: '#f2ece0', honey: '#d8961a', peach: '#f2913a', pecan: '#7a5a3a', pie: '#c8883a' };
+  function stSync() {
+    const Hh = window.__home && window.__home.PAY && window.__home.PAY.HERDS, EA = window.__epAnim; if (!Hh || !EA) return;
+    const px = foot.on ? foot.x : drv.x, pz = foot.on ? foot.z : drv.z, seen = new Set();
+    for (const q of Hh.values()) {
+      if (q.type !== 'stand' || Math.hypot(q.x - px, q.z - pz) > 200) continue; seen.add(q.id);
+      const T = stS(q.id), on = Object.entries(T.stock).filter(([k, n]) => n > 0 && GOOD_BY[k]).sort((a, b) => b[1] - a[1]).slice(0, 6), sig = JSON.stringify(on.map(([k, n]) => [k, Math.min(6, Math.ceil(n / 4))])), v = STV.get(q.id);
+      if (v && v.sig === sig) continue;
+      if (v && v.m) { scene.remove(v.m); v.m.geometry.dispose(); v.m.material.dispose(); }
+      const parts = [], cy = Math.cos(q.yaw), sy = Math.sin(q.yaw);
+      on.forEach(([k, n], i) => {
+        const [x, z] = q.slots[i]; let gg = new THREE.BoxGeometry(0.52, 0.16, 0.42); gg.rotateY(q.yaw); gg.translate(x, 1.02, z); parts.push([gg, '#b8884e']);   // the crate
+        const fill = Math.min(6, Math.ceil(n / 4)), big = k === 'melon' || k === 'pumpkin';
+        for (let j = 0; j < (big ? Math.min(2, fill) : fill * 2); j++) {
+          const ox = ((j % 4) - 1.5) * (big ? 0.24 : 0.11), oz = (Math.floor(j / 4) % 3 - 1) * 0.11, y = 1.12 + Math.floor(j / 12) * 0.06, wx = x + ox * cy + oz * sy, wz = z - ox * sy + oz * cy;
+          if (k === 'honey') { gg = new THREE.CylinderGeometry(0.045, 0.045, 0.12, 8); gg.translate(wx, y + 0.02, wz); }
+          else if (k === 'pie') { gg = new THREE.CylinderGeometry(0.12, 0.1, 0.05, 12); gg.translate(wx, y, wz); }
+          else if (k === 'corn') { gg = new THREE.CylinderGeometry(0.03, 0.025, 0.2, 6); gg.rotateZ(Math.PI / 2); gg.rotateY(q.yaw + j); gg.translate(wx, y, wz); }
+          else { const r = big ? 0.13 : k === 'egg' ? 0.035 : k === 'pecan' ? 0.03 : k === 'pepper' ? 0.03 : 0.05; gg = new THREE.SphereGeometry(r, 7, 5); if (k === 'egg') gg.scale(1, 1.3, 1); if (k === 'melon') gg.scale(1, 0.85, 1.3); gg.translate(wx, y + r * 0.6, wz); }
+          parts.push([gg, ST_COL[k] || '#c8a878']);
+        }
+      });
+      if (!parts.length) { STV.set(q.id, { m: null, sig }); continue; }
+      const m = new THREE.Mesh(EA.evMerge(parts), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 })); m.castShadow = true; scene.add(m); STV.set(q.id, { m, sig });
+    }
+    for (const [id, v] of [...STV]) if (!seen.has(id)) { if (v.m) { scene.remove(v.m); v.m.geometry.dispose(); v.m.material.dispose(); } STV.delete(id); }
+    stDirty = false;
+  }
+  let stT = 0;
+  const _stStepFoot = stepFoot; stepFoot = function (dt) { const r = _stStepFoot.apply(this, arguments); stT -= dt; if (stT <= 0 || stDirty) { stT = 1.5; try { stSync(); } catch (e) { console.warn('farm stand draw: ' + e.message); } } return r; };
+  const _stStepDrive = stepDrive; stepDrive = function (dt) { const r = _stStepDrive.apply(this, arguments); stT -= dt; if (stT <= 0) { stT = 2.5; try { stSync(); } catch (e) {} } return r; };
+  window.__stand = { STAND, GOODS, stS, put: stPut, back: stBack, collect: stCollect, night: stNight, worth: stWorth, sync: stSync, STV };
   window.__ranchApp = { menu: () => MENUS.ranch(), sellAll: ranchSellAll, goods: ranchGoods };
   window.__bbq = { MEAT, BBQ, pitS, put: pitPut, wood: pitWood, step: pitStep, pull: pitPull, plates, worth: platesWorth, sell: platesSell, eat: plateEat, sync: pitSync, PITV };
   window.__fish = { FSH, FISH, start: fsStart, cast: fsCast, hook: fsHook, press: fsPress, stop: fsStop, worth: fsWorth, cooler };
