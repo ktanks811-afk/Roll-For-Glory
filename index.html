@@ -1351,6 +1351,7 @@ body.indoors.has-garage:not(.creating):not(.phoning) #garbtn { display: block; }
     garden: ['Garden', 'Plant, water, harvest.'],
     coop: ['Chicken coop', 'Feed the hens, gather the eggs.'],
     smoker: ['BBQ pit', 'Low and slow. Keep the fire right.'],
+    meadow: ['Hay meadow', 'Mow, rake and bale.'],
   };
   const typeLabel = t => (TYPE_INFO[t] || [t])[0];
   const placeGrid = new Grid(60);
@@ -4420,7 +4421,7 @@ uniform mat3 normalMatrix;
   const STYLE = { repair: 'shop', perf: 'shop', visual: 'shop', rims: 'shop', chop: 'shop', gas: 'store', corner: 'store', food: 'diner', clothing: 'boutique', mall: 'mall', pawn: 'pawn', dispensary: 'pawn', plug: 'trap', trap: 'trap',
     bank: 'bank', dealer: 'showroom', usedlot: 'showroom', trailers: 'office', marina: 'office', realty: 'office', police: 'office', court: 'court', hospital: 'clinic', work: 'office', studio: 'studio', airport: 'airport',
     salebarn: 'office', kennel: 'office', growfarm: 'office', home: 'house', property: 'house' };
-  const OUTDOOR = { land: 'buyProp', meet: 'meet', carshow: 'meet', expo: 'meet', sprint: 'race', roll: 'race', drag: 'strip', pstrip: 'pstrip', herd: 'herd', arena: 'arena', pond: 'pond', garden: 'garden', coop: 'coop', smoker: 'smoker', hoghunt: 'dogs', baypen: 'dogs', rig: 'jobs' };
+  const OUTDOOR = { land: 'buyProp', meet: 'meet', carshow: 'meet', expo: 'meet', sprint: 'race', roll: 'race', drag: 'strip', pstrip: 'pstrip', herd: 'herd', arena: 'arena', pond: 'pond', garden: 'garden', coop: 'coop', smoker: 'smoker', meadow: 'meadow', hoghunt: 'dogs', baypen: 'dogs', rig: 'jobs' };
   const IN = { scene: null, cam: null, place: null, avatar: null, stations: [], solids: [], W: 0, D: 0, pos: new THREE.Vector3(), target: null, yaw: 0, walk: 0, near: null, camPos: new THREE.Vector3() };
   let inside = false;
   const FLOORS = {};
@@ -8642,6 +8643,7 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
       { k: 'hay', name: 'Hay bales', ico: '🟫', w: 8, d: 6, pay: 60, payWhy: 'bales sold', price: 1500, s: 'Six round bales' },
       { k: 'coop', name: 'Chicken coop', ico: '🐔', w: 5, d: 4, pay: 25, payWhy: 'eggs', price: 3500, solid: [3, 2.4], s: 'Six hens and a rooster that range round the coop. Feed them, gather eggs, sell by the dozen or cook breakfast' },
       { k: 'garden', name: 'Garden', ico: '🥬', w: 12, d: 10, pay: 40, payWhy: 'farmers market', price: 2000, s: 'Five raised rows and a hose. Plant corn, tomatoes, peppers, watermelons and pumpkins' },
+      { k: 'meadow', name: 'Hay meadow', ico: '🚜', w: 40, d: 30, price: 8000, max: 3, s: 'Forty metres of coastal bermuda and a tractor shed. Mow it, rake it into windrows, round-bale it, sell the bales or feed the herd. Grows back in three days' },
       { k: 'smoker', name: 'BBQ pit', ico: '🔥', w: 10, d: 8, price: 9000, solid: [3.6, 1.4], s: 'Offset smoker, wood pile and two picnic tables. Smoke brisket, ribs and sausage low and slow, eat good, sell plates' },
       { k: 'arch', name: 'Entrance arch', ico: '⛩️', w: 12, d: 2, price: 12000, s: 'Your ranch\'s name over the gate' },
       { k: 'road', name: 'Gravel road', ico: '🛣️', w: 8, d: 40, price: 3000, flat: 1, s: 'Forty metres of drive. Turn it to run the other way' },
@@ -8791,7 +8793,7 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
       }
       for (const [id, v] of [...STRIPS]) if (v.land === land.id && !want.has(id)) { placeGrid.del(v.p); STRIPS.delete(id); stripGone.push(id); }
       // no grass growing through the asphalt
-      { const L = lotOfLand(land), rects = plan ? plan.items.filter(it => RK_BY[it.k].len || it.k === 'arena' || it.k === 'court' || it.k === 'helipad' || it.k === 'pond' || it.k === 'garden' || it.k === 'coop' || it.k === 'smoker').map(it => { const b = itBox(it); return [L.cx + b.x0, L.cz + b.z0, L.cx + b.x1, L.cz + b.z1]; }) : [];
+      { const L = lotOfLand(land), rects = plan ? plan.items.filter(it => RK_BY[it.k].len || it.k === 'arena' || it.k === 'court' || it.k === 'helipad' || it.k === 'pond' || it.k === 'garden' || it.k === 'coop' || it.k === 'smoker' || it.k === 'meadow').map(it => { const b = itBox(it); return [L.cx + b.x0, L.cz + b.z0, L.cx + b.x1, L.cz + b.z1]; }) : [];
         NOGRASS.set('strip:' + land.id, rects); grassPush();
         const all = plan ? plan.items.map(it => { const b = itBox(it, 1); return [L.cx + b.x0, L.cz + b.z0, L.cx + b.x1, L.cz + b.z1]; }) : [];
         if (all.length) NOTREE.set('land:' + land.id, all); else NOTREE.delete('land:' + land.id); treePush(); }
@@ -8821,6 +8823,13 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
           const q = { id: `coop:${land.id}:${it.x}:${it.z}`, type: 'coop', name: `Chicken coop · ${land.name}`, land: land.id, k: it.k, x: L.cx + it.x, z: L.cz + it.z, r: it.r, nest: [L.cx + nx, L.cz + nz], blurb: 'Feed the hens, gather the eggs.',
             x0: L.cx + b.x0, z0: L.cz + b.z0, x1: L.cx + b.x1, z1: L.cz + b.z1 };
           void ix; void iz; placeGrid.add(q, q.x0, q.z0, q.x1, q.z1); HERDS.set(q.id, q); continue;
+        }
+        if (it.k === 'meadow') {   // hay: a grid of 2 m cells in the meadow's own frame (axes ux, uz), the shed corner left out
+          const R = RK_BY.meadow, b = itBox(it, 1), o = rotXZ(it, 0, 0), ax = rotXZ(it, 1, 0), az = rotXZ(it, 0, 1);
+          const q = { id: `meadow:${land.id}:${it.x}:${it.z}`, type: 'meadow', name: `Hay meadow · ${land.name}`, land: land.id, k: it.k, x: L.cx + it.x, z: L.cz + it.z, r: it.r,
+            ux: [ax[0] - o[0], ax[1] - o[1]], uz: [az[0] - o[0], az[1] - o[1]], w: R.w, d: R.d, cs: 2, nx: Math.floor((R.w - 2) / 2), nz: Math.floor((R.d - 2) / 2), blurb: 'Mow, rake and bale.',
+            x0: L.cx + b.x0, z0: L.cz + b.z0, x1: L.cx + b.x1, z1: L.cz + b.z1 };
+          placeGrid.add(q, q.x0, q.z0, q.x1, q.z1); HERDS.set(q.id, q); continue;
         }
         if (it.k === 'smoker') {   // the BBQ pit: where the smoke comes out and where the fire glows
           const b = itBox(it, 2), [sx, sz] = rotXZ(it, -1.0, -2.0), [fx, fz] = rotXZ(it, 1.86, -2.0);
@@ -9146,6 +9155,18 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
           g.cyl(-2.0, -1.2, 0.2, 0, 0.08, '#9aa0a4', 12); g.cyl(-2.0, -1.2, 0.14, 0.08, 0.45, '#d8dcdc', 10);   // waterer
           break;
         }
+        case 'meadow': {   // the hay meadow's ground and its tractor shed (the hay itself is drawn live, cell by cell)
+          g.box(-w + 0.2, 0, -d + 0.2, w - 0.2, 0.04, d - 0.2, '#6a7a3a');
+          for (const z of [-d + 0.3, d - 0.3]) for (let x = -w + 0.3; x <= w - 0.2; x += 4) g.box(x - 0.06, 0, z - 0.06, x + 0.06, 1.2, z + 0.06, '#6a5236');
+          for (const x of [-w + 0.3, w - 0.3]) for (let z = -d + 0.3; z <= d - 0.2; z += 4) g.box(x - 0.06, 0, z - 0.06, x + 0.06, 1.2, z + 0.06, '#6a5236');
+          for (const y of [0.5, 0.9]) { g.box(-w + 0.3, y, -d + 0.28, w - 0.3, y + 0.03, -d + 0.32, '#a8acb0'); g.box(-w + 0.3, y, d - 0.32, w - 0.3, y + 0.03, d - 0.28, '#a8acb0'); g.box(-w + 0.28, y, -d + 0.3, -w + 0.32, y + 0.03, d - 0.3, '#a8acb0'); g.box(w - 0.32, y, -d + 0.3, w - 0.28, y + 0.03, d - 0.3, '#a8acb0'); }
+          const sx0 = w - 7, sx1 = w - 1, sz0 = -d + 1, sz1 = -d + 6;   // the tractor shed, open on its long side
+          g.box(sx0, 0, sz0, sx1, 0.08, sz1, '#8a8478');
+          for (const [x, z] of [[sx0, sz0], [sx1, sz0], [sx0, sz1], [sx1, sz1]]) g.box(x - 0.1, 0, z - 0.1, x + 0.1, 3.2, z + 0.1, '#7a5a3a');
+          g.box(sx0 - 0.2, 3.2, sz0 - 0.3, sx1 + 0.2, 3.35, sz1 + 0.3, '#8a9096'); g.box(sx0, 0.08, sz0, sx1, 3.2, sz0 + 0.06, '#9aa0a4');
+          g.box(sx0 + 0.4, 0.08, sz0 + 0.5, sx0 + 1.6, 1.1, sz0 + 1.2, '#4a4a4a'); g.box(sx1 - 1.4, 0.08, sz0 + 0.4, sx1 - 0.3, 0.9, sz0 + 1.6, '#c8a85a');   // a fuel tank, square bales of twine
+          break;
+        }
         case 'smoker': {   // offset smoker on a slab: cook chamber, firebox on the right, stack on the left, wood pile, picnic tables
           g.box(-w + 0.4, 0, -d + 0.4, w - 0.4, 0.1, d - 0.4, '#9a968c');
           for (const [x, z] of [[-1.0, -2.4], [1.0, -2.4], [-1.0, -1.6], [1.0, -1.6]]) g.box(x - 0.04, 0.1, z - 0.04, x + 0.04, 0.6, z + 0.04, '#2a2a2a');
@@ -9346,7 +9367,7 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
     function planZoom(k) { const L = lotOfLand(LP.p), cv = document.getElementById('lp-cv'), mn = Math.min(cv.clientWidth / (L.hw * 2 + 16), cv.clientHeight / (L.hd * 2 + 16)) * 0.8; LP.sc = Math.max(mn, Math.min(12, LP.sc * k)); planDraw(); }
     const toScr = (x, z) => { const cv = document.getElementById('lp-cv'); return [cv.clientWidth / 2 + (x - LP.vx) * LP.sc, cv.clientHeight / 2 + (z - LP.vz) * LP.sc]; };
     const toLot = (sx, sy) => { const cv = document.getElementById('lp-cv'); return [(sx - cv.clientWidth / 2) / LP.sc + LP.vx, (sy - cv.clientHeight / 2) / LP.sc + LP.vz]; };
-    const ITEM_COL = { smoker: '#5a5a5a', plot: '#c8b08a', barn: '#9a2a22', stable: '#7a5a3a', shop: '#a8aeb4', silo: '#c8ccd0', windmill: '#8a8e92', pond: '#2f6a8a', paddock: '#8aa05a', cattle: '#6a8a3a', horses: '#7a9a4a', hay: '#c8a85a', coop: '#c8b48a', garden: '#5a7a2a', arch: '#6a4a2a', road: '#9a8c74', court: '#b86a3a', helipad: '#7a7e82', pumpjack: '#2a3a5a', strip8: '#3a3c40', strip4: '#3a3c40' };
+    const ITEM_COL = { meadow: '#9aa84a', smoker: '#5a5a5a', plot: '#c8b08a', barn: '#9a2a22', stable: '#7a5a3a', shop: '#a8aeb4', silo: '#c8ccd0', windmill: '#8a8e92', pond: '#2f6a8a', paddock: '#8aa05a', cattle: '#6a8a3a', horses: '#7a9a4a', hay: '#c8a85a', coop: '#c8b48a', garden: '#5a7a2a', arch: '#6a4a2a', road: '#9a8c74', court: '#b86a3a', helipad: '#7a7e82', pumpjack: '#2a3a5a', strip8: '#3a3c40', strip4: '#3a3c40' };
     function planDraw() {
       const cv = document.getElementById('lp-cv'); if (!cv || !LP.on) return;
       const dpr = Math.min(2, devicePixelRatio || 1), W = cv.clientWidth, Hh = cv.clientHeight;
@@ -50368,6 +50389,185 @@ body.phoning #lopill,body.creating #lopill{display:none}
   }
   const _pitStepFoot = stepFoot; stepFoot = function (dt) { const r = _pitStepFoot.apply(this, arguments); try { pitSync(); } catch (e) { console.warn('bbq: ' + e.message); } return r; };
   const _pitStepDrive = stepDrive; stepDrive = function (dt) { const r = _pitStepDrive.apply(this, arguments); try { pitSync(); } catch (e) {} return r; };
+  // ===== HAY (Kimari 2026-11-30, the ranch's "and more"): a hay meadow and a tractor. Climb up from the meadow's card
+  // with the disc mower on the back and drive the field: the hay you pass over lies down in windrows. Swap to the round
+  // baler and drive the windrows: every six cells of hay it rolls a bale and drops it behind you. Sell the bales off the
+  // field or feed them to the herd (fed animals pay 25% more that night). The meadow grows back three days after a cut. =====
+  const HAY = { perBale: 35, cellsPerBale: 6, regrow: 3, feedBales: 2, maxBales: 60 };
+  const shedCell = (q, i, j) => { const lx = -q.w / 2 + 1 + q.cs * (i + 0.5), lz = -q.d / 2 + 1 + q.cs * (j + 0.5); return lx > q.w / 2 - 8 && lz < -q.d / 2 + 7; };
+  const hayS = q => { S.hay = S.hay || {}; let H = S.hay[q.id]; const n = q.nx * q.nz;
+    if (!H || typeof H.c !== 'string' || H.c.length !== n) { let c = ''; for (let j = 0; j < q.nz; j++) for (let i = 0; i < q.nx; i++) c += shedCell(q, i, j) ? 'x' : '0'; H = S.hay[q.id] = { c, cutDay: null, bales: [], acc: 0 }; }
+    return H; };
+  const hayCount = (H, ch) => { let n = 0; for (const c of H.c) if (c === ch) n++; return n; };
+  const hayLocal = (q, x, z) => { const dx = x - q.x, dz = z - q.z; return [dx * q.ux[0] + dz * q.ux[1], dx * q.uz[0] + dz * q.uz[1]]; };
+  const hayWorld = (q, lx, lz) => [q.x + q.ux[0] * lx + q.uz[0] * lz, q.z + q.ux[1] * lx + q.uz[1] * lz];
+  function hayWork(q, x, z, tool) {   // the implement at world x,z: mow standing hay, or bale the windrows. Returns cells changed
+    const H = hayS(q), [lx, lz] = hayLocal(q, x, z), rad = tool === 'mow' ? 1.5 : 1.1; let n = 0, c = H.c.split('');
+    const i0 = Math.max(0, Math.floor((lx - rad + q.w / 2 - 1) / q.cs)), i1 = Math.min(q.nx - 1, Math.floor((lx + rad + q.w / 2 - 1) / q.cs));
+    const j0 = Math.max(0, Math.floor((lz - rad + q.d / 2 - 1) / q.cs)), j1 = Math.min(q.nz - 1, Math.floor((lz + rad + q.d / 2 - 1) / q.cs));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const cx = -q.w / 2 + 1 + q.cs * (i + 0.5), cz = -q.d / 2 + 1 + q.cs * (j + 0.5); if (Math.hypot(cx - lx, cz - lz) > rad + 0.4) continue;
+      const k = j * q.nx + i;
+      if (tool === 'mow' && c[k] === '0') { c[k] = '1'; n++; H.cutDay = S.day; }
+      else if (tool === 'bale' && c[k] === '1') { c[k] = '2'; n++; H.acc++; if (H.acc >= HAY.cellsPerBale && H.bales.length < HAY.maxBales) { H.acc -= HAY.cellsPerBale; H.bales.push([+lx.toFixed(1), +lz.toFixed(1)]); TRC.dropped++; } }
+    }
+    if (n) { H.c = c.join(''); HAYV.dirty = true; }
+    return n;
+  }
+  function hayGrow(day) {   // a night's sleep: a cut meadow grows back after three days
+    let n = 0;
+    for (const [id, H] of Object.entries(S.hay || {})) {
+      if (H.cutDay == null || S.day - H.cutDay < HAY.regrow) continue;
+      H.c = H.c.replace(/[12]/g, '0'); H.cutDay = null; H.acc = 0; n++;
+    }
+    if (n) { save(); HAYV.dirty = true; } return n;
+  }
+  const _haySleep = sleep;
+  sleep = function () { const d0 = S.day, r = _haySleep.apply(this, arguments); try { if (S.day !== d0) hayGrow(d0); } catch (e) { console.warn('hay: ' + e.message); } return r; };
+  function haySell(q) { const H = hayS(q), n = H.bales.length; if (!n) return 0; earn(n * HAY.perBale, `${n} round bales`); H.bales = []; save(); HAYV.dirty = true; toast(`🟫 A hay buyer loaded ${n} bales: ${money(n * HAY.perBale)}.`, 'good'); return n; }
+  function hayFeed(q) {
+    const H = hayS(q); S.ranchFed = S.ranchFed || {}; S.ranchHand = S.ranchHand || {};
+    if (H.bales.length < HAY.feedBales) { toast(`Feeding the herd takes ${HAY.feedBales} bales.`, 'bad'); return false; }
+    if (S.ranchFed[q.land] === S.day || S.ranchHand[q.land]) { toast('The herd\'s already fed today.'); return false; }
+    H.bales.splice(0, HAY.feedBales); S.ranchFed[q.land] = S.day; save(); HAYV.dirty = true; toast('🌾 Rolled out two bales for the herd. Your animals pay 25% more tonight.', 'good'); return true;
+  }
+  // ---- the tractor: a utility tractor you ride like the horse (foot's controls carry it), with the mower or the baler
+  const TRC = { on: false, tool: 'mow', q: null, g: null, wheels: [], impl: null, btn: null, worked: 0, dropped: 0 };
+  function trBuild(tool) {
+    const EA = window.__epAnim; if (!EA) return null;
+    const P = [], add = (g, c) => P.push([g, c]), B = (x0, y0, z0, x1, y1, z1, c) => { const g = new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0); g.translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); add(g, c); };
+    const RED = '#b8261e', DK = '#262626', GR = '#5a5e62';
+    B(-0.36, 0.55, -2.1, 0.36, 1.22, -0.35, RED); B(-0.3, 0.42, -1.9, 0.3, 0.6, -0.4, GR);   // hood, engine
+    B(-0.34, 0.62, -2.16, 0.34, 1.12, -2.1, DK); for (let y = 0.7; y < 1.1; y += 0.08) B(-0.3, y, -2.17, 0.3, y + 0.02, -2.16, '#4a4a4a');   // grille
+    for (const sx of [-0.24, 0.24]) { const g = new THREE.CylinderGeometry(0.06, 0.06, 0.04, 10); g.rotateX(Math.PI / 2); g.translate(sx, 1.08, -2.18); add(g, '#f0eccc'); }
+    B(-0.38, 1.22, -2.1, 0.38, 1.26, -0.35, '#8a1a14'); B(-0.42, 0.5, -0.45, 0.42, 1.05, 0.55, GR);   // hood top seam, transmission
+    B(-0.62, 0.78, -0.35, 0.62, 0.84, 0.55, DK);   // the platform
+    B(-0.26, 1.32, 0.0, 0.26, 1.44, 0.38, '#1a1a1a'); B(-0.26, 1.44, 0.34, 0.26, 1.85, 0.42, '#1a1a1a'); B(-0.06, 0.84, 0.1, 0.06, 1.32, 0.24, GR);   // seat
+    for (const sx of [-1, 1]) { B(sx * 0.6, 1.42, -0.2, sx * 1.1, 1.5, 1.1, RED); B(sx * 0.6, 0.84, -0.2, sx * 0.64, 1.45, 1.1, RED); }   // fenders
+    { const g = new THREE.CylinderGeometry(0.035, 0.035, 0.62, 8); g.rotateX(-0.5); g.translate(0, 1.44, -0.52); add(g, DK); }   // steering column
+    { const g = new THREE.TorusGeometry(0.19, 0.022, 6, 18); g.rotateX(-Math.PI / 2 + 0.6); g.translate(0, 1.72, -0.4); add(g, DK); }   // the wheel
+    { const g = new THREE.CylinderGeometry(0.05, 0.06, 0.8, 8); g.translate(0.24, 1.62, -1.55); add(g, '#3a3a3a'); }   // stack
+    for (const sx of [-0.58, 0.58]) B(sx - 0.04, 0.84, 0.62, sx + 0.04, 2.35, 0.7, DK); B(-0.62, 2.3, 0.6, 0.62, 2.38, 0.72, DK);   // the roll bar
+    B(-0.08, 0.3, 0.7, 0.08, 0.45, 1.5, GR);   // the hitch
+    const body = new THREE.Mesh(EA.evMerge(P), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.25 })); body.castShadow = true;
+    const g = new THREE.Group(); g.add(body); const wheels = [];
+    const tireM = new THREE.MeshStandardMaterial({ color: '#1a1a1a', roughness: 0.95 }), rimM = new THREE.MeshStandardMaterial({ color: '#d8b830', roughness: 0.5, metalness: 0.3 });
+    for (const [x, y, z, r, wd] of [[-0.86, 0.75, 0.45, 0.75, 0.42], [0.86, 0.75, 0.45, 0.75, 0.42], [-0.68, 0.42, -1.65, 0.42, 0.26], [0.68, 0.42, -1.65, 0.42, 0.26]]) {
+      const w = new THREE.Group(); w.position.set(x, y, z);
+      const t = new THREE.Mesh(new THREE.CylinderGeometry(r, r, wd, 20).rotateZ(Math.PI / 2), tireM), rm = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.62, r * 0.62, wd + 0.02, 14).rotateZ(Math.PI / 2), rimM);
+      for (let k = 0; k < 8; k++) { const lug = new THREE.Mesh(new THREE.BoxGeometry(wd + 0.04, 0.06, r * 0.28), tireM); const a = k / 8 * Math.PI * 2; lug.position.set(0, Math.cos(a) * r, Math.sin(a) * r); lug.rotation.x = -a; w.add(lug); }
+      t.castShadow = true; w.add(t, rm); g.add(w); wheels.push({ w, r });
+    }
+    const impl = new THREE.Group(), IP = [], IB = (x0, y0, z0, x1, y1, z1, c) => { const gg = new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0); gg.translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); IP.push([gg, c]); };
+    if (tool === 'mow') {   // a disc mower on the three-point hitch, cutting a 3 m swath behind you
+      IB(-1.5, 0.12, 1.7, 1.5, 0.3, 2.35, '#9a1e18'); IB(-1.5, 0.3, 1.8, 1.5, 0.55, 2.25, '#b8261e'); IB(-1.55, 0.1, 1.65, 1.55, 0.14, 2.4, '#3a3a3a');
+      IB(-0.4, 0.4, 0.9, -0.3, 0.5, 1.9, '#4a4a4a'); IB(0.3, 0.4, 0.9, 0.4, 0.5, 1.9, '#4a4a4a');
+    } else {   // a round baler on its own axle
+      { const gg = new THREE.CylinderGeometry(0.8, 0.8, 1.7, 18); gg.rotateZ(Math.PI / 2); gg.translate(0, 1.15, 3.1); IP.push([gg, '#b8261e']); }
+      IB(-0.88, 0.45, 2.3, 0.88, 1.95, 3.15, '#b8261e'); IB(-0.9, 0.12, 2.0, 0.9, 0.42, 2.5, '#3a3a3a'); IB(-0.9, 1.95, 2.3, 0.9, 2.0, 3.9, '#8a1a14');
+      IB(-0.07, 0.4, 1.2, 0.07, 0.5, 2.3, '#4a4a4a');
+      for (const sx of [-1.0, 1.0]) { const gg = new THREE.CylinderGeometry(0.36, 0.36, 0.2, 14); gg.rotateZ(Math.PI / 2); gg.translate(sx, 0.36, 3.2); IP.push([gg, '#1a1a1a']); }
+    }
+    const im = new THREE.Mesh(EA.evMerge(IP), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.2 })); im.castShadow = true; impl.add(im); g.add(impl);
+    return { g, wheels, impl, mats: [body.material, tireM, rimM, im.material] };
+  }
+  function trMount(q, tool) {
+    if (!foot.on || inside) return false;
+    try { if (HRS.on) hbOff(true); } catch (e) {}
+    if (TRC.on) trOff(true);
+    const R = trBuild(tool); if (!R) { toast('The tractor won\'t turn over yet. Try again in a second.', 'bad'); return false; }
+    Object.assign(TRC, R, { on: true, tool, q, worked: 0, dropped: 0 }); foot.holder.add(R.g); window.__hbk = 0.85; foot.target = null;
+    if (!TRC.btn) {
+      const b = TRC.btn = document.createElement('button'); b.id = 'trbtn'; b.className = 'btn'; b.textContent = '🚜 Park it';
+      b.style.cssText = 'position:fixed;right:16px;bottom:calc(150px + env(safe-area-inset-bottom));z-index:30;padding:10px 14px;border-radius:14px;font-weight:800;background:rgba(20,16,12,.78);color:#fff;border:1px solid rgba(255,255,255,.25)';
+      b.onclick = () => trOff(); document.body.appendChild(b);
+    }
+    TRC.btn.style.display = '';
+    toast(tool === 'mow' ? '🚜 Mower down. Drive the meadow: the hay you pass over lays down in windrows.' : '🚜 Baler hooked up. Drive the windrows: it drops a bale every six cells.', 'good');
+    return true;
+  }
+  function trOff(quiet) {
+    if (!TRC.on) return; TRC.on = false; delete window.__hbk;
+    if (TRC.g) { if (TRC.g.parent) TRC.g.parent.remove(TRC.g); TRC.g.traverse(o => { if (o.geometry) o.geometry.dispose(); }); (TRC.mats || []).forEach(m => m.dispose()); }
+    TRC.g = null; TRC.wheels = [];
+    if (ME && ME.root) ME.root.position.set(0, 0, 0);
+    if (TRC.btn) TRC.btn.style.display = 'none';
+    save();
+    if (!quiet) toast(TRC.worked ? `🚜 Parked it. ${TRC.tool === 'mow' ? `Mowed ${TRC.worked} cells.` : `${TRC.dropped} bale${TRC.dropped === 1 ? '' : 's'} rolled.`}` : '🚜 Parked the tractor.');
+  }
+  const _tcP = new THREE.Vector3();
+  function trStep(dt) {
+    if (!TRC.on) return;
+    if (!foot.on || inside || !driving) { trOff(true); return; }
+    const spd = Math.hypot(foot.vx || 0, foot.vz || 0);
+    for (const W of TRC.wheels) W.w.rotation.x -= spd * dt / W.r;
+    hbSeat(ME, foot.holder, { bob: -0.24 }, 'walk');
+    if (spd > 0.3 && TRC.q) { foot.holder.updateMatrixWorld(true); _tcP.set(0, 0, TRC.tool === 'mow' ? 2.0 : 2.3); foot.holder.localToWorld(_tcP); TRC.worked += hayWork(TRC.q, _tcP.x, _tcP.z, TRC.tool); }
+    const cx = camera.position.x - foot.x, cz = camera.position.z - foot.z, cd = Math.hypot(cx, cz) || 1, want = 8.2;
+    camera.position.set(foot.x + cx / cd * want, Math.max(camera.position.y, 4.2), foot.z + cz / cd * want);
+    camera.lookAt(foot.x, 1.6, foot.z);
+  }
+  const _trStepFoot = stepFoot;
+  stepFoot = function (dt) { const r = _trStepFoot.apply(this, arguments); try { trStep(dt); } catch (e) { console.warn('tractor: ' + e.message); trOff(true); } return r; };
+  MENUS.meadow = q => {
+    const H = hayS(q), tot = H.c.replace(/x/g, '').length, st = hayCount(H, '0'), cut = hayCount(H, '1'), bal = hayCount(H, '2'), pc = n => Math.round(100 * n / Math.max(1, tot));
+    const S0 = S.ranchFed || {}, fedToday = S0[q.land] === S.day || (S.ranchHand || {})[q.land];
+    const rows = [{ t: `🌾 ${pc(st)}% standing · ${pc(cut)}% in windrows · ${pc(bal)}% baled`, s: H.cutDay != null ? `Cut on day ${H.cutDay}. Grows back ${HAY.regrow} days after the cut.` : 'Tall and ready to cut.', btn: '', off: true, act: () => {} }];
+    if (TRC.on) rows.push({ t: `🚜 On the tractor (${TRC.tool === 'mow' ? 'mower' : 'baler'})`, s: TRC.tool === 'mow' ? `${TRC.worked} cells mowed this run.` : `${TRC.dropped} bales this run.`, btn: 'Park it', act: () => { trOff(); renderMenu(); } });
+    else {
+      rows.push({ t: '🚜 Mow the meadow', s: st ? 'Climb up with the disc mower on the back. Drive over the hay to lay it down.' : 'Nothing standing to cut.', btn: 'Mow', off: !st, act: () => { if (trMount(q, 'mow')) closeMenu(); } });
+      rows.push({ t: '🚜 Bale the windrows', s: cut ? `Hook up the round baler: about ${Math.floor((cut + H.acc) / HAY.cellsPerBale)} bales lying in the windrows.` : 'Mow first, then bale what you cut.', btn: 'Bale', off: !cut, act: () => { if (trMount(q, 'bale')) closeMenu(); } });
+    }
+    rows.push({ t: `🟫 Round bales · ${H.bales.length}`, s: H.bales.length ? `A hay buyer pays ${money(HAY.perBale)} a bale, off the field.` : 'Bale the windrows to roll some.', btn: H.bales.length ? `Sell ${money(H.bales.length * HAY.perBale)}` : 'Sell', off: !H.bales.length, act: () => { haySell(q); renderMenu(); } });
+    rows.push({ t: '🐄 Feed the herd', s: fedToday ? 'Fed today.' : `Roll out ${HAY.feedBales} bales: every animal on this land pays 25% more tonight.`, btn: fedToday ? '' : 'Feed', off: !!fedToday || H.bales.length < HAY.feedBales, act: () => { hayFeed(q); renderMenu(); } });
+    return { title: `🚜 ${q.name}`, sub: `Day ${S.day}`, rows };
+  };
+  // ---- the hay, drawn: one box per cell (standing, or a low windrow once it's cut, gone once it's baled) and the bales
+  const HAYV = new Map(); HAYV.dirty = true;
+  let hayGeo = null;
+  function hayBuildV(q) {
+    if (!hayGeo) hayGeo = { box: new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), tuft: new THREE.CylinderGeometry(0.3, 0.62, 1, 6).translate(0, 0.5, 0), bale: new THREE.CylinderGeometry(0.75, 0.75, 1.2, 16).rotateZ(Math.PI / 2), m: new THREE.MeshStandardMaterial({ color: '#5e7026', roughness: 0.95, flatShading: true }), wm: new THREE.MeshStandardMaterial({ color: '#94803e', roughness: 0.95 }), bm: new THREE.MeshStandardMaterial({ color: '#9a7a3a', roughness: 0.9 }) };
+    const n = q.nx * q.nz * 4, inst = new THREE.InstancedMesh(hayGeo.tuft, hayGeo.m, n), rows = new THREE.InstancedMesh(hayGeo.box, hayGeo.wm, q.nx * q.nz), bales = new THREE.InstancedMesh(hayGeo.bale, hayGeo.bm, HAY.maxBales);
+    inst.castShadow = false; inst.receiveShadow = true; bales.castShadow = true;
+    rows.receiveShadow = true; const g = new THREE.Group(); g.add(inst, rows, bales); return { g, inst, rows, bales, sig: '' };
+  }
+  const _hM = new THREE.Matrix4(), _hQ = new THREE.Quaternion(), _hQ2 = new THREE.Quaternion(), _hS = new THREE.Vector3(), _hP = new THREE.Vector3(), _hC = new THREE.Color(), _hY = new THREE.Vector3(0, 1, 0);
+  function hayDraw(q, v) {
+    const H = hayS(q), sig = H.c + '|' + H.bales.length; if (v.sig === sig) return; v.sig = sig;
+    _hQ.setFromAxisAngle(_hY, q.r * Math.PI / 2);
+    for (let j = 0; j < q.nz; j++) for (let i = 0; i < q.nx; i++) {
+      const k = j * q.nx + i, ch = H.c[k], lx = -q.w / 2 + 1 + q.cs * (i + 0.5), lz = -q.d / 2 + 1 + q.cs * (j + 0.5), [wx, wz] = hayWorld(q, lx, lz), rr = ckRnd(k * 1.7 + q.x);
+      for (let sub = 0; sub < 4; sub++) {   // each cell is four clumps (so the crop doesn't read as one slab); a windrow uses the first
+        const r2 = ckRnd(k * 4.3 + sub * 1.9 + q.z), ox = (sub % 2 - 0.5) * 0.98, oz = (sub > 1 ? 0.5 : -0.5) * 0.98;
+                if (ch === '0') _hS.set(1.25 + r2 * 0.3, 0.55 + r2 * 0.35, 1.25 + r2 * 0.3); else _hS.set(0.0001, 0.0001, 0.0001);
+        const [wx2, wz2] = hayWorld(q, lx + ox + (r2 - 0.5) * 0.3, lz + oz + (rr - 0.5) * 0.3); _hP.set(wx2, 0.02, wz2); _hQ2.setFromAxisAngle(_hY, r2 * 6.28); _hM.compose(_hP, _hQ2, _hS); v.inst.setMatrixAt(k * 4 + sub, _hM);
+      }
+      if (ch === '1') _hS.set(0.8, 0.22 + rr * 0.06, 1.98); else _hS.set(0.0001, 0.0001, 0.0001);
+      _hP.set(wx, 0.02, wz); _hM.compose(_hP, _hQ, _hS); v.rows.setMatrixAt(k, _hM);
+    }
+    v.inst.instanceMatrix.needsUpdate = true; v.rows.instanceMatrix.needsUpdate = true;
+    for (let b = 0; b < HAY.maxBales; b++) {
+      const B = H.bales[b];
+      if (B) { const [wx, wz] = hayWorld(q, B[0], B[1]); _hP.set(wx, 0.75, wz); _hS.set(1, 1, 1); } else { _hP.set(q.x, -50, q.z); _hS.set(0.0001, 0.0001, 0.0001); }
+      _hM.compose(_hP, _hQ, _hS); v.bales.setMatrixAt(b, _hM);
+    }
+    v.bales.instanceMatrix.needsUpdate = true; v.bales.count = Math.max(1, H.bales.length);
+  }
+  function haySync() {
+    const Hh = window.__home && window.__home.PAY && window.__home.PAY.HERDS; if (!Hh) return;
+    const px = foot.on ? foot.x : drv.x, pz = foot.on ? foot.z : drv.z, seen = new Set();
+    for (const q of Hh.values()) {
+      if (q.type !== 'meadow' || Math.hypot(q.x - px, q.z - pz) > 320) continue; seen.add(q.id);
+      let v = HAYV.get(q.id); if (!v) { v = hayBuildV(q); scene.add(v.g); HAYV.set(q.id, v); }
+      hayDraw(q, v);
+    }
+    for (const [id, v] of [...HAYV]) if (!seen.has(id)) { scene.remove(v.g); for (const m of [v.inst, v.rows, v.bales]) if (m.dispose) m.dispose(); HAYV.delete(id); }
+    HAYV.dirty = false;
+  }
+  let hayT = 0;
+  const _hayStepFoot = stepFoot; stepFoot = function (dt) { const r = _hayStepFoot.apply(this, arguments); hayT -= dt; if (hayT <= 0 || HAYV.dirty) { hayT = 1.2; try { haySync(); } catch (e) { console.warn('hay draw: ' + e.message); } } return r; };
+  const _hayStepDrive = stepDrive; stepDrive = function (dt) { const r = _hayStepDrive.apply(this, arguments); hayT -= dt; if (hayT <= 0) { hayT = 2.5; try { haySync(); } catch (e) {} } return r; };
+  window.__hay = { HAY, TRC, hayS, work: hayWork, grow: hayGrow, sell: haySell, feed: hayFeed, mount: trMount, off: trOff, sync: haySync, HAYV, local: hayLocal, world: hayWorld };
   window.__bbq = { MEAT, BBQ, pitS, put: pitPut, wood: pitWood, step: pitStep, pull: pitPull, plates, worth: platesWorth, sell: platesSell, eat: plateEat, sync: pitSync, PITV };
   window.__fish = { FSH, FISH, start: fsStart, cast: fsCast, hook: fsHook, press: fsPress, stop: fsStop, worth: fsWorth, cooler };
   // ---- online: friends see you on your horse (coat, gait from your speed, you in the saddle) and hear it
