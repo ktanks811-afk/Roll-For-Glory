@@ -1356,6 +1356,7 @@ body.indoors.has-garage:not(.creating):not(.phoning) #garbtn { display: block; }
     apiary: ['Bee yard', 'Smoke the hives, pull the honey.'],
     orchard: ['Orchard', 'Peaches and pecans.'],
     stand: ['Farm stand', 'Fresh from the ranch.'],
+    deerblind: ['Deer blind', 'Whitetails at the feeder.'],
   };
   const typeLabel = t => (TYPE_INFO[t] || [t])[0];
   const placeGrid = new Grid(60);
@@ -4425,7 +4426,7 @@ uniform mat3 normalMatrix;
   const STYLE = { repair: 'shop', perf: 'shop', visual: 'shop', rims: 'shop', chop: 'shop', gas: 'store', corner: 'store', food: 'diner', clothing: 'boutique', mall: 'mall', pawn: 'pawn', dispensary: 'pawn', plug: 'trap', trap: 'trap',
     bank: 'bank', dealer: 'showroom', usedlot: 'showroom', trailers: 'office', marina: 'office', realty: 'office', police: 'office', court: 'court', hospital: 'clinic', work: 'office', studio: 'studio', airport: 'airport',
     salebarn: 'office', kennel: 'office', growfarm: 'office', home: 'house', property: 'house' };
-  const OUTDOOR = { land: 'buyProp', meet: 'meet', carshow: 'meet', expo: 'meet', sprint: 'race', roll: 'race', drag: 'strip', pstrip: 'pstrip', herd: 'herd', arena: 'arena', pond: 'pond', garden: 'garden', coop: 'coop', smoker: 'smoker', meadow: 'meadow', firepit: 'firepit', apiary: 'apiary', orchard: 'orchard', stand: 'stand', hoghunt: 'dogs', baypen: 'dogs', rig: 'jobs' };
+  const OUTDOOR = { land: 'buyProp', meet: 'meet', carshow: 'meet', expo: 'meet', sprint: 'race', roll: 'race', drag: 'strip', pstrip: 'pstrip', herd: 'herd', arena: 'arena', pond: 'pond', garden: 'garden', coop: 'coop', smoker: 'smoker', meadow: 'meadow', firepit: 'firepit', apiary: 'apiary', orchard: 'orchard', stand: 'stand', deerblind: 'deerblind', hoghunt: 'dogs', baypen: 'dogs', rig: 'jobs' };
   const IN = { scene: null, cam: null, place: null, avatar: null, stations: [], solids: [], W: 0, D: 0, pos: new THREE.Vector3(), target: null, yaw: 0, walk: 0, near: null, camPos: new THREE.Vector3() };
   let inside = false;
   const FLOORS = {};
@@ -8648,6 +8649,7 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
       { k: 'coop', name: 'Chicken coop', ico: '🐔', w: 5, d: 4, pay: 25, payWhy: 'eggs', price: 3500, solid: [3, 2.4], s: 'Six hens and a rooster that range round the coop. Feed them, gather eggs, sell by the dozen or cook breakfast' },
       { k: 'garden', name: 'Garden', ico: '🥬', w: 12, d: 10, pay: 40, payWhy: 'farmers market', price: 2000, s: 'Five raised rows and a hose. Plant corn, tomatoes, peppers, watermelons and pumpkins' },
       { k: 'meadow', name: 'Hay meadow', ico: '🚜', w: 40, d: 30, price: 8000, max: 3, s: 'Forty metres of coastal bermuda and a tractor shed. Mow it, rake it into windrows, round-bale it, sell the bales or feed the herd. Grows back in three days' },
+      { k: 'deerblind', name: 'Deer feeder + blind', ico: '🦌', w: 12, d: 16, price: 3200, s: 'A tripod corn feeder in a clearing and a pop-up ground blind 9 m off. Keep the feeder full and whitetails come out at sunset and night; sit in the blind to watch them, or hunt a buck' },
       { k: 'stand', name: 'Farm stand', ico: '🧺', w: 6, d: 4, price: 1800, s: 'A roadside produce stand with a tin awning and an honesty box. Stock it with your eggs, honey, fruit, pies and vegetables and folks driving by buy them overnight for more than the market pays' },
       { k: 'orchard', name: 'Orchard', ico: '🍑', w: 16, d: 12, price: 4000, s: 'Twelve tree spots in rows with a drip line: plant Texas peaches and pecans. They grow every night, then bear fruit to pick, sell or bake' },
       { k: 'apiary', name: 'Bee yard', ico: '🐝', w: 8, d: 6, price: 2800, s: 'Four painted bee hives on stands in a patch of wildflowers, room for eight. Smoke the hives, pull the honey, jar it and sell it' },
@@ -8801,7 +8803,7 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
       }
       for (const [id, v] of [...STRIPS]) if (v.land === land.id && !want.has(id)) { placeGrid.del(v.p); STRIPS.delete(id); stripGone.push(id); }
       // no grass growing through the asphalt
-      { const L = lotOfLand(land), rects = plan ? plan.items.filter(it => RK_BY[it.k].len || it.k === 'arena' || it.k === 'court' || it.k === 'helipad' || it.k === 'pond' || it.k === 'garden' || it.k === 'coop' || it.k === 'smoker' || it.k === 'meadow' || it.k === 'firepit' || it.k === 'apiary' || it.k === 'orchard' || it.k === 'stand').map(it => { const b = itBox(it); return [L.cx + b.x0, L.cz + b.z0, L.cx + b.x1, L.cz + b.z1]; }) : [];
+      { const L = lotOfLand(land), rects = plan ? plan.items.filter(it => RK_BY[it.k].len || it.k === 'arena' || it.k === 'court' || it.k === 'helipad' || it.k === 'pond' || it.k === 'garden' || it.k === 'coop' || it.k === 'smoker' || it.k === 'meadow' || it.k === 'firepit' || it.k === 'apiary' || it.k === 'orchard' || it.k === 'stand' || it.k === 'deerblind').map(it => { const b = itBox(it); return [L.cx + b.x0, L.cz + b.z0, L.cx + b.x1, L.cz + b.z1]; }) : [];
         NOGRASS.set('strip:' + land.id, rects); grassPush();
         const all = plan ? plan.items.map(it => { const b = itBox(it, 1); return [L.cx + b.x0, L.cz + b.z0, L.cx + b.x1, L.cz + b.z1]; }) : [];
         if (all.length) NOTREE.set('land:' + land.id, all); else NOTREE.delete('land:' + land.id); treePush(); }
@@ -8831,6 +8833,12 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
           const q = { id: `coop:${land.id}:${it.x}:${it.z}`, type: 'coop', name: `Chicken coop · ${land.name}`, land: land.id, k: it.k, x: L.cx + it.x, z: L.cz + it.z, r: it.r, nest: [L.cx + nx, L.cz + nz], blurb: 'Feed the hens, gather the eggs.',
             x0: L.cx + b.x0, z0: L.cz + b.z0, x1: L.cx + b.x1, z1: L.cz + b.z1 };
           void ix; void iz; placeGrid.add(q, q.x0, q.z0, q.x1, q.z1); HERDS.set(q.id, q); continue;
+        }
+        if (it.k === 'deerblind') {   // the feeder (deer come to it) and the seat inside the blind, facing the feeder
+          const b = itBox(it, 1), W = (lx, lz) => { const [ax, az] = rotXZ(it, lx, lz); return [L.cx + ax, L.cz + az]; }, f = W(0, -4), st = W(0, 4.9), c = W(0, 0);
+          const q = { id: `deerblind:${land.id}:${it.x}:${it.z}`, type: 'deerblind', name: `Deer blind · ${land.name}`, land: land.id, k: it.k, x: c[0], z: c[1], feeder: f, seat: [st[0], st[1], Math.atan2(st[0] - f[0], st[1] - f[1])], blurb: 'Whitetails at the feeder.',
+            x0: L.cx + b.x0, z0: L.cz + b.z0, x1: L.cx + b.x1, z1: L.cz + b.z1 };
+          placeGrid.add(q, q.x0, q.z0, q.x1, q.z1); HERDS.set(q.id, q); continue;
         }
         if (it.k === 'stand') {   // the farm stand: six crates on the counter
           const b = itBox(it, 1), W = (lx, lz) => { const [ax, az] = rotXZ(it, lx, lz); return [L.cx + ax, L.cz + az]; }, c = W(0, 0), fw = W(0, 1);
@@ -9192,6 +9200,17 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
           g.cyl(-2.0, -1.2, 0.2, 0, 0.08, '#9aa0a4', 12); g.cyl(-2.0, -1.2, 0.14, 0.08, 0.45, '#d8dcdc', 10);   // waterer
           break;
         }
+        case 'deerblind': {   // a tripod spin-cast feeder on a trampled clearing, a camo hub blind with dark shooting windows
+          g.cyl(0, -4, 3.2, 0, 0.025, '#8a7a5a', 20); g.cyl(0, -4, 1.4, 0.02, 0.04, '#7a6a48', 16);
+          for (let i = 0; i < 3; i++) { const a = i * 2.094; g.boxR(Math.cos(a) * 0.6, 1.1, -4 + Math.sin(a) * 0.6, 0.05, 2.3, 0.05, 0, '#5a5a56', Math.cos(a) * 0.26, -Math.sin(a) * 0.26); }   // tripod legs
+          g.cyl(0, -4, 0.3, 2.05, 2.75, '#4a5a3a', 12); g.cyl(0, -4, 0.32, 2.75, 2.8, '#3a3a36', 12); g.cyl(0, -4, 0.12, 1.92, 2.05, '#2a2a28', 8);   // the barrel, lid, spinner motor
+          // a brush blind: a waist-high wall of cut cedar and burlap in front of the seat, open behind (you see over it)
+          g.boxR(0, 0.55, 4.25, 2.6, 1.1, 0.12, 0, '#6a6040', 0); for (let i = 0; i < 6; i++) g.box(-1.3 + i * 0.52 - 0.03, 0, 4.17, -1.3 + i * 0.52 + 0.03, 1.25, 4.23, '#4a3a28');   // burlap on stakes
+          for (let i = 0; i < 9; i++) { const x = -1.4 + i * 0.35, h = 1.0 + (i % 3) * 0.12; g.cyl(x, 4.05 - (i % 2) * 0.12, 0.26, 0, h, i % 2 ? '#3a4a2a' : '#34442a', 7); }   // cedar boughs piled against it
+          for (const sx of [-1, 1]) { g.boxR(sx * 1.45, 0.5, 4.7, 0.12, 1.0, 1.0, 0, '#6a6040', 0); g.cyl(sx * 1.5, 4.6, 0.3, 0, 0.95, '#3a4a2a', 7); }   // side wings
+          g.cyl(0, 4.9, 0.17, 0, 0.42, '#c86a1a', 10); g.cyl(0, 4.9, 0.18, 0.42, 0.45, '#5a5a56', 10);   // a bucket to sit on
+          break;
+        }
         case 'stand': {   // a roadside stand: gravel pad, a plank counter on posts, a slanted tin awning, a chalkboard, an honesty box
           g.box(-3, 0, -2, 3, 0.03, 2, '#a89a84');
           g.box(-2, 0.86, 0.05, 2, 0.94, 0.85, '#9a6a3e'); g.box(-2, 0.1, 0.78, 2, 0.86, 0.84, '#8a5a32');   // counter top, front boards
@@ -9463,7 +9482,7 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
     function planZoom(k) { const L = lotOfLand(LP.p), cv = document.getElementById('lp-cv'), mn = Math.min(cv.clientWidth / (L.hw * 2 + 16), cv.clientHeight / (L.hd * 2 + 16)) * 0.8; LP.sc = Math.max(mn, Math.min(12, LP.sc * k)); planDraw(); }
     const toScr = (x, z) => { const cv = document.getElementById('lp-cv'); return [cv.clientWidth / 2 + (x - LP.vx) * LP.sc, cv.clientHeight / 2 + (z - LP.vz) * LP.sc]; };
     const toLot = (sx, sy) => { const cv = document.getElementById('lp-cv'); return [(sx - cv.clientWidth / 2) / LP.sc + LP.vx, (sy - cv.clientHeight / 2) / LP.sc + LP.vz]; };
-    const ITEM_COL = { stand: '#b8783a', orchard: '#6a8a3a', apiary: '#d8b040', firepit: '#8a6a4a', meadow: '#9aa84a', smoker: '#5a5a5a', plot: '#c8b08a', barn: '#9a2a22', stable: '#7a5a3a', shop: '#a8aeb4', silo: '#c8ccd0', windmill: '#8a8e92', pond: '#2f6a8a', paddock: '#8aa05a', cattle: '#6a8a3a', horses: '#7a9a4a', hay: '#c8a85a', coop: '#c8b48a', garden: '#5a7a2a', arch: '#6a4a2a', road: '#9a8c74', court: '#b86a3a', helipad: '#7a7e82', pumpjack: '#2a3a5a', strip8: '#3a3c40', strip4: '#3a3c40' };
+    const ITEM_COL = { deerblind: '#6a5a3a', stand: '#b8783a', orchard: '#6a8a3a', apiary: '#d8b040', firepit: '#8a6a4a', meadow: '#9aa84a', smoker: '#5a5a5a', plot: '#c8b08a', barn: '#9a2a22', stable: '#7a5a3a', shop: '#a8aeb4', silo: '#c8ccd0', windmill: '#8a8e92', pond: '#2f6a8a', paddock: '#8aa05a', cattle: '#6a8a3a', horses: '#7a9a4a', hay: '#c8a85a', coop: '#c8b48a', garden: '#5a7a2a', arch: '#6a4a2a', road: '#9a8c74', court: '#b86a3a', helipad: '#7a7e82', pumpjack: '#2a3a5a', strip8: '#3a3c40', strip4: '#3a3c40' };
     function planDraw() {
       const cv = document.getElementById('lp-cv'); if (!cv || !LP.on) return;
       const dpr = Math.min(2, devicePixelRatio || 1), W = cv.clientWidth, Hh = cv.clientHeight;
@@ -50708,6 +50727,7 @@ body.phoning #lopill,body.creating #lopill{display:none}
       if (H.bales.length) return { t: `🚜 ${q.name}`, s: s0 + '. Call the hay buyer to load them.', btn: `Sell ${money(H.bales.length * HAY.perBale)}`, act: () => { haySell(q); renderMenu(); } };
       return { t: `🚜 ${q.name}`, s: s0, ...gps };
     }
+    if (q.type === 'deerblind') { const D = dS(q.id); return { t: `🦌 ${q.name}`, s: D.feed > 0 ? `Feeder full ${D.feed} more night${D.feed === 1 ? '' : 's'} · deer coming ${D.streak | 0} night${D.streak === 1 ? '' : 's'} running` : 'The feeder\'s empty.', ...gps }; }
     if (q.type === 'stand') { const T = stS(q.id), box = Math.round(T.box), n = stCount(T); return box ? { t: `🧺 ${q.name}`, s: `${n} things on the counter · ${money(box)} in the honesty box.`, btn: `Collect ${money(box)}`, act: () => { stCollect(q); renderMenu(); } } : { t: `🧺 ${q.name}`, s: n ? `${n} things on the counter.` : 'Bare counter: put your goods out.', ...gps }; }
     if (q.type === 'orchard') { const O = orS(q.id), n = O.t.filter(Boolean).length, ripe = O.t.reduce((a, t) => a + (t ? t.fruit : 0), 0), young = O.t.filter(t => t && t.age < TREE[t.k].bear).length; return { t: `🍑 ${q.name}`, s: n ? `${n} tree${n === 1 ? '' : 's'}${young ? ` · ${young} still growing` : ''}${ripe ? ` · ${ripe} ripe to pick` : ''}` : 'No trees planted.', ...gps }; }
     if (q.type === 'apiary') { const B = beeS(q.id), lb = Math.floor(B.honey); return { t: `🐝 ${q.name}`, s: `${B.hives} hive${B.hives === 1 ? '' : 's'} · ${lb} lb of honey in the supers${lb >= beeCap(B) ? ' · full! Pull it before they swarm' : ''}`, ...gps }; }
@@ -50716,7 +50736,7 @@ body.phoning #lopill,body.creating #lopill{display:none}
     if (q.type === 'arena') { const b = brBest(q.land); return { t: `🤠 ${q.name}`, s: b ? `Your best barrel run: ${b.toFixed(2)} s.` : 'No barrel runs yet.', ...gps }; }
     return null;
   }
-  const RANCH_ORDER = { stand: -1, herd: 0, garden: 1, orchard: 2, coop: 3, apiary: 4, meadow: 5, smoker: 6, firepit: 7, pond: 8, arena: 9 };
+  const RANCH_ORDER = { stand: -1, herd: 0, garden: 1, orchard: 2, coop: 3, apiary: 4, meadow: 5, smoker: 6, firepit: 7, pond: 8, deerblind: 9, arena: 10 };
   MENUS.ranch = () => {
     const Hh = window.__home && window.__home.PAY && window.__home.PAY.HERDS, list = Hh ? [...Hh.values()].filter(q => RANCH_ORDER[q.type] != null) : [];
     list.sort((a, b) => (a.land < b.land ? -1 : a.land > b.land ? 1 : RANCH_ORDER[a.type] - RANCH_ORDER[b.type]));
@@ -51100,6 +51120,108 @@ body.phoning #lopill,body.creating #lopill{display:none}
   const _stStepFoot = stepFoot; stepFoot = function (dt) { const r = _stStepFoot.apply(this, arguments); stT -= dt; if (stT <= 0 || stDirty) { stT = 1.5; try { stSync(); } catch (e) { console.warn('farm stand draw: ' + e.message); } } return r; };
   const _stStepDrive = stepDrive; stepDrive = function (dt) { const r = _stStepDrive.apply(this, arguments); stT -= dt; if (stT <= 0) { stT = 2.5; try { stSync(); } catch (e) {} } return r; };
   window.__stand = { STAND, GOODS, stS, put: stPut, back: stBack, collect: stCollect, night: stNight, worth: stWorth, sync: stSync, STV };
+  // ===== DEER (Kimari 2026-11-30, the ranch's "and more"): a corn feeder and a ground blind. Keep the feeder full and
+  // whitetails come out at sunset and through the night, more each night it stays full, a buck after three. Walk up on
+  // them and they bolt; sit in the blind and they don't know you're there. With a hunting license you can take a buck:
+  // venison for the table (Texas doesn't let you sell wild game) and a mount on your wall count. =====
+  const DEER = { fill: 15, nights: 3, license: 48, spook: 28, venison: 45, meal: 4, mealFood: 30, hit: 0.75 };
+  const dS = id => { S.deer = S.deer || {}; return S.deer[id] || (S.deer[id] = { feed: 0, streak: 0 }); };
+  const DV = new Map(); let dSpook = 0, dLast = 0;
+  function dFill(q) { const D = dS(q.id); if (D.feed >= DEER.nights) { toast('The feeder\'s full.'); return false; } if (!spend(DEER.fill, 'A sack of deer corn')) return false; D.feed = DEER.nights; save(); toast('🌽 Filled the feeder. It throws corn at sunrise and sunset.', 'good'); return true; }
+  function dNight(day) { let n = 0; for (const D of Object.values(S.deer || {})) { if (D.feed > 0) { D.feed--; D.streak = Math.min(9, (D.streak | 0) + 1); n++; } else D.streak = 0; } if (n) save(); return n; }
+  const _dSleep = sleep;
+  sleep = function () { const d0 = S.day, r = _dSleep.apply(this, arguments); try { if (S.day !== d0) dNight(d0); } catch (e) { console.warn('deer: ' + e.message); } return r; };
+  const dOut = () => timeName !== 'day';
+  const dWant = D => (D.feed > 0 || D.streak > 0) ? Math.min(5, 2 + Math.floor((D.streak | 0) / 2)) : 0;
+  const dBuck = D => (D.streak | 0) >= 3 && !D.took;
+  const inBlind = q => SIT.on && SIT.q && SIT.q.id === q.id + ':seat';
+  function dSit(q) { const sq = { id: q.id + ':seat', seats: [q.seat] }; return fpSit(sq, 0); }
+  function dShoot(q) {
+    const D = dS(q.id), v = DV.get(q.id), buck = v && v.deer.find(d => d.buck && d.mode !== 'flee');
+    if (!S.huntLic) { toast('You need a Texas hunting license.', 'bad'); return 0; }
+    if (!inBlind(q)) { toast('Get in the blind first.', 'bad'); return 0; }
+    if (!buck) { toast('No buck at the feeder right now.'); return 0; }
+    let h = 0; for (const ch of q.id + S.day + (D.shots = (D.shots | 0) + 1)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+    const hit = (h % 1000) / 1000 < DEER.hit;
+    for (const d of v.deer) if (!(hit && d === buck)) { d.mode = 'flee'; d.t = 3.5; }
+    if (!hit) { save(); toast('💨 Missed. Every deer in the clearing blew out of there.', 'bad'); return -1; }
+    buck.mode = 'down'; buck.t = 0; D.took = S.day; const pts = 6 + (h >> 10) % 7;
+    S.venison = (S.venison | 0) + DEER.venison; S.bucks = (S.bucks | 0) + 1; S.buckBest = Math.max(S.buckBest | 0, pts); save();
+    toast(`🦌 Clean shot. A ${pts}-point buck: ${DEER.venison} lb of venison in the freezer.`, 'good'); return pts;
+  }
+  MENUS.deerblind = q => {
+    const D = dS(q.id), v = DV.get(q.id), here = v ? v.deer.filter(d => d.mode !== 'flee' && d.mode !== 'down') : [], buck = here.some(d => d.buck), blind = inBlind(q), ven = S.venison | 0;
+    const rows = [
+      { t: D.feed > 0 ? `🌽 Feeder · ${D.feed} night${D.feed === 1 ? '' : 's'} of corn` : '🌽 Fill the feeder', s: D.feed > 0 ? `Deer have been coming ${D.streak | 0} night${D.streak === 1 ? '' : 's'} running${D.streak >= 3 ? ': a buck\'s showing up' : ''}.` : 'A sack of deer corn lasts three nights. They come out at sunset.', btn: D.feed >= DEER.nights ? '' : money(DEER.fill), off: D.feed >= DEER.nights, act: () => { dFill(q); renderMenu(); } },
+      blind ? { t: '🏕️ Climb out of the blind', s: here.length ? `${here.length} deer at the feeder${buck ? ', a buck with them' : ''}.` : dOut() ? 'Quiet. Give it a minute.' : 'They\'re bedded down till sunset.', btn: 'Get out', act: () => { fpUp(); renderMenu(); } }
+        : { t: '🏕️ Sit in the blind', s: 'They can\'t see or smell you in there.', btn: 'Sit', act: () => { if (dSit(q)) closeMenu(); } } ];
+    if (!S.huntLic) rows.push({ t: '🪪 Texas hunting license', s: 'Lets you take a buck off your own land.', btn: money(DEER.license), act: () => { if (!spend(DEER.license, 'Texas hunting license')) return; S.huntLic = 1; save(); toast('🪪 Licensed. Tag your buck.', 'good'); renderMenu(); } });
+    else rows.push({ t: '🎯 Take the shot', s: !blind ? 'From the blind.' : buck ? 'The buck\'s broadside at the feeder.' : 'Wait for the buck.', btn: 'Shoot', off: !blind || !buck, act: () => { dShoot(q); renderMenu(); } });
+    rows.push({ t: `🥩 Venison · ${ven} lb`, s: ven >= DEER.meal ? `Cook a backstrap: ${DEER.meal} lb, food +${DEER.mealFood}. (Texas law: wild game isn't for sale.)` : (S.bucks ? `${S.bucks} buck${S.bucks === 1 ? '' : 's'} on the wall, best ${S.buckBest} points.` : 'Nothing in the freezer.'), btn: 'Cook', off: ven < DEER.meal, act: () => { if ((S.venison | 0) < DEER.meal) return; S.venison -= DEER.meal; S.hunger = clamp100(S.hunger + DEER.mealFood); save(); toast(`🥩 Bacon-wrapped backstrap. Food ${Math.round(S.hunger)}.`, 'good'); renderMenu(); } });
+    return { title: `🦌 ${q.name}`, sub: dOut() ? (timeName === 'night' ? 'Night: deer move' : 'Sunset: prime time') : 'Day: the deer are bedded down', rows };
+  };
+  // ---- whitetails drawn: graze with the head down, look up, flick, bolt
+  let dG = null;
+  function dGeo() {
+    const EA = window.__epAnim; if (!EA) return null; const B = [], H = [], A = [];
+    const sp = (arr, r, sx, sy, sz, x, y, z, c) => { const g = new THREE.SphereGeometry(r, 10, 8); g.scale(sx, sy, sz); g.translate(x, y, z); arr.push([g, c]); };
+    const cy = (arr, r0, r1, h, x, y, z, rx, c) => { const g = new THREE.CylinderGeometry(r0, r1, h, 6); g.translate(0, -h / 2, 0); g.rotateX(rx); g.translate(x, y, z); arr.push([g, c]); };
+    sp(B, 0.3, 0.85, 0.9, 1.7, 0, 0.94, 0, '#7a5a3c'); sp(B, 0.26, 0.72, 0.5, 1.5, 0, 0.78, 0, '#d8c8b0');   // body, white belly
+    for (const [x, z] of [[-0.13, 0.36], [0.13, 0.36], [-0.13, -0.36], [0.13, -0.36]]) { cy(B, 0.06, 0.035, 0.44, x, 0.86, z, 0, '#6a4c32'); cy(B, 0.032, 0.024, 0.42, x, 0.43, z, 0, '#4a3624'); }
+    sp(B, 0.07, 1, 1.4, 0.8, 0, 1.0, -0.52, '#f2efe8');   // the white flag
+    const up = (arr, r0, r1, h, x, y, z, rx, rz, c) => { const g = new THREE.CylinderGeometry(r0, r1, h, 6); g.translate(0, h / 2, 0); g.rotateX(rx); g.rotateZ(rz); g.translate(x, y, z); arr.push([g, c]); };
+    up(H, 0.08, 0.13, 0.52, 0, 0, 0, 0.8, 0, '#7a5a3c');   // the neck, up and forward from the shoulder pivot
+    sp(H, 0.11, 0.9, 0.95, 1.55, 0, 0.4, 0.46, '#7a5a3c'); sp(H, 0.055, 0.9, 0.8, 1.1, 0, 0.36, 0.62, '#2a1e18'); sp(H, 0.07, 1, 0.9, 1, 0, 0.31, 0.47, '#e8e0d0');   // head, black nose, white throat
+    for (const sx of [-1, 1]) { const g = new THREE.ConeGeometry(0.055, 0.18, 6); g.scale(1, 1, 0.45); g.rotateZ(-sx * 0.85); g.translate(sx * 0.13, 0.5, 0.4); H.push([g, '#6a4c32']); sp(H, 0.02, 1, 1, 1, sx * 0.075, 0.44, 0.53, '#0a0a0a'); }   // ears, eyes
+    for (const sx of [-1, 1]) {   // the rack: main beams up and out, sweeping forward, three tines each
+      up(A, 0.013, 0.024, 0.3, sx * 0.06, 0.49, 0.42, -0.35, -sx * 0.55, '#d8cca8');
+      up(A, 0.01, 0.015, 0.34, sx * 0.21, 0.72, 0.32, 1.25, -sx * 0.15, '#d8cca8');
+      for (const k of [0, 1, 2]) up(A, 0.006, 0.011, 0.14 - k * 0.02, sx * (0.22 - k * 0.01), 0.75 + k * 0.02, 0.38 + k * 0.09, 0.1, -sx * 0.1, '#e0d6b8');
+    }
+    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
+    return { body: EA.evMerge(B), head: EA.evMerge(H), rack: EA.evMerge(A), mat };
+  }
+  function dMake(buck, scale) {
+    const g = new THREE.Group(), body = new THREE.Mesh(dG.body, dG.mat), neck = new THREE.Group(); body.castShadow = true; g.add(body);
+    neck.position.set(0, 0.92, 0.42); g.add(neck); const head = new THREE.Mesh(dG.head, dG.mat); head.castShadow = true; neck.add(head);
+    if (buck) neck.add(new THREE.Mesh(dG.rack, dG.mat));
+    g.scale.setScalar(scale); return { g, neck };
+  }
+  function dSync(step) {
+    const now = performance.now(), dt = step > 0 ? step : dLast ? Math.min(0.25, (now - dLast) / 1000) : 0.016; dLast = now;
+    const Hh = window.__home && window.__home.PAY && window.__home.PAY.HERDS; if (!Hh) return; if (!dG) { dG = dGeo(); if (!dG) return; }
+    const px = foot.on ? foot.x : drv.x, pz = foot.on ? foot.z : drv.z, seen = new Set();
+    for (const q of Hh.values()) {
+      if (q.type !== 'deerblind') continue; const dq = Math.hypot(q.feeder[0] - px, q.feeder[1] - pz); if (dq > 160) continue; seen.add(q.id);
+      const D = dS(q.id); let v = DV.get(q.id); if (!v) { v = { grp: new THREE.Group(), deer: [], gone: 0 }; scene.add(v.grp); DV.set(q.id, v); }
+      const want = dOut() && v.gone <= 0 ? dWant(D) : 0;
+      v.gone = Math.max(0, v.gone - dt);
+      while (v.deer.filter(d => d.mode !== 'flee' && d.mode !== 'down').length < want && v.deer.length < 6) {   // walk in from the brush
+        const i = v.deer.length, a = i * 2.4 + (S.day % 7), buck = i === 0 && dBuck(D), M = dMake(buck, buck ? 1.12 : 0.92 + (i % 3) * 0.05);
+        const d = { ...M, buck, x: q.feeder[0] + Math.cos(a) * 22, z: q.feeder[1] + Math.sin(a) * 22, tx: q.feeder[0] + Math.cos(a) * (1.2 + i * 0.5), tz: q.feeder[1] + Math.sin(a) * (1.2 + i * 0.5), yaw: 0, mode: 'walk', t: 0, ph: i * 1.3 };
+        v.grp.add(d.g); v.deer.push(d);
+      }
+      const spooky = foot.on && !inBlind(q) && dq < DEER.spook && !(window.__hbk === 0.0001 && SIT.on);
+      if (spooky && v.deer.some(d => d.mode !== 'flee' && d.mode !== 'down')) { for (const d of v.deer) if (d.mode !== 'down') { d.mode = 'flee'; d.t = 3.5; } v.gone = 40; }
+      for (const d of [...v.deer]) {
+        d.t += dt; let sp = 0, hd = 0;
+        if (d.mode === 'walk') { const ddx = d.tx - d.x, ddz = d.tz - d.z, L = Math.hypot(ddx, ddz); if (L < 0.2) { d.mode = 'graze'; d.t = 0; } else { sp = 1.1; d.yaw = Math.atan2(ddx, ddz); } hd = 0.25; }
+        else if (d.mode === 'graze') { hd = 1.45; if (d.t > 5 + d.ph) { d.mode = 'look'; d.t = 0; } }
+        else if (d.mode === 'look') { hd = -0.15; if (d.t > 2.5) { d.mode = 'graze'; d.t = 0; d.yaw += Math.sin(d.ph + S.day) * 0.6; } }
+        else if (d.mode === 'flee') { sp = 9; hd = -0.3; const ax = d.x - px, az = d.z - pz; d.yaw = Math.atan2(ax, az) + Math.sin(d.ph) * 0.4; d.t2 = (d.t2 || 0) + dt; if (d.t2 > 3.5) { v.grp.remove(d.g); v.deer.splice(v.deer.indexOf(d), 1); continue; } }
+        else if (d.mode === 'down') { d.g.rotation.z = Math.min(Math.PI / 2, d.t * 3); if (d.t > 6) { v.grp.remove(d.g); v.deer.splice(v.deer.indexOf(d), 1); continue; } }
+        d.x += Math.sin(d.yaw) * sp * dt; d.z += Math.cos(d.yaw) * sp * dt;
+        const bob = sp > 3 ? Math.abs(Math.sin(d.t * 9)) * 0.25 : 0;
+        d.g.position.set(d.x, bob, d.z); d.g.rotation.y = d.yaw;
+        d.neck.rotation.x += (hd + (d.mode === 'graze' ? Math.sin(d.t * 2 + d.ph) * 0.06 : 0) - d.neck.rotation.x) * Math.min(1, dt * 4);
+      }
+      if (!dOut() && v.deer.length) for (const d of v.deer) if (d.mode !== 'flee' && d.mode !== 'down') { d.mode = 'flee'; d.t = 0; }   // daylight: back to the brush
+    }
+    for (const [id, v] of [...DV]) if (!seen.has(id)) { scene.remove(v.grp); DV.delete(id); }
+  }
+  const _dStepFoot = stepFoot; stepFoot = function (dt) { const r = _dStepFoot.apply(this, arguments); try { dSync(); } catch (e) { console.warn('deer: ' + e.message); } return r; };
+  const _dStepDrive = stepDrive; stepDrive = function (dt) { const r = _dStepDrive.apply(this, arguments); try { dSync(); } catch (e) {} return r; };
+  window.__deer = { DEER, dS, fill: dFill, night: dNight, sit: dSit, shoot: dShoot, sync: dSync, DV, inBlind };
   window.__ranchApp = { menu: () => MENUS.ranch(), sellAll: ranchSellAll, goods: ranchGoods };
   window.__bbq = { MEAT, BBQ, pitS, put: pitPut, wood: pitWood, step: pitStep, pull: pitPull, plates, worth: platesWorth, sell: platesSell, eat: plateEat, sync: pitSync, PITV };
   window.__fish = { FSH, FISH, start: fsStart, cast: fsCast, hook: fsHook, press: fsPress, stop: fsStop, worth: fsWorth, cooler };
