@@ -35,6 +35,8 @@ function wav(file, L, R, sr) {
       const M = window.__map, X = window.__ea, c = M.newCar(set.car); c.eb = Object.assign({}, set.eb || {});
       const cfg = X.eaCfgOf(c), R = cfg.R, sr = 44100, secs = 27, fps = 60;
       // the run, frame by frame: free-revving (stepEngFree, like the key fob), then scripted pulls in gear
+      if (window.__pf2) { const LS = window.__pf2.LIM_STY[(c.eb.pops && c.eb.pops.ls) || 'hard']; window.__pf2.PF_LIM.h = LS.h; window.__pf2.PF_LIM.o = LS.o; }   // the pop tab's limiter style
+      const fkOn = t => !!(set.fk && set.fk.some(([a, b]) => t >= a && t < b));   // flamethrower button windows (s)
       X.ENGT.cold = 0; X.ENGT.add = 0; Object.assign(X.ENGFREE, { rpm: 0, a: 0, cut: false, on: false });
       const St = { hot: 0, dfcoT: 0, lastThr: 0, spool: 0, vk: null }, frames = [], seq = [[0, { start: 1, p: { rpm: R.idle, map: cfg.gen.mapIdle, thr: 0, cold: 0, vk: 0 } }]];
       const blip = (t, t0, len, a) => t >= t0 && t < t0 + len ? a : 0, red = R.red;
@@ -54,7 +56,7 @@ function wav(file, L, R, sr) {
           boost = R.boostKind === 'turbo' ? Math.min(1, Math.max(0, (u > 0.4 && thr > 0.5 ? 1 : 0))) : 1;
           const k = Math.min(R.psiTab.length - 1, Math.max(0, Math.round(rpm / R.step))); psi = (R.psiTab[k] || 0) * Math.min(1, thr * 1.4) * boost;
         }
-        const P = X.eaParams(dt, cfg, { rpm, thr, cut, psi, boost, inCar, cold: 0 }, St);
+        const P = X.eaParams(dt, cfg, { rpm, thr, cut, psi, boost, inCar, cold: 0, fk: fkOn(t) }, St);
         const m = { p: Object.assign(P.p, { vk: P.vk }) }; if (P.bov) m.bov = P.bov; seq.push([t, m]); frames.push([t, P.ig, P.ibf, P.vk, rpm]);
       }
       const off = new OfflineAudioContext(2, sr * secs, sr), url = URL.createObjectURL(new Blob([X.eaModSrc()], { type: 'application/javascript' }));
