@@ -1365,6 +1365,7 @@ body.indoors.has-garage:not(.creating):not(.phoning) #garbtn { display: block; }
     swpool: ['Pool', 'Swim, cannonball, soak.'],
     hgym: ['Home gym', 'Lift, get big.'],
     bcage: ['Batting cage', 'Take some cuts.'],
+    arange: ['Archery range', 'Draw and let it fly.'],
   };
   const typeLabel = t => (TYPE_INFO[t] || [t])[0];
   const placeGrid = new Grid(60);
@@ -4446,7 +4447,7 @@ uniform mat3 normalMatrix;
   const STYLE = { repair: 'shop', perf: 'shop', visual: 'shop', rims: 'shop', chop: 'shop', gas: 'store', corner: 'store', food: 'diner', clothing: 'boutique', mall: 'mall', pawn: 'pawn', dispensary: 'pawn', plug: 'trap', trap: 'trap',
     bank: 'bank', dealer: 'showroom', usedlot: 'showroom', trailers: 'office', marina: 'office', realty: 'office', police: 'office', court: 'court', hospital: 'clinic', work: 'office', studio: 'studio', airport: 'airport',
     salebarn: 'office', kennel: 'office', growfarm: 'office', home: 'house', property: 'house' };
-  const OUTDOOR = { land: 'buyProp', meet: 'meet', carshow: 'meet', expo: 'meet', sprint: 'race', roll: 'race', drag: 'strip', pstrip: 'pstrip', herd: 'herd', arena: 'arena', pond: 'pond', garden: 'garden', coop: 'coop', smoker: 'smoker', meadow: 'meadow', firepit: 'firepit', apiary: 'apiary', orchard: 'orchard', stand: 'stand', deerblind: 'deerblind', pigpen: 'pigpen', bball: 'bball', clays: 'clays', drange: 'drange', chole: 'chole', swpool: 'swpool', hgym: 'hgym', bcage: 'bcage', hoghunt: 'dogs', baypen: 'dogs', rig: 'jobs' };
+  const OUTDOOR = { land: 'buyProp', meet: 'meet', carshow: 'meet', expo: 'meet', sprint: 'race', roll: 'race', drag: 'strip', pstrip: 'pstrip', herd: 'herd', arena: 'arena', pond: 'pond', garden: 'garden', coop: 'coop', smoker: 'smoker', meadow: 'meadow', firepit: 'firepit', apiary: 'apiary', orchard: 'orchard', stand: 'stand', deerblind: 'deerblind', pigpen: 'pigpen', bball: 'bball', clays: 'clays', drange: 'drange', chole: 'chole', swpool: 'swpool', hgym: 'hgym', bcage: 'bcage', arange: 'arange', hoghunt: 'dogs', baypen: 'dogs', rig: 'jobs' };
   const IN = { scene: null, cam: null, place: null, avatar: null, stations: [], solids: [], W: 0, D: 0, pos: new THREE.Vector3(), target: null, yaw: 0, walk: 0, near: null, camPos: new THREE.Vector3() };
   let inside = false;
   const FLOORS = {};
@@ -8669,6 +8670,7 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
       { k: 'coop', name: 'Chicken coop', ico: '🐔', w: 5, d: 4, pay: 25, payWhy: 'eggs', price: 3500, solid: [3, 2.4], s: 'Six hens and a rooster that range round the coop. Feed them, gather eggs, sell by the dozen or cook breakfast' },
       { k: 'garden', name: 'Garden', ico: '🥬', w: 12, d: 10, pay: 40, payWhy: 'farmers market', price: 2000, s: 'Five raised rows and a hose. Plant corn, tomatoes, peppers, watermelons and pumpkins' },
       { k: 'meadow', name: 'Hay meadow', ico: '🚜', w: 40, d: 30, price: 8000, max: 3, s: 'Forty metres of coastal bermuda and a tractor shed. Mow it, rake it into windrows, round-bale it, sell the bales or feed the herd. Grows back in three days' },
+      { k: 'archery', name: 'Archery range', ico: '🏹', w: 8, d: 64, price: 6000, s: 'Three lanes with hay-bale targets at 20, 30 and 50 meters, a shooting line and a bow rack. Draw, settle the pin, let it fly' },
       { k: 'cage', name: 'Batting cage', ico: '⚾', w: 6, d: 24, price: 7000, s: 'A netted 70 ft tunnel with a pitching machine, home plate and a turf strip. Pick the speed, time your swing, see how far it would have gone' },
       { k: 'gym', name: 'Home gym', ico: '🏋️', w: 10, d: 8, price: 12000, s: 'An open-front gym on rubber floor: bench press, squat rack, heavy bag, dumbbells and a mirror wall. Lift and you get bigger and stronger' },
       { k: 'pool', name: 'Pool + hot tub', ico: '🏊', w: 20, d: 30, price: 45000, s: 'A big oval pool on a concrete deck with a diving board, a ladder, a bubbling hot tub, loungers and an umbrella. Swim, cannonball, dive, soak' },
@@ -8830,7 +8832,7 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
       }
       for (const [id, v] of [...STRIPS]) if (v.land === land.id && !want.has(id)) { placeGrid.del(v.p); STRIPS.delete(id); stripGone.push(id); }
       // no grass growing through the asphalt
-      { const L = lotOfLand(land), rects = plan ? plan.items.filter(it => RK_BY[it.k].len || it.k === 'arena' || it.k === 'court' || it.k === 'helipad' || it.k === 'pond' || it.k === 'garden' || it.k === 'coop' || it.k === 'smoker' || it.k === 'meadow' || it.k === 'firepit' || it.k === 'apiary' || it.k === 'orchard' || it.k === 'stand' || it.k === 'deerblind' || it.k === 'pigpen' || it.k === 'trap' || it.k === 'golf' || it.k === 'cornhole' || it.k === 'pool' || it.k === 'gym' || it.k === 'cage').map(it => { const b = itBox(it); return [L.cx + b.x0, L.cz + b.z0, L.cx + b.x1, L.cz + b.z1]; }) : [];
+      { const L = lotOfLand(land), rects = plan ? plan.items.filter(it => RK_BY[it.k].len || it.k === 'arena' || it.k === 'court' || it.k === 'helipad' || it.k === 'pond' || it.k === 'garden' || it.k === 'coop' || it.k === 'smoker' || it.k === 'meadow' || it.k === 'firepit' || it.k === 'apiary' || it.k === 'orchard' || it.k === 'stand' || it.k === 'deerblind' || it.k === 'pigpen' || it.k === 'trap' || it.k === 'golf' || it.k === 'cornhole' || it.k === 'pool' || it.k === 'gym' || it.k === 'cage' || it.k === 'archery').map(it => { const b = itBox(it); return [L.cx + b.x0, L.cz + b.z0, L.cx + b.x1, L.cz + b.z1]; }) : [];
         NOGRASS.set('strip:' + land.id, rects); grassPush();
         const all = plan ? plan.items.map(it => { const b = itBox(it, 1); return [L.cx + b.x0, L.cz + b.z0, L.cx + b.x1, L.cz + b.z1]; }) : [];
         if (all.length) NOTREE.set('land:' + land.id, all); else NOTREE.delete('land:' + land.id); treePush(); }
@@ -8860,6 +8862,11 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
           const q = { id: `coop:${land.id}:${it.x}:${it.z}`, type: 'coop', name: `Chicken coop · ${land.name}`, land: land.id, k: it.k, x: L.cx + it.x, z: L.cz + it.z, r: it.r, nest: [L.cx + nx, L.cz + nz], blurb: 'Feed the hens, gather the eggs.',
             x0: L.cx + b.x0, z0: L.cz + b.z0, x1: L.cx + b.x1, z1: L.cz + b.z1 };
           void ix; void iz; placeGrid.add(q, q.x0, q.z0, q.x1, q.z1); HERDS.set(q.id, q); continue;
+        }
+        if (it.k === 'archery') {   // on the shooting line
+          const b = itBox(it, 0), W = (lx, lz) => { const [ax, az] = rotXZ(it, lx, lz); return [L.cx + ax, L.cz + az]; }, c = W(0, 28.8);
+          const q = { id: `arange:${land.id}:${it.x}:${it.z}`, type: 'arange', name: `Archery range · ${land.name}`, land: land.id, k: it.k, x: c[0], z: c[1], r: it.r, W, blurb: 'Draw and let it fly.', x0: L.cx + b.x0, z0: L.cz + b.z0, x1: L.cx + b.x1, z1: L.cz + b.z1 };
+          const s0 = W(-3.8, 26.5), s1 = W(3.8, 30.5); placeGrid.add(q, Math.min(s0[0], s1[0]), Math.min(s0[1], s1[1]), Math.max(s0[0], s1[0]), Math.max(s0[1], s1[1])); HERDS.set(q.id, q); continue;
         }
         if (it.k === 'cage') {   // behind the plate
           const b = itBox(it, 0), W = (lx, lz) => { const [ax, az] = rotXZ(it, lx, lz); return [L.cx + ax, L.cz + az]; }, c = W(0, 10.5);
@@ -9271,6 +9278,21 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
           g.cyl(-2.0, -1.2, 0.2, 0, 0.08, '#9aa0a4', 12); g.cyl(-2.0, -1.2, 0.14, 0.08, 0.45, '#d8dcdc', 10);   // waterer
           break;
         }
+        case 'archery': {   // a mowed lane, the concrete shooting line at +z, three bale targets down range (20/30/50 m)
+          g.box(-w + 0.2, 0, -d + 0.2, w - 0.2, 0.02, d - 0.2, '#5e8a40');   // mowed lane
+          for (const x of [-1.25, 1.25]) g.box(x - 0.02, 0.02, -d + 0.4, x + 0.02, 0.026, 26.5, '#e8e4da');   // lane lines
+          g.box(-w + 0.2, 0, 26.5, w - 0.2, 0.08, 30.5, '#a8a49c'); g.box(-w + 0.2, 0.08, 27.92, w - 0.2, 0.085, 28.08, '#f2efe8');   // the pad, the line
+          for (const [x, dist] of [[-2.5, 20], [0, 30], [2.5, 50]]) {
+            const z = 28 - dist;
+            for (const sx of [-0.6, 0.6]) g.box(x + sx - 0.05, 0, z - 0.55, x + sx + 0.05, 0.6, z - 0.45, '#6a4a2a');   // stand legs
+            g.box(x - 0.75, 0.55, z - 0.3, x + 0.75, 2.05, z + 0.3, '#c8a85a'); g.box(x - 0.76, 1.02, z - 0.31, x + 0.76, 1.06, z + 0.31, '#8a6a3a'); g.box(x - 0.76, 1.55, z - 0.31, x + 0.76, 1.59, z + 0.31, '#8a6a3a');   // bale + twine
+            [[0.61, '#f4f2ec'], [0.49, '#1a1a1a'], [0.37, '#2a6ad0'], [0.24, '#d83a2a'], [0.12, '#f2c81a']].forEach(([r, c], i) => g.cylX(x, 1.3, z + 0.3, r, 0.01 + i * 0.005, c, 28, Math.PI / 2));
+            g.box(x - 0.04, 0, 27.0, x + 0.04, 0.9, 27.08, '#5a5e62'); g.box(x - 0.22, 0.75, 27.0, x + 0.22, 0.95, 27.04, '#f2efe8');   // lane marker
+          }
+          g.box(-3.6, 0.08, 29.4, -2.0, 0.5, 29.8, '#6a4a2a'); g.box(-3.6, 0.5, 29.4, -2.0, 0.56, 29.8, '#8a6a42');   // bench
+          g.box(2.0, 0.08, 29.7, 3.6, 1.4, 29.8, '#6a4a2a'); for (let i = 0; i < 4; i++) g.cylX(2.3 + i * 0.4, 1.0, 29.65, 0.02, 0.05, '#2a2a2a', 6, Math.PI / 2);   // bow rack
+          break;
+        }
         case 'cage': {   // turf strip, a net tunnel (poles + see-through net drawn as thin lines), the machine at -z, the plate at +z
           g.box(-w + 0.2, 0, -d + 0.2, w - 0.2, 0.03, d - 0.2, '#3f7a35');   // turf
           g.box(-1.6, 0.03, 6.6, 1.6, 0.04, 9.6, '#b89a6a');   // batter's box dirt
@@ -9654,7 +9676,7 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
     function planZoom(k) { const L = lotOfLand(LP.p), cv = document.getElementById('lp-cv'), mn = Math.min(cv.clientWidth / (L.hw * 2 + 16), cv.clientHeight / (L.hd * 2 + 16)) * 0.8; LP.sc = Math.max(mn, Math.min(12, LP.sc * k)); planDraw(); }
     const toScr = (x, z) => { const cv = document.getElementById('lp-cv'); return [cv.clientWidth / 2 + (x - LP.vx) * LP.sc, cv.clientHeight / 2 + (z - LP.vz) * LP.sc]; };
     const toLot = (sx, sy) => { const cv = document.getElementById('lp-cv'); return [(sx - cv.clientWidth / 2) / LP.sc + LP.vx, (sy - cv.clientHeight / 2) / LP.sc + LP.vz]; };
-    const ITEM_COL = { cage: '#4a7a3a', gym: '#3a3a40', pool: '#3ab0dc', cornhole: '#c8a060', golf: '#5aa84a', trap: '#7a8a6a', pigpen: '#8a6a4a', deerblind: '#6a5a3a', stand: '#b8783a', orchard: '#6a8a3a', apiary: '#d8b040', firepit: '#8a6a4a', meadow: '#9aa84a', smoker: '#5a5a5a', plot: '#c8b08a', barn: '#9a2a22', stable: '#7a5a3a', shop: '#a8aeb4', silo: '#c8ccd0', windmill: '#8a8e92', pond: '#2f6a8a', paddock: '#8aa05a', cattle: '#6a8a3a', horses: '#7a9a4a', hay: '#c8a85a', coop: '#c8b48a', garden: '#5a7a2a', arch: '#6a4a2a', road: '#9a8c74', court: '#b86a3a', helipad: '#7a7e82', pumpjack: '#2a3a5a', strip8: '#3a3c40', strip4: '#3a3c40' };
+    const ITEM_COL = { archery: '#6a8a4a', cage: '#4a7a3a', gym: '#3a3a40', pool: '#3ab0dc', cornhole: '#c8a060', golf: '#5aa84a', trap: '#7a8a6a', pigpen: '#8a6a4a', deerblind: '#6a5a3a', stand: '#b8783a', orchard: '#6a8a3a', apiary: '#d8b040', firepit: '#8a6a4a', meadow: '#9aa84a', smoker: '#5a5a5a', plot: '#c8b08a', barn: '#9a2a22', stable: '#7a5a3a', shop: '#a8aeb4', silo: '#c8ccd0', windmill: '#8a8e92', pond: '#2f6a8a', paddock: '#8aa05a', cattle: '#6a8a3a', horses: '#7a9a4a', hay: '#c8a85a', coop: '#c8b48a', garden: '#5a7a2a', arch: '#6a4a2a', road: '#9a8c74', court: '#b86a3a', helipad: '#7a7e82', pumpjack: '#2a3a5a', strip8: '#3a3c40', strip4: '#3a3c40' };
     function planDraw() {
       const cv = document.getElementById('lp-cv'); if (!cv || !LP.on) return;
       const dpr = Math.min(2, devicePixelRatio || 1), W = cv.clientWidth, Hh = cv.clientHeight;
@@ -53116,6 +53138,173 @@ body.phoning #lopill,body.creating #lopill{display:none}
   };
   { const _cgFoot = stepFoot; stepFoot = function (dt) { const r = _cgFoot.apply(this, arguments); try { cgStep(Math.min(0.1, dt || 0.016)); } catch (e) { console.warn('cage: ' + e.message); cgOff(true); } return r; }; }
   { const _cgEnter = enterInterior; enterInterior = function () { cgOff(true); return _cgEnter.apply(this, arguments); }; }
+  // ===== ARCHERY RANGE (Kimari 2026-11-30, the ranch's "and more"): a recurve and three bale targets at 20, 30 and 50 m.
+  // Hold to draw (a second to full draw), the view drops into the sight, the pin floats on the face (more the longer you
+  // hold), let go to loose. Real arrow flight with drop (the sight is set for a full draw, a short draw falls short).
+  // Six arrows an end, scored 10 to 1 by the ring (X in the inner 10), best end kept for each distance. =====
+  const ARX = { dists: [20, 30, 50], lanes: [-2.5, 0, 2.5], line: 28, cy: 1.3, face: 0.61, v: 62, drawT: 0.9, tire: 2.5, end: 6 };
+  const ARS = { on: false, q: null, st: 'idle', li: 1, t: 0, draw: 0, hold: 0, held: false, arrow: null, arrows: [], n: 0, tot: 0, last: '', res: null, ui: null, freeze: false, bow: null, zm: 0, fov0: 0, sway: [0, 0], forceSway: null };
+  const archS = () => { const A = S.arch && typeof S.arch === 'object' ? S.arch : (S.arch = {}); if (!A.best || typeof A.best !== 'object') A.best = {}; A.xs = A.xs | 0; A.ends = A.ends | 0; return A; };
+  const arW3 = (lx, y, lz) => { const [x, z] = ARS.q.W(lx, lz); return new THREE.Vector3(x, y, z); };
+  const _arG = { shaft: null, mat: null };
+  function arArrow() {   // shaft along +z, the point at +z, fletching at the back
+    if (!_arG.shaft) { _arG.shaft = new THREE.CylinderGeometry(0.0045, 0.0045, 0.76, 6).rotateX(Math.PI / 2); _arG.tip = new THREE.ConeGeometry(0.008, 0.035, 6).rotateX(Math.PI / 2).translate(0, 0, 0.395); _arG.fl = new THREE.BoxGeometry(0.002, 0.022, 0.08).translate(0, 0.012, -0.33);
+      _arG.mat = new THREE.MeshStandardMaterial({ color: 0x1c1c1e, roughness: 0.5 }); _arG.mt = new THREE.MeshStandardMaterial({ color: 0x9a9ea6, metalness: 0.8, roughness: 0.3 }); _arG.mf = new THREE.MeshStandardMaterial({ color: 0xe83a2a, roughness: 0.7, side: THREE.DoubleSide }); }
+    const g = new THREE.Group(); g.add(new THREE.Mesh(_arG.shaft, _arG.mat)); g.add(new THREE.Mesh(_arG.tip, _arG.mt));
+    for (let i = 0; i < 3; i++) { const f = new THREE.Mesh(_arG.fl, _arG.mf); f.rotation.z = i * Math.PI * 2 / 3; g.add(f); }
+    scene.add(g); return g;
+  }
+  function arBow() {   // a recurve: grip at the origin, the belly toward +z, limbs up and down with the tips curled back; a live string
+    const g = new THREE.Group(), wood = new THREE.MeshStandardMaterial({ color: 0x5a3a1e, roughness: 0.45 });
+    const lim = new THREE.TorusGeometry(0.75, 0.014, 6, 24, 1.4); lim.rotateZ(-0.7); lim.rotateY(-Math.PI / 2); lim.translate(0, 0, -0.75); g.add(new THREE.Mesh(lim, wood));
+    const grip = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.14, 0.05), new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.8 })); g.add(grip);
+    const tipY = 0.75 * Math.sin(0.7), tipZ = 0.75 * Math.cos(0.7) - 0.75;
+    const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(new Float32Array([0, tipY, tipZ, 0, 0, tipZ, 0, -tipY, tipZ]), 3));
+    const str = new THREE.Line(sg, new THREE.LineBasicMaterial({ color: 0xf2efe8 })); g.add(str); g.userData = { str, tipZ };
+    scene.add(g); return g;
+  }
+  function arUI() {
+    if (ARS.ui) return ARS.ui;
+    const d = ARS.ui = document.createElement('div'); d.id = 'archui';
+    d.style.cssText = 'position:fixed;right:112px;bottom:calc(150px + env(safe-area-inset-bottom));z-index:31;display:flex;flex-direction:column;align-items:flex-end;gap:8px;font:800 16px system-ui,sans-serif';
+    const sb = 'padding:10px 12px;border-radius:14px;background:rgba(20,16,12,.78);color:#fff;border:1px solid rgba(255,255,255,.25)';
+    d.innerHTML = '<div id="archmsg" style="padding:6px 12px;border-radius:12px;background:rgba(12,10,8,.78);color:#fff;max-width:62vw;text-align:right"></div>'
+      + `<div style="display:flex;gap:6px"><button id="archd" class="btn" style="${sb}">30 m</button><button id="archdone" class="btn" style="${sb}">Done</button>`
+      + '<button id="archgo" class="btn" style="padding:16px 20px;border-radius:18px;background:#2a5a2a;color:#fff;border:1px solid rgba(255,255,255,.3);font-size:19px;touch-action:none">🏹 Hold to draw</button></div>';
+    document.body.appendChild(d);
+    const pin = ARS.pin = document.createElement('div'); pin.id = 'archpin';
+    pin.style.cssText = 'position:fixed;left:0;top:0;width:26px;height:26px;margin:-13px 0 0 -13px;border:2px solid #39ff6a;border-radius:50%;box-shadow:0 0 6px rgba(0,0,0,.6);pointer-events:none;z-index:30;display:none';
+    pin.innerHTML = '<div style="position:absolute;left:11px;top:11px;width:4px;height:4px;border-radius:2px;background:#39ff6a"></div>'; document.body.appendChild(pin);
+    const go = d.querySelector('#archgo');
+    go.addEventListener('pointerdown', e => { e.preventDefault(); try { go.setPointerCapture(e.pointerId); } catch (er) {} arDown(); });
+    for (const k of ['pointerup', 'pointercancel']) go.addEventListener(k, e => { e.preventDefault(); arUp(); });
+    d.querySelector('#archd').onclick = () => { if (ARS.st === 'idle' && !ARS.n) arLane((ARS.li + 1) % ARX.dists.length); else if (ARS.st === 'idle' || ARS.st === 'end') { arPull(); arLane((ARS.li + 1) % ARX.dists.length); } };
+    d.querySelector('#archdone').onclick = () => arOff();
+    addEventListener('keydown', e => { if (!ARS.on || e.repeat) return; if (e.code === 'Space') { e.preventDefault(); arDown(); } });
+    addEventListener('keyup', e => { if (!ARS.on) return; if (e.code === 'Space') { e.preventDefault(); arUp(); } });
+    return d;
+  }
+  function arSnd(k) {
+    const ctx = audioCtx(); if (!ctx || ctx.state !== 'running') return; const t = ctx.currentTime;
+    const o = ctx.createOscillator(), g = ctx.createGain(); o.type = k === 'twang' ? 'triangle' : 'sine'; o.frequency.setValueAtTime(k === 'twang' ? 180 : k === 'thunk' ? 120 : 260, t); o.frequency.exponentialRampToValueAtTime(k === 'twang' ? 90 : 60, t + 0.1);
+    g.gain.setValueAtTime(k === 'twang' ? 0.3 : 0.35, t); g.gain.exponentialRampToValueAtTime(0.001, t + (k === 'twang' ? 0.25 : 0.12)); o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + 0.28);
+  }
+  function arLane(i) {   // stand on that lane's spot on the line, facing down range
+    ARS.li = i; const q = ARS.q, [x, z] = q.W(ARX.lanes[i] + 0.15, ARX.line + 0.35); foot.x = x; foot.z = z; foot.vx = foot.vz = 0; foot.target = null; foot.holder.position.set(x, foot.holder.position.y, z);
+    foot.yaw = foot.camYaw = (q.r || 0) * Math.PI / 2 + Math.PI - Math.PI / 2; foot.holder.rotation.y = foot.yaw;   // side-on: left shoulder to the target
+  }
+  function arPull() { for (const a of ARS.arrows) if (a.parent) a.parent.remove(a); ARS.arrows = []; ARS.arrow = null; ARS.n = 0; ARS.tot = 0; ARS.res = null; if (ARS.st === 'end') ARS.st = 'idle'; }
+  function arStart(q) {
+    if (ARS.on) return false;
+    if (!foot.on || inside) { toast('Walk up to the line.', 'bad'); return false; }
+    try { if (window.__horse && window.__horse.HRS.on) window.__horse.off(true); } catch (e) {}
+    ARS.q = q; window.__hbk = 0.0001;
+    Object.assign(ARS, { on: true, st: 'idle', t: 0, draw: 0, hold: 0, held: false, arrow: null, arrows: [], n: 0, tot: 0, last: '', res: null, bow: arBow(), zm: 0, fov0: camera.fov, _m: '' });
+    arLane(ARS.li); arUI().style.display = 'flex';
+    toast('🏹 Hold to draw, let the pin settle on the gold, let go.', 'good');
+    return true;
+  }
+  function arOff(quiet) {
+    if (!ARS.on) return; ARS.on = false; delete window.__hbk;
+    for (const a of ARS.arrows) if (a.parent) a.parent.remove(a); if (ARS.arrow && ARS.arrow.m && ARS.arrow.m.parent) ARS.arrow.m.parent.remove(ARS.arrow.m); ARS.arrows = []; ARS.arrow = null;
+    if (ARS.bow && ARS.bow.parent) ARS.bow.parent.remove(ARS.bow); ARS.bow = null;
+    if (ARS.fov0 && camera.fov !== ARS.fov0) { camera.fov = ARS.fov0; camera.updateProjectionMatrix(); }
+    if (ME && ME.upper) ME.upper.rotation.set(0, 0, 0);
+    if (ARS.ui) ARS.ui.style.display = 'none'; if (ARS.pin) ARS.pin.style.display = 'none'; save();
+    if (!quiet) toast(ARS.n ? `🏹 ${ARS.tot} with ${ARS.n} arrows.` : 'Racked the bow.');
+  }
+  function arDown() {
+    if (!ARS.on) return;
+    if (ARS.st === 'end') arPull();
+    if (ARS.st !== 'idle') return;
+    ARS.st = 'draw'; ARS.held = true; ARS.draw = 0; ARS.hold = 0; ARS.res = null;
+  }
+  function arUp() { if (!ARS.on || ARS.st !== 'draw') return; ARS.held = false; if (ARS.draw < 0.25) { ARS.st = 'idle'; ARS.draw = 0; ARS.last = 'Let down.'; return; } arLoose(); }
+  // the target's center and the shooter's nock point, in the range's own frame (x across, y up, z down range is -z)
+  const arTZ = i => ARX.line - ARX.dists[i];
+  function arLoose(dr, ax, ay) {
+    const i = ARS.li, d = dr == null ? ARS.draw : dr, sw = ARS.forceSway || ARS.sway; ax = ax == null ? sw[0] : ax; ay = ay == null ? sw[1] : ay;
+    const p = [ARX.lanes[i], 1.48, ARX.line - 0.3], tz = arTZ(i) + 0.3, dz = p[2] - tz, dy = ARX.cy - p[1];
+    const v = ARX.v * Math.pow(Math.min(1, d), 0.6), el = Math.atan2(dy, dz) + 0.5 * Math.asin(Math.min(1, 9.8 * dz / (ARX.v * ARX.v))) + ay, yaw = ax;
+    ARS.arrow = { p, v: [Math.sin(yaw) * Math.cos(el) * v, Math.sin(el) * v, -Math.cos(yaw) * Math.cos(el) * v], mode: 'fly', m: arArrow(), t: 0 };
+    ARS.st = 'fly'; ARS.t = 0; ARS.draw = 0; arSnd('twang');
+  }
+  function arScore(dx, dy) {
+    const r = Math.hypot(dx, dy); if (r > ARX.face) return { pts: 0, x: false, r };
+    return { pts: 10 - Math.min(9, Math.floor(r / (ARX.face / 10))), x: r < ARX.face / 20, r };
+  }
+  function arLand(A, kind, sc) {
+    const C = archS(), dist = ARX.dists[ARS.li]; ARS.n++; const pts = sc ? sc.pts : 0; ARS.tot += pts; if (sc && sc.x) C.xs++;
+    ARS.res = { kind, pts, x: !!(sc && sc.x), r: sc ? +sc.r.toFixed(3) : null, dx: +(A.p[0] - ARX.lanes[ARS.li]).toFixed(3), dy: +(A.p[1] - ARX.cy).toFixed(3), dist };
+    ARS.last = kind === 'face' ? (sc.x ? '🎯 X! Dead center.' : pts >= 9 ? `🎯 ${pts}. Gold.` : pts >= 7 ? `${pts}. In the red.` : pts >= 5 ? `${pts}. Blue.` : `${pts}.`) : kind === 'bale' ? 'Hit the bale, missed the face.' : kind === 'short' ? 'Short. Draw all the way back.' : 'Missed it clean.';
+    arSnd(kind === 'face' || kind === 'bale' ? 'thunk' : 'miss'); ARS.arrows.push(A.m); ARS.arrow = null;
+    if (ARS.n >= ARX.end) { ARS.st = 'end'; C.ends++; const was = C.best[dist] | 0; if (ARS.tot > was) C.best[dist] = ARS.tot; ARS.last += `<br>End: ${ARS.tot}/60 at ${dist} m${ARS.tot > was ? ' · new best' : ''}. Tap to pull your arrows.`; }
+    else ARS.st = 'shown'; ARS.t = 0; save();
+  }
+  const _arA = new THREE.Vector3(), _arB = new THREE.Vector3(), _arC = new THREE.Vector3(), _arD = new THREE.Vector3();
+  function arStep(dt, manual) {
+    if (!ARS.on) return; if (ARS.freeze && !manual) dt = 0;
+    if (!foot.on || inside) { arOff(true); return; }
+    const q = ARS.q, i = ARS.li; foot.vx = foot.vz = 0; ARS.t += dt;
+    if (ARS.st === 'draw') { ARS.draw = Math.min(1, ARS.draw + dt / ARX.drawT); if (ARS.draw >= 1) ARS.hold += dt; }
+    if (ARS.st === 'shown' && ARS.t > 1.3) { ARS.st = 'idle'; }
+    // the pin floats: a slow figure eight, wider the longer you hold past full draw
+    const amp = 0.0022 + Math.max(0, ARS.hold - ARX.tire) * 0.004, tt = performance.now() / 1000;
+    ARS.sway = [amp * (Math.sin(tt * 1.3) + 0.4 * Math.sin(tt * 3.1)), amp * 0.8 * (Math.sin(tt * 2.1 + 1) + 0.3 * Math.sin(tt * 4.3))];
+    const A = ARS.arrow;
+    if (A) {
+      for (let t = dt; t > 1e-5; t -= 0.005) { const h = Math.min(0.005, t); if (A.mode !== 'fly') break;
+        const pz = A.p[2]; A.v[1] -= 9.8 * h; for (let k = 0; k < 3; k++) A.p[k] += A.v[k] * h; A.t += h;
+        const fz = arTZ(i) + 0.3;
+        if (pz > fz && A.p[2] <= fz) {   // crossing the face plane
+          const f = (pz - fz) / (pz - A.p[2]); for (let k = 0; k < 3; k++) A.p[k] -= A.v[k] * h * (1 - f);
+          const dx = A.p[0] - ARX.lanes[i], dy = A.p[1] - ARX.cy, sc = arScore(dx, dy);
+          if (sc.r <= ARX.face) { A.mode = 'stuck'; A.p[2] -= 0.22; arLand(A, 'face', sc); break; }
+          if (Math.abs(dx) < 0.75 && A.p[1] > 0.55 && A.p[1] < 2.05) { A.mode = 'stuck'; A.p[2] -= 0.22; arLand(A, 'bale', null); break; }
+        }
+        if (A.p[1] <= 0.03) { A.p[1] = 0.03; A.mode = 'stuck'; arLand(A, A.p[2] > fz ? 'short' : 'miss', null); break; }
+        if (A.t > 4) { A.mode = 'stuck'; arLand(A, 'miss', null); break; }
+      }
+      const [wx, wz] = q.W(A.p[0], A.p[2]), [vx, vz] = q.W(A.p[0] + A.v[0], A.p[2] + A.v[2]);
+      A.m.position.set(wx, A.p[1], wz); if (A.mode === 'fly' || !A.aimed) { A.m.lookAt(vx, A.p[1] + A.v[1], vz); A.aimed = A.mode !== 'fly'; }
+    }
+    // body, bow and arms
+    const P = ME, IK = window.__ik, bow = ARS.bow, ctr = arW3(ARX.lanes[i], ARX.cy, arTZ(i) + 0.3), me = foot.holder.position;
+    const aimDir = _arD.copy(ctr).sub(_arA.set(me.x, 1.48, me.z)).normalize(), up = ARS.st === 'draw' || ARS.st === 'fly' ? 1 : 0;
+    ARS.up = (ARS.up || 0) + (up - (ARS.up || 0)) * Math.min(1, dt * 8);
+    const grip = _arB.set(me.x, 0, me.z).addScaledVector(aimDir, 0.45 + 0.2 * ARS.up); grip.y = 1.05 + 0.4 * ARS.up;
+    if (bow) { bow.position.copy(grip); _arC.copy(grip).add(aimDir); _arC.y = grip.y + aimDir.y * ARS.up - 0.6 * (1 - ARS.up); bow.lookAt(_arC); bow.rotateZ(0.12 * ARS.up);
+      const st = bow.userData.str, pa = st.geometry.attributes.position, nz = bow.userData.tipZ - ARS.draw * 0.55; if (pa.array[5] !== nz) { pa.array[5] = nz; pa.needsUpdate = true; } }
+    if (P && P.upper && IK) { foot.holder.updateMatrixWorld(true); P.root.updateMatrixWorld(true); P.upper.rotation.set(0, 0.35 + 0.5 * ARS.up, 0);
+      _arC.copy(grip); P.upper.worldToLocal(_arC); IK.armIK(P, 1, _arC, IK.POLE_A[1], 1);   // bow hand (left)
+      const anc = _arA.set(me.x, 1.5, me.z).addScaledVector(aimDir, 0.06); _arC.copy(grip).addScaledVector(aimDir, -0.18).lerp(anc, ARS.draw); _arC.y -= 0.01;
+      if (ARS.st !== 'draw') _arC.copy(grip).addScaledVector(aimDir, -0.18);
+      P.upper.worldToLocal(_arC); IK.armIK(P, 0, _arC, IK.POLE_A[0], 1); }   // string hand (right)
+    // camera: over the shoulder; drawn (and while the arrow flies) it drops into the sight and zooms on the face
+    const want = ARS.st === 'draw' || ARS.st === 'fly' || ARS.st === 'shown' || ARS.st === 'end' ? 1 : 0; ARS.zm += (want - ARS.zm) * Math.min(1, (dt || 0) * 5); if (manual && dt) ARS.zm = want;
+    const dist = ARX.dists[i] + 0.6, sFov = 2 * Math.atan(1.25 / dist) * 180 / Math.PI, f0 = ARS.fov0 || 60;
+    const [bx, bz] = q.W(ARX.lanes[i] + 1.1, ARX.line + 4.2), [sx, sz] = q.W(ARX.lanes[i] + 0.1, ARX.line + 0.9), z = ARS.zm;
+    camera.position.set(bx + (sx - bx) * z, 2.45 + (2.0 - 2.45) * z, bz + (sz - bz) * z);
+    const look = arW3(ARX.lanes[i] + 1.3 * z, 0, arTZ(i) + 0.3); camera.lookAt(look.x, ARX.cy + (1 - z) * -0.3, look.z);   // in the sight the face sits left of the buttons
+    const fv = f0 + (sFov - f0) * z; if (Math.abs(camera.fov - fv) > 0.01) { camera.fov = fv; camera.updateProjectionMatrix(); }
+    // the sight pin on the face
+    const pin = ARS.pin; if (pin) { if (ARS.st === 'draw' && ARS.draw > 0.6) { const sw = ARS.forceSway || ARS.sway, dz = ARX.line - 0.3 - arTZ(i) - 0.3;
+        camera.updateMatrixWorld(); _arA.copy(arW3(ARX.lanes[i] + Math.tan(sw[0]) * dz, ARX.cy + Math.tan(sw[1]) * dz, arTZ(i) + 0.3)).project(camera);
+        pin.style.display = 'block'; pin.style.transform = `translate(${((_arA.x + 1) / 2 * innerWidth).toFixed(1)}px,${((1 - _arA.y) / 2 * innerHeight).toFixed(1)}px)`; } else pin.style.display = 'none'; }
+    const d = arUI(), C = archS(), dm = ARX.dists[i], best = C.best[dm] | 0;
+    const msg = `🏹 ${dm} m · arrow ${Math.min(ARX.end, ARS.n + (ARS.st === 'end' ? 0 : 1))}/${ARX.end} · ${ARS.tot} pts${best ? ` · best ${best}` : ''}${ARS.last ? `<br><span style="font-weight:600;font-size:14px;opacity:.85">${ARS.last}</span>` : ''}`;
+    if (ARS._m !== msg) { d.querySelector('#archmsg').innerHTML = msg; ARS._m = msg; }
+    const dl = `${dm} m`, db = d.querySelector('#archd'); if (db.textContent !== dl) db.textContent = dl;
+    const lab = ARS.st === 'draw' ? (ARS.draw >= 1 ? '🏹 Let go to shoot' : '🏹 Drawing…') : ARS.st === 'end' ? '🏹 Pull arrows' : ARS.st === 'idle' ? '🏹 Hold to draw' : '…', go = d.querySelector('#archgo'); if (go.textContent !== lab) go.textContent = lab;
+  }
+  MENUS.arange = q => {
+    const C = archS(), b = ARX.dists.map(d => C.best[d] ? `${d} m: ${C.best[d]}` : '').filter(Boolean).join(' · ');
+    return { title: '🏹 Archery range', sub: b ? `Best ends · ${b}` : 'Targets at 20, 30 and 50 meters.', rows: [
+      { t: '🏹 Shoot an end', s: 'Six arrows, scored by the ring. X is the inner 10.', btn: 'Shoot', act: () => { closeMenu(); arStart(q); } } ] };
+  };
+  { const _arFoot = stepFoot; stepFoot = function (dt) { const r = _arFoot.apply(this, arguments); try { arStep(Math.min(0.1, dt || 0.016)); } catch (e) { console.warn('archery: ' + e.message); arOff(true); } return r; }; }
+  { const _arEnter = enterInterior; enterInterior = function () { arOff(true); return _arEnter.apply(this, arguments); }; }
+  window.__arch = { ARX, ARS, archS, start: arStart, off: arOff, down: arDown, up: arUp, step: arStep, loose: arLoose, lane: arLane, pull: arPull, score: arScore };
   window.__cage = { CGM, CGS, cageS, start: cgStart, off: cgOff, press: cgPress, step: cgStep, contact: cgContact };
   window.__gym = { GYM, GYS, GYP, gymS, start: gyStart, off: gyOff, press: gyPress, punch: gyPunch, step: gyStep, str: gyStr, zone: gyZone, finish: gyFinish };
   window.__pool = { SWM, SWS, swimS, start: swStart, off: swOff, jump: swJump, tub: swTub, swim: swSwim, step: swStep, local: (x, z) => swL(SWS.q, x, z), put: (lx, lz) => swPut(lx, lz) };
