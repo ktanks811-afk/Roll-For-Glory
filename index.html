@@ -1370,6 +1370,7 @@ body.indoors.has-garage:not(.creating):not(.phoning) #garbtn { display: block; }
     zipline: ['Zip line', 'Clip in and send it.'],
     rswing: ['Rope swing', 'Swing out and let go.'],
     tramp: ['Trampoline', 'Bounce.'],
+    lasso: ['Roping pen', 'Swing a loop.'],
   };
   const typeLabel = t => (TYPE_INFO[t] || [t])[0];
   const placeGrid = new Grid(60);
@@ -4451,7 +4452,7 @@ uniform mat3 normalMatrix;
   const STYLE = { repair: 'shop', perf: 'shop', visual: 'shop', rims: 'shop', chop: 'shop', gas: 'store', corner: 'store', food: 'diner', clothing: 'boutique', mall: 'mall', pawn: 'pawn', dispensary: 'pawn', plug: 'trap', trap: 'trap',
     bank: 'bank', dealer: 'showroom', usedlot: 'showroom', trailers: 'office', marina: 'office', realty: 'office', police: 'office', court: 'court', hospital: 'clinic', work: 'office', studio: 'studio', airport: 'airport',
     salebarn: 'office', kennel: 'office', growfarm: 'office', home: 'house', property: 'house' };
-  const OUTDOOR = { land: 'buyProp', meet: 'meet', carshow: 'meet', expo: 'meet', sprint: 'race', roll: 'race', drag: 'strip', pstrip: 'pstrip', herd: 'herd', arena: 'arena', pond: 'pond', garden: 'garden', coop: 'coop', smoker: 'smoker', meadow: 'meadow', firepit: 'firepit', apiary: 'apiary', orchard: 'orchard', stand: 'stand', deerblind: 'deerblind', pigpen: 'pigpen', bball: 'bball', clays: 'clays', drange: 'drange', chole: 'chole', swpool: 'swpool', hgym: 'hgym', bcage: 'bcage', arange: 'arange', hshoe: 'hshoe', zipline: 'zipline', rswing: 'rswing', tramp: 'tramp', hoghunt: 'dogs', baypen: 'dogs', rig: 'jobs' };
+  const OUTDOOR = { land: 'buyProp', meet: 'meet', carshow: 'meet', expo: 'meet', sprint: 'race', roll: 'race', drag: 'strip', pstrip: 'pstrip', herd: 'herd', arena: 'arena', pond: 'pond', garden: 'garden', coop: 'coop', smoker: 'smoker', meadow: 'meadow', firepit: 'firepit', apiary: 'apiary', orchard: 'orchard', stand: 'stand', deerblind: 'deerblind', pigpen: 'pigpen', bball: 'bball', clays: 'clays', drange: 'drange', chole: 'chole', swpool: 'swpool', hgym: 'hgym', bcage: 'bcage', arange: 'arange', hshoe: 'hshoe', zipline: 'zipline', rswing: 'rswing', tramp: 'tramp', lasso: 'lasso', hoghunt: 'dogs', baypen: 'dogs', rig: 'jobs' };
   const IN = { scene: null, cam: null, place: null, avatar: null, stations: [], solids: [], W: 0, D: 0, pos: new THREE.Vector3(), target: null, yaw: 0, walk: 0, near: null, camPos: new THREE.Vector3() };
   let inside = false;
   const FLOORS = {};
@@ -8674,6 +8675,7 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
       { k: 'coop', name: 'Chicken coop', ico: '🐔', w: 5, d: 4, pay: 25, payWhy: 'eggs', price: 3500, solid: [3, 2.4], s: 'Six hens and a rooster that range round the coop. Feed them, gather eggs, sell by the dozen or cook breakfast' },
       { k: 'garden', name: 'Garden', ico: '🥬', w: 12, d: 10, pay: 40, payWhy: 'farmers market', price: 2000, s: 'Five raised rows and a hose. Plant corn, tomatoes, peppers, watermelons and pumpkins' },
       { k: 'meadow', name: 'Hay meadow', ico: '🚜', w: 40, d: 30, price: 8000, max: 3, s: 'Forty metres of coastal bermuda and a tractor shed. Mow it, rake it into windrows, round-bale it, sell the bales or feed the herd. Grows back in three days' },
+      { k: 'roping', name: 'Roping pen', ico: '➰', w: 8, d: 16, price: 1800, s: 'A pipe pen with a steer-head roping dummy on a hay bale and a sled dummy Hank drags across behind his four-wheeler. Swing your loop, throw, catch horns' },
       { k: 'tramp', name: 'Trampoline', ico: '🤸', w: 6, d: 6, price: 2500, s: 'A 14 ft round trampoline with a safety net and a ladder. Time your bounces to go higher, throw front and back flips, seat drops' },
       { k: 'ropeswing', name: 'Rope swing', ico: '🌳', w: 20, d: 26, price: 8000, s: 'A swimming hole under a big live oak, a rope off the long branch and a 10 ft rock bluff to swing from. Let go at the top, flip, Hank scores the splash' },
       { k: 'zip', name: 'Zip line', ico: '🪢', w: 6, d: 120, price: 25000, s: 'A 40 ft launch tower, 360 ft of steel cable with real sag, a landing deck with a spring brake. Clip in, send it, tuck for speed' },
@@ -8840,7 +8842,7 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
       }
       for (const [id, v] of [...STRIPS]) if (v.land === land.id && !want.has(id)) { placeGrid.del(v.p); STRIPS.delete(id); stripGone.push(id); }
       // no grass growing through the asphalt
-      { const L = lotOfLand(land), rects = plan ? plan.items.filter(it => RK_BY[it.k].len || it.k === 'arena' || it.k === 'court' || it.k === 'helipad' || it.k === 'pond' || it.k === 'garden' || it.k === 'coop' || it.k === 'smoker' || it.k === 'meadow' || it.k === 'firepit' || it.k === 'apiary' || it.k === 'orchard' || it.k === 'stand' || it.k === 'deerblind' || it.k === 'pigpen' || it.k === 'trap' || it.k === 'golf' || it.k === 'cornhole' || it.k === 'pool' || it.k === 'gym' || it.k === 'cage' || it.k === 'archery' || it.k === 'shoes' || it.k === 'zip' || it.k === 'ropeswing' || it.k === 'tramp').map(it => { const b = itBox(it); return [L.cx + b.x0, L.cz + b.z0, L.cx + b.x1, L.cz + b.z1]; }) : [];
+      { const L = lotOfLand(land), rects = plan ? plan.items.filter(it => RK_BY[it.k].len || it.k === 'arena' || it.k === 'court' || it.k === 'helipad' || it.k === 'pond' || it.k === 'garden' || it.k === 'coop' || it.k === 'smoker' || it.k === 'meadow' || it.k === 'firepit' || it.k === 'apiary' || it.k === 'orchard' || it.k === 'stand' || it.k === 'deerblind' || it.k === 'pigpen' || it.k === 'trap' || it.k === 'golf' || it.k === 'cornhole' || it.k === 'pool' || it.k === 'gym' || it.k === 'cage' || it.k === 'archery' || it.k === 'shoes' || it.k === 'zip' || it.k === 'ropeswing' || it.k === 'tramp' || it.k === 'roping').map(it => { const b = itBox(it); return [L.cx + b.x0, L.cz + b.z0, L.cx + b.x1, L.cz + b.z1]; }) : [];
         NOGRASS.set('strip:' + land.id, rects); grassPush();
         const all = plan ? plan.items.map(it => { const b = itBox(it, 1); return [L.cx + b.x0, L.cz + b.z0, L.cx + b.x1, L.cz + b.z1]; }) : [];
         if (all.length) NOTREE.set('land:' + land.id, all); else NOTREE.delete('land:' + land.id); treePush(); }
@@ -8870,6 +8872,11 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
           const q = { id: `coop:${land.id}:${it.x}:${it.z}`, type: 'coop', name: `Chicken coop · ${land.name}`, land: land.id, k: it.k, x: L.cx + it.x, z: L.cz + it.z, r: it.r, nest: [L.cx + nx, L.cz + nz], blurb: 'Feed the hens, gather the eggs.',
             x0: L.cx + b.x0, z0: L.cz + b.z0, x1: L.cx + b.x1, z1: L.cz + b.z1 };
           void ix; void iz; placeGrid.add(q, q.x0, q.z0, q.x1, q.z1); HERDS.set(q.id, q); continue;
+        }
+        if (it.k === 'roping') {   // in your box
+          const b = itBox(it, 0), W = (lx, lz) => { const [ax, az] = rotXZ(it, lx, lz); return [L.cx + ax, L.cz + az]; }, c = W(0, 4.4);
+          const q = { id: `lasso:${land.id}:${it.x}:${it.z}`, type: 'lasso', name: `Roping pen · ${land.name}`, land: land.id, k: it.k, x: c[0], z: c[1], r: it.r, W, blurb: 'Swing a loop.', x0: L.cx + b.x0, z0: L.cz + b.z0, x1: L.cx + b.x1, z1: L.cz + b.z1 };
+          const s0 = W(-1.5, 2.5), s1 = W(1.5, 5.5); placeGrid.add(q, Math.min(s0[0], s1[0]), Math.min(s0[1], s1[1]), Math.max(s0[0], s1[0]), Math.max(s0[1], s1[1])); HERDS.set(q.id, q); continue;
         }
         if (it.k === 'tramp') {   // by the ladder
           const b = itBox(it, 0), W = (lx, lz) => { const [ax, az] = rotXZ(it, lx, lz); return [L.cx + ax, L.cz + az]; }, c = W(0, 2.9);
@@ -9304,6 +9311,23 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
           g.box(-0.5, 0.52, 1.21, 0.5, 1.4, 1.23, '#8a6a4a');   // pop door
           g.cyl(-2.0, 1.2, 0.22, 0, 0.12, '#9aa0a4', 12); g.cyl(-2.0, 1.2, 0.08, 0.12, 0.5, '#c8ccd0', 10);   // feeder
           g.cyl(-2.0, -1.2, 0.2, 0, 0.08, '#9aa0a4', 12); g.cyl(-2.0, -1.2, 0.14, 0.08, 0.45, '#d8dcdc', 10);   // waterer
+          break;
+        }
+        case 'roping': {   // dirt pen, pipe fence, the bale dummy at z -1 (horns at 1.1 m), the sled lane across at z -5.5, your spot at z +3
+          g.box(-w + 0.2, 0, -d + 0.2, w - 0.2, 0.03, d - 0.2, '#a8885a');   // worked dirt
+          for (const [x0, z0, x1, z1] of [[-w + 0.2, -d + 0.2, w - 0.2, -d + 0.2], [-w + 0.2, -d + 0.2, -w + 0.2, d - 0.2], [w - 0.2, -d + 0.2, w - 0.2, d - 0.2]]) {
+            const L = Math.hypot(x1 - x0, z1 - z0), n = Math.ceil(L / 2.4);
+            for (let i = 0; i <= n; i++) g.cyl(x0 + (x1 - x0) * i / n, z0 + (z1 - z0) * i / n, 0.05, 0, 1.5, '#7a7e84', 8);
+            for (const y of [0.6, 1.05, 1.45]) g.boxR((x0 + x1) / 2, y, (z0 + z1) / 2, x0 === x1 ? 0.06 : L, 0.06, x0 === x1 ? L : 0.06, 0, '#8a8e94');
+          }
+          // the bale dummy: a bale, a body on sawhorse legs, the plastic steer head with horns
+          g.box(-0.55, 0.03, -1.4, 0.55, 0.5, -0.6, '#c8a85a');
+          for (const sx of [-0.35, 0.35]) for (const sz of [-1.7, -0.6]) g.boxR(sx, 0.4, sz, 0.06, 0.85, 0.06, 0, '#6a4a2a', 0, sx > 0 ? 0.2 : -0.2);
+          g.box(-0.2, 0.75, -1.75, 0.2, 0.95, -0.55, '#6a4a2a');   // the body beam
+          g.box(-0.17, 0.82, -0.55, 0.17, 1.1, -0.25, '#2a2a2c'); g.box(-0.12, 0.8, -0.27, 0.12, 0.98, -0.12, '#3a3a3c');   // head, muzzle
+          for (const sx of [-1, 1]) { g.boxR(sx * 0.25, 1.12, -0.42, 0.22, 0.05, 0.05, 0, '#e8e0c8', 0, sx * -0.4); g.boxR(sx * 0.38, 1.22, -0.42, 0.06, 0.14, 0.05, 0, '#e8e0c8', 0, sx * 0.3); }   // horns
+          g.box(-w + 0.4, 0.03, -5.6, w - 0.4, 0.035, -5.4, '#8a6a42');   // the sled's drag lane
+          g.box(-0.8, 0.03, 2.6, 0.8, 0.05, 3.6, '#c8b08a');   // your box
           break;
         }
         case 'tramp': {   // round frame at 0.9 m, a black mat, blue spring pad, six legs, net poles and the net, a ladder at +z
@@ -9758,7 +9782,7 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
     const toScr = (x, z) => { const cv = document.getElementById('lp-cv'); return [cv.clientWidth / 2 + (x - LP.vx) * LP.sc, cv.clientHeight / 2 + (z - LP.vz) * LP.sc]; };
     const toLot = (sx, sy) => { const cv = document.getElementById('lp-cv'); return [(sx - cv.clientWidth / 2) / LP.sc + LP.vx, (sy - cv.clientHeight / 2) / LP.sc + LP.vz]; };
     window.__zipCable = window.__zipCable || { z0: 54.5, z1: -54.5, y0: 14.3, y1: 4.2, sag: 2.5, at(u) { const C = window.__zipCable; return [C.z0 + (C.z1 - C.z0) * u, C.y0 + (C.y1 - C.y0) * u - C.sag * 4 * u * (1 - u)]; } };
-const ITEM_COL = { tramp: '#2a2a2e', ropeswing: '#3a7a9a', zip: '#7a5a3a', shoes: '#8a6a42', archery: '#6a8a4a', cage: '#4a7a3a', gym: '#3a3a40', pool: '#3ab0dc', cornhole: '#c8a060', golf: '#5aa84a', trap: '#7a8a6a', pigpen: '#8a6a4a', deerblind: '#6a5a3a', stand: '#b8783a', orchard: '#6a8a3a', apiary: '#d8b040', firepit: '#8a6a4a', meadow: '#9aa84a', smoker: '#5a5a5a', plot: '#c8b08a', barn: '#9a2a22', stable: '#7a5a3a', shop: '#a8aeb4', silo: '#c8ccd0', windmill: '#8a8e92', pond: '#2f6a8a', paddock: '#8aa05a', cattle: '#6a8a3a', horses: '#7a9a4a', hay: '#c8a85a', coop: '#c8b48a', garden: '#5a7a2a', arch: '#6a4a2a', road: '#9a8c74', court: '#b86a3a', helipad: '#7a7e82', pumpjack: '#2a3a5a', strip8: '#3a3c40', strip4: '#3a3c40' };
+const ITEM_COL = { roping: '#a8885a', tramp: '#2a2a2e', ropeswing: '#3a7a9a', zip: '#7a5a3a', shoes: '#8a6a42', archery: '#6a8a4a', cage: '#4a7a3a', gym: '#3a3a40', pool: '#3ab0dc', cornhole: '#c8a060', golf: '#5aa84a', trap: '#7a8a6a', pigpen: '#8a6a4a', deerblind: '#6a5a3a', stand: '#b8783a', orchard: '#6a8a3a', apiary: '#d8b040', firepit: '#8a6a4a', meadow: '#9aa84a', smoker: '#5a5a5a', plot: '#c8b08a', barn: '#9a2a22', stable: '#7a5a3a', shop: '#a8aeb4', silo: '#c8ccd0', windmill: '#8a8e92', pond: '#2f6a8a', paddock: '#8aa05a', cattle: '#6a8a3a', horses: '#7a9a4a', hay: '#c8a85a', coop: '#c8b48a', garden: '#5a7a2a', arch: '#6a4a2a', road: '#9a8c74', court: '#b86a3a', helipad: '#7a7e82', pumpjack: '#2a3a5a', strip8: '#3a3c40', strip4: '#3a3c40' };
     function planDraw() {
       const cv = document.getElementById('lp-cv'); if (!cv || !LP.on) return;
       const dpr = Math.min(2, devicePixelRatio || 1), W = cv.clientWidth, Hh = cv.clientHeight;
@@ -53918,6 +53942,142 @@ body.phoning #lopill,body.creating #lopill{display:none}
   };
   { const _tpFoot = stepFoot; stepFoot = function (dt) { const r = _tpFoot.apply(this, arguments); try { tpStep(Math.min(0.1, dt || 0.016)); } catch (e) { console.warn('trampoline: ' + e.message); tpOff(true); } return r; }; }
   { const _tpEnter = enterInterior; enterInterior = function () { tpOff(true); return _tpEnter.apply(this, arguments); }; }
+  // ===== ROPING PEN (Kimari 2026-11-30, the ranch's "and more"): hold Swing to build your loop over your head; the meter
+  // climbs and you let go in the green (too slow and the loop folds, too fast and it sails wide). The loop flies out and
+  // drops: over both horns = a clean head catch, a horn or the neck still counts. Practice on the bale dummy, or have Hank
+  // drag the sled dummy across behind his four-wheeler and lead it. 10 loops a go; catches kept. =====
+  const LSX = { me: [0, 3.1], dummy: [0, -0.42, 1.12], sledZ: -5.5, sledAmp: 3.0, sledW: 0.85, sweet: [0.62, 0.84], fill: 1.25, clean: 0.16, catchR: 0.32, loops: 10, fly: 0.55 };
+  const LSS = { on: false, q: null, st: 'ready', mode: 'dummy', m: 0, dir: 1, aim: 0, n: 0, catches: 0, heads: 0, t: 0, st0: 0, loop: null, rope: null, sled: null, fl: null, res: null, last: '', ui: null, freeze: false, tt: 0 };
+  const lassoS = () => { const R = S.lasso && typeof S.lasso === 'object' ? S.lasso : (S.lasso = {}); R.dummy = R.dummy | 0; R.sled = R.sled | 0; R.heads = R.heads | 0; R.loops = R.loops | 0; return R; };
+  const lsW3 = (lx, y, lz) => { const [x, z] = LSS.q.W(lx, lz); return new THREE.Vector3(x, y, z); };
+  const lsSledX = t => LSX.sledAmp * Math.sin(t * LSX.sledW);
+  const lsTarget = t => LSS.mode === 'sled' ? [lsSledX(t), LSX.sledZ + 0.35, 0.95] : LSX.dummy;   // horns: x, z, y
+  function lsUI() {
+    if (LSS.ui) return LSS.ui;
+    const d = LSS.ui = document.createElement('div'); d.id = 'lassoui';
+    d.style.cssText = 'position:fixed;right:112px;bottom:calc(150px + env(safe-area-inset-bottom));z-index:31;display:flex;flex-direction:column;align-items:flex-end;gap:8px;font:800 16px system-ui,sans-serif';
+    const sb = 'padding:10px 12px;border-radius:14px;background:rgba(20,16,12,.78);color:#fff;border:1px solid rgba(255,255,255,.25)';
+    d.innerHTML = '<div id="lassomsg" style="padding:6px 12px;border-radius:12px;background:rgba(12,10,8,.78);color:#fff;max-width:62vw;text-align:right"></div>'
+      + `<div style="position:relative;width:220px;height:14px;border-radius:7px;background:rgba(255,255,255,.18);overflow:hidden"><div style="position:absolute;top:0;bottom:0;left:${LSX.sweet[0] * 100}%;width:${(LSX.sweet[1] - LSX.sweet[0]) * 100}%;background:rgba(61,220,132,.7)"></div><div id="lassopin" style="position:absolute;top:0;bottom:0;width:5px;margin-left:-2px;background:#ffd23a"></div></div>`
+      + `<div style="display:flex;gap:6px"><button id="lassol" class="btn" style="${sb}">◀</button><button id="lassor" class="btn" style="${sb}">▶</button><button id="lassodone" class="btn" style="${sb}">Done</button>`
+      + '<button id="lassogo" class="btn" style="padding:16px 20px;border-radius:18px;background:#8a5a2a;color:#fff;border:1px solid rgba(255,255,255,.3);font-size:19px;touch-action:none">➰ Hold to swing</button></div>';
+    document.body.appendChild(d);
+    const go = d.querySelector('#lassogo');
+    go.addEventListener('pointerdown', e => { e.preventDefault(); try { go.setPointerCapture(e.pointerId); } catch (er) {} lsDown(); });
+    for (const k of ['pointerup', 'pointercancel']) go.addEventListener(k, e => { e.preventDefault(); lsUp(); });
+    d.querySelector('#lassol').onclick = () => lsAim(-1); d.querySelector('#lassor').onclick = () => lsAim(1);
+    d.querySelector('#lassodone').onclick = () => lsOff();
+    addEventListener('keydown', e => { if (!LSS.on || e.repeat) return; if (e.code === 'Space') { e.preventDefault(); lsDown(); } if (e.code === 'ArrowLeft' || e.code === 'KeyA') lsAim(-1); if (e.code === 'ArrowRight' || e.code === 'KeyD') lsAim(1); });
+    addEventListener('keyup', e => { if (!LSS.on) return; if (e.code === 'Space') { e.preventDefault(); lsUp(); } });
+    return d;
+  }
+  function lsAim(s) { if (!LSS.on || LSS.st === 'fly') return; LSS.aim = clamp(LSS.aim + s * 0.05, -0.6, 0.6); }
+  function lsSnd(k) {
+    const ctx = audioCtx(); if (!ctx || ctx.state !== 'running') return; const t = ctx.currentTime;
+    const o = ctx.createOscillator(), g = ctx.createGain(); o.type = k === 'whoosh' ? 'sawtooth' : 'triangle'; o.frequency.setValueAtTime(k === 'whoosh' ? 300 : k === 'catch' ? 220 : 110, t); o.frequency.exponentialRampToValueAtTime(k === 'whoosh' ? 120 : k === 'catch' ? 330 : 70, t + 0.15);
+    g.gain.setValueAtTime(k === 'whoosh' ? 0.06 : 0.25, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.2); o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + 0.22);
+  }
+  function lsLoopMesh() {
+    const m = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.014, 6, 32).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xd8c89a, roughness: 0.8 }));
+    scene.add(m); return m;
+  }
+  function lsRopeMesh() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3)); const l = new THREE.Line(g, new THREE.LineBasicMaterial({ color: 0xd8c89a })); l.frustumCulled = false; scene.add(l); return l; }
+  function lsSledMesh() {   // a skid with a steer head, Hank's four-wheeler out front, the tow rope
+    const g = new THREE.Group(), M = c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.7 }), add = (geo, c, x, y, z) => { const m = new THREE.Mesh(geo, M(c)); m.position.set(x, y, z); m.castShadow = true; g.add(m); return m; };
+    add(new THREE.BoxGeometry(1.1, 0.08, 0.6), 0x6a4a2a, 0, 0.06, 0); add(new THREE.BoxGeometry(0.9, 0.35, 0.36), 0xc8a85a, 0, 0.3, 0);
+    add(new THREE.BoxGeometry(0.3, 0.26, 0.28), 0x2a2a2c, 0, 0.82 - 0.1, 0.35); for (const sx of [-1, 1]) { const h = add(new THREE.BoxGeometry(0.24, 0.05, 0.05), 0xe8e0c8, sx * 0.2, 0.92, 0.35); h.rotation.z = sx * 0.35; }
+    add(new THREE.BoxGeometry(0.2, 0.3, 0.2), 0x2a2a2c, 0, 0.55, 0.22);
+    const atv = new THREE.Group(); g.add(atv); atv.position.set(3.2, 0, 0);
+    const am = (geo, c, x, y, z) => { const m = new THREE.Mesh(geo, M(c)); m.position.set(x, y, z); atv.add(m); return m; };
+    am(new THREE.BoxGeometry(1.3, 0.35, 0.8), 0xc8302a, 0, 0.55, 0); for (const [x, z] of [[-0.45, -0.45], [0.45, -0.45], [-0.45, 0.45], [0.45, 0.45]]) { const w = am(new THREE.CylinderGeometry(0.25, 0.25, 0.22, 12), 0x1a1a1a, x, 0.25, z); w.rotation.x = Math.PI / 2; }
+    am(new THREE.BoxGeometry(0.3, 0.55, 0.36), 0x6a5a3a, -0.1, 1.0, 0); am(new THREE.SphereGeometry(0.13, 10, 8), 0xc89a7a, -0.1, 1.42, 0); am(new THREE.BoxGeometry(0.34, 0.06, 0.34), 0xe8e0c8, -0.1, 1.55, 0);   // Hank + his hat
+    const tow = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 2.6, 4).rotateZ(Math.PI / 2), M(0xd8c89a)); tow.position.set(1.85, 0.35, 0); g.add(tow);
+    scene.add(g); return g;
+  }
+  function lsStart(q, mode) {
+    if (LSS.on) return false;
+    if (!foot.on || inside) { toast('Step into the box.', 'bad'); return false; }
+    try { if (window.__horse && window.__horse.HRS.on) window.__horse.off(true); } catch (e) {}
+    window.__hbk = 0.0001;
+    Object.assign(LSS, { on: true, q, mode: mode || 'dummy', st: 'ready', m: 0, dir: 1, aim: 0, n: 0, catches: 0, heads: 0, t: 0, tt: 0, res: null, last: '', loop: lsLoopMesh(), rope: lsRopeMesh(), sled: mode === 'sled' ? lsSledMesh() : null, fl: null, _m: '' });
+    const [x, z] = q.W(LSX.me[0] + 0.25, LSX.me[1]); foot.x = x; foot.z = z; foot.vx = foot.vz = 0; foot.yaw = foot.camYaw = (q.r || 0) * Math.PI / 2 + Math.PI; foot.holder.rotation.y = foot.yaw;
+    lsUI().style.display = 'flex'; save();
+    toast(mode === 'sled' ? '➰ Hank fires up the four-wheeler. Lead the sled.' : '➰ Hold Swing, let go in the green.', 'good');
+    return true;
+  }
+  function lsOff(quiet) {
+    if (!LSS.on) return; LSS.on = false; delete window.__hbk;
+    for (const k of ['loop', 'rope', 'sled']) { const o = LSS[k]; if (o && o.parent) o.parent.remove(o); LSS[k] = null; }
+    if (ME && ME.upper) ME.upper.rotation.set(0, 0, 0);
+    if (LSS.ui) LSS.ui.style.display = 'none'; save();
+    if (!quiet) toast(LSS.n ? `➰ ${LSS.catches} of ${LSS.n} caught.` : 'Coiled the rope.');
+  }
+  function lsDown() { if (!LSS.on || LSS.st !== 'ready' || LSS.n >= LSX.loops) { if (LSS.on && LSS.n >= LSX.loops && LSS.st === 'ready') { LSS.n = 0; LSS.catches = 0; LSS.heads = 0; LSS.last = ''; } else return; } LSS.st = 'swing'; LSS.m = 0; LSS.dir = 1; }
+  function lsUp() { if (!LSS.on || LSS.st !== 'swing') return; lsThrow(LSS.m, LSS.aim); }
+  // let it go: loop speed m decides how true it flies; aim turns it; the loop lands out at the target's range after LSX.fly s
+  function lsThrow(m, aim, err) {
+    if (!LSS.on) return null;
+    const R = lassoS(), tg = lsTarget(LSS.tt);
+    const off = m < LSX.sweet[0] ? (LSX.sweet[0] - m) * 2.4 : m > LSX.sweet[1] ? (m - LSX.sweet[1]) * 3.0 : 0, open = m >= 0.35;
+    const a = err != null ? err : Math.random() * Math.PI * 2, e = err != null ? 0 : 0.05;
+    const yaw = (LSS.mode === 'sled' ? 0 : Math.atan2(tg[0] - LSX.me[0], -(tg[1] - LSX.me[1]))) + aim;
+    const range = LSS.mode === 'sled' ? (LSX.me[1] - tg[1]) / Math.cos(yaw) : Math.hypot(tg[0] - LSX.me[0], tg[1] - LSX.me[1]);   // the sled: out to the horns' line along your aim
+    const land = [LSX.me[0] + Math.sin(yaw) * range + Math.cos(a) * (off + e), LSX.me[1] - Math.cos(yaw) * range + Math.sin(a) * (off + e)];
+    LSS.fl = { t: 0, from: [LSX.me[0] - 0.2, 2.2, LSX.me[1]], land, open, m };
+    LSS.st = 'fly'; LSS.n++; R.loops++; lsSnd('whoosh'); return { land: land.map(v => +v.toFixed(2)), open };
+  }
+  function lsJudge() {   // the loop comes down: where are the horns right now?
+    const F = LSS.fl, R = lassoS(), tg = lsTarget(LSS.tt), d = Math.hypot(F.land[0] - tg[0], F.land[1] - tg[1]);
+    let kind = !F.open ? 'fold' : d <= LSX.clean ? 'head' : d <= LSX.catchR ? 'horn' : 'miss';
+    if (kind === 'head' || kind === 'horn') { LSS.catches++; R[LSS.mode]++; if (kind === 'head') { LSS.heads++; R.heads++; } lsSnd('catch'); } else lsSnd('miss');
+    LSS.res = { kind, d: +d.toFixed(3), m: +F.m.toFixed(2) };
+    LSS.last = kind === 'head' ? '🤠 Clean head catch! Both horns.' : kind === 'horn' ? '👍 Caught a horn. Counts.' : kind === 'fold' ? 'Loop folded up. Swing it longer.' : `Missed by ${Math.round(d * 39.37)} in.${LSS.mode === 'sled' ? ' Lead it more.' : ''}`;
+    if (LSS.n >= LSX.loops) LSS.last += `<br>${LSS.catches} of ${LSX.loops} caught${LSS.heads ? `, ${LSS.heads} clean` : ''}. Tap to go again.`;
+    LSS.st = kind === 'head' || kind === 'horn' ? 'caught' : 'missed'; LSS.t = 0; save();
+  }
+  const _lsA = new THREE.Vector3(), _lsB = new THREE.Vector3(), _lsY = new THREE.Vector3(0, 1, 0);
+  function lsStep(dt, manual) {
+    if (!LSS.on) return; if (LSS.freeze && !manual) dt = 0;
+    if (!foot.on || inside) { lsOff(true); return; }
+    const q = LSS.q; foot.vx = foot.vz = 0; LSS.t += dt; LSS.tt += dt;
+    if (LSS.st === 'swing') { LSS.m += LSS.dir * dt / LSX.fill; if (LSS.m >= 1) { LSS.m = 1; LSS.dir = -1; } if (LSS.m <= 0.3 && LSS.dir < 0) LSS.dir = 1; }
+    const F = LSS.fl; if (LSS.st === 'fly' && F) { F.t += dt; if (F.t >= LSX.fly) lsJudge(); }
+    if ((LSS.st === 'caught' || LSS.st === 'missed') && LSS.t > 1.4) { LSS.st = 'ready'; LSS.fl = null; }
+    // the sled runs back and forth behind Hank
+    const tg = lsTarget(LSS.tt);
+    if (LSS.sled) { const x = lsSledX(LSS.tt), dir = Math.cos(LSS.tt * LSX.sledW) >= 0 ? 1 : -1, [wx, wz] = q.W(x, LSX.sledZ); LSS.sled.position.set(wx, 0.03, wz); LSS.sled.rotation.y = (q.r || 0) * Math.PI / 2 + (dir > 0 ? 0 : Math.PI); }
+    // the loop: circling over your head on the swing, out along the arc, then on the horns or in the dirt
+    const L = LSS.loop, hand = lsW3(LSX.me[0] - 0.2, 2.15, LSX.me[1]), spin = LSS.tt * (6 + LSS.m * 9);
+    let lp = null;
+    if (LSS.st === 'swing' || LSS.st === 'ready') { const r = LSS.st === 'swing' ? 0.35 : 0; lp = lsW3(LSX.me[0] - 0.2 + Math.cos(spin) * r, LSS.st === 'swing' ? 2.35 : 1.0, LSX.me[1] + Math.sin(spin) * r); if (L) { L.scale.setScalar(LSS.st === 'swing' ? 0.7 + LSS.m * 0.5 : 0.45); L.rotation.set(LSS.st === 'swing' ? 0.25 : 1.3, 0, 0); } }
+    else if (F) { const u = Math.min(1, F.t / LSX.fly), ly = LSS.st === 'fly' ? F.from[1] + (tg[2] + 0.05 - F.from[1]) * u + 1.2 * Math.sin(u * Math.PI) : LSS.st === 'caught' ? tg[2] - 0.05 : 0.05;
+      const lx = LSS.st === 'caught' ? tg[0] : F.from[0] + (F.land[0] - F.from[0]) * u, lz = LSS.st === 'caught' ? tg[1] : F.from[2] + (F.land[1] - F.from[2]) * u;
+      lp = lsW3(lx, ly, lz); if (L) { L.scale.setScalar(LSS.st === 'caught' ? 0.32 : 1.0); L.rotation.set(0, 0, 0); } }
+    if (L && lp) L.position.copy(lp);
+    if (LSS.rope && lp) { const a = LSS.rope.geometry.attributes.position.array; a[0] = hand.x; a[1] = hand.y - 0.2; a[2] = hand.z; a[3] = lp.x; a[4] = lp.y; a[5] = lp.z; LSS.rope.geometry.attributes.position.needsUpdate = true; }
+    // the arm: up and circling while you swing, out and through on the throw, back on the dally
+    const P = ME, IK = window.__ik;
+    if (P && P.upper && IK) { foot.holder.updateMatrixWorld(true); P.root.updateMatrixWorld(true); P.upper.rotation.set(0, 0, 0);
+      if (LSS.st === 'swing') { _lsA.set(-0.25 + Math.cos(spin) * 0.18, 0.75, 0.1 + Math.sin(spin) * 0.18); IK.armIK(P, 0, _lsA, IK.POLE_A[0], 1); }
+      else if (LSS.st === 'fly') { _lsA.set(-0.2, 0.35, 0.55); IK.armIK(P, 0, _lsA, IK.POLE_A[0], 1); }
+      else if (LSS.st === 'caught') { _lsA.set(-0.2, 0.1, 0.2); IK.armIK(P, 0, _lsA, IK.POLE_A[0], 1); }
+      _lsB.set(0.25, 0.05, 0.3); IK.armIK(P, 1, _lsB, IK.POLE_A[1], 1); }   // the coils in your other hand
+    // camera: over your right shoulder at the pen
+    const [cx, cz] = q.W(1.6, 6.8), [ax, az] = q.W(LSS.mode === 'sled' ? 0 : 0, LSS.mode === 'sled' ? -3.5 : -0.8); camera.position.set(cx, 2.9, cz); camera.lookAt(ax, 0.8, az);
+    const d = lsUI(), msg = `➰ ${LSS.mode === 'sled' ? 'Sled' : 'Dummy'} · ${LSS.catches}/${LSS.n} caught · ${Math.max(0, LSX.loops - LSS.n)} loops left${LSS.aim ? ` · aim ${LSS.aim > 0 ? 'right' : 'left'} ${Math.round(Math.abs(LSS.aim) * 57)}°` : ''}${LSS.last ? `<br><span style="font-weight:600;font-size:14px;opacity:.85">${LSS.last}</span>` : ''}`;
+    if (LSS._m !== msg) { d.querySelector('#lassomsg').innerHTML = msg; LSS._m = msg; }
+    d.querySelector('#lassopin').style.left = (clamp(LSS.m, 0, 1) * 100) + '%';
+    const lab = LSS.st === 'swing' ? '➰ Let go' : LSS.st === 'ready' ? (LSS.n >= LSX.loops ? '➰ Go again' : '➰ Hold to swing') : '…', go = d.querySelector('#lassogo'); if (go.textContent !== lab) go.textContent = lab;
+  }
+  MENUS.lasso = q => {
+    const R = lassoS();
+    return { title: '➰ Roping pen', sub: R.loops ? `${R.dummy + R.sled} catches from ${R.loops} loops · ${R.heads} clean head catches` : 'Hank says start on the dummy.', rows: [
+      { t: '➰ Rope the dummy', s: '10 loops at the bale dummy.', btn: 'Rope', act: () => { closeMenu(); lsStart(q, 'dummy'); } },
+      { t: '🛞 Hank drags the sled', s: 'A moving target. Lead it with ◀ ▶.', btn: 'Sled', act: () => { closeMenu(); lsStart(q, 'sled'); } } ] };
+  };
+  { const _lsFoot = stepFoot; stepFoot = function (dt) { const r = _lsFoot.apply(this, arguments); try { lsStep(Math.min(0.1, dt || 0.016)); } catch (e) { console.warn('roping: ' + e.message); lsOff(true); } return r; }; }
+  { const _lsEnter = enterInterior; enterInterior = function () { lsOff(true); return _lsEnter.apply(this, arguments); }; }
+  window.__lasso = { LSX, LSS, lassoS, start: lsStart, off: lsOff, down: lsDown, up: lsUp, throw: lsThrow, step: lsStep, target: lsTarget, sledX: lsSledX };
   window.__tramp = { TPX, TPS, trampS, start: tpStart, off: tpOff, bounce: tpBounce, trick: tpTrick, step: tpStep };
   window.__rswing = { RSX, RSS, ropeS, start: rsStart, off: rsOff, press: rsPress, let: rsLet, flip: rsFlip, step: rsStep, hands: rsHands, inWater: rsInWater };
   window.__zip = { ZPX, ZPS, zipS, start: zpStart, off: zpOff, go: zpGo, step: zpStep, cable: zpCable };
