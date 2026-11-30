@@ -2117,7 +2117,7 @@ body.indoors.has-garage:not(.creating):not(.phoning) #garbtn { display: block; }
   }
   // ---------- people: the character builder from the characters page ----------
   const PEOPLE = (function () {
-const GAME = {"SKIN_TONES":["#f6dcc6","#f1d1b5","#e8c19d","#e0b590","#d0a077","#c68e65","#b07650","#9c6644","#845334","#6b4429","#55341f","#3f2a1a","#2c1d12"],"HAIR_COLORS":["#111111","#2a1a10","#3b2414","#6b4423","#8a5a2b","#b07b3e","#c9953f","#d9c27a","#ece2b8","#a33a17","#c2531d","#9a9a9a","#e8e8e8","#b51818","#e05aa0","#7b3fc4","#2a6bd1","#1fa3a3","#2f9a4a"],"DEFAULT":{"skin":"#c68e65","hair":"#111111","hairStyle":"short","build":1,"eyes":"#2a1a10","brows":"natural","facialHair":"none","extras":[],"top":"hoodie_black","bottom":"jeans_blue","hat":"no_hat","shoes":"kicks_white","mask":"no_mask","tats":[],"ink":"bw"},"CLOTHES":[{"id":"hoodie_black","slot":"top","style":"hoodie","color":"#1a1a1a","name":"Black Hoodie","price":0},{"id":"tee_white","slot":"top","style":"tee","color":"#e8e8e8","name":"White Tee","price":25},{"id":"tee_red","slot":"top","style":"tee","color":"#b51818","name":"Red Tee","price":25},{"id":"tank_white","slot":"top","style":"tank","color":"#f2f2f2","name":"White Wife Beater","price":12},{"id":"tank_black","slot":"top","style":"tank","color":"#151515","name":"Black Wife Beater","price":12},{"id":"tank_grey","slot":"top","style":"tank","color":"#9a9ca2","name":"Heather Grey Wife Beater","price":12},{"id":"hoodie_grey","slot":"top","style":"hoodie","color":"#6d7078","name":"Heather Hoodie","price":60},{"id":"bomber_olive","slot":"top","style":"jacket","color":"#4a5232","name":"Olive Bomber","price":140},{"id":"racing_jacket","slot":"top","style":"jacket","color":"#c41b1b","name":"Leather Racing Jacket","price":420},{"id":"varsity_crew","slot":"top","style":"jacket","color":"#0b1f4d","name":"Crew Varsity Jacket","price":260},{"id":"silver_jacket","slot":"top","style":"jacket","color":"#b8bcc4","name":"Silver Tech Shell","price":900},{"id":"jeans_blue","slot":"bottom","style":"jeans","color":"#2c3e66","name":"Blue Jeans","price":0},{"id":"jeans_black","slot":"bottom","style":"jeans","color":"#151515","name":"Black Denim","price":70},{"id":"cargo_tan","slot":"bottom","style":"cargo","color":"#7d6b4c","name":"Tan Cargos","price":65},{"id":"track_black","slot":"bottom","style":"track","color":"#202020","name":"Track Pants","price":55},{"id":"cap_black","slot":"hat","style":"cap","color":"#111111","name":"Black Cap","price":30},{"id":"cap_red","slot":"hat","style":"cap","color":"#b51818","name":"Red Cap","price":30},{"id":"beanie_grey","slot":"hat","style":"beanie","color":"#5b5f66","name":"Grey Beanie","price":25},{"id":"no_hat","slot":"hat","style":"none","color":"#000000","name":"No Hat","price":0},{"id":"kicks_white","slot":"shoes","style":"kicks","color":"#f0f0f0","name":"White Kicks","price":90},{"id":"kicks_red","slot":"shoes","style":"kicks","color":"#c41b1b","name":"Red Racers","price":120},{"id":"boots_black","slot":"shoes","style":"boots","color":"#1a1a1a","name":"Black Boots","price":110},{"id":"no_mask","slot":"mask","style":"none","color":"#000000","name":"No Mask","price":0},{"id":"skimask_black","slot":"mask","style":"skimask","color":"#0c0c0d","name":"Vortex Black Ski Mask","price":35,"shop":"surplus","brand":"vortex"},{"id":"bandana_black","slot":"mask","style":"bandana","color":"#141414","name":"Black Bandana (over the face)","price":12,"shop":"surplus"},{"id":"fleece_black","slot":"top","style":"hoodie","color":"#0f0f10","name":"Vortex Black Tech Fleece Hoodie","price":120,"shop":"surplus","brand":"vortex"},{"id":"joggers_black","slot":"bottom","style":"track","color":"#101011","name":"Vortex Black Tech Fleece Joggers","price":95,"shop":"surplus","brand":"vortex"},{"id":"cargo_black","slot":"bottom","style":"cargo","color":"#18181a","name":"Black Work Cargos","price":60,"shop":"surplus"},{"id":"kicks_blackout","slot":"shoes","style":"kicks","color":"#121212","name":"Vortex Triple-Black Runners","price":110,"shop":"surplus","brand":"vortex"},{"id":"boots_tactical","slot":"shoes","style":"boots","color":"#141414","name":"Black Tactical Boots","price":140,"shop":"surplus"},{"id":"beanie_black","slot":"hat","style":"beanie","color":"#121212","name":"Black Watch Cap","price":20,"shop":"surplus"},{"id":"mk_jordan_bred","slot":"shoes","style":"kicks","color":"#b51818","name":"Ascend Retro 11 \"Bred\"","price":230,"shop":"kicks","brand":"ascend"},{"id":"mk_af1_white","slot":"shoes","style":"kicks","color":"#f4f4f4","name":"Vortex Air 1 Low \"Triple White\"","price":115,"shop":"kicks","brand":"vortex"},{"id":"mk_foams","slot":"shoes","style":"kicks","color":"#2a2f3a","name":"Onyx Foam Runners","price":180,"shop":"kicks"},{"id":"mk_dunk_panda","slot":"shoes","style":"kicks","color":"#d8d8d8","name":"Vortex Skate Low \"Panda\"","price":140,"shop":"kicks","brand":"vortex"},{"id":"mk_uni_blue","slot":"shoes","style":"kicks","color":"#5fa8e8","name":"Ascend Retro 4 \"University Blue\"","price":260,"shop":"kicks","brand":"ascend"},{"id":"mk_slides","slot":"shoes","style":"kicks","color":"#151515","name":"Black Slides and Socks","price":65,"shop":"kicks"},{"id":"mk_vx_cushion","slot":"shoes","style":"kicks","color":"#6a6e74","name":"Vortex Air Cushion 95 \"Neon\"","price":185,"shop":"kicks","brand":"vortex"},{"id":"mk_vx_black","slot":"shoes","style":"kicks","color":"#141414","name":"Vortex Air 1 Low \"Triple Black\"","price":120,"shop":"kicks","brand":"vortex"},{"id":"mk_as_military","slot":"shoes","style":"kicks","color":"#e8e8e8","name":"Ascend Retro 4 \"Military Black\"","price":215,"shop":"kicks","brand":"ascend"},{"id":"mk_as_chicago","slot":"shoes","style":"kicks","color":"#c41b1b","name":"Ascend Retro 1 High \"Chicago\"","price":180,"shop":"kicks","brand":"ascend"},{"id":"mk_as_concord","slot":"shoes","style":"kicks","color":"#f6f6f6","name":"Ascend Retro 11 \"Concord\"","price":240,"shop":"kicks","brand":"ascend"},{"id":"mk_kr_boost","slot":"shoes","style":"kicks","color":"#151515","name":"Kronos Boost Runner \"Core Black\"","price":190,"shop":"kicks","brand":"kronos"},{"id":"mk_kr_shell","slot":"shoes","style":"kicks","color":"#f0f0f0","name":"Kronos Shell Toes","price":100,"shop":"kicks","brand":"kronos"},{"id":"mk_ol_low","slot":"shoes","style":"kicks","color":"#ebe6da","name":"Off Lane Low \"Arrow\"","price":480,"shop":"kicks","brand":"offlane"},{"id":"mh_hoodie_box","slot":"top","style":"hoodie","color":"#c41b1b","name":"Red Box-Logo Hoodie","price":190,"shop":"hype"},{"id":"mh_hoodie_cream","slot":"top","style":"hoodie","color":"#e8dcc0","name":"Cream Essentials Hoodie","price":110,"shop":"hype"},{"id":"mh_tee_graphic","slot":"top","style":"tee","color":"#2a2a2a","name":"Vintage Rap Tee","price":55,"shop":"hype"},{"id":"mh_tee_purple","slot":"top","style":"tee","color":"#6a2ac4","name":"Purple Puff-Print Tee","price":60,"shop":"hype"},{"id":"mh_puffer","slot":"top","style":"jacket","color":"#141414","name":"Black Puffer Jacket","price":320,"shop":"hype"},{"id":"mh_track_green","slot":"bottom","style":"track","color":"#1f5a32","name":"Green Nylon Track Pants","price":85,"shop":"hype"},{"id":"mh_fitted","slot":"hat","style":"cap","color":"#0b1f4d","name":"Navy Fitted Cap","price":45,"shop":"hype"},{"id":"mh_beanie_orange","slot":"hat","style":"beanie","color":"#e8641a","name":"Safety Orange Beanie","price":30,"shop":"hype"},{"id":"mh_vx_fleece","slot":"top","style":"hoodie","color":"#7a7e86","name":"Vortex Tech Fleece Hoodie (Grey)","price":130,"shop":"hype","brand":"vortex"},{"id":"mh_vx_joggers","slot":"bottom","style":"track","color":"#7a7e86","name":"Vortex Tech Fleece Joggers (Grey)","price":110,"shop":"hype","brand":"vortex"},{"id":"mh_vx_tank","slot":"top","style":"tank","color":"#121212","name":"Vortex Training Tank","price":35,"shop":"hype","brand":"vortex"},{"id":"mh_kr_jacket","slot":"top","style":"jacket","color":"#121212","name":"Kronos Firebird Track Jacket","price":95,"shop":"hype","brand":"kronos"},{"id":"mh_kr_pants","slot":"bottom","style":"track","color":"#121212","name":"Kronos Three-Bar Track Pants","price":80,"shop":"hype","brand":"kronos"},{"id":"mh_ol_hoodie","slot":"top","style":"hoodie","color":"#121212","name":"Off Lane Arrow Hoodie","price":650,"shop":"hype","brand":"offlane"},{"id":"mh_ol_tee","slot":"top","style":"tee","color":"#f2f2f2","name":"Off Lane Diagonal Tee","price":380,"shop":"hype","brand":"offlane"},{"id":"mh_gg_hoodie","slot":"top","style":"hoodie","color":"#6a2ac4","name":"Glitch Gang \"BUILD. PLAY. GLITCH.\" Hoodie","price":85,"shop":"hype","brand":"glitch"},{"id":"mh_gg_tee","slot":"top","style":"tee","color":"#121212","name":"Glitch Gang Logo Tee","price":40,"shop":"hype","brand":"glitch"},{"id":"mh_mws_tee","slot":"top","style":"tee","color":"#f2f2f2","name":"Murda Worth Supply Lone Star Tee","price":35,"shop":"hype","brand":"mws"},{"id":"mh_mws_tank","slot":"top","style":"tank","color":"#f2f2f2","name":"Murda Worth Supply Wife Beater","price":25,"shop":"hype","brand":"mws"},{"id":"mh_mws_cap","slot":"hat","style":"cap","color":"#121212","name":"Murda Worth Supply Snapback","price":40,"shop":"hype","brand":"mws"},{"id":"md_stacked","slot":"bottom","style":"jeans","color":"#1e2a44","name":"Stacked Flare Jeans","price":150,"shop":"denim"},{"id":"md_ripped","slot":"bottom","style":"jeans","color":"#5a7aa8","name":"Light-Wash Ripped Jeans","price":95,"shop":"denim"},{"id":"md_grey","slot":"bottom","style":"jeans","color":"#55585e","name":"Washed Grey Denim","price":90,"shop":"denim"},{"id":"md_trucker","slot":"top","style":"jacket","color":"#3a5580","name":"Denim Trucker Jacket","price":130,"shop":"denim"},{"id":"md_carpenter","slot":"bottom","style":"cargo","color":"#a07a44","name":"Duck Canvas Carpenter Pants","price":85,"shop":"denim"},{"id":"mw_pearlsnap","slot":"top","style":"jacket","color":"#7a2a2a","name":"Pearl-Snap Western Shirt","price":70,"shop":"western"},{"id":"mw_wranglers","slot":"bottom","style":"jeans","color":"#24324f","name":"Starched Wranglers","price":55,"shop":"western"},{"id":"mw_ropers","slot":"shoes","style":"boots","color":"#6a4423","name":"Brown Roper Boots","price":180,"shop":"western"},{"id":"mw_gator","slot":"shoes","style":"boots","color":"#3a2a1a","name":"Caiman Belly Boots","price":650,"shop":"western"},{"id":"mw_cap_ranch","slot":"hat","style":"cap","color":"#5a4a2a","name":"Feed Store Cap","price":25,"shop":"western"},{"id":"mw_carhartt","slot":"top","style":"jacket","color":"#8a6a2a","name":"Duck Chore Coat","price":140,"shop":"western"},{"id":"mj_dallas_star","slot":"top","style":"tee","color":"#0b1f4d","name":"Dallas Star Jersey (Navy)","price":130,"shop":"jersey"},{"id":"mj_dallas_white","slot":"top","style":"tee","color":"#eef0f4","name":"Dallas Star Jersey (White)","price":130,"shop":"jersey"},{"id":"mj_mavs","slot":"top","style":"tee","color":"#0a5ac4","name":"Dallas Hoops Jersey (Blue)","price":120,"shop":"jersey"},{"id":"mj_rangers","slot":"top","style":"tee","color":"#c41b2a","name":"Arlington Baseball Jersey (Red)","price":110,"shop":"jersey"},{"id":"mj_cap_star","slot":"hat","style":"cap","color":"#9aa0aa","name":"Silver Star Snapback","price":38,"shop":"jersey"},{"id":"mm_mexico","slot":"top","style":"tee","color":"#1a7a3a","name":"Mexico Fútbol Jersey (Green)","price":45,"shop":"mercado"},{"id":"mm_mexico_blk","slot":"top","style":"tee","color":"#121212","name":"Mexico Fútbol Jersey (Black)","price":45,"shop":"mercado"},{"id":"mm_botas","slot":"shoes","style":"boots","color":"#2a1810","name":"Pointy Botas Vaqueras","price":120,"shop":"mercado"},{"id":"mm_tejana","slot":"hat","style":"cap","color":"#d9c8a0","name":"Straw Gorra","price":18,"shop":"mercado"},{"id":"mm_track","slot":"bottom","style":"track","color":"#1a3a7a","name":"Club Track Pants","price":35,"shop":"mercado"},{"id":"mx_monogram","slot":"top","style":"hoodie","color":"#3a2a1a","name":"Monogram Hoodie","price":1450,"shop":"designer","brand":"maison"},{"id":"mx_leather","slot":"top","style":"jacket","color":"#0c0c0c","name":"Black Lambskin Biker","price":4800,"shop":"designer","brand":"maison"},{"id":"mx_tee_logo","slot":"top","style":"tee","color":"#f2f2f2","name":"Logo Tape Tee","price":620,"shop":"designer","brand":"maison"},{"id":"mx_cargo","slot":"bottom","style":"cargo","color":"#202020","name":"Nylon Designer Cargos","price":1200,"shop":"designer","brand":"maison"},{"id":"mx_runners","slot":"shoes","style":"kicks","color":"#e8e8e8","name":"Chunky Designer Runners","price":1100,"shop":"designer","brand":"maison"},{"id":"mx_redbottoms","slot":"shoes","style":"boots","color":"#0e0e0e","name":"Royale Red-Bottom Spike Boots","price":1650,"shop":"designer","brand":"royale"},{"id":"mx_bucket","slot":"hat","style":"beanie","color":"#5a4a3a","name":"Monogram Bucket Hat","price":690,"shop":"designer","brand":"maison"},{"id":"mx_mono_tee","slot":"top","style":"tee","color":"#3a2a1a","name":"Maison Noir Monogram Tee","price":750,"shop":"designer","brand":"maison"},{"id":"mx_tank","slot":"top","style":"tank","color":"#121212","name":"Maison Noir Ribbed Tank","price":480,"shop":"designer","brand":"maison"},{"id":"mx_mono_kicks","slot":"shoes","style":"kicks","color":"#5a4a3a","name":"Maison Noir Monogram Sneakers","price":1250,"shop":"designer","brand":"maison"},{"id":"mx_ry_hoodie","slot":"top","style":"hoodie","color":"#121212","name":"Royale Gold Crown Hoodie","price":1100,"shop":"designer","brand":"royale"},{"id":"mx_ry_hightop","slot":"shoes","style":"kicks","color":"#121212","name":"Royale Red-Bottom High-Tops","price":1450,"shop":"designer","brand":"royale"}],"HAIR_GROUPS":[{"id":"black","name":"Coils, braids & locs"},{"id":"white","name":"Straight & wavy"},{"id":"any","name":"Everybody"}],"HAIRSTYLES":[{"id":"waves","name":"360 Waves","group":"black"},{"id":"caesar","name":"Low Caesar","group":"black"},{"id":"taper","name":"Taper & Sponge Curls","group":"black"},{"id":"curly","name":"Curly Top","group":"black"},{"id":"short_afro","name":"Short Fro","group":"black"},{"id":"afro","name":"Big Afro","group":"black"},{"id":"high_top","name":"High Top Fade","group":"black"},{"id":"frohawk","name":"Frohawk","group":"black"},{"id":"twists","name":"Two-Strand Twists","group":"black"},{"id":"cornrows","name":"Cornrows","group":"black"},{"id":"braids_back","name":"Feed-In Braids","group":"black"},{"id":"box_braids","name":"Box Braids","group":"black"},{"id":"fulani","name":"Fulani Braids","group":"black"},{"id":"locs","name":"Locs","group":"black"},{"id":"loc_updo","name":"Locs Tied Up","group":"black"},{"id":"freeform","name":"Freeform Dreads","group":"black"},{"id":"bantu","name":"Bantu Knots","group":"black"},{"id":"puff","name":"Afro Puff","group":"black"},{"id":"puffs","name":"Two Puffs","group":"black"},{"id":"silk_press","name":"Silk Press","group":"black"},{"id":"short","name":"Short & Neat","group":"white"},{"id":"crew","name":"Crew Cut","group":"white"},{"id":"side_part","name":"Side Part","group":"white"},{"id":"slick","name":"Slicked Back","group":"white"},{"id":"pompadour","name":"Pompadour","group":"white"},{"id":"spiky","name":"Spiky","group":"white"},{"id":"undercut","name":"Undercut","group":"white"},{"id":"french_crop","name":"French Crop","group":"white"},{"id":"curtains","name":"Curtains","group":"white"},{"id":"flow","name":"Surfer Flow","group":"white"},{"id":"mullet","name":"Mullet","group":"white"},{"id":"shag","name":"Shag","group":"white"},{"id":"long","name":"Long Straight","group":"white"},{"id":"ponytail","name":"Ponytail","group":"white"},{"id":"bob","name":"Bob","group":"white"},{"id":"pixie","name":"Pixie Cut","group":"white"},{"id":"cowboy","name":"Cowboy Flow","group":"white"},{"id":"buzz","name":"Buzz Cut","group":"any"},{"id":"bun","name":"Top Knot","group":"any"},{"id":"mohawk","name":"Mohawk","group":"any"},{"id":"bald","name":"Bald","group":"any"}],"FACIAL_HAIR":[{"id":"none","name":"Clean"},{"id":"stubble","name":"Stubble"},{"id":"mustache","name":"Mustache"},{"id":"goatee","name":"Goatee"},{"id":"chinstrap","name":"Chin Strap"},{"id":"beard","name":"Full Beard"},{"id":"long_beard","name":"Long Beard"}],"EYE_COLORS":["#2a1a10","#4a2c17","#6b4a24","#7a6a2e","#3f7a4a","#3d6fa8","#7d8a94"],"BROWS":[{"id":"natural","name":"Natural"},{"id":"thick","name":"Thick"},{"id":"thin","name":"Thin"},{"id":"slit","name":"Eyebrow Slit"},{"id":"sleek","name":"Sleek Arch"},{"id":"arched","name":"High Arch"},{"id":"laminated","name":"Brushed Up"}],"EXTRAS":[{"id":"chain","name":"Gold Chain","group":"jewelry","pick":"pendant"},{"id":"plat_chain","name":"Platinum Chain","group":"jewelry","pick":"pendant"},{"id":"cuban","name":"Cuban Link","group":"jewelry","pick":"choker"},{"id":"plat_cuban","name":"Platinum Cuban","group":"jewelry","pick":"choker"},{"id":"plat_rope","name":"Platinum Rope","group":"jewelry","pick":"rope"},{"id":"tennis","name":"Iced Tennis Chain","group":"jewelry","pick":"rope"},{"id":"grill","name":"Gold Grill","group":"jewelry","pick":"grill"},{"id":"plat_grill","name":"Platinum Grill","group":"jewelry","pick":"grill"},{"id":"studs","name":"Diamond Studs","group":"pierce"},{"id":"nose_stud","name":"Nose Stud","group":"pierce"},{"id":"nose_ring","name":"Nose Ring","group":"pierce"},{"id":"septum","name":"Septum Ring","group":"pierce"},{"id":"brow_ring","name":"Eyebrow Ring","group":"pierce"},{"id":"lip_ring","name":"Lip Ring","group":"pierce"},{"id":"shades","name":"Shades","group":"face","pick":"eyes"},{"id":"glasses","name":"Glasses","group":"face","pick":"eyes"},{"id":"teardrop","name":"Teardrop Tat","group":"face"},{"id":"neck_tat","name":"Neck Tat","group":"face"},{"id":"freckles","name":"Freckles","group":"face"},{"id":"durag","name":"Durag","group":"face"}],"ORIGINS":[{"id":"fresh","name":"Fresh Start","blurb":"New in town with a clean slate. $4,500 cash."},{"id":"stopsix","name":"Stop Six Raised","blurb":"The east side knows your name. +60 REP, +80 followers."},{"id":"hustler","name":"Hustler","blurb":"Came up with a little paper. +$2,500 cash, but $2,000 of it is dirty."},{"id":"working","name":"Working Man","blurb":"Years on the line at the plant. +$4,000 clean in the bank."},{"id":"influencer","name":"Influencer","blurb":"Big following, small wallet. +900 followers, $1,500 less cash."},{"id":"gearhead","name":"Gearhead","blurb":"Grew up under a hood on the Northside. +40 REP, +$1,000 cash."}],"EXTRA_GROUPS":[{"id":"jewelry","name":"Chains & grills"},{"id":"pierce","name":"Piercings"},{"id":"face","name":"Face"}],"TATTOOS":[{"id":"sleeve_r","name":"Right Sleeve"},{"id":"sleeve_l","name":"Left Sleeve"},{"id":"half_r","name":"Right Half Sleeve"},{"id":"half_l","name":"Left Half Sleeve"},{"id":"hands","name":"Hand Tats"},{"id":"chest","name":"Chest Piece"},{"id":"stomach","name":"Stomach Script"},{"id":"back","name":"Back Piece"},{"id":"legs","name":"Leg Sleeves"},{"id":"neck","name":"Throat Piece"},{"id":"face","name":"Face Tats"},{"id":"full","name":"Full Body"}],"INKS":[{"id":"bw","name":"Black & Grey"},{"id":"color","name":"Color"}],"BRANDS":{"vortex":{"name":"Vortex","logo":"vee"},"ascend":{"name":"Ascend","logo":"wing"},"kronos":{"name":"Kronos","logo":"bars"},"offlane":{"name":"Off Lane","logo":"diag"},"maison":{"name":"Maison Noir","logo":"mono"},"royale":{"name":"Royale","logo":"crown"},"glitch":{"name":"Glitch Gang","logo":"glitch"},"mws":{"name":"Murda Worth Supply","logo":"star"}},"PLATINUM":["plat_chain","plat_cuban","plat_rope","tennis","plat_grill"]};
+const GAME = {"SKIN_TONES":["#f6dcc6","#f1d1b5","#e8c19d","#e0b590","#d0a077","#c68e65","#b07650","#9c6644","#845334","#6b4429","#55341f","#3f2a1a","#2c1d12"],"HAIR_COLORS":["#111111","#2a1a10","#3b2414","#6b4423","#8a5a2b","#b07b3e","#c9953f","#d9c27a","#ece2b8","#a33a17","#c2531d","#9a9a9a","#e8e8e8","#b51818","#e05aa0","#7b3fc4","#2a6bd1","#1fa3a3","#2f9a4a"],"DEFAULT":{"skin":"#c68e65","hair":"#111111","hairStyle":"short","build":1,"eyes":"#2a1a10","brows":"natural","facialHair":"none","extras":[],"top":"hoodie_black","bottom":"jeans_blue","hat":"no_hat","shoes":"kicks_white","mask":"no_mask","tats":[],"ink":"bw"},"CLOTHES":[{"id":"hoodie_black","slot":"top","style":"hoodie","color":"#1a1a1a","name":"Black Hoodie","price":0},{"id":"tee_white","slot":"top","style":"tee","color":"#e8e8e8","name":"White Tee","price":25},{"id":"tee_red","slot":"top","style":"tee","color":"#b51818","name":"Red Tee","price":25},{"id":"tank_white","slot":"top","style":"tank","color":"#f2f2f2","name":"White Wife Beater","price":12},{"id":"tank_black","slot":"top","style":"tank","color":"#151515","name":"Black Wife Beater","price":12},{"id":"tank_grey","slot":"top","style":"tank","color":"#9a9ca2","name":"Heather Grey Wife Beater","price":12},{"id":"hoodie_grey","slot":"top","style":"hoodie","color":"#6d7078","name":"Heather Hoodie","price":60},{"id":"bomber_olive","slot":"top","style":"jacket","color":"#4a5232","name":"Olive Bomber","price":140},{"id":"racing_jacket","slot":"top","style":"jacket","color":"#c41b1b","name":"Leather Racing Jacket","price":420},{"id":"varsity_crew","slot":"top","style":"jacket","color":"#0b1f4d","name":"Crew Varsity Jacket","price":260},{"id":"silver_jacket","slot":"top","style":"jacket","color":"#b8bcc4","name":"Silver Tech Shell","price":900},{"id":"jeans_blue","slot":"bottom","style":"jeans","color":"#2c3e66","name":"Blue Jeans","price":0},{"id":"jeans_black","slot":"bottom","style":"jeans","color":"#151515","name":"Black Denim","price":70},{"id":"cargo_tan","slot":"bottom","style":"cargo","color":"#7d6b4c","name":"Tan Cargos","price":65},{"id":"track_black","slot":"bottom","style":"track","color":"#202020","name":"Track Pants","price":55},{"id":"cap_black","slot":"hat","style":"cap","color":"#111111","name":"Black Cap","price":30},{"id":"cap_red","slot":"hat","style":"cap","color":"#b51818","name":"Red Cap","price":30},{"id":"beanie_grey","slot":"hat","style":"beanie","color":"#5b5f66","name":"Grey Beanie","price":25},{"id":"no_hat","slot":"hat","style":"none","color":"#000000","name":"No Hat","price":0},{"id":"kicks_white","slot":"shoes","style":"kicks","color":"#f0f0f0","name":"White Kicks","price":90},{"id":"kicks_red","slot":"shoes","style":"kicks","color":"#c41b1b","name":"Red Racers","price":120},{"id":"boots_black","slot":"shoes","style":"boots","color":"#1a1a1a","name":"Black Boots","price":110},{"id":"no_mask","slot":"mask","style":"none","color":"#000000","name":"No Mask","price":0},{"id":"skimask_black","slot":"mask","style":"skimask","color":"#0c0c0d","name":"Vortex Black Ski Mask","price":35,"shop":"surplus","brand":"vortex"},{"id":"bandana_black","slot":"mask","style":"bandana","color":"#141414","name":"Black Bandana (over the face)","price":12,"shop":"surplus"},{"id":"fleece_black","slot":"top","style":"hoodie","color":"#0f0f10","name":"Vortex Black Tech Fleece Hoodie","price":120,"shop":"surplus","brand":"vortex"},{"id":"joggers_black","slot":"bottom","style":"track","color":"#101011","name":"Vortex Black Tech Fleece Joggers","price":95,"shop":"surplus","brand":"vortex"},{"id":"cargo_black","slot":"bottom","style":"cargo","color":"#18181a","name":"Black Work Cargos","price":60,"shop":"surplus"},{"id":"kicks_blackout","slot":"shoes","style":"kicks","color":"#121212","name":"Vortex Triple-Black Runners","price":110,"shop":"surplus","brand":"vortex"},{"id":"boots_tactical","slot":"shoes","style":"boots","color":"#141414","name":"Black Tactical Boots","price":140,"shop":"surplus"},{"id":"beanie_black","slot":"hat","style":"beanie","color":"#121212","name":"Black Watch Cap","price":20,"shop":"surplus"},{"id":"mk_jordan_bred","slot":"shoes","style":"kicks","color":"#b51818","name":"Ascend Retro 11 \"Bred\"","price":230,"shop":"kicks","brand":"ascend"},{"id":"mk_af1_white","slot":"shoes","style":"kicks","color":"#f4f4f4","name":"Vortex Air 1 Low \"Triple White\"","price":115,"shop":"kicks","brand":"vortex"},{"id":"mk_foams","slot":"shoes","style":"kicks","color":"#2a2f3a","name":"Onyx Foam Runners","price":180,"shop":"kicks"},{"id":"mk_dunk_panda","slot":"shoes","style":"kicks","color":"#d8d8d8","name":"Vortex Skate Low \"Panda\"","price":140,"shop":"kicks","brand":"vortex"},{"id":"mk_uni_blue","slot":"shoes","style":"kicks","color":"#5fa8e8","name":"Ascend Retro 4 \"University Blue\"","price":260,"shop":"kicks","brand":"ascend"},{"id":"mk_slides","slot":"shoes","style":"kicks","color":"#151515","name":"Black Slides and Socks","price":65,"shop":"kicks"},{"id":"mk_vx_cushion","slot":"shoes","style":"kicks","color":"#6a6e74","name":"Vortex Air Cushion 95 \"Neon\"","price":185,"shop":"kicks","brand":"vortex"},{"id":"mk_vx_black","slot":"shoes","style":"kicks","color":"#141414","name":"Vortex Air 1 Low \"Triple Black\"","price":120,"shop":"kicks","brand":"vortex"},{"id":"mk_as_military","slot":"shoes","style":"kicks","color":"#e8e8e8","name":"Ascend Retro 4 \"Military Black\"","price":215,"shop":"kicks","brand":"ascend"},{"id":"mk_as_chicago","slot":"shoes","style":"kicks","color":"#c41b1b","name":"Ascend Retro 1 High \"Chicago\"","price":180,"shop":"kicks","brand":"ascend"},{"id":"mk_as_concord","slot":"shoes","style":"kicks","color":"#f6f6f6","name":"Ascend Retro 11 \"Concord\"","price":240,"shop":"kicks","brand":"ascend"},{"id":"mk_kr_boost","slot":"shoes","style":"kicks","color":"#151515","name":"Kronos Boost Runner \"Core Black\"","price":190,"shop":"kicks","brand":"kronos"},{"id":"mk_kr_shell","slot":"shoes","style":"kicks","color":"#f0f0f0","name":"Kronos Shell Toes","price":100,"shop":"kicks","brand":"kronos"},{"id":"mk_ol_low","slot":"shoes","style":"kicks","color":"#ebe6da","name":"Off Lane Low \"Arrow\"","price":480,"shop":"kicks","brand":"offlane"},{"id":"mh_hoodie_box","slot":"top","style":"hoodie","color":"#c41b1b","name":"Red Box-Logo Hoodie","price":190,"shop":"hype"},{"id":"mh_hoodie_cream","slot":"top","style":"hoodie","color":"#e8dcc0","name":"Cream Essentials Hoodie","price":110,"shop":"hype"},{"id":"mh_tee_graphic","slot":"top","style":"tee","color":"#2a2a2a","name":"Vintage Rap Tee","price":55,"shop":"hype"},{"id":"mh_tee_purple","slot":"top","style":"tee","color":"#6a2ac4","name":"Purple Puff-Print Tee","price":60,"shop":"hype"},{"id":"mh_puffer","slot":"top","style":"jacket","color":"#141414","name":"Black Puffer Jacket","price":320,"shop":"hype"},{"id":"mh_track_green","slot":"bottom","style":"track","color":"#1f5a32","name":"Green Nylon Track Pants","price":85,"shop":"hype"},{"id":"mh_fitted","slot":"hat","style":"cap","color":"#0b1f4d","name":"Navy Fitted Cap","price":45,"shop":"hype"},{"id":"mh_beanie_orange","slot":"hat","style":"beanie","color":"#e8641a","name":"Safety Orange Beanie","price":30,"shop":"hype"},{"id":"mh_vx_fleece","slot":"top","style":"hoodie","color":"#7a7e86","name":"Vortex Tech Fleece Hoodie (Grey)","price":130,"shop":"hype","brand":"vortex"},{"id":"mh_vx_joggers","slot":"bottom","style":"track","color":"#7a7e86","name":"Vortex Tech Fleece Joggers (Grey)","price":110,"shop":"hype","brand":"vortex"},{"id":"mh_vx_tank","slot":"top","style":"tank","color":"#121212","name":"Vortex Training Tank","price":35,"shop":"hype","brand":"vortex"},{"id":"mh_kr_jacket","slot":"top","style":"jacket","color":"#121212","name":"Kronos Firebird Track Jacket","price":95,"shop":"hype","brand":"kronos"},{"id":"mh_kr_pants","slot":"bottom","style":"track","color":"#121212","name":"Kronos Three-Bar Track Pants","price":80,"shop":"hype","brand":"kronos"},{"id":"mh_ol_hoodie","slot":"top","style":"hoodie","color":"#121212","name":"Off Lane Arrow Hoodie","price":650,"shop":"hype","brand":"offlane"},{"id":"mh_ol_tee","slot":"top","style":"tee","color":"#f2f2f2","name":"Off Lane Diagonal Tee","price":380,"shop":"hype","brand":"offlane"},{"id":"mh_gg_hoodie","slot":"top","style":"hoodie","color":"#6a2ac4","name":"Glitch Gang \"BUILD. PLAY. GLITCH.\" Hoodie","price":85,"shop":"hype","brand":"glitch"},{"id":"mh_gg_tee","slot":"top","style":"tee","color":"#121212","name":"Glitch Gang Logo Tee","price":40,"shop":"hype","brand":"glitch"},{"id":"mh_mws_tee","slot":"top","style":"tee","color":"#f2f2f2","name":"Murda Worth Supply Lone Star Tee","price":35,"shop":"hype","brand":"mws"},{"id":"mh_mws_tank","slot":"top","style":"tank","color":"#f2f2f2","name":"Murda Worth Supply Wife Beater","price":25,"shop":"hype","brand":"mws"},{"id":"mh_mws_cap","slot":"hat","style":"cap","color":"#121212","name":"Murda Worth Supply Snapback","price":40,"shop":"hype","brand":"mws"},{"id":"md_stacked","slot":"bottom","style":"jeans","color":"#1e2a44","name":"Stacked Flare Jeans","price":150,"shop":"denim"},{"id":"md_ripped","slot":"bottom","style":"jeans","color":"#5a7aa8","name":"Light-Wash Ripped Jeans","price":95,"shop":"denim"},{"id":"md_grey","slot":"bottom","style":"jeans","color":"#55585e","name":"Washed Grey Denim","price":90,"shop":"denim"},{"id":"md_trucker","slot":"top","style":"jacket","color":"#3a5580","name":"Denim Trucker Jacket","price":130,"shop":"denim"},{"id":"md_carpenter","slot":"bottom","style":"cargo","color":"#a07a44","name":"Duck Canvas Carpenter Pants","price":85,"shop":"denim"},{"id":"mw_pearlsnap","slot":"top","style":"jacket","color":"#7a2a2a","name":"Pearl-Snap Western Shirt","price":70,"shop":"western"},{"id":"mw_wranglers","slot":"bottom","style":"jeans","color":"#24324f","name":"Starched Wranglers","price":55,"shop":"western"},{"id":"mw_ropers","slot":"shoes","style":"boots","color":"#6a4423","name":"Brown Roper Boots","price":180,"shop":"western"},{"id":"mw_gator","slot":"shoes","style":"boots","color":"#3a2a1a","name":"Caiman Belly Boots","price":650,"shop":"western"},{"id":"mw_cap_ranch","slot":"hat","style":"cap","color":"#5a4a2a","name":"Feed Store Cap","price":25,"shop":"western"},{"id":"mw_carhartt","slot":"top","style":"jacket","color":"#8a6a2a","name":"Duck Chore Coat","price":140,"shop":"western"},{"id":"mj_dallas_star","slot":"top","style":"tee","color":"#0b1f4d","name":"Dallas Star Jersey (Navy)","price":130,"shop":"jersey"},{"id":"mj_dallas_white","slot":"top","style":"tee","color":"#eef0f4","name":"Dallas Star Jersey (White)","price":130,"shop":"jersey"},{"id":"mj_mavs","slot":"top","style":"tee","color":"#0a5ac4","name":"Dallas Hoops Jersey (Blue)","price":120,"shop":"jersey"},{"id":"mj_rangers","slot":"top","style":"tee","color":"#c41b2a","name":"Arlington Baseball Jersey (Red)","price":110,"shop":"jersey"},{"id":"mj_cap_star","slot":"hat","style":"cap","color":"#9aa0aa","name":"Silver Star Snapback","price":38,"shop":"jersey"},{"id":"mm_mexico","slot":"top","style":"tee","color":"#1a7a3a","name":"Mexico Fútbol Jersey (Green)","price":45,"shop":"mercado"},{"id":"mm_mexico_blk","slot":"top","style":"tee","color":"#121212","name":"Mexico Fútbol Jersey (Black)","price":45,"shop":"mercado"},{"id":"mm_botas","slot":"shoes","style":"boots","color":"#2a1810","name":"Pointy Botas Vaqueras","price":120,"shop":"mercado"},{"id":"mm_tejana","slot":"hat","style":"cap","color":"#d9c8a0","name":"Straw Gorra","price":18,"shop":"mercado"},{"id":"mm_track","slot":"bottom","style":"track","color":"#1a3a7a","name":"Club Track Pants","price":35,"shop":"mercado"},{"id":"mx_monogram","slot":"top","style":"hoodie","color":"#3a2a1a","name":"Monogram Hoodie","price":1450,"shop":"designer","brand":"maison"},{"id":"mx_leather","slot":"top","style":"jacket","color":"#0c0c0c","name":"Black Lambskin Biker","price":4800,"shop":"designer","brand":"maison"},{"id":"mx_tee_logo","slot":"top","style":"tee","color":"#f2f2f2","name":"Logo Tape Tee","price":620,"shop":"designer","brand":"maison"},{"id":"mx_cargo","slot":"bottom","style":"cargo","color":"#202020","name":"Nylon Designer Cargos","price":1200,"shop":"designer","brand":"maison"},{"id":"mx_runners","slot":"shoes","style":"kicks","color":"#e8e8e8","name":"Chunky Designer Runners","price":1100,"shop":"designer","brand":"maison"},{"id":"mx_redbottoms","slot":"shoes","style":"boots","color":"#0e0e0e","name":"Royale Red-Bottom Spike Boots","price":1650,"shop":"designer","brand":"royale"},{"id":"mx_bucket","slot":"hat","style":"beanie","color":"#5a4a3a","name":"Monogram Bucket Hat","price":690,"shop":"designer","brand":"maison"},{"id":"mx_mono_tee","slot":"top","style":"tee","color":"#3a2a1a","name":"Maison Noir Monogram Tee","price":750,"shop":"designer","brand":"maison"},{"id":"mx_tank","slot":"top","style":"tank","color":"#121212","name":"Maison Noir Ribbed Tank","price":480,"shop":"designer","brand":"maison"},{"id":"mx_mono_kicks","slot":"shoes","style":"kicks","color":"#5a4a3a","name":"Maison Noir Monogram Sneakers","price":1250,"shop":"designer","brand":"maison"},{"id":"mx_ry_hoodie","slot":"top","style":"hoodie","color":"#121212","name":"Royale Gold Crown Hoodie","price":1100,"shop":"designer","brand":"royale"},{"id":"mx_ry_hightop","slot":"shoes","style":"kicks","color":"#121212","name":"Royale Red-Bottom High-Tops","price":1450,"shop":"designer","brand":"royale"}],"HAIR_GROUPS":[{"id":"black","name":"Coils, braids & locs"},{"id":"white","name":"Straight & wavy"},{"id":"any","name":"Everybody"}],"HAIRSTYLES":[{"id":"waves","name":"360 Waves","group":"black"},{"id":"caesar","name":"Low Caesar","group":"black"},{"id":"taper","name":"Taper & Sponge Curls","group":"black"},{"id":"curly","name":"Curly Top","group":"black"},{"id":"short_afro","name":"Short Fro","group":"black"},{"id":"afro","name":"Big Afro","group":"black"},{"id":"high_top","name":"High Top Fade","group":"black"},{"id":"frohawk","name":"Frohawk","group":"black"},{"id":"twists","name":"Two-Strand Twists","group":"black"},{"id":"cornrows","name":"Cornrows","group":"black"},{"id":"braids_back","name":"Feed-In Braids","group":"black"},{"id":"box_braids","name":"Box Braids","group":"black"},{"id":"fulani","name":"Fulani Braids","group":"black"},{"id":"locs","name":"Locs","group":"black"},{"id":"loc_updo","name":"Locs Tied Up","group":"black"},{"id":"freeform","name":"Freeform Dreads","group":"black"},{"id":"short_locs","name":"Starter Locs","group":"black"},{"id":"long_locs","name":"Long Locs","group":"black"},{"id":"twists_fade","name":"Twists & Taper","group":"black"},{"id":"curly_fade","name":"Curly Top Fade","group":"black"},{"id":"bantu","name":"Bantu Knots","group":"black"},{"id":"puff","name":"Afro Puff","group":"black"},{"id":"puffs","name":"Two Puffs","group":"black"},{"id":"silk_press","name":"Silk Press","group":"black"},{"id":"short","name":"Short & Neat","group":"white"},{"id":"crew","name":"Crew Cut","group":"white"},{"id":"side_part","name":"Side Part","group":"white"},{"id":"slick","name":"Slicked Back","group":"white"},{"id":"pompadour","name":"Pompadour","group":"white"},{"id":"spiky","name":"Spiky","group":"white"},{"id":"undercut","name":"Undercut","group":"white"},{"id":"french_crop","name":"French Crop","group":"white"},{"id":"curtains","name":"Curtains","group":"white"},{"id":"flow","name":"Surfer Flow","group":"white"},{"id":"mullet","name":"Mullet","group":"white"},{"id":"shag","name":"Shag","group":"white"},{"id":"long","name":"Long Straight","group":"white"},{"id":"ponytail","name":"Ponytail","group":"white"},{"id":"bob","name":"Bob","group":"white"},{"id":"pixie","name":"Pixie Cut","group":"white"},{"id":"cowboy","name":"Cowboy Flow","group":"white"},{"id":"buzz","name":"Buzz Cut","group":"any"},{"id":"bun","name":"Top Knot","group":"any"},{"id":"mohawk","name":"Mohawk","group":"any"},{"id":"bald","name":"Bald","group":"any"}],"FACIAL_HAIR":[{"id":"none","name":"Clean"},{"id":"stubble","name":"Stubble"},{"id":"mustache","name":"Mustache"},{"id":"goatee","name":"Goatee"},{"id":"chinstrap","name":"Chin Strap"},{"id":"beard","name":"Full Beard"},{"id":"long_beard","name":"Long Beard"}],"EYE_COLORS":["#2a1a10","#4a2c17","#6b4a24","#7a6a2e","#3f7a4a","#3d6fa8","#7d8a94"],"BROWS":[{"id":"natural","name":"Natural"},{"id":"thick","name":"Thick"},{"id":"thin","name":"Thin"},{"id":"slit","name":"Eyebrow Slit"},{"id":"sleek","name":"Sleek Arch"},{"id":"arched","name":"High Arch"},{"id":"laminated","name":"Brushed Up"}],"EXTRAS":[{"id":"chain","name":"Gold Chain","group":"jewelry","pick":"pendant"},{"id":"plat_chain","name":"Platinum Chain","group":"jewelry","pick":"pendant"},{"id":"cuban","name":"Cuban Link","group":"jewelry","pick":"choker"},{"id":"plat_cuban","name":"Platinum Cuban","group":"jewelry","pick":"choker"},{"id":"plat_rope","name":"Platinum Rope","group":"jewelry","pick":"rope"},{"id":"tennis","name":"Iced Tennis Chain","group":"jewelry","pick":"rope"},{"id":"grill","name":"Gold Grill","group":"jewelry","pick":"grill"},{"id":"plat_grill","name":"Platinum Grill","group":"jewelry","pick":"grill"},{"id":"studs","name":"Diamond Studs","group":"pierce"},{"id":"nose_stud","name":"Nose Stud","group":"pierce"},{"id":"nose_ring","name":"Nose Ring","group":"pierce"},{"id":"septum","name":"Septum Ring","group":"pierce"},{"id":"brow_ring","name":"Eyebrow Ring","group":"pierce"},{"id":"lip_ring","name":"Lip Ring","group":"pierce"},{"id":"shades","name":"Shades","group":"face","pick":"eyes"},{"id":"glasses","name":"Glasses","group":"face","pick":"eyes"},{"id":"teardrop","name":"Teardrop Tat","group":"face"},{"id":"neck_tat","name":"Neck Tat","group":"face"},{"id":"freckles","name":"Freckles","group":"face"},{"id":"durag","name":"Durag","group":"face"}],"ORIGINS":[{"id":"fresh","name":"Fresh Start","blurb":"New in town with a clean slate. $4,500 cash."},{"id":"stopsix","name":"Stop Six Raised","blurb":"The east side knows your name. +60 REP, +80 followers."},{"id":"hustler","name":"Hustler","blurb":"Came up with a little paper. +$2,500 cash, but $2,000 of it is dirty."},{"id":"working","name":"Working Man","blurb":"Years on the line at the plant. +$4,000 clean in the bank."},{"id":"influencer","name":"Influencer","blurb":"Big following, small wallet. +900 followers, $1,500 less cash."},{"id":"gearhead","name":"Gearhead","blurb":"Grew up under a hood on the Northside. +40 REP, +$1,000 cash."}],"EXTRA_GROUPS":[{"id":"jewelry","name":"Chains & grills"},{"id":"pierce","name":"Piercings"},{"id":"face","name":"Face"}],"TATTOOS":[{"id":"sleeve_r","name":"Right Sleeve"},{"id":"sleeve_l","name":"Left Sleeve"},{"id":"half_r","name":"Right Half Sleeve"},{"id":"half_l","name":"Left Half Sleeve"},{"id":"hands","name":"Hand Tats"},{"id":"chest","name":"Chest Piece"},{"id":"stomach","name":"Stomach Script"},{"id":"back","name":"Back Piece"},{"id":"legs","name":"Leg Sleeves"},{"id":"neck","name":"Throat Piece"},{"id":"face","name":"Face Tats"},{"id":"full","name":"Full Body"}],"INKS":[{"id":"bw","name":"Black & Grey"},{"id":"color","name":"Color"}],"BRANDS":{"vortex":{"name":"Vortex","logo":"vee"},"ascend":{"name":"Ascend","logo":"wing"},"kronos":{"name":"Kronos","logo":"bars"},"offlane":{"name":"Off Lane","logo":"diag"},"maison":{"name":"Maison Noir","logo":"mono"},"royale":{"name":"Royale","logo":"crown"},"glitch":{"name":"Glitch Gang","logo":"glitch"},"mws":{"name":"Murda Worth Supply","logo":"star"}},"PLATINUM":["plat_chain","plat_cuban","plat_rope","tennis","plat_grill"]};
 
   const col = (hex) => new THREE.Color(hex).convertSRGBToLinear();
   // ---------------------------------------------------------------------
@@ -2236,6 +2236,20 @@ const GAME = {"SKIN_TONES":["#f6dcc6","#f1d1b5","#e8c19d","#e0b590","#d0a077","#
     return weldNormals(g);
   }
   const bump = (t, c, w) => Math.exp(-(((t - c) / w) ** 2));
+  /*REAL11 seamfn*/ // points on a limb's surface at angle ang round it (0 = the limb's +X side), off metres out, from t0 to t1
+  function limbLine(a, b, prof, ang, off, t0, t1, n) {
+    const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), Y = B.clone().sub(A), L = Y.length(); Y.normalize();
+    const Z = _fw.clone().addScaledVector(Y, -_fw.dot(Y)).normalize(), X = new THREE.Vector3().crossVectors(Y, Z), out = [];
+    for (let k = 0; k <= n; k++) { const t = lerp(t0, t1, k / n), p = prof(t), x = (p.r + off) * Math.cos(ang) + (p.xo || 0), z = (p.r * (p.sq || 1) + off) * Math.sin(ang) + (p.zo || 0);
+      out.push(A.clone().addScaledVector(X, x).addScaledVector(Y, t * L).addScaledVector(Z, z).toArray()); }
+    return out;
+  }
+  // a band round a limb (a hem, a stacked fold) centred at t, w metres long, off metres proud of it
+  function limbBand(a, b, prof, t, w, off) {
+    const L = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), t0 = Math.max(0, t - w / L / 2), t1 = Math.min(1, t + w / L / 2), at = u => a.map((v, i) => v + (b[i] - v) * u);
+    return limbP(at(t0), at(t1), u => { const q = prof(lerp(t0, t1, u)); return { ...q, r: q.r + off * (0.75 + 0.25 * Math.sin(Math.PI * u)) }; }, true, 26, 3);
+  }
+  const welt = (pts, r) => strand(pts, () => r || 0.0011, 4, Math.max(6, pts.length * 3), 1);
   // muscle shapes (radii in metres before the build scale). m: how much of the
   // muscle shows (1 bare skin, less under cloth); add: cloth thickness
   const THIGH = (ra, rb, m = 1, add = 0) => t => ({ r: lerp(ra, rb, Math.pow(t, 1.25)) + m * (0.006 * bump(t, 0.45, 0.25) - 0.004 * bump(t, 0.92, 0.1)) + add + (1 - m) * 0.004, sq: 0.94 + 0.04 * t, zo: m * 0.006 * bump(t, 0.55, 0.25) });
@@ -2564,11 +2578,11 @@ const GAME = {"SKIN_TONES":["#f6dcc6","#f1d1b5","#e8c19d","#e0b590","#d0a077","#
   // puffs and buns. Hats keep only what hangs below them (gfx2d/hair.js
   // UNDER_HAT list), like the game's portrait.
   // ---------------------------------------------------------------------
-  const UNDER_HAT = new Set(['long', 'flow', 'mullet', 'shag', 'bob', 'silk_press', 'locs', 'freeform', 'box_braids', 'braids_back', 'fulani', 'cowboy']);
+  const UNDER_HAT = new Set(['long', 'flow', 'mullet', 'shag', 'bob', 'silk_press', 'locs', 'long_locs', /*REAL11 hat*/ 'freeform', 'box_braids', 'braids_back', 'fulani', 'cowboy']);
   const DEG = Math.PI / 180;
   const angA = d => Math.abs(Math.atan2(d[0], d[2])) / DEG;     // 0 front .. 180 back
   // where the hairline sits (dy) going round the head
-  const HL = [[0, 0.68], [25, 0.65], [50, 0.55], [66, 0.32], [76, -0.1], [86, -0.12], [92, 0.2], [110, 0.22], [124, 0.02], [150, -0.36], [180, -0.48]];
+  const HL = [[0, 0.6], [25, 0.58], [50, 0.5], /*REAL11 hl*/ [66, 0.32], [76, -0.1], [86, -0.12], [92, 0.2], [110, 0.22], [124, 0.02], [150, -0.36], [180, -0.48]];
   function hairline(A, o = {}) {
     let h = HL[HL.length - 1][1];
     for (let k = 1; k < HL.length; k++) if (A <= HL[k][0]) { const [a0, h0] = HL[k - 1], [a1, h1] = HL[k]; h = lerp(h0, h1, (A - a0) / (a1 - a0)); break; }
@@ -2815,6 +2829,15 @@ const GAME = {"SKIN_TONES":["#f6dcc6","#f1d1b5","#e8c19d","#e0b590","#d0a077","#
     return out;
   }
   const onScalp = (d, o) => { const p = headPoint(d[0], d[1], d[2]); return [p[0] + d[0] * o, p[1] + d[1] * o, p[2] + d[2] * o]; };
+  /*REAL11 locfall*/ const locTip = (v, a) => v > a ? 0.3 + 0.7 * Math.sqrt(Math.max(0, (1 - v) / (1 - a))) : 1;   // a rounded end instead of a cut
+  function locFall(H, n, l0, l1, r0) {   // locs over the covered scalp, each its own length, thickness and swing
+    for (const d of roots(n, d => cover(d, { soft: 0.001 }) > 0.5)) {
+      const h = hash(d[0] * 51 + d[2] * 9), h2 = hash(d[1] * 33 + d[0] * 7 + 1), len = lerp(l0, l1, h) * (d[2] > 0.35 ? 0.8 : 1);
+      const P = hangPath(d, len, 0.013 + 0.007 * h2, d[0] * 0.04 + (h2 - 0.5) * 0.06), y0 = P[6][1];
+      for (let k = 7; k < P.length; k++) { const t = clamp((y0 - P[k][1]) / 0.3, 0, 1); P[k][2] -= 0.022 * h2 * t; P[k][0] += (h - 0.5) * 0.035 * t; }
+      H.hang('loc', strand(P, v => r0 * (0.82 + 0.36 * h2) * (1 - 0.12 * v) * (1 + 0.07 * Math.sin(v * 29 + h * 17)) * locTip(v, 0.9), 6, 32, 1));
+    }
+  }
 
   // cornrow ridges from the front hairline over the top to the nape
   function rows(H, n, spread, extra, r = 0.0055) {
@@ -2850,7 +2873,7 @@ const GAME = {"SKIN_TONES":["#f6dcc6","#f1d1b5","#e8c19d","#e0b590","#d0a077","#
     short_afro: H => { H.fade(d => cover(d) * 0.5); H.cap('coil', d => 0.03 + 0.024 * smooth(-0.2, 0.9, d[1]) + 0.012 * nz(d, 8) + 0.005 * nz(d, 24), { soft: 0.04 }); },
     afro: H => {
       H.fade(d => cover(d) * 0.5);
-      H.cap('coil', d => { const h = hairline(angA(d)); return (0.055 + 0.045 * smooth(-0.4, 0.95, d[1])) * smooth(h - 0.05, h + 0.45, d[1]) + 0.016 * nz(d, 6) + 0.006 * nz(d, 20); }, { soft: 0.04 });
+      H.cap('coil', d => { const h = hairline(angA(d), { front: 0.46, frontW: 20 }); return (0.058 + 0.04 * smooth(-0.4, 0.95, d[1]) + 0.016 * smooth(0, 0.9, d[2]) * smooth(-0.1, 0.5, d[1])) * (0.45 + 0.55 * smooth(h - 0.04, h + 0.12, d[1])) + 0.016 * nz(d, 6) + 0.006 * nz(d, 20); }, { soft: 0.04, front: 0.46, frontW: 20 }); /*REAL11 afro*/
     },
     high_top: H => {
       H.fade(d => cover(d, { lineup: 0.62, soft: 0.01 }) * 0.75);
@@ -2908,18 +2931,37 @@ const GAME = {"SKIN_TONES":["#f6dcc6","#f1d1b5","#e8c19d","#e0b590","#d0a077","#
         for (const t of [0.55, 0.75, 0.95]) { const p = c.getPointAt(t); H.hang('bead', ellipsoid([p.x, p.y, p.z], [0.0085, 0.0075, 0.0085], 12)); }
       }
     },
-    locs: H => {
-      H.cap('loc', d => 0.009, { soft: 0.02 }); H.fade(d => cover(d) * 0.5);
-      for (const d of roots(44, d => cover(d, { soft: 0.001 }) > 0.5)) {
-        const len = 0.2 + 0.05 * hash(d[0] * 51 + d[2] * 9);
-        H.hang('loc', strand(hangPath(d, len, 0.016, d[0] * 0.04), v => 0.0078 * (1 - 0.15 * v) * (v < 0.05 ? 0.8 : 1), 6, 30, 1));
+    locs: H => { H.cap('loc', d => 0.009, { soft: 0.02 }); H.fade(d => cover(d) * 0.5); locFall(H, 48, 0.17, 0.3, 0.0076); }, /*REAL11 locs*/
+    long_locs: H => { H.cap('loc', d => 0.009, { soft: 0.02 }); H.fade(d => cover(d) * 0.5); locFall(H, 62, 0.36, 0.52, 0.0072); },
+    short_locs: H => {   // starter locs: short ropes standing up and out on top, tapered sides
+      H.fade(d => cover(d, { lineup: 0.6, soft: 0.01 }) * 0.75);
+      H.cap('coil', d => 0.004 + 0.007 * smooth(0.25, 0.6, d[1]), { lineup: 0.6, soft: 0.01 });
+      for (const d of roots(130, d => cover(d, { soft: 0.001 }) > 0.5 && d[1] > 0.3)) {
+        const h = hash(d[0] * 71 + d[2] * 37), h2 = hash(d[2] * 53 + d[1] * 11), a = onScalp(d, 0.004), len = 0.036 + 0.03 * h;
+        const out = new THREE.Vector3(d[0] * 1.2 + (h2 - 0.5) * 0.3, d[1] * 0.5 + 0.26, d[2] * 1.2 + (h - 0.5) * 0.25).normalize();
+        const b = [a[0] + out.x * len * 0.5, a[1] + out.y * len * 0.5 - 0.004, a[2] + out.z * len * 0.5], c = [a[0] + out.x * len + d[0] * 0.016, a[1] + out.y * len * 0.6 - 0.018 - 0.01 * h2, a[2] + out.z * len + d[2] * 0.016];
+        H.add('loc', strand([a, b, c], v => (0.0074 + 0.002 * h2) * (1 + 0.07 * Math.sin(v * 23 + h * 9)) * locTip(v, 0.8), 7, 9, 1));
       }
+    },
+    twists_fade: H => {   // two-strand twists on top, a taper fade on the sides with a line-up
+      H.fade(d => cover(d, { lineup: 0.62, soft: 0.01 }) * 0.75);
+      H.cap('coil', d => 0.004 + 0.009 * smooth(0.3, 0.55, d[1]), { lineup: 0.62, soft: 0.01 });
+      for (const d of roots(110, d => cover(d, { soft: 0.001 }) > 0.5 && d[1] > 0.4)) {
+        const h = hash(d[0] * 99 + d[2] * 41), a = onScalp(d, 0.006), len = 0.05 + 0.03 * h;
+        const out = new THREE.Vector3(d[0] * 1.2, d[1] * 0.55 + 0.3, d[2] * 1.2).normalize();
+        const b = [a[0] + out.x * len * 0.5, a[1] + out.y * len * 0.5 - 0.003, a[2] + out.z * len * 0.5], c = [a[0] + out.x * len + d[0] * 0.013, a[1] + out.y * len * 0.6 - 0.022, a[2] + out.z * len + d[2] * 0.013];
+        H.add('braid', strand([a, b, c], v => 0.0066 * (1 - 0.3 * v) * locTip(v, 0.86), 6, 8, 1));
+      }
+    },
+    curly_fade: H => {   // a full curly top over a skin-tight fade
+      H.fade(d => cover(d, { lineup: 0.62, soft: 0.01 }) * 0.75);
+      H.cap('coil', d => 0.004 + (0.034 + 0.016 * nz(d, 9) + 0.007 * nz(d, 23) + 0.006 * smooth(0, 0.8, d[2])) * smooth(0.18, 0.5, d[1] + 0.22 * smooth(0, 0.7, d[2])), { lineup: 0.62, soft: 0.01 });
     },
     freeform: H => {
       H.cap('loc', d => 0.014 + 0.008 * nz(d, 9), { soft: 0.03 }); H.fade(d => cover(d) * 0.5);
       for (const d of roots(26, d => cover(d, { soft: 0.001 }) > 0.5)) {
         const h = hash(d[0] * 31 + d[1] * 17), len = 0.18 + 0.12 * h;
-        H.hang('loc', strand(hangPath(d, len, 0.02, d[0] * 0.05), v => (0.009 + 0.004 * h) * (1 + 0.25 * Math.sin(v * 17 + h * 6)), 7, 30, 1));
+        H.hang('loc', strand(hangPath(d, len, 0.02, d[0] * 0.05 + (hash(d[2] * 13) - 0.5) * 0.05), v => (0.009 + 0.004 * h) * (1 + 0.25 * Math.sin(v * 17 + h * 6)) * locTip(v, 0.9), 7, 30, 1)); /*REAL11 freeform*/
       }
     },
     loc_updo: H => {
@@ -3017,7 +3059,7 @@ const GAME = {"SKIN_TONES":["#f6dcc6","#f1d1b5","#e8c19d","#e0b590","#d0a077","#
     bob: H => {
       H.fade(d => cover(d) * 0.4);
       H.cap('strand', d => 0.016 + 0.01 * smooth(0.2, 0.9, d[1]), { front: 0.56 });
-      H.hang('strand', sheet(64, 296, u => -0.005 - 0.008 * Math.cos(u * Math.PI * 2), 0.019, 'strand', 0.42, 0.05));
+      H.hang('strand', sheet(66, 294, u => 0.002 + 0.024 * Math.pow(Math.abs(2 * u - 1), 2), 0.017, 'strand', 0.42, -0.14)); /*REAL11 bob*/
     },
     pixie: H => {
       H.fade(d => cover(d) * 0.5);
@@ -3201,7 +3243,7 @@ const GAME = {"SKIN_TONES":["#f6dcc6","#f1d1b5","#e8c19d","#e0b590","#d0a077","#
     lace_bob: H => {
       H.fade(d => cover(d, { soft: 0.012 }) * 0.3);
       H.cap('gloss', d => (0.012 + 0.008 * smooth(0.2, 0.9, d[1])) * (1 - 0.8 * midPart(d)), { soft: 0.012 });
-      H.hang('gloss', sheet(52, 308, u => -0.035 - 0.004 * Math.cos(u * Math.PI * 2), 0.016, 'gloss', 0.46, 0.08));
+      H.hang('gloss', sheet(62, 298, u => -0.016 + 0.03 * Math.pow(Math.abs(2 * u - 1), 2), 0.015, 'gloss', 0.46, -0.14)); /*REAL11 lacebob*/
     },
     half_up: H => {
       H.fade(d => cover(d) * 0.4);
@@ -3255,7 +3297,7 @@ const GAME = {"SKIN_TONES":["#f6dcc6","#f1d1b5","#e8c19d","#e0b590","#d0a077","#
     return g;
   }
   // a random local: women get her styles, wigs, lashes and purses; men skip skirts, heels and purses
-  const HER_ALSO = ['silk_press', 'box_braids', 'bantu', 'puff', 'puffs', 'bun', 'ponytail', 'long', 'bob', 'pixie', 'locs', 'braids_back', 'fulani', 'twists', 'curly', 'afro', 'loc_updo', 'freeform', 'cornrows', 'short_afro'];
+  const HER_ALSO = ['silk_press', 'box_braids', 'bantu', 'puff', 'puffs', 'bun', 'ponytail', 'long', 'bob', 'pixie', 'locs', 'braids_back', 'fulani', 'twists', 'curly', 'afro', 'loc_updo', 'freeform', 'cornrows', 'short_afro', 'long_locs', 'short_locs']; /*REAL11 her*/
   const HER_ONLY = new Set(['crop', 'skirt', 'leggings', 'heels']);
   function randomLook(R, fem) {
     const pick = a => a[Math.floor(R() * a.length)];
@@ -4041,6 +4083,15 @@ uniform mat3 normalMatrix;
       weldNormals(T);
     };
     if (FEM) for (const T of ts === 'tank' ? torsoG : [torsoG[0]]) bustOn(T, inflate);
+    if (HN >= 100 && ts !== 'tank') { /*REAL11 shirt*/
+      const TRs = topRings(W, inflate, hem);
+      for (const sd of [-1, 1]) {
+        torsoG.push(welt(TRs.filter(r => r.y <= 1.3).map(r => [sd * (r.rx + 0.0003), U(r.y), r.zo]), 0.0011));
+        if (ts !== 'hoodie') torsoG.push(welt(TRs.filter(r => r.y >= 1.4).map(r => [sd * (r.rx + 0.0003), U(r.y), r.zo]), 0.001));
+      }
+      if (ts === 'tee' || ts === 'crop') { const r0 = TRs[0], r1 = TRs[1] || r0, k = 0.022 / Math.max(0.01, r1.y - r0.y), rr = (a, b) => lerp(a, b, Math.min(1, k));
+        torsoG.push(ringSurf([{ y: U(hem) - 0.0015, rx: r0.rx + 0.0016, rz: r0.rz + 0.0016, zo: r0.zo, n: r0.n }, { y: U(hem) + 0.001, rx: r0.rx + 0.0024, rz: r0.rz + 0.0024, zo: r0.zo, n: r0.n }, { y: U(hem + 0.022), rx: rr(r0.rx, r1.rx) + 0.0018, rz: rr(r0.rz, r1.rz) + 0.0018, zo: r0.zo, n: r0.n }, { y: U(hem + 0.025), rx: rr(r0.rx, r1.rx) + 0.0002, rz: rr(r0.rz, r1.rz) + 0.0002, zo: r0.zo, n: r0.n }], 56, 1)); }
+    }
     if (ts === 'tank') {   // bare chest, shoulders and back above the tank, with any ink
       const sk = ringSurf(topRings(W, 0, hem).filter(r => r.y >= 1.13).map(r => ({ ...r, y: U(r.y) })), 48, 4);
       if (FEM) bustOn(sk, 0);
@@ -4129,7 +4180,8 @@ uniform mat3 normalMatrix;
       const el = [s * 0.03, -0.285, -0.008], wr = [s * 0.042, -0.545, 0.024];
       const fore = new THREE.Group(); fore.position.set(...el); arm.add(fore); fores.push(fore); const toF = g => g.translate(-el[0], -el[1], -el[2]);
       const ra = 0.046 * Wl * Ml, re = 0.036 * Wl * lerp(1, Ml, 0.7), rw = 0.027 * Wl;
-      /*REAL5B*/ const skinG = [limbP([0, -0.03, 0], el, UPARM(ra, re), false, 22)], handG = [limbP(el, wr, FOREARM(re * 0.96, rw), false, 22)];
+      /*REAL5B*/ const wrW = 0.016 * lerp(1, Wl, 0.5), FA = t => { const q = FOREARM(re, rw)(t), k = smooth(0.62, 1, t), e = smooth(0, 0.28, t); return { ...q, r: lerp(lerp(re, q.r, e), wrW, k), sq: lerp(lerp(0.96, q.sq, e), 1.75, k) }; }; /*REAL11 joints*/
+      const skinG = [limbP([0, -0.03, 0], el, UPARM(ra, re), true, 22)], handG = [limbP(el, wr, FA, true, 22)];
       // hand: palm, curled fingers, thumb
       const hp = [wr[0] + s * 0.004, wr[1] - 0.052, wr[2] + 0.004];
       handG.push(...handGeos(s, hp, wr));
@@ -4139,6 +4191,7 @@ uniform mat3 normalMatrix;
         fore.add(mesh(toF(prep(foreG)), loInk ? inkMat(look, r ? 37 : 51) : skinMat));
         if (hInk) { const palm = handG.shift(); fore.add(mesh(toF(prep(palm)), inkMat(look, 61, 3, 6, 0.35))); }
       }
+      handG.push(ellipsoid(wr, [wrW * 0.99, wrW * 0.8, wrW * 1.73], 18), new THREE.SphereGeometry(re * 0.975, 22, 14).translate(...el)); /*REAL11 elbowball*/
       fore.add(mesh(mergeGeos(handG.map(prep).map(toF)), skinMat));
       arm.add(mesh(mergeGeos(skinG.map(prep)), upInk ? inkMat(look, r ? 11 : 23) : skinMat));
       const inf = ts === 'jacket' ? 0.017 : ts === 'hoodie' ? 0.014 : 0.012;
@@ -4153,7 +4206,9 @@ uniform mat3 normalMatrix;
         arm.add(mesh(ellipsoid([s * -0.007, -0.024, 0], [ra + 0.004, ra * 1.12 + 0.004, ra * 0.98 + 0.002], 22), upInk ? inkMat(look, r ? 13 : 27) : skinMat));
       } else {
         const mid = el.map(v => v * 0.46);
-        sg.push(limbP([0, -0.03, 0], mid, t => { const q = UPARM(ra, re, 0.6, inf * 0.7)(0.05 + t * 0.41); return { ...q, r: q.r * lerp(0.9, 1, smooth(0, 0.3, t)) + 0.0025 * t }; }, true, 22, 8)); /*REAL9 shortsleeve*/
+        const shp = t => { const q = UPARM(ra, re, 0.6, inf * 0.7)(0.05 + t * 0.41); return { ...q, r: q.r * lerp(0.9, 1, smooth(0, 0.3, t)) + 0.0025 * t }; };
+        sg.push(limbP([0, -0.03, 0], mid, shp, true, 22, 8)); /*REAL9 shortsleeve*/
+        if (HN >= 100) sg.push(limbBand([0, -0.03, 0], mid, shp, 0.93, 0.024, 0.0014)); /*REAL11 sleevehem*/
       }
       if (sg.length) arm.add(mesh(mergeGeos(sg.map(prep)), sleeveMat));
       if (fg.length) fore.add(mesh(mergeGeos(fg.map(prep).map(toF)), sleeveMat));
@@ -4201,7 +4256,9 @@ uniform mat3 normalMatrix;
     const bs = bot.style;
     const bm = bs === 'jeans' ? clothMat(bot.color, 'denim', { r: 0.9 }) : bs === 'cargo' ? clothMat(bot.color, 'canvas') : bs === 'leggings' ? clothMat(bot.color, 'knit', { r: 0.42, env: 0.8 }) : bs === 'skirt' && /denim/.test(bot.id) ? clothMat(bot.color, 'denim', { r: 0.9 }) : clothMat(bot.color, bs === 'skirt' ? 'cotton' : 'knit', { r: 0.75 });
     const loose = bs === 'cargo' ? 0.012 : bs === 'track' ? 0.006 : bs === 'leggings' || bs === 'skirt' ? -0.008 : 0, hipK = FEM ? 1.1 : 1;
-    const pelvis = ringSurf([{ y: 0.755, rx: 0.075 * Wl, rz: 0.06 * Wl }, { y: 0.8, rx: 0.122 * Wl, rz: 0.082 * Wl }, { y: 0.86, rx: 0.148 * lerp(1, W, 0.8) * hipK, rz: 0.096 * lerp(1, W, 0.6) * (FEM ? 1.06 : 1) }, { y: 0.95, rx: 0.148 * lerp(1, W, 0.8) * (FEM ? 1.06 : 1), rz: 0.094 * lerp(1, W, 0.6) }, { y: 1.0, rx: 0.138 * lerp(1, W, 0.8), rz: 0.088 * lerp(1, W, 0.6), zo: 0.003 }], 48, 4);
+    const pelR = [{ y: 0.755, rx: 0.075 * Wl, rz: 0.06 * Wl }, { y: 0.8, rx: 0.122 * Wl, rz: 0.082 * Wl }, { y: 0.86, rx: 0.148 * lerp(1, W, 0.8) * hipK, rz: 0.096 * lerp(1, W, 0.6) * (FEM ? 1.06 : 1) }, { y: 0.95, rx: 0.148 * lerp(1, W, 0.8) * (FEM ? 1.06 : 1), rz: 0.094 * lerp(1, W, 0.6) }, { y: 1.0, rx: 0.138 * lerp(1, W, 0.8), rz: 0.088 * lerp(1, W, 0.6), zo: 0.003 }]; /*REAL11 pelR*/
+    { const to = 0.084 * lerp(1, W, 0.7) * hipK + 0.074 * Wl * lerp(1, Ml, 0.5) + loose + 0.005; pelR[1].rx = Math.max(pelR[1].rx, to * 0.96); pelR[1].rz = Math.max(pelR[1].rz, 0.086 * Wl + loose); pelR[2].rx = Math.max(pelR[2].rx, to); pelR[0].rx = Math.max(pelR[0].rx, 0.09 * Wl); } // the hips cover the tops of the thighs
+    const pelvis = ringSurf(pelR, 48, 4);
     const legG = [pelvis], legGs = [[], []], shinGs = [[], []], joints = [], knees = [], ankles = [];
     const extraBot = [];
     const legs = [];
@@ -4211,20 +4268,68 @@ uniform mat3 normalMatrix;
       const g1 = limbP(hip, kn, THIGH(0.074 * Wl * lerp(1, Ml, 0.5) + loose, 0.054 * Wl + loose, mus), false, 26), g2 = limbP(kn, an, SHIN(0.054 * Wl + loose, bare ? 0.034 : 0.047 + (bs === 'track' ? -0.002 : loose), mus), true, 26);
       g2.attributes.uv.array.forEach((v, i, a) => { if (i % 2 === 0 && s > 0) a[i] = v + 0.5; });
       g1.attributes.uv.array.forEach((v, i, a) => { if (i % 2 === 0 && s > 0) a[i] = v + 0.5; });
+      { const p = g1.attributes.position, n = g1.attributes.normal, A = new THREE.Vector3(...hip), d = new THREE.Vector3(...kn).sub(A).normalize(), v = new THREE.Vector3(), r = new THREE.Vector3(), q = new THREE.Vector3(); /*REAL11 thighcap*/
+        for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const w = smooth(hip[1] - 0.06, hip[1] - 0.005, v.y) * smooth(0.004, -0.02, s * (v.x - hip[0])); if (w <= 0) continue; r.subVectors(v, A); r.addScaledVector(d, -r.dot(d)); if (r.lengthSq() < 1e-8) continue; r.normalize(); q.fromBufferAttribute(n, i).lerp(r, w).normalize(); n.setXYZ(i, q.x, q.y, q.z); } }
       legGs[s < 0 ? 0 : 1].push(g1); shinGs[s < 0 ? 0 : 1].push(g2, new THREE.SphereGeometry(0.0515 * Wl + loose, 22, 12).translate(...kn)); joints[s < 0 ? 0 : 1] = { kn, an };
       if (bs === 'cargo') extraBot.push(new THREE.BoxGeometry(0.022, 0.09, 0.07).translate(s * (0.088 + 0.062 * Wl + loose + 0.006), 0.66, 0.008));
     }
+    const hipsG = [], stitchG = []; /*REAL11 pants*/
+    { const p = pelvis.attributes.position, n = pelvis.attributes.normal, A = new THREE.Vector3(), B = new THREE.Vector3(), v = new THREE.Vector3(), d = new THREE.Vector3(), r = new THREE.Vector3(), q = new THREE.Vector3();
+      for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const w = smooth(0.9, 0.79, v.y); if (w <= 0) continue; const sd = v.x < 0 ? -1 : 1, J = joints[sd < 0 ? 0 : 1];
+        A.set(sd * 0.084 * lerp(1, W, 0.7) * hipK, 0.85, 0); B.set(...J.kn); d.subVectors(B, A).normalize(); r.subVectors(v, A); r.addScaledVector(d, -r.dot(d)); if (r.lengthSq() < 1e-8) continue; r.normalize();
+        q.fromBufferAttribute(n, i).lerp(r, w * 0.9).normalize(); n.setXYZ(i, q.x, q.y, q.z); } }
+    if (HN >= 100 && bs !== 'skirt') {
+      const jean = bs === 'jeans' || bs === 'cargo', mus = bs === 'leggings' ? 0.85 : bs === 'jeans' ? 0.4 : bs === 'track' ? 0.3 : 0.2;
+      const TP = THIGH(0.074 * Wl * lerp(1, Ml, 0.5) + loose, 0.054 * Wl + loose, mus), SP = SHIN(0.054 * Wl + loose, 0.047 + (bs === 'track' ? -0.002 : loose), mus);
+      for (const sd of [-1, 1]) {
+        const i = sd < 0 ? 0 : 1, { kn, an } = joints[i], hip = [sd * 0.084 * lerp(1, W, 0.7) * hipK, 0.85, 0], out = sd < 0 ? 0 : Math.PI, inn = Math.PI - out;
+        if (bs !== 'leggings') { legGs[i].push(welt(limbLine(hip, kn, TP, out, 0.0003, 0.1, 1, 10))); shinGs[i].push(welt(limbLine(kn, an, SP, out, 0.0003, 0, 0.94, 10))); }
+        if (jean) { legGs[i].push(welt(limbLine(hip, kn, TP, inn, 0.0003, 0.3, 1, 8), 0.0009)); shinGs[i].push(welt(limbLine(kn, an, SP, inn, 0.0003, 0, 0.94, 8), 0.0009)); }
+        shinGs[i].push(limbBand(kn, an, SP, 0.955, 0.03, bs === 'leggings' ? 0.0008 : 0.0016));
+        if (bs === 'jeans' || bs === 'track') for (const [t, w, o] of [[0.82, 0.014, 0.0026], [0.885, 0.012, 0.003]]) shinGs[i].push(limbBand(kn, an, SP, t, w, o));
+      }
+      // points on the pelvis: side 1 front, -1 back
+      const pelAt = y => { for (let k = 1; k < pelR.length; k++) if (y <= pelR[k].y || k === pelR.length - 1) { const a = pelR[k - 1], b = pelR[k], t = clamp((y - a.y) / (b.y - a.y), 0, 1); return { rx: lerp(a.rx, b.rx, t), rz: lerp(a.rz, b.rz, t), zo: lerp(a.zo || 0, b.zo || 0, t) }; } };
+      const pelP = (x, y, side, off) => { const r = pelAt(y), q = clamp(x / (r.rx + off), -0.995, 0.995); return [x, y, side * (r.rz + off) * Math.sqrt(1 - q * q) + r.zo]; };
+      const curve = (xy, side, off) => xy.map(([x, y]) => pelP(x, y, side, off));
+      const sw = (xy, side) => { hipsG.push(welt(curve(xy, side, 0.0012), 0.0013)); stitchG.push(welt(curve(xy, side, 0.0026), 0.00055)); };
+      // waistband with a stitch line top and bottom, belt loops
+      { const ring = (y, off) => { const r = pelAt(y), o = []; for (let k = 0; k <= 48; k++) { const a = k / 48 * Math.PI * 2; o.push([(r.rx + off) * Math.sin(a), y, (r.rz + off) * Math.cos(a) + r.zo]); } return o; };
+        const a = pelAt(0.962), b = pelAt(0.998);
+        hipsG.push(ringSurf([{ y: 0.96, rx: a.rx + 0.0008, rz: a.rz + 0.0008, zo: a.zo }, { y: 0.963, rx: a.rx + 0.0034, rz: a.rz + 0.0034, zo: a.zo }, { y: 0.999, rx: b.rx + 0.0034, rz: b.rz + 0.0034, zo: b.zo }, { y: 1.004, rx: b.rx + 0.0028, rz: b.rz + 0.0028, zo: b.zo }, { y: 1.005, rx: b.rx - 0.003, rz: b.rz - 0.003, zo: b.zo }], 56, 1));
+        if (jean) { stitchG.push(welt(ring(0.966, 0.0032), 0.0005)); stitchG.push(welt(ring(0.993, 0.0032), 0.0005)); }
+        if (bs === 'jeans' || bs === 'cargo') for (const a2 of [0.55, 1.35, 2.6, Math.PI, 3.68, 4.93, 5.73]) { const y0 = 0.957, y1 = 1.003, r0 = pelAt(y0), r1 = pelAt(y1);
+          hipsG.push(strand([[(r0.rx + 0.0034) * Math.sin(a2), y0, (r0.rz + 0.0034) * Math.cos(a2) + r0.zo], [(r1.rx + 0.0042) * Math.sin(a2), y1 - 0.002, (r1.rz + 0.0042) * Math.cos(a2) + r1.zo]], () => 0.0026, 4, 3, 0.35, c => new THREE.Vector3(c.x, 0, c.z).normalize())); }
+        if (bs === 'track' || bs === 'leggings') for (const sd of [-1, 1]) stitchG.push(strand([[sd * 0.012, 0.99, b.rz + b.zo + 0.004], [sd * 0.016, 0.95, b.rz + b.zo + 0.008], [sd * 0.02, 0.91, b.rz + b.zo + 0.01]], () => 0.0017, 5, 8, 1)); }
+      if (jean) {
+        // back pockets (a patch on the seat, stitched round), the yoke above them
+        for (const sd of [-1, 1]) {
+          const cx = sd * 0.064 * lerp(1, Wl, 0.6), top = 0.918, h = 0.112, hw = 0.05 * lerp(1, Wl, 0.6);
+          const at = (u, v) => { const x = cx + (u - 0.5) * 2 * hw * (1 - 0.16 * v * v), y = top - v * h - 0.016 * v * v * (1 - Math.abs(2 * u - 1)); return pelP(x, y, -1, 0.0022 + 0.0006 * Math.sin(Math.PI * u) * Math.sin(Math.PI * v)); };
+          let pg = gridGeo(8, 8, at); { const nn = pg.attributes.normal; if (nn.getZ(40) > 0) pg = gridGeo(8, 8, at, null, true); } hipsG.push(pg);
+          const edge = (f, o, r) => { const q = []; for (let k = 0; k <= 8; k++) { const [u, v] = f(k / 8), c = at(u, v); c[2] -= o; q.push(c); } return welt(q, r); };
+          for (const [f, st] of [[t => [0, t], t => [0.07, 0.06 + t * 0.86]], [t => [1, t], t => [0.93, 0.06 + t * 0.86]], [t => [t, 1], t => [0.07 + t * 0.86, 0.92]]]) { hipsG.push(edge(f, 0.0004, 0.0016)); stitchG.push(edge(st, 0.0012, 0.0005)); }
+          stitchG.push(welt([0, 0.25, 0.5, 0.75, 1].map(u => { const q = at(u, 0.08); q[2] -= 0.001; return q; }), 0.0005));
+        }
+        { const r = pelAt(0.93); sw([[-r.rx * 0.96, 0.935], [-r.rx * 0.5, 0.925], [0, 0.905], [r.rx * 0.5, 0.925], [r.rx * 0.96, 0.935]], -1); }
+        // the fly (J stitch) and the front pocket openings
+        sw([[0.002, 0.785], [0.014, 0.795], [0.026, 0.815], [0.03, 0.85], [0.03, 0.96]], 1);
+        for (const sd of [-1, 1]) sw([[sd * 0.088, 0.995], [sd * 0.104, 0.962], [sd * 0.12, 0.93], [sd * 0.134, 0.912]].map(([x, y]) => [x * lerp(1, Wl, 0.6), y]), 1);
+      }
+    }
     if (bs === 'skirt') { const k = lerp(1, W, 0.8) * hipK; root.add(mesh(ringSurf([{ y: 1.0, rx: 0.142 * k, rz: 0.092 }, { y: 0.88, rx: 0.162 * k, rz: 0.108 }, { y: 0.76, rx: 0.18 * k, rz: 0.124 }, { y: 0.66, rx: 0.196 * k, rz: 0.136 }], 48, 3), bm)); }
     if (bs === 'track') bm.map = stripeTex(0.25, '#d8d8d8'), bm.map.repeat.set(1, 1);
-    root.add(mesh(mergeGeos(legG.map(prep)), bm));
+    const hips = new THREE.Group(); hips.name = 'hips'; root.add(hips); /*REAL11 hips*/
+    hips.add(mesh(mergeGeos([...legG, ...hipsG].map(prep)), bm)); /*REAL11 hipsg*/
+    if (stitchG.length) hips.add(mesh(mergeGeos(stitchG.map(prep)), new THREE.MeshStandardMaterial({ color: col(bs === 'jeans' || bs === 'cargo' ? (bot.color === '#151515' ? '#5a5a5a' : '#c9a050') : shadeHex(bot.color, bot.color < '#444' ? 0.35 : -0.25)), roughness: 0.75 }), false));
     for (let k = 0; k < 2; k++) {
-      const lg = new THREE.Group(); lg.position.y = 0.85; root.add(lg); legs.push(lg); const lmat = bs === 'skirt' ? (hasTat(look, 'legs') ? inkMat(look, 101 + k, 2, 3) : skinMat) : bm, { kn, an } = joints[k];
+      const lg = new THREE.Group(); lg.position.y = 0.85; lg.rotation.order = 'YXZ'; /*REAL11 legyaw*/ root.add(lg); legs.push(lg); const lmat = bs === 'skirt' ? (hasTat(look, 'legs') ? inkMat(look, 101 + k, 2, 3) : skinMat) : bm, { kn, an } = joints[k];
       const lm = mesh(mergeGeos(legGs[k].map(prep)), lmat); lm.position.y = -0.85; lg.add(lm);
       const kg = new THREE.Group(); kg.position.set(kn[0], kn[1] - 0.85, kn[2]); lg.add(kg); knees.push(kg);
       const sm = mesh(mergeGeos(shinGs[k].map(prep)), lmat); sm.position.set(-kn[0], -kn[1], -kn[2]); kg.add(sm);
       const ag = new THREE.Group(); ag.position.set(an[0] - kn[0], an[1] - kn[1], an[2] - kn[2]); kg.add(ag); ankles.push(ag);
     }
-    if (extraBot.length) root.add(mesh(mergeGeos(extraBot.map(prep)), bm));
+    if (extraBot.length) hips.add(mesh(mergeGeos(extraBot.map(prep)), bm)); /*REAL11 xbot*/
 
     // --- shoes
     const boots = shoe.style === 'boots', heels = shoe.style === 'heels';
@@ -4239,21 +4344,26 @@ uniform mat3 normalMatrix;
       sole.rotateX(Math.PI / 2); sole.translate(0, heels ? 0.016 : (boots ? 0.03 : 0.028), 0);
       foot.add(mesh(sole, soleMat));
       if (heels) foot.add(mesh(new THREE.CylinderGeometry(0.007, 0.012, 0.03, 10).translate(0, 0.015, -0.035), upperMat));
-      const up = new THREE.SphereGeometry(1, 28, 16, 0, Math.PI * 2, 0, Math.PI / 2), p = up.attributes.position;
+      const kickH = z => lerp(0.08, 0.036, smooth(-0.01, 0.17, z)) * (1 - 0.06 * smooth(0.16, 0.2, z)); /*REAL11 kickh*/
+      const up = new THREE.SphereGeometry(1, 36, 18, 0, Math.PI * 2, 0, Math.PI / 2), p = up.attributes.position;
       for (let i = 0; i < p.count; i++) {
         let x = p.getX(i) * 0.05, y = p.getY(i), z = p.getZ(i) * 0.128 + 0.072;
         const fr = smooth(0.0, 0.2, z);
-        y = heels ? y * lerp(0.04, 0.03, fr) + 0.018 : y * lerp(0.085, 0.045, fr) + 0.026;
-        x *= 1 - 0.12 * smooth(0.12, 0.2, z);
+        if (!heels && !boots) { /*REAL11 kicks*/ const px = p.getX(i); x = Math.sign(px) * Math.pow(Math.abs(px), 0.72) * 0.05 * lerp(0.9, 1.04, smooth(-0.05, 0.09, z)) * (1 - 0.22 * smooth(0.13, 0.2, z)); y = Math.pow(Math.max(0, y), 0.62) * kickH(z) + 0.026; }
+        else { y = heels ? y * lerp(0.04, 0.03, fr) + 0.018 : y * lerp(0.085, 0.045, fr) + 0.026; x *= 1 - 0.12 * smooth(0.12, 0.2, z); }
         p.setXYZ(i, x, y, z);
       }
-      const ups = heels ? [up] : [up, limb([0, 0.03, -0.012], [0, boots ? 0.2 : 0.112, -0.016], 0.05, boots ? 0.054 : 0.05, false, 1.05, 24)];
+      const ups = heels ? [up] : [up, boots ? limb([0, 0.03, -0.012], [0, 0.2, -0.016], 0.05, 0.054, false, 1.05, 24) : limb([0, 0.03, -0.014], [0, 0.104, -0.018], 0.046, 0.0465, false, 1.12, 24)]; /*REAL11 collar*/
       foot.add(mesh(mergeGeos(ups.map(prep)), upperMat));
       if (heels) foot.add(mesh(limb([0, 0.02, 0.0], [0, 0.11, -0.012], 0.034, 0.038, false, 1.1, 20), skinMat));
       if (!boots && !heels) {
         // laces
-        const l = []; for (let k = 0; k < 4; k++) l.push(new THREE.BoxGeometry(0.03, 0.003, 0.006).translate(0, 0.083 - k * 0.008, 0.045 + k * 0.022).rotateX(0));
+        const l = [], lz = k => 0.03 + k * 0.019; /*REAL11 laces*/
+        for (let k = 0; k < 5; k++) { const z = lz(k), sl = (kickH(z + 0.004) - kickH(z - 0.004)) / 0.008; l.push(new THREE.BoxGeometry(0.03 - k * 0.001, 0.0028, 0.0055).rotateX(-Math.atan(sl)).translate(0, kickH(z) + 0.0262, z)); }
+        if (HN >= 100) for (const sd of [-1, 1]) { const st = []; for (let k = 0; k <= 6; k++) { const z = lz(-0.3 + k * 0.78); st.push([sd * 0.017, kickH(z) + 0.0232, z]); } l.push(welt(st, 0.0016)); }
         foot.add(mesh(mergeGeos(l.map(prep)), new THREE.MeshStandardMaterial({ color: col(shadeHex(shoe.color, shoe.color === '#f0f0f0' ? -0.08 : 0.6)), roughness: 0.8 }), false));
+        if (HN >= 100) { const ts = []; for (let k = 0; k <= 10; k++) { const a = -1.25 + k * 0.25, z = 0.152 + 0.03 * Math.cos(a) - 0.03, x = 0.047 * Math.sin(a) * (1 - 0.2 * smooth(0.13, 0.2, z)), py = Math.sqrt(Math.max(0, 1 - (x / 0.05) ** 2 - ((z - 0.072) / 0.128) ** 2)); ts.push([x, Math.pow(py, 0.62) * kickH(z) + 0.0265, z]); }
+          foot.add(mesh(prep(welt(ts, 0.0011)), upperMat)); }
       }
       if (shoe.brand && !heels) { const lg = logoMesh(shoe.brand, shoe.color, 0.04); if (lg) { lg.position.set(s * 0.0505, boots ? 0.08 : 0.052, 0.02); lg.rotation.y = s * Math.PI / 2; foot.add(lg); } }
     }
@@ -4271,7 +4381,7 @@ uniform mat3 normalMatrix;
       o.geometry.setAttribute('bpos', new THREE.BufferAttribute(b, 4));
     });
     /*JWHOOK*/ if (look.jw && window.__jwHook) { try { window.__jwHook(look, { upper, head, fores, U, ringAt, seZ, neckR, inflate, HX, surf, Wl, W, fingers, lo: HN < 100, hideLower: !!(skimask || bandana), sleeveLong }); } catch (e) { console.warn('jewel', e); } }
-    return { root, upper, head, arms, lids, legs, knees, ankles, fores };
+    return { root, upper, head, arms, lids, legs, knees, ankles, fores, hips }; /*REAL11 ret*/
   }
 
   // every build gets its own copies of the materials and canvases the builder reuses
@@ -4354,8 +4464,8 @@ uniform mat3 normalMatrix;
   function wearMe(holder) { dressAvatar(); if (ME.wrap.parent !== holder) holder.add(ME.wrap); }
   // walk and run cycles for anyone built by PEOPLE, from real gait curves: hip, knee and foot angle (degrees) every 10% of a stride, heel strike at 0
   const GAIT = {
-    walk: { hip: [25, 22, 12, 2, -6, -10, -4, 12, 24, 28], knee: [3, 16, 18, 10, 5, 10, 36, 58, 45, 15], foot: [-18, -3, 0, 0, 4, 16, 35, 18, 2, -10] },
-    run: { hip: [35, 28, 12, -5, -15, -5, 20, 45, 55, 48], knee: [20, 38, 35, 22, 25, 60, 95, 105, 75, 35], foot: [-10, 0, 5, 25, 50, 45, 20, 0, -10, -15] },
+    walk: { hip: [29, 25, 14, 3, -7, -13, -6, 12, 26, 32], knee: [3, 16, 18, 10, 5, 10, 36, 58, 45, 15], foot: [-18, -3, 0, 0, 6, 20, 38, 18, 2, -10] }, /*REAL11 gait*/
+    run: { hip: [36, 30, 22, -2, -26, -16, 18, 44, 55, 48], knee: [22, 36, 30, 16, 14, 60, 96, 108, 76, 36], foot: [-12, -2, 0, 22, 55, 48, 20, 0, -10, -16] },
   };
   function gaitAt(a, t) {   // smooth loop through the keyframes
     const n = a.length, x = (t - Math.floor(t)) * n, i = Math.floor(x), f = x - i, p0 = a[(i + n - 1) % n], p1 = a[i], p2 = a[(i + 1) % n], p3 = a[(i + 2) % n];
@@ -4389,6 +4499,7 @@ uniform mat3 normalMatrix;
     P.upper.rotation.x = (0.03 + 0.12 * r) * Math.min(1, k);
     P.upper.rotation.z = Math.sin(Math.PI * 2 * t) * 0.025 * (1 - 0.5 * r) * k;
     if (P.head) { P.head.rotation.y = -P.upper.rotation.y * 0.8; P.head.rotation.x = -P.upper.rotation.x * 0.6; }
+    { const ao = P._ao || 0; P.legs[0].rotation.y = P.legs[1].rotation.y = ao; if (P.hips) P.hips.rotation.y = ao * 0.3; P.upper.rotation.y -= ao * 0.15; } /*REAL11 ao*/
   }
   function idlePerson(P, t) {
     const w = Math.sin(t * 0.42) * 0.8 + Math.sin(t * 0.17) * 0.2, br = Math.sin(t * 1.55);   // weight shift (-1 left .. 1 right), breath
@@ -4400,6 +4511,7 @@ uniform mat3 normalMatrix;
       P.knees[i].rotation.x = 0.03 + 0.13 * rest; P.ankles[i].rotation.x = -0.02 - 0.07 * rest;
       P.fores[i].rotation.x = -0.22 - br * 0.02 - Math.sin(t * 0.7 + i * 2) * 0.03;
     } else P.legs[0].rotation.x = P.legs[1].rotation.x = 0;
+    P.legs[0].rotation.y = P.legs[1].rotation.y = 0; if (P.hips) P.hips.rotation.y = 0; /*REAL11 idleao*/
     P.root.position.set(w * 0.016 * Hs, -0.004 * Math.abs(w) * Hs, 0);
     P.upper.rotation.set(0.01 + br * 0.006, Math.sin(t * 0.23) * 0.03, -w * 0.025);
     if (P.head) { const look = Math.sin(t * 0.29) * 0.22 + Math.sin(t * 0.11 + 1) * 0.16; P.head.rotation.set(Math.sin(t * 0.19) * 0.05 - 0.02, look * 0.7, w * 0.03); }
@@ -4422,7 +4534,13 @@ uniform mat3 normalMatrix;
     m(P.root.position);
   }
   // w: 0 standing .. 1 full stride; ph/k/run as animPerson; t: idle clock
-  function mtPose(P, w, ph, k, run, t) {
+  function mtPose(P, w, ph, k, run, t) { /*REAL11 xf*/
+    if (P._xfreq) { P._xfreq = false; P._xb = P._xb || new Float32Array(48); mtSnap(P, P._xb); P._xfAt = performance.now(); P._xfT = 0.22; }
+    mtPose0(P, w, ph, k, run, t);
+    if (P._xfT > 0) { const r = 1 - (performance.now() - P._xfAt) / 1000 / P._xfT; if (r <= 0) P._xfT = 0; else mtMix(P, P._xb, r * r * (3 - 2 * r)); }
+    if (P.hips) P.hips.rotation.y = P.legs[0].rotation.y * 0.3;
+  }
+  function mtPose0(P, w, ph, k, run, t) {
     if (w >= 0.995) { animPerson(P, ph, k, run); return mtHair(P, w, ph, run, P._side); }
     if (w <= 0.005) idlePerson(P, t);
     else { idlePerson(P, t); mtSnap(P, MT_BUF); animPerson(P, ph, k, run); mtMix(P, MT_BUF, 1 - w); }
@@ -4430,7 +4548,19 @@ uniform mat3 normalMatrix;
   }
   // how much stride for a speed (m/s): short steps while speeding up or slowing down, full steps at a walk and up
   const mtWalkW = sp => { const x = clamp(sp / 1.1, 0, 1); return x * x * (3 - 2 * x); };
-  const mtStride = (sp, run) => lerp(clamp(0.35 + 0.65 * sp / 2.5, 0.35, 1.1), 1, run);
+  /*REAL11 stride*/ const GAIT_K = [0.5, 0.8, 1, 1.2], GAIT_LC = [[0.41, 0.82, 1.12, 1.44], [0.51, 1.03, 1.47, 1.86], [0.67, 1.54, 2.06, 2.55], [0.91, 2.03, 2.69, 3.36], [1.08, 2.56, 3.41, 4.22]];
+  function gaitL(run, k) {   // metres per cycle for a run blend (0..1) and stride size k
+    const r = clamp(run, 0, 1) * 4, i = Math.min(3, Math.floor(r)), f = r - i, row = j => lerp(GAIT_LC[i][j], GAIT_LC[i + 1][j], f);
+    let j = 0; while (j < 2 && k > GAIT_K[j + 1]) j++;
+    const a = row(j), b = row(j + 1), t = (k - GAIT_K[j]) / (GAIT_K[j + 1] - GAIT_K[j]);
+    return Math.max(0.2, a + (b - a) * t);
+  }
+  // gait phase (radians) per second for a speed, so the planted foot moves back exactly as fast as the body goes forward
+  const gaitRate = (sp, run, k, hs) => sp * Math.PI * 2 / (gaitL(run, k) * (hs || 1));
+  // the run blend for a speed: a walk below ~1.8 m/s, a jog through the middle, a full run from ~5.8 m/s
+  const gaitRun = sp => clamp((sp - 1.8) / 4, 0, 1);
+  // stride size for a speed: short steps starting off, a natural stride at a walk, longer through a jog
+  const mtStride = (sp, run) => lerp(clamp(0.75 + 0.2 * sp, 0.5, 1.25) * (0.55 + 0.45 * Math.min(1, sp / 0.8)), 1.05, clamp(run, 0, 1));
   // critically damped spring, solved implicitly so it stays steady at any frame rate. returns [x, v]
   function mtSpring(x, v, to, w, dt) {
     const f = 1 + 2 * dt * w, oo = w * w, hoo = dt * oo, hhoo = dt * hoo, det = 1 / (f + hhoo);
@@ -18088,7 +18218,7 @@ body.hd-on #hdiag{display:grid}#hdiag span{color:#7d848c}#hdiag b{color:#f2efe6;
         if (!p.inCar) {
           let dy = nNorm(yaw - v.P.wrap.rotation.y); v.P.wrap.rotation.y += dy * Math.min(1, dt * 12);
           const sp = Math.abs(p.sp);
-          { const run = clamp((sp - 2.5) / 4.7, 0, 1); p.walk += dt * sp * Math.PI * 2 / lerp(1.55, 3.8, run); mtPose(v.P, mtWalkW(sp), p.walk, mtStride(sp, run), run, now + p.id.charCodeAt(0)); }   // FLUID-MOTION
+          { const run = gaitRun(sp), kk = mtStride(sp, run); p.walk += dt * gaitRate(sp, run, kk, v.P.root.scale.y); mtPose(v.P, mtWalkW(sp), p.walk, kk, run, now + p.id.charCodeAt(0)); }   // FLUID-MOTION /*REAL11 net*/
         }
       }
       if (v.label) { v.label.position.set(0, p.inCar ? 2.3 : 2.25, 0); const k = 0.026; v.label.scale.set(k * v.label.userData.aspect, k, 1); }
@@ -19018,7 +19148,7 @@ body.phoning #ridepill,body.creating #ridepill{display:none}body.riding #em-btn,
     const top = (run ? 6 : 2.2) * (sx || sz ? 0.75 : 1); e.fsp = Math.min(top, (e.fsp || 0) + (run ? 12 : 8) * dt); if (d < 1.2 && !run) e.fsp = Math.min(e.fsp, 0.6 + d);
     const sp = e.fsp, nx = e.x + ax * sp * dt, nz = e.z + az * sp * dt;
     if (!solids.at(nx, nz).some(b => nx > b.x0 - 0.3 && nx < b.x1 + 0.3 && nz > b.z0 - 0.3 && nz < b.z1 + 0.3)) { e.x = nx; e.z = nz; } else { e.fsp = 0; return false; }
-    e.yaw += hNorm(Math.atan2(-ax, -az) - e.yaw) * Math.min(1, dt * 8); e.walk += dt * sp * Math.PI * 2 / (run ? 3.8 : 1.55); e.moving = run ? 2 : 1; e.mvT = performance.now(); e.mvR = run; return true;
+    e.yaw += hNorm(Math.atan2(-ax, -az) - e.yaw) * Math.min(1, dt * 8); e.walk += dt * gaitRate(sp, run ? 1 : 0, mtStride(sp, run ? 1 : 0)) /*REAL11 e1*/; e.moving = run ? 2 : 1; e.mvT = performance.now(); e.mvR = run; return true;
   }
   const hFace = (e, x, z, dt) => { e.yaw += hNorm(Math.atan2(-(x - e.x), -(z - e.z)) - e.yaw) * Math.min(1, dt * 6); };
   function hMember(e, dt, mx, mz, d, aiming) {
@@ -19448,7 +19578,7 @@ body.phoning #hoodpill,body.creating #hoodpill,body.indoors #hoodpill{display:no
     e.inCar = r.inCar; e.sp = r.sp; e.gd = r.gd; e.ge = r.ge; e.hide = r.hide; e.parked = r.p;
     if (e.wcar) { const o = r.wo; e.wo = (e.wo || 0) + ((o ? o[0] / 100 : 0) - (e.wo || 0)) * Math.min(1, dt * 8); if (o) { e.wseat = o[1]; e.wy += hNorm(o[2] / 100 - e.wy) * Math.min(1, dt * 10); } } if (r.ab) { e.a = r.ab[0]; e.b = r.ab[1]; e.u = r.ab[2]; }
     if (!r.down && !e.down) e.mode = r.m;
-    if (!e.inCar && !e.down && r.sp > 0.4) { e.walk += dt * r.sp * Math.PI * 2 / (r.sp > 4 ? 3.8 : 1.55); e.moving = r.sp > 4 ? 2 : 1; }
+    if (!e.inCar && !e.down && r.sp > 0.4) { e.walk += dt * gaitRate(r.sp, r.sp > 4 ? 1 : 0, mtStride(r.sp, r.sp > 4 ? 1 : 0)) /*REAL11 e2*/; e.moving = r.sp > 4 ? 2 : 1; }
     if (r.down && !e.down) {
       e.x = r.x; e.z = r.z; hDeadMark(e);
       e.down = true; e.dead = true; e.mode = 'down'; e.t = 0; e.inCar = false; e.gd = 0;
@@ -20680,7 +20810,7 @@ body.phoning #hoodpill,body.creating #hoodpill,body.indoors #hoodpill{display:no
     const v = Math.hypot(e.x - ox, e.z - oz) / Math.max(dt, 1e-3); e.vs = (e.vs || 0) + (v - (e.vs || 0)) * Math.min(1, dt * 6);
     const want = e.vs > 0.25 ? Math.atan2(-(e.x - ox), -(e.z - oz)) : yawWant;
     if (want != null) { const dy = hNorm(want - e.yaw), mx = dt * (e.vs > 2.5 ? 7 : 4.5); e.yaw += clamp(dy, -mx, mx); }
-    if (e.vs > 0.25) { e.walk += dt * e.vs * Math.PI * 2 / (e.vs > 3.5 ? 3.8 : 1.45); e.moving = e.vs > 3.5 ? 2 : 1; e.mvT = performance.now(); e.mvR = e.vs > 3.5; }
+    if (e.vs > 0.25) { e.walk += dt * gaitRate(e.vs, e.vs > 3.5 ? 1 : 0, mtStride(e.vs, e.vs > 3.5 ? 1 : 0)) /*REAL11 e3*/; e.moving = e.vs > 3.5 ? 2 : 1; e.mvT = performance.now(); e.mvR = e.vs > 3.5; }
   }
   // personal space: they step around you, each other and anything else on the sidewalk, then drift back onto their line
   function lvAvoid(e, dt, mx, mz, d) {
@@ -20703,7 +20833,7 @@ body.phoning #hoodpill,body.creating #hoodpill,body.indoors #hoodpill{display:no
   function lvStep(e, tx, tz, dt, run) {
     if (!hFootMove(e, tx, tz, dt, run)) {
       e.stuck = (e.stuck || 0) + dt; const dx = tx - e.x, dz = tz - e.z, d = Math.hypot(dx, dz) || 1, sp = (run ? 5 : 1.4) * dt;
-      e.x += dx / d * sp; e.z += dz / d * sp; e.yaw += hNorm(Math.atan2(-dx, -dz) - e.yaw) * Math.min(1, dt * 8); e.walk += dt * (run ? 5 : 1.4) * Math.PI * 2 / (run ? 3.8 : 1.55); e.moving = run ? 2 : 1;
+      e.x += dx / d * sp; e.z += dz / d * sp; e.yaw += hNorm(Math.atan2(-dx, -dz) - e.yaw) * Math.min(1, dt * 8); e.walk += dt * gaitRate(run ? 5 : 1.4, run ? 1 : 0, mtStride(run ? 5 : 1.4, run ? 1 : 0)) /*REAL11 e4*/; e.moving = run ? 2 : 1;
     } else e.stuck = 0;
   }
   // the closest door that isn't toward the trouble
@@ -21360,7 +21490,7 @@ body.phoning #hoodpill,body.creating #hoodpill,body.indoors #hoodpill{display:no
       const dx = p.hx - v.wrap.position.x, dz = p.hz - v.wrap.position.z, d = Math.hypot(dx, dz), kk = Math.min(1, dt * 8);
       if (d > 6) v.wrap.position.set(p.hx, 0, p.hz); else { v.wrap.position.x += dx * kk; v.wrap.position.z += dz * kk; }
       v.wrap.rotation.y += nNorm(p.hy - v.wrap.rotation.y) * Math.min(1, dt * 10);
-      if (d > 0.05) { v.walk += dt * 2.5 * Math.PI * 2 / 1.55; animPerson(v.P, v.walk, 1, 0); } else idlePerson(v.P, now + id.charCodeAt(0));
+      if (d > 0.05) { v.walk += dt * gaitRate(2.5, gaitRun(2.5), mtStride(2.5, gaitRun(2.5))); animPerson(v.P, v.walk, mtStride(2.5, gaitRun(2.5)), gaitRun(2.5)); /*REAL11 e5*/ } else idlePerson(v.P, now + id.charCodeAt(0));
     }
   }
   // the 👋 button in your home: invite anyone on your server over
@@ -24635,7 +24765,7 @@ body.walking:not(.indoors):not(.boating):not(.phoning).near-boats #boatbtn{displ
   function copWalk(o, tx, tz, dt, sp) {
     const dx = tx - o.x, dz = tz - o.z, d = Math.hypot(dx, dz);
     o.mv = d > 0.25 ? sp : 0;
-    if (d > 0.25) { const st = Math.min(d, sp * dt); o.x += dx / d * st; o.z += dz / d * st; o.yaw += cNorm(Math.atan2(-dx, -dz) - o.yaw) * Math.min(1, dt * 10); o.walk += dt * sp * Math.PI * 2 / (sp > 4 ? 3.6 : 1.6); animPerson(o.P, o.walk, 1, sp > 4 ? 1 : 0); }
+    if (d > 0.25) { const st = Math.min(d, sp * dt); o.x += dx / d * st; o.z += dz / d * st; o.yaw += cNorm(Math.atan2(-dx, -dz) - o.yaw) * Math.min(1, dt * 10); o.walk += dt * sp * Math.PI * 2 / (sp > 4 ? 3.41 : 1.12) /*REAL11 k1a*/; animPerson(o.P, o.walk, 1, sp > 4 ? 1 : 0); }
     else idlePerson(o.P, performance.now() / 1000);
     o.P.wrap.position.set(o.x, 0, o.z); o.P.wrap.rotation.y = o.yaw; return d;
   }
@@ -25095,7 +25225,7 @@ body.phoning #copbar,body.creating #copbar,body.indoors #copbar{display:none}`;
         const f = r.officer, ex = o.x - f.x, ez = o.z - f.z; f.P.wrap.visible = r.g.visible;
         if (ex * ex + ez * ez > 100) { f.x = o.x; f.z = o.z; } else { const k = Math.min(1, dt * 10); f.x += ex * k; f.z += ez * k; }
         f.yaw += cNorm(o.yaw - f.yaw) * Math.min(1, dt * 10);
-        if (o.mv > 0.2) { f.walk += dt * o.mv * Math.PI * 2 / (o.mv > 4 ? 3.6 : 1.6); animPerson(f.P, f.walk, 1, o.mv > 4 ? 1 : 0); } else idlePerson(f.P, t);
+        if (o.mv > 0.2) { f.walk += dt * o.mv * Math.PI * 2 / (o.mv > 4 ? 3.41 : 1.12) /*REAL11 k1b*/; animPerson(f.P, f.walk, 1, o.mv > 4 ? 1 : 0); } else idlePerson(f.P, t);
         f.P.wrap.position.set(f.x, 0, f.z); f.P.wrap.rotation.y = f.yaw;
       }
     }
@@ -27151,7 +27281,7 @@ body.yd-fight #stick,body.yd-fight #walkhint,body.yd-fight #prompt,body.yd-fight
     if (!m) { if (!base) return null; const P = hClone(base); P.wrap.rotation.order = 'YXZ'; scene.add(P.wrap); m = L.ppl[role] = { P, x, z, yaw, walk: 0, act: '' }; }
     const P = m.P, mv = Math.hypot(x - m.x, z - m.z), sp = dt > 0 ? mv / dt : 0;
     if (mv > 6) { m.x = x; m.z = z; }
-    if (sp > 0.25 && act !== 'lie' && act !== 'sit') { m.walk += mv * Math.PI * 2 / (sp > 4 ? 3.6 : 1.6); animPerson(P, m.walk, 1, sp > 4 ? 1 : 0); if (act === 'cuff') { jlPose(P, 'cuff', 1); jlCuffOn(P, true); } }
+    if (sp > 0.25 && act !== 'lie' && act !== 'sit') { m.walk += mv * Math.PI * 2 / (sp > 4 ? 3.41 : 1.12) /*REAL11 k1c*/; animPerson(P, m.walk, 1, sp > 4 ? 1 : 0); if (act === 'cuff') { jlPose(P, 'cuff', 1); jlCuffOn(P, true); } }
     else {
       idlePerson(P, t + (role.length * 1.7));
       if (act === 'hands') jlPose(P, 'hands', 1);
@@ -39211,6 +39341,7 @@ body.ks-on > *:not(#stage):not(#ks):not(#toast):not(#menu):not(#englab):not(#par
   }
   function getIn() {
     if (!foot.on || !foot.park) return; foot.on = false; foot.holder.visible = false; showPrompt(null); foot.nearCar = false;
+    try { foot.ao = 0; foot.back = false; if (ME) { ME._ao = 0; ME.legs[0].rotation.y = ME.legs[1].rotation.y = 0; if (ME.hips) ME.hips.rotation.y = 0; } } catch (e) {} /*REAL11 getin*/
     drv.x = foot.park.x; drv.z = foot.park.z; drv.yaw = foot.park.yaw; drv.v = 0; showCard(null);
     $('pad').classList.add('on'); $('hud').classList.remove('foot'); $('walkhint').hidden = true; syncDrive(); resize();
   }
@@ -39243,7 +39374,7 @@ body.ks-on > *:not(#stage):not(#ks):not(#toast):not(#menu):not(#englab):not(#par
     const l = Math.hypot(wx, wz), moving = l > 0.05 && !menuFn;
     // ease between walking and running so the stride blends instead of snapping
     foot.runB = (foot.runB || 0) + ((run && moving ? 1 : 0) - (foot.runB || 0)) * Math.min(1, dt * 5);
-    const sp = lerp(2.5, 7.2, foot.runB) * (window.__lo && S ? window.__lo.spd(foot.runB) : 1);
+    const sp = lerp(2.5, 7.2, foot.runB) * (window.__lo && S ? window.__lo.spd(foot.runB) : 1) * (foot.back ? 0.72 : 1); /*REAL11 backsp*/
     // FLUID-MOTION: you have momentum. Speed builds over a few tenths of a second and bleeds off when you let go, a hard
     // turn while running slows you through it, and walls take the speed you push into them.
     let k = 0, dvx = 0, dvz = 0;
@@ -39267,8 +39398,15 @@ body.ks-on > *:not(#stage):not(#ks):not(#toast):not(#menu):not(#englab):not(#par
     } else vx = vz = 0;
     foot.vx = vx; foot.vz = vz;
     const spd = Math.hypot(vx, vz);
-    foot.aRun = (foot.aRun || 0) + (clamp((spd - 2.6) / 3.6, 0, 1) - (foot.aRun || 0)) * Math.min(1, dt * 8);
-    foot.walk += dt * spd * Math.PI * 2 / lerp(1.55, 3.8, foot.aRun);
+    foot.aRun = (foot.aRun || 0) + (gaitRun(spd) - (foot.aRun || 0)) * Math.min(1, dt * 8); /*REAL11 loco*/
+    // which way you are going compared to the way your body faces: only differs while you aim (the body holds on the target)
+    const aimHold = (() => { try { const Gn = window.__guns && window.__guns.GUN; return !!Gn && Gn.d > 0.05 && Gn.camK > 0.05; } catch (e) { return false; } })();
+    let rel = 0; if (aimHold && spd > 0.3 && foot.holder) { rel = Math.atan2(-vx, -vz) - foot.holder.rotation.y; rel = Math.atan2(Math.sin(rel), Math.cos(rel)); }
+    const back = foot.back ? Math.abs(rel) > 1.5 : Math.abs(rel) > 1.85;
+    if (back !== !!foot.back && ME) ME._xfreq = true; foot.back = back;
+    foot.ao = (foot.ao || 0) + (clamp(back ? rel - Math.sign(rel) * Math.PI : rel, -0.85, 0.85) - (foot.ao || 0)) * Math.min(1, dt * 10);
+    const kS = mtStride(spd, foot.aRun), Hs0 = (ME && ME.root.scale.y) || 1;
+    foot.walk += (back ? -1 : 1) * dt * gaitRate(spd, foot.aRun, kS, Hs0);
     if (moving) {
       foot.yaw = Math.atan2(-wx, -wz);
       // the camera swings round behind you while you walk forward-ish
@@ -39280,7 +39418,13 @@ body.ks-on > *:not(#stage):not(#ks):not(#toast):not(#menu):not(#englab):not(#par
     // turn: quick but not instant, a bit slower at a full run
     const turn = dy * Math.min(1, dt * lerp(13, 9, foot.aRun)); h.rotation.y += turn;
     if (ME) {
-      ME._side = -(foot.lean || 0) * 1.6; mtPose(ME, mtWalkW(spd), foot.walk, mtStride(spd, foot.aRun), foot.aRun, performance.now() / 1000);
+      ME._side = -(foot.lean || 0) * 1.6; ME._ao = foot.ao || 0;
+      // turning on the spot: a few small steps instead of spinning on planted feet /*REAL11 turnstep*/
+      { const hy = h.rotation.y, dh = foot.hyP == null ? 0 : Math.atan2(Math.sin(hy - foot.hyP), Math.cos(hy - foot.hyP)); foot.hyP = hy;
+        const tw = spd < 0.5 && dt > 1e-4 ? clamp((Math.abs(dh / dt) - 0.9) / 2.5, 0, 1) : 0; foot.tw = (foot.tw || 0) + (tw - (foot.tw || 0)) * Math.min(1, dt * (tw > (foot.tw || 0) ? 14 : 5));
+        if (foot.tw > 0.02) foot.walk += Math.abs(dh) * 1.5; }
+      const wT = Math.max(mtWalkW(spd), 0.5 * (foot.tw || 0)), kT = lerp(kS, 0.5, (foot.tw || 0) * (1 - mtWalkW(spd)));
+      mtPose(ME, wT, foot.walk, kT, foot.aRun, performance.now() / 1000);
       // lean into a turn (more when running) and into a push off / back on a stop
       const yr = dt > 1e-4 ? turn / dt : 0, lean = clamp(Math.atan(spd * yr / 9.8) * lerp(0.12, 0.42, foot.aRun), -0.2, 0.2);
       const acc = dt > 1e-4 ? (spd - (foot.pspd || 0)) / dt : 0; foot.pspd = spd;
@@ -45658,7 +45802,7 @@ body.g-has.walking:not(.indoors):not(.phoning):not(.creating):not(.g-armed) #lo-
   function loStepWalker(W, tx, tz, dt, close) {
     const dx = tx - W.x, dz = tz - W.z, d = Math.hypot(dx, dz);
     if (d > 45) { W.x = tx; W.z = tz; }
-    else if (d > close) { const run = d > 7, sp = run ? 5.6 : d > 3.2 ? 2.4 : 1.6, k = Math.min(1, sp * dt / d); W.x += dx * k; W.z += dz * k; W.yaw = Math.atan2(-dx, -dz); W.ph += dt * sp * Math.PI * 2 / (run ? 3.4 : 1.5); animPerson(W.P, W.ph, 1, run ? 1 : 0); return true; }
+    else if (d > close) { const run = d > 7, sp = run ? 5.6 : d > 3.2 ? 2.4 : 1.6, k = Math.min(1, sp * dt / d); W.x += dx * k; W.z += dz * k; W.yaw = Math.atan2(-dx, -dz); W.ph += dt * sp * Math.PI * 2 / (run ? 3.41 : 1.12) /*REAL11 k1d*/; animPerson(W.P, W.ph, 1, run ? 1 : 0); return true; }
     idlePerson(W.P, W.t); return false;
   }
   function loStepC(dt) {
@@ -46568,7 +46712,7 @@ body.phoning #lopill,body.creating #lopill{display:none}
       if (A.walk) {
         const dx = A.walk.x - A.x, dz = A.walk.z - A.z, d = Math.hypot(dx, dz), sp = A.walk.run ? 6.2 : 1.9;
         if (d < 0.15 || (SY.skip && SY.lock)) { if (SY.skip) { A.x = A.walk.x; A.z = A.walk.z; } const r = A.walk.res; A.walk = null; r(); }
-        else { const k = Math.min(1, sp * dt / d); A.x += dx * k; A.z += dz * k; A.yaw = Math.atan2(-dx, -dz); A.ph += dt * sp * Math.PI * 2 / (A.walk.run ? 3.6 : 1.5); animPerson(P, A.ph, 1, A.walk.run ? 1 : 0); }
+        else { const k = Math.min(1, sp * dt / d); A.x += dx * k; A.z += dz * k; A.yaw = Math.atan2(-dx, -dz); A.ph += dt * sp * Math.PI * 2 / (A.walk.run ? 3.41 : 1.12) /*REAL11 k1e*/; animPerson(P, A.ph, 1, A.walk.run ? 1 : 0); }
       }
       if (!A.walk) {
         idlePerson(P, now + A.t);
@@ -46585,7 +46729,7 @@ body.phoning #lopill,body.creating #lopill{display:none}
     if (SY.lock && foot.on && ME && foot.holder) {
       if (SY.meWalk) {
         const W = SY.meWalk, dx = W.x - foot.x, dz = W.z - foot.z, d = Math.hypot(dx, dz), sp = W.run ? 6.2 : 1.9;
-        if (d < 0.15) { SY.meWalk = null; W.res(); } else { const k = Math.min(1, sp * dt / d); foot.x += dx * k; foot.z += dz * k; foot.yaw = Math.atan2(-dx, -dz); foot.walk += dt * sp * Math.PI * 2 / (W.run ? 3.6 : 1.5); animPerson(ME, foot.walk, 1, W.run ? 1 : 0); }
+        if (d < 0.15) { SY.meWalk = null; W.res(); } else { const k = Math.min(1, sp * dt / d); foot.x += dx * k; foot.z += dz * k; foot.yaw = Math.atan2(-dx, -dz); foot.walk += dt * sp * Math.PI * 2 / (W.run ? 3.41 : 1.12) /*REAL11 k1f*/; animPerson(ME, foot.walk, 1, W.run ? 1 : 0); }
       } else { idlePerson(ME, now); if (SY.meTalk) { const k = now * 7; ME.head.rotation.x += Math.sin(k) * 0.05; ME.arms[1].rotation.x += -0.3 + Math.sin(k * 0.5) * 0.22; } }
       foot.holder.position.set(foot.x, 0, foot.z); let dy = foot.yaw - foot.holder.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); foot.holder.rotation.y += dy * Math.min(1, dt * 8);
       drv.x = foot.x; drv.z = foot.z;
