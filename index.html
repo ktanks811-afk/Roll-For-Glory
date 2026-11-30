@@ -50568,6 +50568,62 @@ body.phoning #lopill,body.creating #lopill{display:none}
   const _hayStepFoot = stepFoot; stepFoot = function (dt) { const r = _hayStepFoot.apply(this, arguments); hayT -= dt; if (hayT <= 0 || HAYV.dirty) { hayT = 1.2; try { haySync(); } catch (e) { console.warn('hay draw: ' + e.message); } } return r; };
   const _hayStepDrive = stepDrive; stepDrive = function (dt) { const r = _hayStepDrive.apply(this, arguments); hayT -= dt; if (hayT <= 0) { hayT = 2.5; try { haySync(); } catch (e) {} } return r; };
   window.__hay = { HAY, TRC, hayS, work: hayWork, grow: hayGrow, sell: haySell, feed: hayFeed, mount: trMount, off: trOff, sync: haySync, HAYV, local: hayLocal, world: hayWorld };
+  // ===== RANCH APP (Kimari 2026-11-30, the ranch's "and more"): one phone app for everything on your land. Every pen,
+  // garden, coop, pit, meadow, pond and arena with how it's doing, GPS to any of them, and what you can do from the
+  // phone: pay the neighbor's kid to water the gardens, call the hay buyer for the bales on the field, and sell
+  // everything in the pantry, the egg cartons and the BBQ plates at once. =====
+  const KID_WATER = 10;
+  function ranchGoods() {
+    const dz = Math.floor(eggs() / 12), eg = dz * EGG.dozen, pl = platesWorth(true), Pn = pantry();
+    let use = Object.values(plates()).reduce((t, p) => t + (p.n | 0), 0), side = 0;   // corn and jalapeños that go on the plates aren't sold twice
+    for (const k of ['corn', 'pepper']) { const t = Math.min(use, Pn[k] | 0); side += t * CROP_BY[k].per; use -= t; }
+    const cr = Math.round(crWorth() - side);
+    return { cr, dz, eg, pl, all: cr + eg + pl };
+  }
+  function ranchSellAll() {
+    const G = ranchGoods(); if (!G.all) return 0;
+    if (G.pl) platesSell();   // plates first: the garden's corn and jalapeños go on as sides
+    const cr = Math.round(crWorth()); if (cr) { earn(cr, 'Farmers market'); S.pantry = {}; }
+    if (G.dz) { earn(G.eg, 'Eggs at the market'); S.eggs = eggs() - G.dz * 12; }
+    save(); toast(`🧺 Sold the lot at the market: ${money(G.all)}.`, 'good'); return G.all;
+  }
+  function ranchRow(q) {
+    const gps = { btn: 'GPS', act: () => { setPin(q.name, q.x, q.z); closeMenu(); toast(`📍 GPS set: ${q.name}.`); } };
+    if (q.type === 'herd') { const fed = (S.ranchFed || {})[q.land] === S.day || (S.ranchHand || {})[q.land]; return { t: `${q.k === 'horses' ? '🐎' : '🐄'} ${q.name}`, s: fed ? ((S.ranchHand || {})[q.land] ? 'Your hand fed them ✓' : 'Fed today ✓') : 'Not fed today: feed them for 25% more tonight.', ...gps }; }
+    if (q.type === 'garden') {
+      const G = crS(q.id), rs = G.rows.filter(Boolean), ripe = rs.filter(r => r.g >= CROP_BY[r.k].days).length, dry = rs.filter(r => r.g < CROP_BY[r.k].days && r.w !== S.day).length;
+      const s0 = rs.length ? `${rs.length}/${q.rows.length} rows planted${ripe ? ` · ${ripe} ripe` : ''}${dry ? ` · ${dry} need water` : ' · watered'}` : 'Nothing planted.';
+      if (dry) return { t: `🥬 ${q.name}`, s: s0 + `. The neighbor's kid will water it for ${money(KID_WATER)}.`, btn: `Water ${money(KID_WATER)}`, act: () => { if (!spend(KID_WATER, 'The neighbor kid watered the garden')) return; crWater(q); renderMenu(); } };
+      return { t: `🥬 ${q.name}`, s: s0, ...gps };
+    }
+    if (q.type === 'coop') { const C = ckS(q.id); return { t: `🐔 ${q.name}`, s: `${C.hens} hens · ${C.nest} egg${C.nest === 1 ? '' : 's'} in the nest boxes · ${C.fed === S.day ? 'fed ✓' : C.hungry ? `hungry ${C.hungry} day${C.hungry === 1 ? '' : 's'}` : 'not fed today'}`, ...gps }; }
+    if (q.type === 'smoker') { const P = pitS(q.id), m = P.k && MEAT_BY[P.k]; return { t: `🔥 ${q.name}`, s: m ? `${m.ico} ${m.name} ${pitDone(P) ? 'done! Go pull it' : Math.round(100 * P.t / m.cook) + '%'} · ${Math.round(P.temp)}°F · ${P.fuel > 0 ? Math.ceil(P.fuel) + ' split' + (Math.ceil(P.fuel) === 1 ? '' : 's') + ' left' : 'fire\'s out'}` : `Cold pit${P.fuel > 0 ? ` · ${Math.round(P.temp)}°F` : ''}`, ...gps }; }
+    if (q.type === 'meadow') {
+      const H = hayS(q), tot = H.c.replace(/x/g, '').length, st = hayCount(H, '0'), cut = hayCount(H, '1');
+      const s0 = `${Math.round(100 * st / Math.max(1, tot))}% standing${cut ? ` · ${Math.round(100 * cut / Math.max(1, tot))}% in windrows` : ''} · ${H.bales.length} bale${H.bales.length === 1 ? '' : 's'} on the field`;
+      if (H.bales.length) return { t: `🚜 ${q.name}`, s: s0 + '. Call the hay buyer to load them.', btn: `Sell ${money(H.bales.length * HAY.perBale)}`, act: () => { haySell(q); renderMenu(); } };
+      return { t: `🚜 ${q.name}`, s: s0, ...gps };
+    }
+    if (q.type === 'pond') return { t: `🎣 ${q.name}`, s: fsStocked(q.land) ? `Stocked through day ${S.pondStock[q.land]}.` : 'Bass, crappie, bluegill and catfish.', ...gps };
+    if (q.type === 'arena') { const b = brBest(q.land); return { t: `🤠 ${q.name}`, s: b ? `Your best barrel run: ${b.toFixed(2)} s.` : 'No barrel runs yet.', ...gps }; }
+    return null;
+  }
+  const RANCH_ORDER = { herd: 0, garden: 1, coop: 2, meadow: 3, smoker: 4, pond: 5, arena: 6 };
+  MENUS.ranch = () => {
+    const Hh = window.__home && window.__home.PAY && window.__home.PAY.HERDS, list = Hh ? [...Hh.values()].filter(q => RANCH_ORDER[q.type] != null) : [];
+    list.sort((a, b) => (a.land < b.land ? -1 : a.land > b.land ? 1 : RANCH_ORDER[a.type] - RANCH_ORDER[b.type]));
+    const G = ranchGoods(), P = pantry(), L = plates(), pc = Object.entries(P).filter(([k, n]) => n > 0 && CROP_BY[k]).map(([k, n]) => `${n} ${CROP_BY[k].ico}`), pn = Object.values(L).reduce((t, p) => t + (p.n | 0), 0);
+    const goods = [...pc, eggs() ? `${eggs()} 🥚` : '', pn ? `${pn} 🍽️` : ''].filter(Boolean).join(' · ');
+    const rows = [{ t: '🧺 Your goods', s: goods ? goods + (G.all ? ` · ${money(G.all)} at the market` : ' · eggs sell by the dozen') : 'Nothing to sell yet: crops, eggs and BBQ plates show up here.', btn: G.all ? `Sell ${money(G.all)}` : 'Sell', off: !G.all, act: () => { ranchSellAll(); renderMenu(); } }];
+    if (!list.length) rows.push({ t: 'No ranch yet', s: 'Buy land, open its planner and put down pens, a garden, a coop, a BBQ pit or a hay meadow.', btn: '', off: true, act: () => {} });
+    let land = null;
+    for (const q of list) { const r = ranchRow(q); if (!r) continue; if (q.land !== land) { land = q.land; const lp = (window.__map && window.__map.places ? window.__map.places() : []).find(p => p.id === q.land); rows.push({ t: `📍 ${lp ? lp.name : 'Your land'}`, s: '', btn: '', off: true, act: () => {} }); } rows.push(r); }
+    return { title: '🤠 Ranch', sub: `Day ${S.day} · ${list.length} spot${list.length === 1 ? '' : 's'} on your land`, rows };
+  };
+  PHONE_APPS.splice(Math.max(0, PHONE_APPS.findIndex(a => a.id === 'realty') + 1), 0, { id: 'ranch', name: 'Ranch', icon: '🤠', bg: 'linear-gradient(135deg,#c8862a,#5a3a12)' });
+  const _rnPhoneApp = phoneApp;
+  phoneApp = function (id) { if (id !== 'ranch') return _rnPhoneApp.apply(this, arguments); closePhone(); openMenu(MENUS.ranch); };
+  window.__ranchApp = { menu: () => MENUS.ranch(), sellAll: ranchSellAll, goods: ranchGoods };
   window.__bbq = { MEAT, BBQ, pitS, put: pitPut, wood: pitWood, step: pitStep, pull: pitPull, plates, worth: platesWorth, sell: platesSell, eat: plateEat, sync: pitSync, PITV };
   window.__fish = { FSH, FISH, start: fsStart, cast: fsCast, hook: fsHook, press: fsPress, stop: fsStop, worth: fsWorth, cooler };
   // ---- online: friends see you on your horse (coat, gait from your speed, you in the saddle) and hear it
