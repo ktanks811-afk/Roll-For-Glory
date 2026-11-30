@@ -1348,6 +1348,7 @@ body.indoors.has-garage:not(.creating):not(.phoning) #garbtn { display: block; }
     herd: ['Pasture', 'Your animals. Feed them or hire a hand.'],
     arena: ['Rodeo arena', 'Saddle up and run the barrels.'],
     pond: ['Stock pond', 'Cast a line.'],
+    garden: ['Garden', 'Plant, water, harvest.'],
   };
   const typeLabel = t => (TYPE_INFO[t] || [t])[0];
   const placeGrid = new Grid(60);
@@ -4417,7 +4418,7 @@ uniform mat3 normalMatrix;
   const STYLE = { repair: 'shop', perf: 'shop', visual: 'shop', rims: 'shop', chop: 'shop', gas: 'store', corner: 'store', food: 'diner', clothing: 'boutique', mall: 'mall', pawn: 'pawn', dispensary: 'pawn', plug: 'trap', trap: 'trap',
     bank: 'bank', dealer: 'showroom', usedlot: 'showroom', trailers: 'office', marina: 'office', realty: 'office', police: 'office', court: 'court', hospital: 'clinic', work: 'office', studio: 'studio', airport: 'airport',
     salebarn: 'office', kennel: 'office', growfarm: 'office', home: 'house', property: 'house' };
-  const OUTDOOR = { land: 'buyProp', meet: 'meet', carshow: 'meet', expo: 'meet', sprint: 'race', roll: 'race', drag: 'strip', pstrip: 'pstrip', herd: 'herd', arena: 'arena', pond: 'pond', hoghunt: 'dogs', baypen: 'dogs', rig: 'jobs' };
+  const OUTDOOR = { land: 'buyProp', meet: 'meet', carshow: 'meet', expo: 'meet', sprint: 'race', roll: 'race', drag: 'strip', pstrip: 'pstrip', herd: 'herd', arena: 'arena', pond: 'pond', garden: 'garden', hoghunt: 'dogs', baypen: 'dogs', rig: 'jobs' };
   const IN = { scene: null, cam: null, place: null, avatar: null, stations: [], solids: [], W: 0, D: 0, pos: new THREE.Vector3(), target: null, yaw: 0, walk: 0, near: null, camPos: new THREE.Vector3() };
   let inside = false;
   const FLOORS = {};
@@ -8638,7 +8639,7 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
       { k: 'arena', name: 'Rodeo arena', ico: '🤠', w: 44, d: 34, pay: 300, payWhy: 'jackpot barrel races', price: 60000, max: 2, s: 'Pipe-fenced dirt arena with three barrels, bleachers and a clock. Saddle up and run the cloverleaf' },
       { k: 'hay', name: 'Hay bales', ico: '🟫', w: 8, d: 6, pay: 60, payWhy: 'bales sold', price: 1500, s: 'Six round bales' },
       { k: 'coop', name: 'Chicken coop', ico: '🐔', w: 5, d: 4, pay: 25, payWhy: 'eggs', price: 3500, solid: [3, 2.4], s: 'Coop and wire run' },
-      { k: 'garden', name: 'Garden', ico: '🥬', w: 12, d: 10, pay: 40, payWhy: 'farmers market', price: 2000, s: 'Raised rows' },
+      { k: 'garden', name: 'Garden', ico: '🥬', w: 12, d: 10, pay: 40, payWhy: 'farmers market', price: 2000, s: 'Five raised rows and a hose. Plant corn, tomatoes, peppers, watermelons and pumpkins' },
       { k: 'arch', name: 'Entrance arch', ico: '⛩️', w: 12, d: 2, price: 12000, s: 'Your ranch\'s name over the gate' },
       { k: 'road', name: 'Gravel road', ico: '🛣️', w: 8, d: 40, price: 3000, flat: 1, s: 'Forty metres of drive. Turn it to run the other way' },
       { k: 'court', name: 'Basketball court', ico: '🏀', w: 28, d: 15, price: 18000, flat: 1, s: 'Full court with lines and two hoops' },
@@ -8787,7 +8788,7 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
       }
       for (const [id, v] of [...STRIPS]) if (v.land === land.id && !want.has(id)) { placeGrid.del(v.p); STRIPS.delete(id); stripGone.push(id); }
       // no grass growing through the asphalt
-      { const L = lotOfLand(land), rects = plan ? plan.items.filter(it => RK_BY[it.k].len || it.k === 'arena' || it.k === 'court' || it.k === 'helipad' || it.k === 'pond').map(it => { const b = itBox(it); return [L.cx + b.x0, L.cz + b.z0, L.cx + b.x1, L.cz + b.z1]; }) : [];
+      { const L = lotOfLand(land), rects = plan ? plan.items.filter(it => RK_BY[it.k].len || it.k === 'arena' || it.k === 'court' || it.k === 'helipad' || it.k === 'pond' || it.k === 'garden').map(it => { const b = itBox(it); return [L.cx + b.x0, L.cz + b.z0, L.cx + b.x1, L.cz + b.z1]; }) : [];
         NOGRASS.set('strip:' + land.id, rects); grassPush();
         const all = plan ? plan.items.map(it => { const b = itBox(it, 1); return [L.cx + b.x0, L.cz + b.z0, L.cx + b.x1, L.cz + b.z1]; }) : [];
         if (all.length) NOTREE.set('land:' + land.id, all); else NOTREE.delete('land:' + land.id); treePush(); }
@@ -8803,6 +8804,13 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
           const b = itBox(it, 2), W = (lx, lz) => { const [ax, az] = rotXZ(it, lx, lz); return [L.cx + ax, L.cz + az]; };
           const q = { id: `arena:${land.id}:${it.x}:${it.z}`, type: 'arena', name: `Rodeo arena · ${land.name}`, land: land.id, k: it.k, x: L.cx + it.x, z: L.cz + it.z, blurb: 'Saddle up and run the barrels.',
             x0: L.cx + b.x0, z0: L.cz + b.z0, x1: L.cx + b.x1, z1: L.cz + b.z1, bar: ARENA_BAR.map(([a, c]) => W(a, c)), start: W(0, RK_BY.arena.d / 2 - 3.6), out: W(0, RK_BY.arena.d / 2 + 6) };
+          placeGrid.add(q, q.x0, q.z0, q.x1, q.z1); HERDS.set(q.id, q); continue;
+        }
+        if (it.k === 'garden') {   // crops: one row per mound, ends in world space
+          const R = RK_BY.garden, b = itBox(it, 2), w = R.w / 2, d = R.d / 2, rows = [];
+          for (let z = -d + 1.5; z < d - 1; z += 1.6) { const [ax, az] = rotXZ(it, -w + 1.2, z), [bx, bz] = rotXZ(it, w - 1.2, z); rows.push([L.cx + ax, L.cz + az, L.cx + bx, L.cz + bz]); }
+          const q = { id: `garden:${land.id}:${it.x}:${it.z}`, type: 'garden', name: `Garden · ${land.name}`, land: land.id, k: it.k, x: L.cx + it.x, z: L.cz + it.z, rows, blurb: 'Plant, water, harvest.',
+            x0: L.cx + b.x0, z0: L.cz + b.z0, x1: L.cx + b.x1, z1: L.cz + b.z1 };
           placeGrid.add(q, q.x0, q.z0, q.x1, q.z1); HERDS.set(q.id, q); continue;
         }
         if (it.k === 'pond') {   // fishing: the water is an ellipse (w-1.6 by d-1.4 in its own frame)
@@ -9116,7 +9124,8 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
         }
         case 'garden': {
           g.box(-w + 0.3, 0, -d + 0.3, w - 0.3, 0.08, d - 0.3, '#6a5a42');
-          for (let z = -d + 1.5; z < d - 1; z += 1.6) { g.box(-w + 1, 0, z - 0.45, w - 1, 0.3, z + 0.45, '#5a3a22'); for (let x = -w + 1.5; x < w - 1; x += 0.9) { const rr = 0.16 + rnd() * 0.1; g.dome(x, 0.3, z, rr, rnd() > 0.3 ? '#3a7a2a' : '#6a9a3a'); g.dome(x + 0.12, 0.3, z + 0.1, rr * 0.7, '#4a8a32'); } }
+          for (let z = -d + 1.5; z < d - 1; z += 1.6) { g.box(-w + 1, 0, z - 0.45, w - 1, 0.3, z + 0.45, '#5a3a22'); for (let x = -w + 1.3; x < w - 1; x += 1.1) g.box(x - 0.05, 0.3, z - 0.3, x + 0.05, 0.31, z + 0.3, '#4a3020'); }
+          g.box(w - 0.9, 0, -d + 0.4, w - 0.4, 0.9, -d + 0.9, '#2a6a3a'); g.cyl(w - 0.65, -d + 0.65, 0.3, 0.9, 0.95, '#2a6a3a', 10);   // the hose reel
           break;
         }
         case 'arch': {
@@ -50000,6 +50009,100 @@ body.phoning #lopill,body.creating #lopill{display:none}
       st ? { t: '🐟 Stocked', s: `Bigger fish and quicker bites through day ${S.pondStock[q.land]}.`, btn: '', off: true, act: () => {} }
          : { t: '🐟 Stock the pond', s: `${money(STOCK_PRICE)}: a truck of bass and catfish. Bigger fish and quicker bites for a week.`, btn: money(STOCK_PRICE), act: () => { if (!spend(STOCK_PRICE, 'Stocked the pond')) return; S.pondStock = S.pondStock || {}; S.pondStock[q.land] = S.day + 7; save(); toast('🐟 The truck backed up and dumped them in. Give them a day.', 'good'); renderMenu(); } }] };
   };
+  // ===== CROPS (Kimari 2026-11-30, the ranch's "and more"): your garden's five rows. Plant a row (seed costs a little),
+  // water the garden each day (the hose at the card, or rain does it), and every night you sleep a watered row grows a
+  // day. Ripe rows get harvested into your pantry: sell it at the farmers market or eat it. A row left dry three days
+  // in a row wilts and dies. =====
+  const CROP = [
+    { k: 'corn', name: 'Sweet corn', ico: '🌽', seed: 20, days: 4, yield: 12, per: 3, food: 12 },
+    { k: 'tomato', name: 'Tomatoes', ico: '🍅', seed: 15, days: 3, yield: 15, per: 2, food: 8 },
+    { k: 'pepper', name: 'Jalapeños', ico: '🌶️', seed: 12, days: 3, yield: 20, per: 1.5, food: 4 },
+    { k: 'melon', name: 'Watermelons', ico: '🍉', seed: 30, days: 5, yield: 4, per: 9, food: 25 },
+    { k: 'pumpkin', name: 'Pumpkins', ico: '🎃', seed: 35, days: 6, yield: 3, per: 12, food: 20 } ];
+  const CROP_BY = Object.fromEntries(CROP.map(c => [c.k, c]));
+  const crS = id => { S.crops = S.crops || {}; return S.crops[id] || (S.crops[id] = { rows: [] }); };
+  const pantry = () => (S.pantry && typeof S.pantry === 'object' ? S.pantry : (S.pantry = {}));
+  const rained = () => { try { const W = window.__weather || window.__wx; return !!(W && (W.rain > 0.2 || (W.now && W.now.rain > 0.2))); } catch (e) { return false; } };
+  function crRow(q, i) { const G = crS(q.id); return G.rows[i] || null; }
+  function crPlant(q, i, k) {
+    const c = CROP_BY[k]; if (!c || crRow(q, i)) return false;
+    if (!spend(c.seed, `${c.name} seed`)) return false;
+    crS(q.id).rows[i] = { k, g: 0, w: -1, dry: 0, day: S.day }; save(); crDirty = true;
+    toast(`${c.ico} Planted a row of ${c.name.toLowerCase()}. Water it every day: ripe in ${c.days} days.`, 'good'); return true;
+  }
+  function crWater(q) { const G = crS(q.id); let n = 0; for (const r of G.rows) if (r && r.g < CROP_BY[r.k].days) { if (r.w !== S.day) n++; r.w = S.day; } save(); crDirty = true; if (n) toast(`💧 Watered ${n} row${n === 1 ? '' : 's'}.`, 'good'); else toast('Nothing needs water.'); return n; }
+  function crHarvest(q, i) {
+    const r = crRow(q, i); if (!r) return false; const c = CROP_BY[r.k]; if (r.g < c.days) return false;
+    const P = pantry(); P[r.k] = (P[r.k] || 0) + c.yield; crS(q.id).rows[i] = null; save(); crDirty = true;
+    toast(`🧺 Picked ${c.yield} ${c.name.toLowerCase()}.`, 'good'); return true;
+  }
+  function crGrow(day) {   // a night's sleep after `day`
+    const wet = rained(); let grew = 0, died = 0;
+    for (const G of Object.values(S.crops || {})) for (let i = 0; i < G.rows.length; i++) {
+      const r = G.rows[i]; if (!r) continue; const c = CROP_BY[r.k]; if (!c || r.g >= c.days) continue;
+      if (r.w === day || wet) { r.g++; r.dry = 0; grew++; } else if (++r.dry >= 3) { G.rows[i] = null; died++; }
+    }
+    if (grew || died) { save(); crDirty = true; }
+    if (died) setTimeout(() => toast(`🥀 ${died} garden row${died === 1 ? '' : 's'} dried up and died. Water them every day.`, 'bad'), 3200);
+    return { grew, died };
+  }
+  const _crSleep = sleep;
+  sleep = function () { const d0 = S.day, r = _crSleep.apply(this, arguments); try { if (S.day !== d0) crGrow(d0); } catch (e) { console.warn('crops: ' + e.message); } return r; };
+  const crWorth = () => Object.entries(pantry()).reduce((t, [k, n]) => t + (CROP_BY[k] ? CROP_BY[k].per * n : 0), 0);
+  MENUS.garden = q => {
+    const G = crS(q.id), P = pantry(), have = Object.entries(P).filter(([k, n]) => n > 0 && CROP_BY[k]);
+    const needs = G.rows.some(r => r && r.g < CROP_BY[r.k].days && r.w !== S.day);
+    const rows = [{ t: needs ? '💧 Water the garden' : '💧 Watered today', s: needs ? 'Run the hose down every row. Watered rows grow a day each night you sleep.' : 'Every row\'s had its water. Come back tomorrow.', btn: needs ? 'Water' : '', off: !needs, act: () => { crWater(q); renderMenu(); } }];
+    for (let i = 0; i < q.rows.length; i++) {
+      const r = G.rows[i], c = r && CROP_BY[r.k];
+      if (!r) rows.push({ t: `Row ${i + 1} · empty`, s: 'Turned and ready.', btn: 'Plant', act: () => openMenu(() => ({ title: `Plant row ${i + 1}`, sub: q.name, rows: CROP.map(cc => ({ t: `${cc.ico} ${cc.name}`, s: `Ripe in ${cc.days} watered days · picks ${cc.yield} · ${money(cc.per)} each at the market`, btn: money(cc.seed), act: () => { if (crPlant(q, i, cc.k)) openMenu(() => MENUS.garden(q)); } })).concat([{ t: 'Back', s: '', btn: 'Back', act: () => openMenu(() => MENUS.garden(q)) }]) })) });
+      else if (r.g >= c.days) rows.push({ t: `Row ${i + 1} · ${c.ico} ${c.name} · ripe!`, s: `Pick ${c.yield}.`, btn: 'Harvest', act: () => { crHarvest(q, i); renderMenu(); } });
+      else rows.push({ t: `Row ${i + 1} · ${c.ico} ${c.name} · day ${r.g}/${c.days}`, s: r.w === S.day ? 'Watered today ✓' : r.dry ? `Thirsty: ${r.dry} dry day${r.dry === 1 ? '' : 's'}. Water it.` : 'Needs water today.', btn: '', off: true, act: () => {} });
+    }
+    rows.push({ t: '🧺 Your harvest', s: have.length ? have.map(([k, n]) => `${n} ${CROP_BY[k].ico}`).join(' · ') + ` · ${money(Math.round(crWorth()))} at the market` : 'Nothing picked yet.', btn: have.length ? `Sell ${money(Math.round(crWorth()))}` : 'Sell', off: !have.length, act: () => { const v = Math.round(crWorth()); if (!v) return; earn(v, 'Farmers market'); S.pantry = {}; save(); renderMenu(); } });
+    if (have.length) rows.push({ t: '🍽️ Eat from the garden', s: `A ${CROP_BY[have[0][0]].name.toLowerCase().replace(/s$/, '')} plate: food +${CROP_BY[have[0][0]].food * 2}.`, btn: 'Eat', act: () => { const k = have[0][0], c = CROP_BY[k], n = Math.min(P[k], 2); P[k] -= n; S.hunger = clamp100(S.hunger + c.food * n); save(); toast(`${c.ico} Food ${Math.round(S.hunger)}.`, 'good'); renderMenu(); } });
+    return { title: `🥬 ${q.name}`, sub: `Day ${S.day}${rained() ? ' · it rained, the garden\'s watered' : ''}`, rows };
+  };
+  // ---- what's growing, drawn on the rows of gardens near you (rebuilt when anything changes)
+  let crDirty = true; const CRV = new Map();   // garden id -> { g, sig }
+  function crPlantGeo(c, gr, x, y, z, wet) {   // one plant at growth gr (0..1)
+    const P = [], k = 0.25 + gr * 0.75, leaf = wet ? '#3a8a2a' : '#5a8a32';
+    if (c.k === 'corn') { P.push(['cyl', 0.03, 0.04, 1.9 * k, x, y + 0.95 * k, z, '#6a9a3a']); for (let j = 0; j < 4; j++) P.push(['box', 0.5 * k, 0.02, 0.1, x + (j % 2 ? 0.18 : -0.18) * k, y + (0.4 + j * 0.35) * k, z, leaf, (j % 2 ? -0.5 : 0.5)]); if (gr >= 1) P.push(['cyl', 0.05, 0.04, 0.24, x + 0.07, y + 1.1, z, '#e8d060'], ['cyl', 0.012, 0.012, 0.3, x, y + 1.95, z, '#c8a860']); }
+    else if (c.k === 'melon' || c.k === 'pumpkin') { P.push(['box', 0.9 * k, 0.06, 0.25 * k, x, y + 0.05, z, leaf, 0.3]); if (gr > 0.45) { const r = (c.k === 'melon' ? 0.22 : 0.26) * Math.min(1, (gr - 0.3) * 1.5); P.push(['ball', r, x + 0.12, y + r * 0.85, z + 0.08, c.k === 'melon' ? '#2a6a2a' : '#e07a1a', c.k === 'melon' ? 1.5 : 1]); } }
+    else { const h = (c.k === 'tomato' ? 0.9 : 0.6) * k; P.push(['cyl', 0.02, 0.025, h, x, y + h / 2, z, '#4a7a2a'], ['ball', h * 0.42, x, y + h * 0.75, z, leaf, 1]); if (c.k === 'tomato') P.push(['cyl', 0.012, 0.012, 1.1, x + 0.12, y + 0.55, z, '#a88a5a']); if (gr >= 0.6) for (let j = 0; j < 5; j++) { const a = j * 1.3, rr = h * 0.4; P.push(['ball', c.k === 'tomato' ? 0.055 : 0.035, x + Math.cos(a) * rr, y + h * (0.55 + (j % 3) * 0.12), z + Math.sin(a) * rr, gr >= 1 ? (c.k === 'tomato' ? '#d8281a' : '#2a8a2a') : '#8aa84a', c.k === 'pepper' ? 2 : 1]); } }
+    return P;
+  }
+  function crBuild(q) {
+    const G = crS(q.id), EA = window.__epAnim; if (!EA) return null; const parts = [];
+    for (let i = 0; i < q.rows.length; i++) {
+      const r = G.rows[i]; if (!r) continue; const c = CROP_BY[r.k], gr = clamp(r.g / c.days, 0, 1), [x0, z0, x1, z1] = q.rows[i], n = c.k === 'melon' || c.k === 'pumpkin' ? 5 : 9;
+      for (let j = 0; j < n; j++) { const t = (j + 0.5) / n, x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t;
+        for (const p of crPlantGeo(c, gr, x, 0.3, z, r.w === S.day)) {
+          let gg; if (p[0] === 'cyl') { gg = new THREE.CylinderGeometry(p[1], p[2], Math.max(0.01, p[3]), 6, 1); gg.translate(p[4], p[5], p[6]); parts.push([gg, p[7]]); }
+          else if (p[0] === 'box') { gg = new THREE.BoxGeometry(p[1], p[2], p[3]); gg.rotateZ(p[8] || 0); gg.rotateY(Math.atan2(z1 - z0, x1 - x0) * -1 + (j % 2 ? 1.2 : 0)); gg.translate(p[4], p[5], p[6]); parts.push([gg, p[7]]); }
+          else { gg = new THREE.SphereGeometry(p[1], 8, 6); gg.scale(1, 1 / (p[6] || 1) > 0.9 ? 1 : 1, p[6] || 1); gg.translate(p[2], p[3], p[4]); parts.push([gg, p[5]]); }
+        } }
+    }
+    if (!parts.length) return new THREE.Group();
+    const m = new THREE.Mesh(EA.evMerge(parts), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 })); m.castShadow = true; return m;
+  }
+  function crSync() {
+    const H = window.__home && window.__home.PAY && window.__home.PAY.HERDS; if (!H) return;
+    const px = foot.on ? foot.x : drv.x, pz = foot.on ? foot.z : drv.z, seen = new Set();
+    for (const q of H.values()) {
+      if (q.type !== 'garden' || Math.hypot(q.x - px, q.z - pz) > 220) continue; seen.add(q.id);
+      const G = crS(q.id), sig = JSON.stringify(G.rows) + S.day; let v = CRV.get(q.id);
+      if (v && v.sig === sig) continue;
+      if (v) { scene.remove(v.g); v.g.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); }
+      const g = crBuild(q); if (!g) continue; scene.add(g); CRV.set(q.id, { g, sig });
+    }
+    for (const [id, v] of [...CRV]) if (!seen.has(id)) { scene.remove(v.g); v.g.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); CRV.delete(id); }
+    crDirty = false;
+  }
+  let crT = 0;
+  const _crStepFoot = stepFoot; stepFoot = function (dt) { const r = _crStepFoot.apply(this, arguments); crT -= dt; if (crT <= 0 || crDirty) { crT = 1.5; try { crSync(); } catch (e) { console.warn('crops draw: ' + e.message); } } return r; };
+  const _crStepDrive = stepDrive; stepDrive = function (dt) { const r = _crStepDrive.apply(this, arguments); crT -= dt; if (crT <= 0) { crT = 2.5; try { crSync(); } catch (e) {} } return r; };
+  window.__crops = { CROP, crS, plant: crPlant, water: crWater, harvest: crHarvest, grow: crGrow, pantry, worth: crWorth, sync: crSync, CRV };
   window.__fish = { FSH, FISH, start: fsStart, cast: fsCast, hook: fsHook, press: fsPress, stop: fsStop, worth: fsWorth, cooler };
   // ---- online: friends see you on your horse (coat, gait from your speed, you in the saddle) and hear it
   const hbNetK = () => HRS.on ? HRS.ci + 1 : 0;
