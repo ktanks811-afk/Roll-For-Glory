@@ -1349,6 +1349,16 @@ body.indoors.has-garage:not(.creating):not(.phoning) #garbtn { display: block; }
     arena: ['Rodeo arena', 'Saddle up and run the barrels.'],
     pond: ['Stock pond', 'Cast a line.'],
     garden: ['Garden', 'Plant, water, harvest.'],
+    coop: ['Chicken coop', 'Feed the hens, gather the eggs.'],
+    smoker: ['BBQ pit', 'Low and slow. Keep the fire right.'],
+    meadow: ['Hay meadow', 'Mow, rake and bale.'],
+    firepit: ['Fire pit', 'Light it up and sit a while.'],
+    apiary: ['Bee yard', 'Smoke the hives, pull the honey.'],
+    orchard: ['Orchard', 'Peaches and pecans.'],
+    stand: ['Farm stand', 'Fresh from the ranch.'],
+    deerblind: ['Deer blind', 'Whitetails at the feeder.'],
+    pigpen: ['Hog pen', 'Raise hogs to market weight.'],
+    bball: ['Basketball court', 'Shoot around.'],
   };
   const typeLabel = t => (TYPE_INFO[t] || [t])[0];
   const placeGrid = new Grid(60);
@@ -4418,7 +4428,7 @@ uniform mat3 normalMatrix;
   const STYLE = { repair: 'shop', perf: 'shop', visual: 'shop', rims: 'shop', chop: 'shop', gas: 'store', corner: 'store', food: 'diner', clothing: 'boutique', mall: 'mall', pawn: 'pawn', dispensary: 'pawn', plug: 'trap', trap: 'trap',
     bank: 'bank', dealer: 'showroom', usedlot: 'showroom', trailers: 'office', marina: 'office', realty: 'office', police: 'office', court: 'court', hospital: 'clinic', work: 'office', studio: 'studio', airport: 'airport',
     salebarn: 'office', kennel: 'office', growfarm: 'office', home: 'house', property: 'house' };
-  const OUTDOOR = { land: 'buyProp', meet: 'meet', carshow: 'meet', expo: 'meet', sprint: 'race', roll: 'race', drag: 'strip', pstrip: 'pstrip', herd: 'herd', arena: 'arena', pond: 'pond', garden: 'garden', hoghunt: 'dogs', baypen: 'dogs', rig: 'jobs' };
+  const OUTDOOR = { land: 'buyProp', meet: 'meet', carshow: 'meet', expo: 'meet', sprint: 'race', roll: 'race', drag: 'strip', pstrip: 'pstrip', herd: 'herd', arena: 'arena', pond: 'pond', garden: 'garden', coop: 'coop', smoker: 'smoker', meadow: 'meadow', firepit: 'firepit', apiary: 'apiary', orchard: 'orchard', stand: 'stand', deerblind: 'deerblind', pigpen: 'pigpen', bball: 'bball', hoghunt: 'dogs', baypen: 'dogs', rig: 'jobs' };
   const IN = { scene: null, cam: null, place: null, avatar: null, stations: [], solids: [], W: 0, D: 0, pos: new THREE.Vector3(), target: null, yaw: 0, walk: 0, near: null, camPos: new THREE.Vector3() };
   let inside = false;
   const FLOORS = {};
@@ -8638,8 +8648,16 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
       { k: 'horses', name: 'Horses (4)', ico: '🐎', w: 24, d: 18, pay: 400, payWhy: 'boarding and trail rides', price: 28000, s: 'Fenced pen with four horses' },
       { k: 'arena', name: 'Rodeo arena', ico: '🤠', w: 44, d: 34, pay: 300, payWhy: 'jackpot barrel races', price: 60000, max: 2, s: 'Pipe-fenced dirt arena with three barrels, bleachers and a clock. Saddle up and run the cloverleaf' },
       { k: 'hay', name: 'Hay bales', ico: '🟫', w: 8, d: 6, pay: 60, payWhy: 'bales sold', price: 1500, s: 'Six round bales' },
-      { k: 'coop', name: 'Chicken coop', ico: '🐔', w: 5, d: 4, pay: 25, payWhy: 'eggs', price: 3500, solid: [3, 2.4], s: 'Coop and wire run' },
+      { k: 'coop', name: 'Chicken coop', ico: '🐔', w: 5, d: 4, pay: 25, payWhy: 'eggs', price: 3500, solid: [3, 2.4], s: 'Six hens and a rooster that range round the coop. Feed them, gather eggs, sell by the dozen or cook breakfast' },
       { k: 'garden', name: 'Garden', ico: '🥬', w: 12, d: 10, pay: 40, payWhy: 'farmers market', price: 2000, s: 'Five raised rows and a hose. Plant corn, tomatoes, peppers, watermelons and pumpkins' },
+      { k: 'meadow', name: 'Hay meadow', ico: '🚜', w: 40, d: 30, price: 8000, max: 3, s: 'Forty metres of coastal bermuda and a tractor shed. Mow it, rake it into windrows, round-bale it, sell the bales or feed the herd. Grows back in three days' },
+      { k: 'pigpen', name: 'Hog pen', ico: '🐖', w: 10, d: 8, price: 2500, s: 'A board-fenced pen with a mud wallow, a feed trough and a tin lean-to. Raise feeder pigs to market weight, sell them at the sale barn or butcher one for your BBQ pit' },
+      { k: 'deerblind', name: 'Deer feeder + blind', ico: '🦌', w: 12, d: 16, price: 3200, s: 'A tripod corn feeder in a clearing and a pop-up ground blind 9 m off. Keep the feeder full and whitetails come out at sunset and night; sit in the blind to watch them, or hunt a buck' },
+      { k: 'stand', name: 'Farm stand', ico: '🧺', w: 6, d: 4, price: 1800, s: 'A roadside produce stand with a tin awning and an honesty box. Stock it with your eggs, honey, fruit, pies and vegetables and folks driving by buy them overnight for more than the market pays' },
+      { k: 'orchard', name: 'Orchard', ico: '🍑', w: 16, d: 12, price: 4000, s: 'Twelve tree spots in rows with a drip line: plant Texas peaches and pecans. They grow every night, then bear fruit to pick, sell or bake' },
+      { k: 'apiary', name: 'Bee yard', ico: '🐝', w: 8, d: 6, price: 2800, s: 'Four painted bee hives on stands in a patch of wildflowers, room for eight. Smoke the hives, pull the honey, jar it and sell it' },
+      { k: 'firepit', name: 'Fire pit', ico: '🔥', w: 10, d: 10, price: 3500, s: 'Stone fire ring, three log benches and string lights on cedar poles. Light a fire, sit around it at night, roast s\'mores' },
+      { k: 'smoker', name: 'BBQ pit', ico: '🔥', w: 10, d: 8, price: 9000, solid: [3.6, 1.4], s: 'Offset smoker, wood pile and two picnic tables. Smoke brisket, ribs and sausage low and slow, eat good, sell plates' },
       { k: 'arch', name: 'Entrance arch', ico: '⛩️', w: 12, d: 2, price: 12000, s: 'Your ranch\'s name over the gate' },
       { k: 'road', name: 'Gravel road', ico: '🛣️', w: 8, d: 40, price: 3000, flat: 1, s: 'Forty metres of drive. Turn it to run the other way' },
       { k: 'court', name: 'Basketball court', ico: '🏀', w: 28, d: 15, price: 18000, flat: 1, s: 'Full court with lines and two hoops' },
@@ -8788,7 +8806,7 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
       }
       for (const [id, v] of [...STRIPS]) if (v.land === land.id && !want.has(id)) { placeGrid.del(v.p); STRIPS.delete(id); stripGone.push(id); }
       // no grass growing through the asphalt
-      { const L = lotOfLand(land), rects = plan ? plan.items.filter(it => RK_BY[it.k].len || it.k === 'arena' || it.k === 'court' || it.k === 'helipad' || it.k === 'pond' || it.k === 'garden').map(it => { const b = itBox(it); return [L.cx + b.x0, L.cz + b.z0, L.cx + b.x1, L.cz + b.z1]; }) : [];
+      { const L = lotOfLand(land), rects = plan ? plan.items.filter(it => RK_BY[it.k].len || it.k === 'arena' || it.k === 'court' || it.k === 'helipad' || it.k === 'pond' || it.k === 'garden' || it.k === 'coop' || it.k === 'smoker' || it.k === 'meadow' || it.k === 'firepit' || it.k === 'apiary' || it.k === 'orchard' || it.k === 'stand' || it.k === 'deerblind' || it.k === 'pigpen').map(it => { const b = itBox(it); return [L.cx + b.x0, L.cz + b.z0, L.cx + b.x1, L.cz + b.z1]; }) : [];
         NOGRASS.set('strip:' + land.id, rects); grassPush();
         const all = plan ? plan.items.map(it => { const b = itBox(it, 1); return [L.cx + b.x0, L.cz + b.z0, L.cx + b.x1, L.cz + b.z1]; }) : [];
         if (all.length) NOTREE.set('land:' + land.id, all); else NOTREE.delete('land:' + land.id); treePush(); }
@@ -8810,6 +8828,72 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
           const R = RK_BY.garden, b = itBox(it, 2), w = R.w / 2, d = R.d / 2, rows = [];
           for (let z = -d + 1.5; z < d - 1; z += 1.6) { const [ax, az] = rotXZ(it, -w + 1.2, z), [bx, bz] = rotXZ(it, w - 1.2, z); rows.push([L.cx + ax, L.cz + az, L.cx + bx, L.cz + bz]); }
           const q = { id: `garden:${land.id}:${it.x}:${it.z}`, type: 'garden', name: `Garden · ${land.name}`, land: land.id, k: it.k, x: L.cx + it.x, z: L.cz + it.z, rows, blurb: 'Plant, water, harvest.',
+            x0: L.cx + b.x0, z0: L.cz + b.z0, x1: L.cx + b.x1, z1: L.cz + b.z1 };
+          placeGrid.add(q, q.x0, q.z0, q.x1, q.z1); HERDS.set(q.id, q); continue;
+        }
+        if (it.k === 'coop') {   // chickens: the flock ranges round the coop, eggs in the nest box on its side
+          const b = itBox(it, 5), [nx, nz] = rotXZ(it, 1.78, 0), [ix, iz] = rotXZ(it, 0, 0);
+          const q = { id: `coop:${land.id}:${it.x}:${it.z}`, type: 'coop', name: `Chicken coop · ${land.name}`, land: land.id, k: it.k, x: L.cx + it.x, z: L.cz + it.z, r: it.r, nest: [L.cx + nx, L.cz + nz], blurb: 'Feed the hens, gather the eggs.',
+            x0: L.cx + b.x0, z0: L.cz + b.z0, x1: L.cx + b.x1, z1: L.cz + b.z1 };
+          void ix; void iz; placeGrid.add(q, q.x0, q.z0, q.x1, q.z1); HERDS.set(q.id, q); continue;
+        }
+        if (it.k === 'court') {   // hoops: both rims, the free-throw line and the three-point arc in the court's own frame
+          const b = itBox(it, 0), W = (lx, lz) => { const [ax, az] = rotXZ(it, lx, lz); return [L.cx + ax, L.cz + az]; }, c = W(0, 0);
+          const q = { id: `bball:${land.id}:${it.x}:${it.z}`, type: 'bball', name: `Basketball court · ${land.name}`, land: land.id, k: it.k, x: c[0], z: c[1], r: it.r, W, blurb: 'Shoot around, free throws, a three-point contest.',
+            x0: L.cx + b.x0, z0: L.cz + b.z0, x1: L.cx + b.x1, z1: L.cz + b.z1 };
+          placeGrid.add(q, q.x0, q.z0, q.x1, q.z1); HERDS.set(q.id, q); continue;
+        }
+        if (it.k === 'pigpen') {   // the pen's inside (pigs stay in it), the trough, the wallow, the lean-to
+          const b = itBox(it, 1), W = (lx, lz) => { const [ax, az] = rotXZ(it, lx, lz); return [L.cx + ax, L.cz + az]; }, c = W(0, 0);
+          const q = { id: `pigpen:${land.id}:${it.x}:${it.z}`, type: 'pigpen', name: `Hog pen · ${land.name}`, land: land.id, k: it.k, x: c[0], z: c[1], r: it.r, W, trough: W(0, 3.0), wallow: W(1.3, 1.1), bed: W(-3.5, -2.8), blurb: 'Raise hogs to market weight.',
+            x0: L.cx + b.x0, z0: L.cz + b.z0, x1: L.cx + b.x1, z1: L.cz + b.z1 };
+          placeGrid.add(q, q.x0, q.z0, q.x1, q.z1); HERDS.set(q.id, q); continue;
+        }
+        if (it.k === 'deerblind') {   // the feeder (deer come to it) and the seat inside the blind, facing the feeder
+          const b = itBox(it, 1), W = (lx, lz) => { const [ax, az] = rotXZ(it, lx, lz); return [L.cx + ax, L.cz + az]; }, f = W(0, -4), st = W(0, 4.9), c = W(0, 0);
+          const q = { id: `deerblind:${land.id}:${it.x}:${it.z}`, type: 'deerblind', name: `Deer blind · ${land.name}`, land: land.id, k: it.k, x: c[0], z: c[1], feeder: f, seat: [st[0], st[1], Math.atan2(st[0] - f[0], st[1] - f[1])], blurb: 'Whitetails at the feeder.',
+            x0: L.cx + b.x0, z0: L.cz + b.z0, x1: L.cx + b.x1, z1: L.cz + b.z1 };
+          placeGrid.add(q, q.x0, q.z0, q.x1, q.z1); HERDS.set(q.id, q); continue;
+        }
+        if (it.k === 'stand') {   // the farm stand: six crates on the counter
+          const b = itBox(it, 1), W = (lx, lz) => { const [ax, az] = rotXZ(it, lx, lz); return [L.cx + ax, L.cz + az]; }, c = W(0, 0), fw = W(0, 1);
+          const slots = []; for (let i = 0; i < 6; i++) slots.push(W(-1.55 + i * 0.62, 0.45));
+          const q = { id: `stand:${land.id}:${it.x}:${it.z}`, type: 'stand', name: `Farm stand · ${land.name}`, land: land.id, k: it.k, x: c[0], z: c[1], yaw: Math.atan2(fw[0] - c[0], fw[1] - c[1]), slots, blurb: 'Fresh from the ranch.',
+            x0: L.cx + b.x0, z0: L.cz + b.z0, x1: L.cx + b.x1, z1: L.cz + b.z1 };
+          placeGrid.add(q, q.x0, q.z0, q.x1, q.z1); HERDS.set(q.id, q); continue;
+        }
+        if (it.k === 'orchard') {   // twelve tree spots in three rows
+          const b = itBox(it, 1), W = (lx, lz) => { const [ax, az] = rotXZ(it, lx, lz); return [L.cx + ax, L.cz + az]; }, c = W(0, 0);
+          const spots = []; for (const z of [-3.5, 0, 3.5]) for (const x of [-6, -2, 2, 6]) spots.push(W(x, z));
+          const q = { id: `orchard:${land.id}:${it.x}:${it.z}`, type: 'orchard', name: `Orchard · ${land.name}`, land: land.id, k: it.k, x: c[0], z: c[1], spots, blurb: 'Peaches and pecans.',
+            x0: L.cx + b.x0, z0: L.cz + b.z0, x1: L.cx + b.x1, z1: L.cz + b.z1 };
+          placeGrid.add(q, q.x0, q.z0, q.x1, q.z1); HERDS.set(q.id, q); continue;
+        }
+        if (it.k === 'apiary') {   // the bee yard: eight hive spots (four with hives on), the flower patch they work
+          const b = itBox(it, 1), W = (lx, lz) => { const [ax, az] = rotXZ(it, lx, lz); return [L.cx + ax, L.cz + az]; }, c = W(0, 0), fw = W(0, 1);
+          const hives = []; for (const z of [1.2, -0.5]) for (const x of [-2.7, -0.9, 0.9, 2.7]) { const [hx, hz] = W(x, z), [ex, ez] = W(x, z + 0.3); hives.push({ x: hx, z: hz, ex, ez }); }
+          const flowers = []; for (let i = 0; i < 10; i++) flowers.push(W(-3.4 + i * 0.75, -2.1 + (i % 3) * 0.45));
+          const q = { id: `apiary:${land.id}:${it.x}:${it.z}`, type: 'apiary', name: `Bee yard · ${land.name}`, land: land.id, k: it.k, x: c[0], z: c[1], yaw: Math.atan2(fw[0] - c[0], fw[1] - c[1]), hives, flowers, blurb: 'Smoke the hives, pull the honey.',
+            x0: L.cx + b.x0, z0: L.cz + b.z0, x1: L.cx + b.x1, z1: L.cz + b.z1 };
+          placeGrid.add(q, q.x0, q.z0, q.x1, q.z1); HERDS.set(q.id, q); continue;
+        }
+        if (it.k === 'firepit') {   // the fire, its three bench seats (facing the fire) and the string-light poles
+          const b = itBox(it, 1), W = (lx, lz) => { const [ax, az] = rotXZ(it, lx, lz); return [L.cx + ax, L.cz + az]; }, c = W(0, 0);
+          const seats = [Math.PI / 2, Math.PI / 2 + 2.094, Math.PI / 2 + 4.189].map(a => { const [sx, sz] = W(Math.cos(a) * 2.45, Math.sin(a) * 2.45); return [sx, sz, Math.atan2(sx - c[0], sz - c[1])]; });
+          const q = { id: `firepit:${land.id}:${it.x}:${it.z}`, type: 'firepit', name: `Fire pit · ${land.name}`, land: land.id, k: it.k, x: c[0], z: c[1], seats, poles: [[-4.2, -4.2], [4.2, -4.2], [4.2, 4.2], [-4.2, 4.2]].map(([a, d]) => W(a, d)), blurb: 'Light it up and sit a while.',
+            x0: L.cx + b.x0, z0: L.cz + b.z0, x1: L.cx + b.x1, z1: L.cz + b.z1 };
+          placeGrid.add(q, q.x0, q.z0, q.x1, q.z1); HERDS.set(q.id, q); continue;
+        }
+        if (it.k === 'meadow') {   // hay: a grid of 2 m cells in the meadow's own frame (axes ux, uz), the shed corner left out
+          const R = RK_BY.meadow, b = itBox(it, 1), o = rotXZ(it, 0, 0), ax = rotXZ(it, 1, 0), az = rotXZ(it, 0, 1);
+          const q = { id: `meadow:${land.id}:${it.x}:${it.z}`, type: 'meadow', name: `Hay meadow · ${land.name}`, land: land.id, k: it.k, x: L.cx + it.x, z: L.cz + it.z, r: it.r,
+            ux: [ax[0] - o[0], ax[1] - o[1]], uz: [az[0] - o[0], az[1] - o[1]], w: R.w, d: R.d, cs: 2, nx: Math.floor((R.w - 2) / 2), nz: Math.floor((R.d - 2) / 2), blurb: 'Mow, rake and bale.',
+            x0: L.cx + b.x0, z0: L.cz + b.z0, x1: L.cx + b.x1, z1: L.cz + b.z1 };
+          placeGrid.add(q, q.x0, q.z0, q.x1, q.z1); HERDS.set(q.id, q); continue;
+        }
+        if (it.k === 'smoker') {   // the BBQ pit: where the smoke comes out and where the fire glows
+          const b = itBox(it, 2), [sx, sz] = rotXZ(it, -1.0, -2.0), [fx, fz] = rotXZ(it, 1.86, -2.0);
+          const q = { id: `smoker:${land.id}:${it.x}:${it.z}`, type: 'smoker', name: `BBQ pit · ${land.name}`, land: land.id, k: it.k, x: L.cx + it.x, z: L.cz + it.z, stack: [L.cx + sx, L.cz + sz], fire: [L.cx + fx, L.cz + fz], blurb: 'Low and slow. Keep the fire right.',
             x0: L.cx + b.x0, z0: L.cz + b.z0, x1: L.cx + b.x1, z1: L.cz + b.z1 };
           placeGrid.add(q, q.x0, q.z0, q.x1, q.z1); HERDS.set(q.id, q); continue;
         }
@@ -9119,7 +9203,128 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
           g.box(-1.5, 0.5, -1.2, 1.5, 2.0, 1.2, '#c8b48a'); g.endHex = '#c8b48a'; g.gable(-1.5, 1.5, -1.2, 1.2, 2.0, 0.8, '#7a2a22', 0.2);
           for (const [x, z] of [[-1.4, -1.1], [1.4, -1.1], [-1.4, 1.1], [1.4, 1.1]]) g.box(x - 0.06, 0, z - 0.06, x + 0.06, 0.5, z + 0.06, '#5a4632');
           g.boxR(0, 0.3, 1.6, 0.5, 0.06, 1.1, 0, '#8a6a4a', 0.5);
-          g.box(-2.4, 0, -1.9, 2.4, 1.2, -1.85, '#9a9ea2'); g.box(-2.4, 0, 1.85, 2.4, 1.2, 1.9, '#9a9ea2');
+          for (const z of [-1.88, 1.88]) {   // the wire run: cedar posts, a top rail and three strands of wire
+            for (let x = -2.4; x <= 2.41; x += 1.2) g.box(x - 0.05, 0, z - 0.05, x + 0.05, 1.25, z + 0.05, '#7a5a3a');
+            g.box(-2.4, 1.2, z - 0.03, 2.4, 1.25, z + 0.03, '#8a6a4a');
+            for (const y of [0.15, 0.55, 0.95]) g.box(-2.4, y, z - 0.008, 2.4, y + 0.016, z + 0.008, '#b8bcc0');
+          }
+          g.box(1.5, 0.55, -0.7, 2.05, 1.05, 0.7, '#b8a47a'); g.box(1.48, 1.05, -0.78, 2.12, 1.12, 0.78, '#7a2a22');   // nest boxes, lid
+          g.box(1.52, 0.6, -0.66, 2.0, 0.66, 0.66, '#d8c070');   // straw
+          g.box(-0.5, 0.52, 1.21, 0.5, 1.4, 1.23, '#8a6a4a');   // pop door
+          g.cyl(-2.0, 1.2, 0.22, 0, 0.12, '#9aa0a4', 12); g.cyl(-2.0, 1.2, 0.08, 0.12, 0.5, '#c8ccd0', 10);   // feeder
+          g.cyl(-2.0, -1.2, 0.2, 0, 0.08, '#9aa0a4', 12); g.cyl(-2.0, -1.2, 0.14, 0.08, 0.45, '#d8dcdc', 10);   // waterer
+          break;
+        }
+        case 'pigpen': {   // packed dirt, a mud wallow, a board fence, a trough, a tin lean-to in the back corner
+          g.box(-5, 0, -4, 5, 0.025, 4, '#8a7458'); g.cyl(1.2, 1.0, 1.9, 0.02, 0.045, '#4a3826', 18); g.cyl(1.4, 1.2, 1.2, 0.045, 0.05, '#5a4a36', 14);   // dirt, the wallow (wet in the middle)
+          for (const [x0, z0, x1, z1] of [[-5, -4, 5, -4], [-5, 4, 5, 4], [-5, -4, -5, 4], [5, -4, 5, 4]]) {
+            const L = Math.hypot(x1 - x0, z1 - z0), n = Math.round(L / 2);
+            for (let i = 0; i <= n; i++) { const x = x0 + (x1 - x0) * i / n, z = z0 + (z1 - z0) * i / n; g.box(x - 0.07, 0, z - 0.07, x + 0.07, 1.1, z + 0.07, '#6a5034'); }
+            for (const y of [0.25, 0.6, 0.95]) g.box(Math.min(x0, x1) - 0.04, y, Math.min(z0, z1) - 0.04, Math.max(x0, x1) + 0.04, y + 0.15, Math.max(z0, z1) + 0.04, '#8a6a46');
+          }
+          g.box(-1.2, 0, 3.4, 1.2, 0.32, 3.8, '#7a6a5a'); g.box(-1.1, 0.12, 3.45, 1.1, 0.3, 3.75, '#3a3026');   // the trough
+          for (const [x, z, h] of [[-4.7, -3.7, 1.9], [-2.3, -3.7, 1.9], [-4.7, -1.8, 1.4], [-2.3, -1.8, 1.4]]) g.box(x - 0.06, 0, z - 0.06, x + 0.06, h, z + 0.06, '#6a5034');
+          g.boxR(-3.5, 1.68, -2.75, 2.7, 0.04, 2.2, 0, '#9aa2a6', 0.23); g.box(-4.75, 0, -3.8, -2.25, 1.0, -3.7, '#8a6a46');   // lean-to roof, back boards
+          g.box(-4.6, 0.02, -3.6, -2.4, 0.08, -1.9, '#c8b060');   // straw bedding
+          break;
+        }
+        case 'deerblind': {   // a tripod spin-cast feeder on a trampled clearing, a camo hub blind with dark shooting windows
+          g.cyl(0, -4, 3.2, 0, 0.025, '#8a7a5a', 20); g.cyl(0, -4, 1.4, 0.02, 0.04, '#7a6a48', 16);
+          for (let i = 0; i < 3; i++) { const a = i * 2.094; g.boxR(Math.cos(a) * 0.6, 1.1, -4 + Math.sin(a) * 0.6, 0.05, 2.3, 0.05, 0, '#5a5a56', Math.cos(a) * 0.26, -Math.sin(a) * 0.26); }   // tripod legs
+          g.cyl(0, -4, 0.3, 2.05, 2.75, '#4a5a3a', 12); g.cyl(0, -4, 0.32, 2.75, 2.8, '#3a3a36', 12); g.cyl(0, -4, 0.12, 1.92, 2.05, '#2a2a28', 8);   // the barrel, lid, spinner motor
+          // a brush blind: a waist-high wall of cut cedar and burlap in front of the seat, open behind (you see over it)
+          g.boxR(0, 0.55, 4.25, 2.6, 1.1, 0.12, 0, '#6a6040', 0); for (let i = 0; i < 6; i++) g.box(-1.3 + i * 0.52 - 0.03, 0, 4.17, -1.3 + i * 0.52 + 0.03, 1.25, 4.23, '#4a3a28');   // burlap on stakes
+          for (let i = 0; i < 9; i++) { const x = -1.4 + i * 0.35, h = 1.0 + (i % 3) * 0.12; g.cyl(x, 4.05 - (i % 2) * 0.12, 0.26, 0, h, i % 2 ? '#3a4a2a' : '#34442a', 7); }   // cedar boughs piled against it
+          for (const sx of [-1, 1]) { g.boxR(sx * 1.45, 0.5, 4.7, 0.12, 1.0, 1.0, 0, '#6a6040', 0); g.cyl(sx * 1.5, 4.6, 0.3, 0, 0.95, '#3a4a2a', 7); }   // side wings
+          g.cyl(0, 4.9, 0.17, 0, 0.42, '#c86a1a', 10); g.cyl(0, 4.9, 0.18, 0.42, 0.45, '#5a5a56', 10);   // a bucket to sit on
+          break;
+        }
+        case 'stand': {   // a roadside stand: gravel pad, a plank counter on posts, a slanted tin awning, a chalkboard, an honesty box
+          g.box(-3, 0, -2, 3, 0.03, 2, '#a89a84');
+          g.box(-2, 0.86, 0.05, 2, 0.94, 0.85, '#9a6a3e'); g.box(-2, 0.1, 0.78, 2, 0.86, 0.84, '#8a5a32');   // counter top, front boards
+          for (let x = -1.6; x <= 1.61; x += 0.8) g.box(x - 0.02, 0.12, 0.84, x + 0.02, 0.84, 0.85, '#6a4426');   // board seams
+          for (const [x, z] of [[-1.95, 0.1], [1.95, 0.1], [-1.95, -0.9], [1.95, -0.9]]) g.box(x - 0.06, 0, z - 0.06, x + 0.06, 2.3, z + 0.06, '#7a5232');
+          for (const [x, z] of [[-1.95, 0.85], [1.95, 0.85]]) g.box(x - 0.06, 0, z - 0.06, x + 0.06, 2.05, z + 0.06, '#7a5232');
+          g.boxR(0, 2.2, -0.05, 4.4, 0.05, 2.1, 0, '#a8b0b4', -0.14);   // the tin awning, sloped to the front
+          for (let x = -2.1; x <= 2.11; x += 0.3) g.boxR(x, 2.235, -0.05, 0.03, 0.03, 2.1, 0, '#c0c8cc', -0.14);   // corrugation ribs
+          g.box(-2.4, 0, 1.4, -2.36, 1.0, 1.42, '#5a3a22'); g.box(-1.7, 0, 1.4, -1.66, 1.0, 1.42, '#5a3a22'); g.boxR(-2.03, 0.95, 1.43, 0.9, 0.7, 0.04, 0, '#2a2e2a', -0.18);   // chalkboard A-frame
+          g.box(1.5, 0.94, 0.55, 1.85, 1.2, 0.8, '#3a5a8a'); g.box(1.58, 1.2, 0.62, 1.78, 1.21, 0.64, '#111111');   // the honesty box, its slot
+          for (const x of [-2.6, 2.6]) { g.box(x - 0.3, 0, -1.6, x + 0.3, 0.4, -1.2, '#9a6a3e'); g.box(x - 0.3, 0, -1.15, x + 0.3, 0.4, -0.75, '#9a6a3e'); }   // spare crates
+          break;
+        }
+        case 'orchard': {   // the orchard ground: mown rows, a mulch ring at each of the twelve tree spots, a drip line, a sign
+          g.box(-8, 0, -6, 8, 0.02, 6, '#7a9a44');
+          for (const z of [-3.5, 0, 3.5]) { g.box(-7.6, 0.02, z - 0.7, 7.6, 0.035, z + 0.7, '#8aa452'); g.box(-7.4, 0.035, z + 0.55, 7.4, 0.06, z + 0.58, '#1a1a1a'); }   // mown row, the black drip hose
+          for (const z of [-3.5, 0, 3.5]) for (const x of [-6, -2, 2, 6]) g.cyl(x, z, 0.75, 0.02, 0.07, '#5a3e26', 14);   // mulch rings
+          g.box(-7.9, 0, 5.4, -7.8, 1.1, 5.5, '#6a4a30'); g.box(-6.9, 0, 5.4, -6.8, 1.1, 5.5, '#6a4a30'); g.box(-8.0, 0.7, 5.38, -6.7, 1.1, 5.42, '#e8dcc0');   // sign
+          break;
+        }
+        case 'apiary': {   // a bee yard: wildflowers, four painted hives on cinder-block stands, four empty stands, a water trough
+          g.box(-4, 0, -3, 4, 0.025, 3, '#6a8a36');
+          let sd = 7; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+          const FL = ['#e8d040', '#f0f0e8', '#9a5ac8', '#e87a2a', '#d84a7a', '#5a8ad8'];
+          for (let i = 0; i < 70; i++) {   // wildflowers: bluebonnets, coneflowers, black-eyed susans, Indian blankets
+            const x = -3.8 + rnd() * 7.6, z = i < 50 ? -2.85 + rnd() * 1.7 : (rnd() < 0.5 ? -3.8 + rnd() * 0.5 : 3.3 + rnd() * 0.5) * (1) , zz = i < 50 ? z : -2.8 + rnd() * 5.6, xx = i < 50 ? x : z;
+            const h = 0.22 + rnd() * 0.3; g.box(xx - 0.012, 0, zz - 0.012, xx + 0.012, h, zz + 0.012, '#4a6a2a'); g.box(xx - 0.05, h, zz - 0.05, xx + 0.05, h + 0.05, zz + 0.05, FL[i % FL.length]);
+          }
+          const PAINT = ['#f2efe6', '#efe0a0', '#b8dcc8', '#a8c8e0'];
+          [-2.7, -0.9, 0.9, 2.7].forEach((x, i) => {
+            for (const z of [1.2, -0.5]) {   // the stand: two cinder blocks and a board
+              for (const o of [-0.2, 0.2]) g.box(x + o - 0.08, 0, z - 0.2, x + o + 0.08, 0.2, z + 0.2, '#9a9690');
+              g.box(x - 0.32, 0.2, z - 0.26, x + 0.32, 0.25, z + 0.26, '#8a6a4a');
+            }
+            const z = 1.2, c = PAINT[i];   // the hive: two deep boxes, a honey super, the tin-topped outer cover
+            g.box(x - 0.25, 0.25, z - 0.21, x + 0.25, 0.5, z + 0.21, c); g.box(x - 0.25, 0.505, z - 0.21, x + 0.25, 0.75, z + 0.21, c);
+            g.box(x - 0.25, 0.755, z - 0.21, x + 0.25, 0.9, z + 0.21, c);
+            g.box(x - 0.28, 0.9, z - 0.24, x + 0.28, 0.95, z + 0.24, '#a8acb0');
+            for (const y of [0.37, 0.62]) for (const sx of [-1, 1]) g.box(x + sx * 0.25 - 0.005 * sx, y, z - 0.06, x + sx * 0.25 + 0.025 * sx, y + 0.03, z + 0.06, '#7a6a52');   // hand holds
+            g.box(x - 0.2, 0.25, z + 0.21, x + 0.2, 0.27, z + 0.31, '#8a6a4a');   // landing board
+            g.box(x - 0.15, 0.27, z + 0.205, x + 0.15, 0.3, z + 0.215, '#1a1410');   // the entrance
+          });
+          g.box(3.1, 0, -2.6, 3.8, 0.3, -2.1, '#8a9094'); g.box(3.15, 0.28, -2.55, 3.75, 0.29, -2.15, '#5a8aa8');   // water trough
+          for (const [x, z] of [[3.3, -2.4], [3.55, -2.3], [3.45, -2.45]]) g.box(x - 0.05, 0.29, z - 0.012, x + 0.05, 0.31, z + 0.012, '#8a6a3a');   // sticks so the bees don't drown
+          break;
+        }
+        case 'firepit': {   // a ring of stones on an ash bed, three log benches round it, four cedar poles for the string lights
+          g.cyl(0, 0, 3.6, 0, 0.03, '#8a7a62', 24);   // packed dirt
+          g.cyl(0, 0, 0.82, 0.02, 0.06, '#3a3430', 16);   // ash bed
+          for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; g.boxR(Math.cos(a) * 0.95, 0.16, Math.sin(a) * 0.95, 0.42, 0.3, 0.3, -a, i % 3 ? '#8a8680' : '#7a766e'); }
+          for (let i = 0; i < 4; i++) { const a = i * 1.7; g.cylX(Math.cos(a) * 0.25, 0.12, Math.sin(a) * 0.25, 0.07, 0.8, '#4a3626', 8, a); }   // a few half-burnt logs
+          for (const a of [Math.PI / 2, Math.PI / 2 + 2.094, Math.PI / 2 + 4.189]) {   // log benches, tangent to the ring
+            const x = Math.cos(a) * 2.7, z = Math.sin(a) * 2.7;
+            g.cylX(x, 0.36, z, 0.2, 1.9, '#7a5a3a', 12, -a + Math.PI / 2); g.cylX(x, 0.36, z, 0.205, 0.04, '#c8a878', 12, -a + Math.PI / 2);
+            for (const o of [-0.7, 0.7]) { const px = x + Math.cos(a + Math.PI / 2) * o, pz = z + Math.sin(a + Math.PI / 2) * o; g.box(px - 0.12, 0, pz - 0.12, px + 0.12, 0.2, pz + 0.12, '#6a4a30'); }
+          }
+          for (const [x, z] of [[-4.2, -4.2], [4.2, -4.2], [4.2, 4.2], [-4.2, 4.2]]) g.cyl(x, z, 0.09, 0, 3.3, '#7a5a3a', 8);
+          break;
+        }
+        case 'meadow': {   // the hay meadow's ground and its tractor shed (the hay itself is drawn live, cell by cell)
+          g.box(-w + 0.2, 0, -d + 0.2, w - 0.2, 0.04, d - 0.2, '#6a7a3a');
+          for (const z of [-d + 0.3, d - 0.3]) for (let x = -w + 0.3; x <= w - 0.2; x += 4) g.box(x - 0.06, 0, z - 0.06, x + 0.06, 1.2, z + 0.06, '#6a5236');
+          for (const x of [-w + 0.3, w - 0.3]) for (let z = -d + 0.3; z <= d - 0.2; z += 4) g.box(x - 0.06, 0, z - 0.06, x + 0.06, 1.2, z + 0.06, '#6a5236');
+          for (const y of [0.5, 0.9]) { g.box(-w + 0.3, y, -d + 0.28, w - 0.3, y + 0.03, -d + 0.32, '#a8acb0'); g.box(-w + 0.3, y, d - 0.32, w - 0.3, y + 0.03, d - 0.28, '#a8acb0'); g.box(-w + 0.28, y, -d + 0.3, -w + 0.32, y + 0.03, d - 0.3, '#a8acb0'); g.box(w - 0.32, y, -d + 0.3, w - 0.28, y + 0.03, d - 0.3, '#a8acb0'); }
+          const sx0 = w - 7, sx1 = w - 1, sz0 = -d + 1, sz1 = -d + 6;   // the tractor shed, open on its long side
+          g.box(sx0, 0, sz0, sx1, 0.08, sz1, '#8a8478');
+          for (const [x, z] of [[sx0, sz0], [sx1, sz0], [sx0, sz1], [sx1, sz1]]) g.box(x - 0.1, 0, z - 0.1, x + 0.1, 3.2, z + 0.1, '#7a5a3a');
+          g.box(sx0 - 0.2, 3.2, sz0 - 0.3, sx1 + 0.2, 3.35, sz1 + 0.3, '#8a9096'); g.box(sx0, 0.08, sz0, sx1, 3.2, sz0 + 0.06, '#9aa0a4');
+          g.box(sx0 + 0.4, 0.08, sz0 + 0.5, sx0 + 1.6, 1.1, sz0 + 1.2, '#4a4a4a'); g.box(sx1 - 1.4, 0.08, sz0 + 0.4, sx1 - 0.3, 0.9, sz0 + 1.6, '#c8a85a');   // a fuel tank, square bales of twine
+          break;
+        }
+        case 'smoker': {   // offset smoker on a slab: cook chamber, firebox on the right, stack on the left, wood pile, picnic tables
+          g.box(-w + 0.4, 0, -d + 0.4, w - 0.4, 0.1, d - 0.4, '#9a968c');
+          for (const [x, z] of [[-1.0, -2.4], [1.0, -2.4], [-1.0, -1.6], [1.0, -1.6]]) g.box(x - 0.04, 0.1, z - 0.04, x + 0.04, 0.6, z + 0.04, '#2a2a2a');
+          g.cylX(0, 1.05, -2.0, 0.46, 2.3, '#262626', 18); g.cylX(0, 1.05, -2.0, 0.47, 0.06, '#3a3a3a', 18);   // cook chamber, a seam
+          g.box(-1.1, 1.05, -2.52, 1.1, 1.08, -2.47, '#3a3a3a'); g.box(-0.5, 1.3, -1.48, 0.5, 1.34, -1.42, '#8a6a4a');   // lid line, handle
+          g.box(1.15, 0.55, -2.4, 1.85, 1.3, -1.6, '#222222'); g.box(1.84, 0.7, -2.2, 1.87, 1.1, -1.8, '#3a3a3a');   // firebox, its door
+          g.cyl(-1.0, -2.0, 0.11, 1.4, 2.75, '#1e1e1e', 10); g.cyl(-1.0, -2.0, 0.14, 2.7, 2.78, '#2a2a2a', 10);   // stack
+          g.cyl(0.5, -1.55, 0.06, 1.45, 1.5, '#d8d8d8', 10);   // the thermometer
+          g.cylX(-1.05, 0.25, -1.5, 0.22, 0.08, '#1a1a1a', 12, Math.PI / 2); g.cylX(-1.05, 0.25, -2.5, 0.22, 0.08, '#1a1a1a', 12, Math.PI / 2);   // wheels
+          g.box(-1.1, 0.62, -2.45, 1.1, 0.66, -1.55, '#3a3a3a');   // the shelf under it
+          for (let i = 0; i < 9; i++) { const x = 3.0 + (i % 3) * 0.36, y = 0.3 + Math.floor(i / 3) * 0.3; g.cylX(x, y, -2.1, 0.14, 1.0, i % 2 ? '#8a6a42' : '#7a5a3a', 8, Math.PI / 2); }   // split oak
+          for (const x of [-2.2, 2.2]) {   // picnic tables
+            g.box(x - 0.9, 0.72, 0.9, x + 0.9, 0.78, 2.1, '#9a6a3a'); g.box(x - 0.9, 0.42, 0.45, x + 0.9, 0.47, 0.75, '#8a5a32'); g.box(x - 0.9, 0.42, 2.25, x + 0.9, 0.47, 2.55, '#8a5a32');
+            for (const sx of [-0.7, 0.7]) g.boxR(x + sx, 0.38, 1.5, 0.08, 0.9, 0.08, 0, '#7a4a2a', 0.55), g.boxR(x + sx, 0.38, 1.5, 0.08, 0.9, 0.08, 0, '#7a4a2a', -0.55);
+          }
           break;
         }
         case 'garden': {
@@ -9145,7 +9350,10 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
           const L = (x0, z0, x1, z1) => g.box(x0, 0.07, z0, x1, 0.08, z1, '#f2efe8');
           L(-w + 1, -d + 1, w - 1, -d + 1.1); L(-w + 1, d - 1.1, w - 1, d - 1); L(-w + 1, -d + 1, -w + 1.1, d - 1); L(w - 1.1, -d + 1, w - 1, d - 1); L(-0.05, -d + 1, 0.05, d - 1);
           g.ring(0, 0.075, 0, 1.7, 1.8, '#f2efe8');
-          for (const sx of [-1, 1]) { const x = sx * (w - 1.6); g.cyl(x, 0, 0.1, 0, 3.4, '#3a3a3a', 8); g.box(x - sx * 0.05 - 0.05, 2.9, -0.9, x - sx * 0.05 + 0.05, 3.95, 0.9, '#f2efe8'); g.ring(x - sx * 0.5, 3.05, 0, 0.22, 0.26, '#e85a1a'); L(x - 4.6 * sx, -2.4, x - 4.5 * sx, 2.4); }
+          for (const sx of [-1, 1]) { const x = sx * (w - 1.6); g.cyl(x, 0, 0.1, 0, 3.4, '#3a3a3a', 8); g.box(x - sx * 0.05 - 0.05, 2.9, -0.9, x - sx * 0.05 + 0.05, 3.95, 0.9, '#f2efe8'); g.ring(x - sx * 0.5, 3.05, 0, 0.22, 0.26, '#e85a1a'); L(x - 4.6 * sx, -2.4, x - 4.5 * sx, 2.4);
+            g.box(x - sx * 0.05 - 0.3, 3.0, -0.3, x - sx * 0.05 + 0.3, 3.01, 0.3, '#e85a1a');   // the rim's bracket
+            const rx = x - sx * 0.5; for (let a = -80; a <= 80; a += 4) { const r = a * Math.PI / 180, px = rx - sx * Math.cos(r) * 6.25, pz = Math.sin(r) * 6.25; if (Math.abs(pz) < d - 1.1) g.box(px - 0.13, 0.07, pz - 0.13, px + 0.13, 0.08, pz + 0.13, '#f2efe8'); }   // three-point arc
+          }
           break;
         }
         case 'helipad': {
@@ -9305,7 +9513,7 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
     function planZoom(k) { const L = lotOfLand(LP.p), cv = document.getElementById('lp-cv'), mn = Math.min(cv.clientWidth / (L.hw * 2 + 16), cv.clientHeight / (L.hd * 2 + 16)) * 0.8; LP.sc = Math.max(mn, Math.min(12, LP.sc * k)); planDraw(); }
     const toScr = (x, z) => { const cv = document.getElementById('lp-cv'); return [cv.clientWidth / 2 + (x - LP.vx) * LP.sc, cv.clientHeight / 2 + (z - LP.vz) * LP.sc]; };
     const toLot = (sx, sy) => { const cv = document.getElementById('lp-cv'); return [(sx - cv.clientWidth / 2) / LP.sc + LP.vx, (sy - cv.clientHeight / 2) / LP.sc + LP.vz]; };
-    const ITEM_COL = { plot: '#c8b08a', barn: '#9a2a22', stable: '#7a5a3a', shop: '#a8aeb4', silo: '#c8ccd0', windmill: '#8a8e92', pond: '#2f6a8a', paddock: '#8aa05a', cattle: '#6a8a3a', horses: '#7a9a4a', hay: '#c8a85a', coop: '#c8b48a', garden: '#5a7a2a', arch: '#6a4a2a', road: '#9a8c74', court: '#b86a3a', helipad: '#7a7e82', pumpjack: '#2a3a5a', strip8: '#3a3c40', strip4: '#3a3c40' };
+    const ITEM_COL = { pigpen: '#8a6a4a', deerblind: '#6a5a3a', stand: '#b8783a', orchard: '#6a8a3a', apiary: '#d8b040', firepit: '#8a6a4a', meadow: '#9aa84a', smoker: '#5a5a5a', plot: '#c8b08a', barn: '#9a2a22', stable: '#7a5a3a', shop: '#a8aeb4', silo: '#c8ccd0', windmill: '#8a8e92', pond: '#2f6a8a', paddock: '#8aa05a', cattle: '#6a8a3a', horses: '#7a9a4a', hay: '#c8a85a', coop: '#c8b48a', garden: '#5a7a2a', arch: '#6a4a2a', road: '#9a8c74', court: '#b86a3a', helipad: '#7a7e82', pumpjack: '#2a3a5a', strip8: '#3a3c40', strip4: '#3a3c40' };
     function planDraw() {
       const cv = document.getElementById('lp-cv'); if (!cv || !LP.on) return;
       const dpr = Math.min(2, devicePixelRatio || 1), W = cv.clientWidth, Hh = cv.clientHeight;
@@ -32671,6 +32879,10 @@ float envCloudShade( vec3 vp ) {
   window.__egNoGrass = (key, rects) => { if (rects && rects.length) EGX.set(key, rects); else if (!EGX.delete(key)) return; try { EG.tiles.clear(); EG.at = [1e9, 1e9]; } catch (e) {} };
   function groundKind(x, z) {
     if (EGX.size) for (const A of EGX.values()) if (inR(A, x, z)) return 0;
+    return groundKindNoX(x, z);
+  }
+  const nearX = (x, z, p) => { for (const A of EGX.values()) for (const r of A) if (x >= r[0] - p && x <= r[2] + p && z >= r[1] - p && z <= r[3] + p) return true; return false; };   // clumps lean, so keep them off the edge
+  function groundKindNoX(x, z) {   // the ground with nothing a player built on it
     let k = null; for (const o of EGL.lots.at(x, z)) if (x >= o.x0 && x <= o.x1 && z >= o.z0 && z <= o.z1) { k = o.k; if (!GRASS_LOT[k]) return 0; }
     if (k) return GRASS_LOT[k];
     if (inR(EGL.towns, x, z)) return 0;
@@ -32741,9 +32953,11 @@ float envCloudShade( vec3 vp ) {
       // town ground with no lot (Stop Six, the neighborhoods) reads as mowed verge, not pasture
       const urban = L.solidIn(x0 - 45, z0 - 45, x0 + TS + 45, z0 + TS + 45);
       const kind = (x, z) => { let k = groundKind(x, z); if (urban && (k === 2 || k === 5)) k = 6; return k; };
-      const kc = kind(x0 + TS / 2, z0 + TS / 2), want = kc === 1 ? 90 : kc === 6 ? 110 : kc === 2 || kc === 5 ? 170 : kc === 3 ? 120 : kc === 4 ? 40 : 0;
+      // a player's yard, garden, pad or strip cuts into this tile: check every clump, not just the tile's middle
+      let cut = false; if (EGX.size) for (const A of EGX.values()) for (const r of A) if (r[0] < x0 + TS && r[2] > x0 && r[1] < z0 + TS && r[3] > z0) { cut = true; break; }
+      const kc0 = kind(x0 + TS / 2, z0 + TS / 2), kc = cut && !kc0 ? (k => urban && (k === 2 || k === 5) ? 6 : k)(groundKindNoX(x0 + TS / 2, z0 + TS / 2)) : kc0, want = kc === 1 ? 90 : kc === 6 ? 110 : kc === 2 || kc === 5 ? 170 : kc === 3 ? 120 : kc === 4 ? 40 : 0;
       for (let i = 0; i < want; i++) {
-        const x = x0 + rn() * TS, z = z0 + rn() * TS, k = kc === 1 || kc === 6 || i % 6 === 0 ? kind(x, z) : kc; if (!k) continue;
+        const x = x0 + rn() * TS, z = z0 + rn() * TS, k = cut && nearX(x, z, 0.4) ? 0 : kc === 1 || kc === 6 || cut || i % 6 === 0 ? kind(x, z) : kc; if (!k) continue;
         const r = 0.3; if (L.roadIn(x - r, z - r, x + r, z + r, 0.4) || L.solidIn(x - r, z - r, x + r, z + r) || L.driveIn(x - r, z - r, x + r, z + r) || L.featIn(x - r, z - r, x + r, z + r) || inWater(x, z)) continue;
         const p = rn(); let cell, sz, cr, cg, cb;
         const dry = k === 5 || k === 4, v = 0.85 + rn() * 0.3;
@@ -50315,6 +50529,1249 @@ body.phoning #lopill,body.creating #lopill{display:none}
   const _crStepFoot = stepFoot; stepFoot = function (dt) { const r = _crStepFoot.apply(this, arguments); crT -= dt; if (crT <= 0 || crDirty) { crT = 1.5; try { crSync(); } catch (e) { console.warn('crops draw: ' + e.message); } } return r; };
   const _crStepDrive = stepDrive; stepDrive = function (dt) { const r = _crStepDrive.apply(this, arguments); crT -= dt; if (crT <= 0) { crT = 2.5; try { crSync(); } catch (e) {} } return r; };
   window.__crops = { CROP, crS, plant: crPlant, water: crWater, harvest: crHarvest, grow: crGrow, pantry, worth: crWorth, sync: crSync, CRV };
+  // ===== CHICKENS (Kimari 2026-11-30, the ranch's "and more"): every coop has six hens and a rooster that range round
+  // it, peck, scratch and scatter when you walk through. Scatter feed and the hens lay in the nest box overnight (fed
+  // hens nearly an egg each, hungry ones hardly any; a flock left hungry five days loses a hen). Gather the eggs, sell
+  // them by the dozen or cook breakfast. Buy pullets to grow the flock (twelve hens a coop). =====
+  const EGG = { feed: 6, dozen: 6, pullets: 40, maxHens: 12, nestMax: 48, carton: 120 };
+  const ckS = id => { S.coops = S.coops || {}; return S.coops[id] || (S.coops[id] = { hens: 6, fed: -1, nest: 0, hungry: 0 }); };
+  const eggs = () => (S.eggs = Math.max(0, S.eggs | 0));
+  function ckFeed(q) { const C = ckS(q.id); if (C.fed === S.day) return false; if (!spend(EGG.feed, 'Scratch feed')) return false; C.fed = S.day; save(); CKV.scatter = { id: q.id, t: 4 }; toast('🌾 Scattered feed. Fed hens lay tomorrow.', 'good'); return true; }
+  function ckGather(q) { const C = ckS(q.id); if (!C.nest) { toast('No eggs in the nest boxes yet.'); return 0; } const n = Math.min(C.nest, EGG.carton - eggs()); if (n <= 0) { toast('Your egg cartons are full. Sell some.'); return 0; } C.nest -= n; S.eggs = eggs() + n; save(); toast(`🥚 Gathered ${n} egg${n === 1 ? '' : 's'}.`, 'good'); return n; }
+  function ckBuy(q) { const C = ckS(q.id); if (C.hens >= EGG.maxHens) return false; if (!spend(EGG.pullets, 'Three pullets')) return false; C.hens = Math.min(EGG.maxHens, C.hens + 3); save(); toast(`🐔 Three young hens joined the flock (${C.hens}).`, 'good'); return true; }
+  function ckLay(day) {   // a night's sleep after `day`
+    let laid = 0, lost = 0;
+    for (const C of Object.values(S.coops || {})) {
+      const fed = C.fed === day, n = Math.round(C.hens * (fed ? 0.85 : 0.2));
+      C.nest = Math.min(EGG.nestMax, (C.nest | 0) + n); laid += n;
+      if (fed) C.hungry = 0; else if (++C.hungry >= 5 && C.hens > 1) { C.hens--; C.hungry = 0; lost++; }
+    }
+    if (laid || lost) save();
+    if (lost) setTimeout(() => toast(`🐔 A hungry hen wandered off. Feed the flock every day.`, 'bad'), 3400);
+    return { laid, lost };
+  }
+  const _ckSleep = sleep;
+  sleep = function () { const d0 = S.day, r = _ckSleep.apply(this, arguments); try { if (S.day !== d0) ckLay(d0); } catch (e) { console.warn('coop: ' + e.message); } return r; };
+  const ckWorth = n => Math.round((n / 12) * EGG.dozen * 100) / 100;
+  MENUS.coop = q => {
+    const C = ckS(q.id), have = eggs(), fedToday = C.fed === S.day;
+    const rows = [
+      { t: fedToday ? '🌾 Fed today' : '🌾 Scatter feed', s: fedToday ? 'The flock\'s scratching it up. Fed hens lay overnight.' : `A scoop of scratch for ${C.hens} hens. Fed hens lay nearly an egg each overnight.`, btn: fedToday ? '' : money(EGG.feed), off: fedToday, act: () => { ckFeed(q); renderMenu(); } },
+      { t: `🥚 Nest boxes · ${C.nest} egg${C.nest === 1 ? '' : 's'}`, s: C.nest ? 'Reach under the hens and gather them.' : 'Nothing yet. Hens lay overnight.', btn: C.nest ? 'Gather' : '', off: !C.nest, act: () => { ckGather(q); renderMenu(); } },
+      { t: `🐔 The flock · ${C.hens} hen${C.hens === 1 ? '' : 's'} and a rooster`, s: C.hens >= EGG.maxHens ? 'The coop\'s full.' : C.hungry ? `Hungry ${C.hungry} day${C.hungry === 1 ? '' : 's'}. Feed them.` : 'Three young pullets from the feed store, laying in a week… or tonight, out here.', btn: C.hens >= EGG.maxHens ? '' : `+3 ${money(EGG.pullets)}`, off: C.hens >= EGG.maxHens, act: () => { ckBuy(q); renderMenu(); } },
+      { t: `🧺 Your eggs · ${have}`, s: have >= 12 ? `${Math.floor(have / 12)} dozen farm fresh · ${money(EGG.dozen)} a dozen at the market` : 'Sold by the dozen. Gather a few more.', btn: have >= 12 ? `Sell ${money(Math.floor(have / 12) * EGG.dozen)}` : 'Sell', off: have < 12, act: () => { const dz = Math.floor(eggs() / 12); if (!dz) return; earn(dz * EGG.dozen, 'Eggs at the market'); S.eggs = eggs() - dz * 12; save(); renderMenu(); } },
+      { t: '🍳 Cook breakfast', s: have >= 3 ? 'Three eggs scrambled: food +24.' : 'Needs three eggs.', btn: 'Cook', off: have < 3, act: () => { if (eggs() < 3) return; S.eggs -= 3; S.hunger = clamp100(S.hunger + 24); save(); toast(`🍳 Breakfast. Food ${Math.round(S.hunger)}.`, 'good'); renderMenu(); } } ];
+    return { title: `🐔 ${q.name}`, sub: `Day ${S.day}`, rows };
+  };
+  // ---- the flock, drawn round coops near you: hens (red, white, black) and a rooster, walking, pecking, scattering
+  const CKV = new Map(); CKV.scatter = null;
+  let CKG = null;
+  function ckGeo(kind) {
+    const EA = window.__epAnim; if (!EA) return null; const P = [], rooster = kind === 'rooster';
+    const body = rooster ? '#8a3a1a' : kind === 'white' ? '#efece2' : kind === 'black' ? '#2a2a2c' : '#a8562a', k = rooster ? 1.18 : 1;
+    const add = (g, c) => P.push([g, c]);
+    let g = new THREE.SphereGeometry(0.16 * k, 10, 8); g.scale(0.82, 0.86, 1.2); g.translate(0, 0.27 * k, 0); add(g, body);
+    g = new THREE.SphereGeometry(0.1 * k, 8, 6); g.scale(0.8, 1, 0.9); g.translate(0, 0.39 * k, 0.12 * k); add(g, body);   // breast/neck
+    g = new THREE.SphereGeometry(0.068 * k, 8, 6); g.translate(0, 0.47 * k, 0.17 * k); add(g, rooster ? '#c8742a' : body);   // head
+    g = new THREE.BoxGeometry(0.02, (rooster ? 0.08 : 0.04) * k, 0.09 * k); g.translate(0, (rooster ? 0.56 : 0.53) * k, 0.17 * k); add(g, '#c81e1e');   // comb
+    g = new THREE.SphereGeometry(0.022 * k, 6, 4); g.scale(1, 1.6, 1); g.translate(0, 0.41 * k, 0.22 * k); add(g, '#c81e1e');   // wattle
+    g = new THREE.ConeGeometry(0.02 * k, 0.06 * k, 6); g.rotateX(Math.PI / 2); g.translate(0, 0.465 * k, 0.25 * k); add(g, '#e0b030');   // beak
+    for (const sx of [-1, 1]) { g = new THREE.SphereGeometry(0.012 * k, 5, 4); g.translate(sx * 0.05 * k, 0.48 * k, 0.21 * k); add(g, '#111111'); }   // eyes
+    for (const sx of [-1, 1]) { g = new THREE.SphereGeometry(0.1 * k, 8, 6); g.scale(0.3, 0.7, 1.1); g.translate(sx * 0.12 * k, 0.29 * k, -0.01); add(g, rooster ? '#3a2a20' : body); }   // wings
+    if (rooster) for (let j = 0; j < 4; j++) { g = new THREE.BoxGeometry(0.03, 0.34, 0.07); g.translate(0, 0.17, 0); g.rotateX(-0.55 - j * 0.22); g.translate((j - 1.5) * 0.02, 0.33, -0.2); add(g, j % 2 ? '#1a3a2a' : '#141418'); }   // sickle tail
+    else { g = new THREE.BoxGeometry(0.1, 0.16, 0.05); g.translate(0, 0.08, 0); g.rotateX(-0.5); g.translate(0, 0.32, -0.2); add(g, body); }
+    for (const sx of [-1, 1]) { g = new THREE.CylinderGeometry(0.011, 0.011, 0.16 * k, 5); g.translate(sx * 0.05, 0.08 * k, 0); add(g, '#d8a830'); g = new THREE.BoxGeometry(0.05, 0.012, 0.07); g.translate(sx * 0.05, 0.006, 0.02); add(g, '#d8a830'); }
+    return EA.evMerge(P);
+  }
+  function ckMats() {
+    if (CKG) return CKG; CKG = { mat: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }), egg: new THREE.MeshStandardMaterial({ color: '#efe4d0', roughness: 0.5 }), eggG: new THREE.SphereGeometry(0.03, 8, 6).scale(1, 1.3, 1) };
+    for (const k of ['red', 'white', 'black', 'rooster']) CKG[k] = ckGeo(k); return CKG;
+  }
+  const ckRnd = s => { s = Math.sin(s * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
+  function ckBuild(q) {
+    const M = ckMats(); if (!M.red) return null; const C = ckS(q.id), g = new THREE.Group(), birds = [], seed = q.x * 0.37 + q.z * 0.91;
+    const kinds = ['red', 'red', 'white', 'black', 'red', 'white', 'red', 'black', 'white', 'red', 'red', 'white'];
+    for (let i = 0; i <= C.hens; i++) {
+      const kind = i === C.hens ? 'rooster' : kinds[i % kinds.length], m = new THREE.Mesh(M[kind], M.mat), hold = new THREE.Group();
+      m.castShadow = true; hold.add(m); g.add(hold);
+      const a = ckRnd(seed + i) * Math.PI * 2, rr = 2.6 + ckRnd(seed + i * 7) * 3.5;
+      birds.push({ o: hold, m, x: q.x + Math.cos(a) * rr, z: q.z + Math.sin(a) * rr, yaw: a, tx: 0, tz: 0, mode: 'stand', t: ckRnd(seed + i * 3) * 2, ph: ckRnd(seed + i * 5) * 6, run: 0 });
+    }
+    const eg = new THREE.Group(); g.add(eg);
+    return { g, birds, eg, n: C.hens, nest: -1 };
+  }
+  function ckEggs(q, v) {   // up to eight eggs showing in the straw
+    const n = Math.min(8, ckS(q.id).nest); if (v.nest === n) return; v.nest = n; while (v.eg.children.length) v.eg.remove(v.eg.children[0]);
+    const M = ckMats(), side = (q.r | 0) % 2 === 1;
+    for (let j = 0; j < n; j++) { const e = new THREE.Mesh(M.eggG, M.egg), o = (j - (n - 1) / 2) * 0.13; e.position.set(q.nest[0] + (side ? o : 0), 0.7, q.nest[1] + (side ? 0 : o)); e.rotation.z = (j % 3 - 1) * 0.6; v.eg.add(e); }
+  }
+  const ckBlocked = (q, x, z) => { const dx = x - q.x, dz = z - q.z; return Math.abs(dx) < 2.6 && Math.abs(dz) < 2.6; };
+  function ckStep(q, v, dt) {
+    const px = foot.on ? foot.x : drv.x, pz = foot.on ? foot.z : drv.z, sc = CKV.scatter && CKV.scatter.id === q.id && CKV.scatter.t > 0;
+    for (let i = 0; i < v.birds.length; i++) {
+      const B = v.birds[i]; B.t -= dt; B.ph += dt;
+      const dpx = B.x - px, dpz = B.z - pz, dp = Math.hypot(dpx, dpz);
+      if (dp < 1.6) { B.run = 0.8; B.mode = 'walk'; B.tx = B.x + dpx / (dp || 1) * 3; B.tz = B.z + dpz / (dp || 1) * 3; }
+      else if (sc && B.mode !== 'peck' && B.t <= 0) { const a = ckRnd(B.ph * 13 + i) * 6.28; B.mode = 'walk'; B.tx = q.x + 2.6 + Math.cos(a) * 1.2; B.tz = q.z + Math.sin(a) * 1.2; B.t = 3; }
+      else if (B.t <= 0) {
+        const r = ckRnd(B.ph * 7.3 + i);
+        if (r < 0.45) { B.mode = 'peck'; B.t = 1 + r * 3; }
+        else if (r < 0.6) { B.mode = 'stand'; B.t = 0.8 + r * 2; }
+        else { const a = ckRnd(B.ph * 3.1 + i * 2) * 6.28, rr = 2.8 + ckRnd(B.ph + i) * 4.5; B.mode = 'walk'; B.tx = q.x + Math.cos(a) * rr; B.tz = q.z + Math.sin(a) * rr; B.t = 6; }
+      }
+      let pitch = 0, y = 0;
+      if (B.mode === 'walk') {
+        const dx = B.tx - B.x, dz = B.tz - B.z, d = Math.hypot(dx, dz), sp = B.run > 0 ? 2.4 : 0.55;
+        if (d < 0.15) { B.mode = 'peck'; B.t = 1 + ckRnd(B.ph) * 2; }
+        else {
+          const want = Math.atan2(dx, dz); let dy = want - B.yaw; while (dy > Math.PI) dy -= Math.PI * 2; while (dy < -Math.PI) dy += Math.PI * 2;
+          B.yaw += clamp(dy, -(B.run > 0 ? 14 : 6) * dt, (B.run > 0 ? 14 : 6) * dt); const nx = B.x + Math.sin(B.yaw) * sp * dt, nz = B.z + Math.cos(B.yaw) * sp * dt;
+          if (!ckBlocked(q, nx, nz)) { B.x = nx; B.z = nz; } else { B.mode = 'stand'; B.t = 0.3; }
+          y = Math.abs(Math.sin(B.ph * (B.run > 0 ? 18 : 9))) * 0.025; pitch = Math.sin(B.ph * 9) * 0.08 + (B.run > 0 ? 0.25 : 0);
+        }
+        B.run = Math.max(0, B.run - dt);
+      } else if (B.mode === 'peck') pitch = Math.max(0, Math.sin(B.ph * 7)) ** 3 * 0.95 + 0.15;
+      else pitch = Math.sin(B.ph * 2) * 0.05;
+      B.o.position.set(B.x, y, B.z); B.o.rotation.set(0, B.yaw, 0); B.m.rotation.x = pitch;
+    }
+  }
+  let ckLast = 0;
+  function ckSync(step) {   // step: a fixed time step (tests); otherwise the real time since the last frame
+    const now = performance.now(), dt = step > 0 ? step : ckLast ? Math.min(0.25, (now - ckLast) / 1000) : 0.016; ckLast = now;
+    const H = window.__home && window.__home.PAY && window.__home.PAY.HERDS; if (!H) return;
+    const px = foot.on ? foot.x : drv.x, pz = foot.on ? foot.z : drv.z, seen = new Set();
+    if (CKV.scatter) { CKV.scatter.t -= dt; if (CKV.scatter.t <= 0) CKV.scatter = null; }
+    for (const q of H.values()) {
+      if (q.type !== 'coop' || Math.hypot(q.x - px, q.z - pz) > 140) continue; seen.add(q.id);
+      let v = CKV.get(q.id);
+      if (v && v.n !== ckS(q.id).hens) { scene.remove(v.g); CKV.delete(q.id); v = null; }
+      if (!v) { v = ckBuild(q); if (!v) continue; scene.add(v.g); CKV.set(q.id, v); }
+      ckEggs(q, v); for (let t = dt; t > 1e-4; t -= 0.1) ckStep(q, v, Math.min(t, 0.1));
+    }
+    for (const [id, v] of [...CKV]) if (!seen.has(id)) { scene.remove(v.g); CKV.delete(id); }
+  }
+  const _ckStepFoot = stepFoot; stepFoot = function (dt) { const r = _ckStepFoot.apply(this, arguments); try { ckSync(); } catch (e) { console.warn('coop draw: ' + e.message); } return r; };
+  const _ckStepDrive = stepDrive; stepDrive = function (dt) { const r = _ckStepDrive.apply(this, arguments); try { ckSync(); } catch (e) {} return r; };
+  window.__coop = { EGG, ckS, feed: ckFeed, gather: ckGather, buy: ckBuy, lay: ckLay, eggs, sync: ckSync, CKV };
+  // ===== BBQ PIT (Kimari 2026-11-30, the ranch's "and more"): an offset smoker. Put a brisket, ribs or sausage on, then
+  // keep the fire right: split oak burns down over time, the pit drifts toward what the fire gives it. 225-275°F cooks
+  // and builds bark; too cold stalls the cook, over 300 dries it out and burns the bark. Pull it when it's done: plates
+  // to eat (food) or sell (price by how good it came out), and corn or jalapeños from your garden go on as sides. =====
+  const MEAT = [
+    { k: 'sausage', name: 'Hot links', ico: '🌭', cost: 18, cook: 90, plates: 10, per: 9, food: 20 },
+    { k: 'ribs', name: 'Pork ribs', ico: '🍖', cost: 35, cook: 180, plates: 8, per: 16, food: 30 },
+    { k: 'brisket', name: 'Brisket', ico: '🥩', cost: 60, cook: 300, plates: 14, per: 20, food: 45 } ];
+  const MEAT_BY = Object.fromEntries(MEAT.map(m => [m.k, m]));
+  const BBQ = { wood: 4, fuelMax: 6, burn: 45, sides: 3 };   // a split's price, most splits in the box, seconds a split lasts
+  const pitS = id => { S.pits = S.pits || {}; return S.pits[id] || (S.pits[id] = { k: null, t: 0, q: 100, temp: 80, fuel: 0 }); };
+  const plates = () => (S.plates && typeof S.plates === 'object' ? S.plates : (S.plates = {}));
+  const pitWant = P => 80 + P.fuel * 48;   // what the fire would hold the pit at
+  function pitPut(q, k) { const P = pitS(q.id), m = MEAT_BY[k]; if (!m || P.k) return false; if (!spend(m.cost, m.name)) return false; P.k = k; P.t = 0; P.q = 100; save(); toast(`${m.ico} ${m.name} on the pit. Hold it 225-275°F.`, 'good'); return true; }
+  function pitWood(q, n = 1) { const P = pitS(q.id); if (P.fuel >= BBQ.fuelMax) { toast('The firebox is full.'); return false; } if (!spend(BBQ.wood * n, 'Split oak')) return false; P.fuel = Math.min(BBQ.fuelMax, P.fuel + n); save(); return true; }
+  function pitStep(dt) {   // every pit, every frame: the fire burns down, the pit drifts, the meat cooks
+    let any = false;
+    for (const P of Object.values(S.pits || {})) {
+      if (P.fuel > 0) { P.fuel = Math.max(0, P.fuel - dt / BBQ.burn); any = true; }
+      const want = pitWant(P), a = 1 - Math.exp(-dt / 20); P.temp += (want - P.temp) * a;
+      if (!P.k) continue; any = true; const m = MEAT_BY[P.k];
+      if (P.temp >= 225 && P.temp <= 275) P.t += dt;
+      else if (P.temp > 275 && P.temp <= 300) P.t += dt * 1.25;
+      else if (P.temp > 300) { P.t += dt * 1.4; P.q = Math.max(0, P.q - dt * (P.temp - 300) / 25); }
+      else if (P.temp > 180) P.t += dt * 0.35;
+      if (P.t > m.cook * 1.35) P.q = Math.max(0, P.q - dt * 0.6);   // left on too long: drying out
+    }
+    return any;
+  }
+  const pitDone = P => P.k && P.t >= MEAT_BY[P.k].cook;
+  function pitPull(q) {
+    const P = pitS(q.id), m = P.k && MEAT_BY[P.k]; if (!m) return false;
+    if (!pitDone(P)) { toast(`Not done. ${Math.round(100 * P.t / m.cook)}% there.`); return false; }
+    const L = plates(), qq = Math.round(P.q);
+    L[m.k] = L[m.k] || { n: 0, q: 0 }; L[m.k].q = Math.round((L[m.k].q * L[m.k].n + qq * m.plates) / (L[m.k].n + m.plates)); L[m.k].n += m.plates;
+    P.k = null; P.t = 0; save(); toast(`${m.ico} Pulled the ${m.name.toLowerCase()}: ${m.plates} plates, ${qq >= 90 ? 'perfect bark' : qq >= 70 ? 'good' : qq >= 45 ? 'a little dry' : 'burnt'}.`, qq >= 70 ? 'good' : 'bad'); return true;
+  }
+  const grade = q => q >= 90 ? 'competition' : q >= 70 ? 'good' : q >= 45 ? 'dry' : 'burnt';
+  function sidesHave() { const P = pantry(); return (P.corn | 0) + (P.pepper | 0); }
+  function platesWorth(useSides) {
+    let v = 0, sides = useSides ? sidesHave() : 0;
+    for (const [k, p] of Object.entries(plates())) { const m = MEAT_BY[k]; if (!m || !p.n) continue; v += p.n * m.per * (0.4 + 0.6 * p.q / 100); const s = Math.min(sides, p.n); v += s * BBQ.sides; sides -= s; }
+    return Math.round(v);
+  }
+  function platesSell() {
+    const v = platesWorth(true); if (!v) return 0; let n = 0; for (const p of Object.values(plates())) n += p.n | 0;
+    const P = pantry(); let use = n; for (const k of ['corn', 'pepper']) { const t = Math.min(use, P[k] | 0); P[k] = (P[k] | 0) - t; use -= t; }
+    earn(v, 'BBQ plates'); S.plates = {}; save(); return v;
+  }
+  function plateEat() {
+    const L = plates(), k = Object.keys(L).find(k => L[k].n > 0 && MEAT_BY[k]); if (!k) return false; const m = MEAT_BY[k];
+    L[k].n--; S.hunger = clamp100(S.hunger + m.food * (0.6 + 0.4 * L[k].q / 100)); save(); toast(`${m.ico} A plate of ${m.name.toLowerCase()}. Food ${Math.round(S.hunger)}.`, 'good'); return true;
+  }
+  MENUS.smoker = q => {
+    const P = pitS(q.id), m = P.k && MEAT_BY[P.k], T = Math.round(P.temp), L = plates(), have = Object.entries(L).filter(([k, p]) => p.n > 0 && MEAT_BY[k]);
+    const zone = T < 180 ? 'cold, the cook stalls' : T < 225 ? 'a little low' : T <= 275 ? 'right in the pocket' : T <= 300 ? 'running hot' : 'too hot, it\'s drying out';
+    const rows = [{ t: `🌡️ ${T}°F · ${zone}`, s: `${P.fuel > 0 ? Math.ceil(P.fuel) + ' split' + (Math.ceil(P.fuel) === 1 ? '' : 's') + ' burning' : 'No fire'}. Each split of oak burns about ${BBQ.burn} s. Two or three holds 225-275.`, btn: P.fuel >= BBQ.fuelMax ? '' : `+1 split ${money(BBQ.wood)}`, off: P.fuel >= BBQ.fuelMax, act: () => { pitWood(q); renderMenu(); } }];
+    if (!m) for (const mm of MEAT) rows.push({ t: `${mm.ico} Put on ${mm.name.toLowerCase()}`, s: `About ${Math.round(mm.cook / 60 * 10) / 10} min in the pocket · ${mm.plates} plates · ${money(mm.per)} a plate`, btn: money(mm.cost), act: () => { pitPut(q, mm.k); renderMenu(); } });
+    else if (pitDone(P)) rows.push({ t: `${m.ico} ${m.name} · done!`, s: `${grade(P.q)} (${Math.round(P.q)}). Pull it before it dries out.`, btn: 'Pull it', act: () => { pitPull(q); renderMenu(); } });
+    else rows.push({ t: `${m.ico} ${m.name} · ${Math.round(100 * P.t / m.cook)}%`, s: `Bark ${grade(P.q)} (${Math.round(P.q)}). ${T < 225 ? 'Add wood.' : T > 275 ? 'Let it come down.' : 'Leave it be.'}`, btn: '', off: true, act: () => {} });
+    const n = have.reduce((t, [, p]) => t + p.n, 0), sd = Math.min(n, sidesHave());
+    rows.push({ t: `🍽️ Plates · ${n}`, s: n ? have.map(([k, p]) => `${p.n} ${MEAT_BY[k].ico} ${grade(p.q)}`).join(' · ') + (sd ? ` · ${sd} with elote/jalapeños from your garden` : '') : 'Nothing pulled yet.', btn: n ? `Sell ${money(platesWorth(true))}` : 'Sell', off: !n, act: () => { platesSell(); renderMenu(); } });
+    if (n) rows.push({ t: '😋 Eat a plate', s: 'Sit at the picnic table and eat good.', btn: 'Eat', act: () => { plateEat(); renderMenu(); } });
+    return { title: `🔥 ${q.name}`, sub: m ? `${m.name} on` : 'Cold pit', rows };
+  };
+  // ---- smoke out the stack (thin blue in the pocket, thick white when it's choking or cold-starting) and the firebox glow
+  const PITV = new Map();
+  let pitMats = null;
+  function pitVis(q) {
+    if (!pitMats) pitMats = { puff: new THREE.SphereGeometry(0.22, 8, 6), glow: new THREE.MeshBasicMaterial({ color: '#ff7a1a', transparent: true, opacity: 0 }) };
+    const g = new THREE.Group(), puffs = [];
+    for (let i = 0; i < 14; i++) { const mt = new THREE.MeshBasicMaterial({ color: '#d8dce0', transparent: true, opacity: 0, depthWrite: false }), m = new THREE.Mesh(pitMats.puff, mt); m.visible = false; g.add(m); puffs.push({ m, a: i / 14 * 4, vx: 0, vz: 0 }); }
+    const glow = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.3, 0.3), pitMats.glow.clone()); glow.position.set(q.fire[0], 0.9, q.fire[1]); g.add(glow);
+    return { g, puffs, glow };
+  }
+  let pitLast = 0;
+  function pitSync(step) {
+    const now = performance.now(), dt = step > 0 ? step : pitLast ? Math.min(0.5, (now - pitLast) / 1000) : 0.016; pitLast = now;
+    pitStep(dt);
+    const H = window.__home && window.__home.PAY && window.__home.PAY.HERDS; if (!H) return;
+    const px = foot.on ? foot.x : drv.x, pz = foot.on ? foot.z : drv.z, seen = new Set();
+    for (const q of H.values()) {
+      if (q.type !== 'smoker' || Math.hypot(q.x - px, q.z - pz) > 260) continue; seen.add(q.id);
+      let v = PITV.get(q.id); if (!v) { v = pitVis(q); scene.add(v.g); PITV.set(q.id, v); }
+      const P = pitS(q.id), lit = P.fuel > 0.02, good = P.temp >= 225 && P.temp <= 290, thick = lit && (P.temp < 200 || P.fuel > 4.5);
+      v.glow.material.opacity = lit ? 0.35 + 0.1 * P.fuel + Math.sin(now / 90) * 0.05 : 0;
+      for (const f of v.puffs) {
+        f.a += dt * (lit ? 1 : 0.5);
+        if (f.a > 4) { f.a -= 4; f.vx = (Math.random() - 0.5) * 0.3 + 0.25; f.vz = (Math.random() - 0.5) * 0.3; }
+        if (!lit && f.a < 0.1) { f.m.visible = false; continue; }
+        const t = f.a / 4, sz = 0.6 + t * (thick ? 5 : 3.4);
+        f.m.visible = lit || f.m.visible; f.m.position.set(q.stack[0] + f.vx * f.a * 1.6, 2.85 + f.a * 0.9, q.stack[1] + f.vz * f.a * 1.6); f.m.scale.setScalar(sz);
+        f.m.material.opacity = lit ? Math.min(1, t * 8) * (1 - t) * (thick ? 0.8 : good ? 0.42 : 0.6) : 0;
+        f.m.material.color.set(thick ? '#f0f0f0' : good ? '#9aa6bc' : '#c0c4c8');
+      }
+    }
+    for (const [id, v] of [...PITV]) if (!seen.has(id)) { scene.remove(v.g); v.puffs.forEach(f => f.m.material.dispose()); v.glow.material.dispose(); v.glow.geometry.dispose(); PITV.delete(id); }
+  }
+  const _pitStepFoot = stepFoot; stepFoot = function (dt) { const r = _pitStepFoot.apply(this, arguments); try { pitSync(); } catch (e) { console.warn('bbq: ' + e.message); } return r; };
+  const _pitStepDrive = stepDrive; stepDrive = function (dt) { const r = _pitStepDrive.apply(this, arguments); try { pitSync(); } catch (e) {} return r; };
+  // ===== HAY (Kimari 2026-11-30, the ranch's "and more"): a hay meadow and a tractor. Climb up from the meadow's card
+  // with the disc mower on the back and drive the field: the hay you pass over lies down in windrows. Swap to the round
+  // baler and drive the windrows: every six cells of hay it rolls a bale and drops it behind you. Sell the bales off the
+  // field or feed them to the herd (fed animals pay 25% more that night). The meadow grows back three days after a cut. =====
+  const HAY = { perBale: 35, cellsPerBale: 6, regrow: 3, feedBales: 2, maxBales: 60 };
+  const shedCell = (q, i, j) => { const lx = -q.w / 2 + 1 + q.cs * (i + 0.5), lz = -q.d / 2 + 1 + q.cs * (j + 0.5); return lx > q.w / 2 - 8 && lz < -q.d / 2 + 7; };
+  const hayS = q => { S.hay = S.hay || {}; let H = S.hay[q.id]; const n = q.nx * q.nz;
+    if (!H || typeof H.c !== 'string' || H.c.length !== n) { let c = ''; for (let j = 0; j < q.nz; j++) for (let i = 0; i < q.nx; i++) c += shedCell(q, i, j) ? 'x' : '0'; H = S.hay[q.id] = { c, cutDay: null, bales: [], acc: 0 }; }
+    return H; };
+  const hayCount = (H, ch) => { let n = 0; for (const c of H.c) if (c === ch) n++; return n; };
+  const hayLocal = (q, x, z) => { const dx = x - q.x, dz = z - q.z; return [dx * q.ux[0] + dz * q.ux[1], dx * q.uz[0] + dz * q.uz[1]]; };
+  const hayWorld = (q, lx, lz) => [q.x + q.ux[0] * lx + q.uz[0] * lz, q.z + q.ux[1] * lx + q.uz[1] * lz];
+  function hayWork(q, x, z, tool) {   // the implement at world x,z: mow standing hay, or bale the windrows. Returns cells changed
+    const H = hayS(q), [lx, lz] = hayLocal(q, x, z), rad = tool === 'mow' ? 1.5 : 1.1; let n = 0, c = H.c.split('');
+    const i0 = Math.max(0, Math.floor((lx - rad + q.w / 2 - 1) / q.cs)), i1 = Math.min(q.nx - 1, Math.floor((lx + rad + q.w / 2 - 1) / q.cs));
+    const j0 = Math.max(0, Math.floor((lz - rad + q.d / 2 - 1) / q.cs)), j1 = Math.min(q.nz - 1, Math.floor((lz + rad + q.d / 2 - 1) / q.cs));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const cx = -q.w / 2 + 1 + q.cs * (i + 0.5), cz = -q.d / 2 + 1 + q.cs * (j + 0.5); if (Math.hypot(cx - lx, cz - lz) > rad + 0.4) continue;
+      const k = j * q.nx + i;
+      if (tool === 'mow' && c[k] === '0') { c[k] = '1'; n++; H.cutDay = S.day; }
+      else if (tool === 'bale' && c[k] === '1') { c[k] = '2'; n++; H.acc++; if (H.acc >= HAY.cellsPerBale && H.bales.length < HAY.maxBales) { H.acc -= HAY.cellsPerBale; H.bales.push([+lx.toFixed(1), +lz.toFixed(1)]); TRC.dropped++; } }
+    }
+    if (n) { H.c = c.join(''); HAYV.dirty = true; }
+    return n;
+  }
+  function hayGrow(day) {   // a night's sleep: a cut meadow grows back after three days
+    let n = 0;
+    for (const [id, H] of Object.entries(S.hay || {})) {
+      if (H.cutDay == null || S.day - H.cutDay < HAY.regrow) continue;
+      H.c = H.c.replace(/[12]/g, '0'); H.cutDay = null; H.acc = 0; n++;
+    }
+    if (n) { save(); HAYV.dirty = true; } return n;
+  }
+  const _haySleep = sleep;
+  sleep = function () { const d0 = S.day, r = _haySleep.apply(this, arguments); try { if (S.day !== d0) hayGrow(d0); } catch (e) { console.warn('hay: ' + e.message); } return r; };
+  function haySell(q) { const H = hayS(q), n = H.bales.length; if (!n) return 0; earn(n * HAY.perBale, `${n} round bales`); H.bales = []; save(); HAYV.dirty = true; toast(`🟫 A hay buyer loaded ${n} bales: ${money(n * HAY.perBale)}.`, 'good'); return n; }
+  function hayFeed(q) {
+    const H = hayS(q); S.ranchFed = S.ranchFed || {}; S.ranchHand = S.ranchHand || {};
+    if (H.bales.length < HAY.feedBales) { toast(`Feeding the herd takes ${HAY.feedBales} bales.`, 'bad'); return false; }
+    if (S.ranchFed[q.land] === S.day || S.ranchHand[q.land]) { toast('The herd\'s already fed today.'); return false; }
+    H.bales.splice(0, HAY.feedBales); S.ranchFed[q.land] = S.day; save(); HAYV.dirty = true; toast('🌾 Rolled out two bales for the herd. Your animals pay 25% more tonight.', 'good'); return true;
+  }
+  // ---- the tractor: a utility tractor you ride like the horse (foot's controls carry it), with the mower or the baler
+  const TRC = { on: false, tool: 'mow', q: null, g: null, wheels: [], impl: null, btn: null, worked: 0, dropped: 0 };
+  function trBuild(tool) {
+    const EA = window.__epAnim; if (!EA) return null;
+    const P = [], add = (g, c) => P.push([g, c]), B = (x0, y0, z0, x1, y1, z1, c) => { const g = new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0); g.translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); add(g, c); };
+    const RED = '#b8261e', DK = '#262626', GR = '#5a5e62';
+    B(-0.36, 0.55, -2.1, 0.36, 1.22, -0.35, RED); B(-0.3, 0.42, -1.9, 0.3, 0.6, -0.4, GR);   // hood, engine
+    B(-0.34, 0.62, -2.16, 0.34, 1.12, -2.1, DK); for (let y = 0.7; y < 1.1; y += 0.08) B(-0.3, y, -2.17, 0.3, y + 0.02, -2.16, '#4a4a4a');   // grille
+    for (const sx of [-0.24, 0.24]) { const g = new THREE.CylinderGeometry(0.06, 0.06, 0.04, 10); g.rotateX(Math.PI / 2); g.translate(sx, 1.08, -2.18); add(g, '#f0eccc'); }
+    B(-0.38, 1.22, -2.1, 0.38, 1.26, -0.35, '#8a1a14'); B(-0.42, 0.5, -0.45, 0.42, 1.05, 0.55, GR);   // hood top seam, transmission
+    B(-0.62, 0.78, -0.35, 0.62, 0.84, 0.55, DK);   // the platform
+    B(-0.26, 1.32, 0.0, 0.26, 1.44, 0.38, '#1a1a1a'); B(-0.26, 1.44, 0.34, 0.26, 1.85, 0.42, '#1a1a1a'); B(-0.06, 0.84, 0.1, 0.06, 1.32, 0.24, GR);   // seat
+    for (const sx of [-1, 1]) { B(sx * 0.6, 1.42, -0.2, sx * 1.1, 1.5, 1.1, RED); B(sx * 0.6, 0.84, -0.2, sx * 0.64, 1.45, 1.1, RED); }   // fenders
+    { const g = new THREE.CylinderGeometry(0.035, 0.035, 0.62, 8); g.rotateX(-0.5); g.translate(0, 1.44, -0.52); add(g, DK); }   // steering column
+    { const g = new THREE.TorusGeometry(0.19, 0.022, 6, 18); g.rotateX(-Math.PI / 2 + 0.6); g.translate(0, 1.72, -0.4); add(g, DK); }   // the wheel
+    { const g = new THREE.CylinderGeometry(0.05, 0.06, 0.8, 8); g.translate(0.24, 1.62, -1.55); add(g, '#3a3a3a'); }   // stack
+    for (const sx of [-0.58, 0.58]) B(sx - 0.04, 0.84, 0.62, sx + 0.04, 2.35, 0.7, DK); B(-0.62, 2.3, 0.6, 0.62, 2.38, 0.72, DK);   // the roll bar
+    B(-0.08, 0.3, 0.7, 0.08, 0.45, 1.5, GR);   // the hitch
+    const body = new THREE.Mesh(EA.evMerge(P), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.25 })); body.castShadow = true;
+    const g = new THREE.Group(); g.add(body); const wheels = [];
+    const tireM = new THREE.MeshStandardMaterial({ color: '#1a1a1a', roughness: 0.95 }), rimM = new THREE.MeshStandardMaterial({ color: '#d8b830', roughness: 0.5, metalness: 0.3 });
+    for (const [x, y, z, r, wd] of [[-0.86, 0.75, 0.45, 0.75, 0.42], [0.86, 0.75, 0.45, 0.75, 0.42], [-0.68, 0.42, -1.65, 0.42, 0.26], [0.68, 0.42, -1.65, 0.42, 0.26]]) {
+      const w = new THREE.Group(); w.position.set(x, y, z);
+      const t = new THREE.Mesh(new THREE.CylinderGeometry(r, r, wd, 20).rotateZ(Math.PI / 2), tireM), rm = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.62, r * 0.62, wd + 0.02, 14).rotateZ(Math.PI / 2), rimM);
+      for (let k = 0; k < 8; k++) { const lug = new THREE.Mesh(new THREE.BoxGeometry(wd + 0.04, 0.06, r * 0.28), tireM); const a = k / 8 * Math.PI * 2; lug.position.set(0, Math.cos(a) * r, Math.sin(a) * r); lug.rotation.x = -a; w.add(lug); }
+      t.castShadow = true; w.add(t, rm); g.add(w); wheels.push({ w, r });
+    }
+    const impl = new THREE.Group(), IP = [], IB = (x0, y0, z0, x1, y1, z1, c) => { const gg = new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0); gg.translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); IP.push([gg, c]); };
+    if (tool === 'mow') {   // a disc mower on the three-point hitch, cutting a 3 m swath behind you
+      IB(-1.5, 0.12, 1.7, 1.5, 0.3, 2.35, '#9a1e18'); IB(-1.5, 0.3, 1.8, 1.5, 0.55, 2.25, '#b8261e'); IB(-1.55, 0.1, 1.65, 1.55, 0.14, 2.4, '#3a3a3a');
+      IB(-0.4, 0.4, 0.9, -0.3, 0.5, 1.9, '#4a4a4a'); IB(0.3, 0.4, 0.9, 0.4, 0.5, 1.9, '#4a4a4a');
+    } else {   // a round baler on its own axle
+      { const gg = new THREE.CylinderGeometry(0.8, 0.8, 1.7, 18); gg.rotateZ(Math.PI / 2); gg.translate(0, 1.15, 3.1); IP.push([gg, '#b8261e']); }
+      IB(-0.88, 0.45, 2.3, 0.88, 1.95, 3.15, '#b8261e'); IB(-0.9, 0.12, 2.0, 0.9, 0.42, 2.5, '#3a3a3a'); IB(-0.9, 1.95, 2.3, 0.9, 2.0, 3.9, '#8a1a14');
+      IB(-0.07, 0.4, 1.2, 0.07, 0.5, 2.3, '#4a4a4a');
+      for (const sx of [-1.0, 1.0]) { const gg = new THREE.CylinderGeometry(0.36, 0.36, 0.2, 14); gg.rotateZ(Math.PI / 2); gg.translate(sx, 0.36, 3.2); IP.push([gg, '#1a1a1a']); }
+    }
+    const im = new THREE.Mesh(EA.evMerge(IP), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.2 })); im.castShadow = true; impl.add(im); g.add(impl);
+    return { g, wheels, impl, mats: [body.material, tireM, rimM, im.material] };
+  }
+  function trMount(q, tool) {
+    if (!foot.on || inside) return false;
+    try { if (HRS.on) hbOff(true); } catch (e) {}
+    if (TRC.on) trOff(true);
+    const R = trBuild(tool); if (!R) { toast('The tractor won\'t turn over yet. Try again in a second.', 'bad'); return false; }
+    Object.assign(TRC, R, { on: true, tool, q, worked: 0, dropped: 0 }); foot.holder.add(R.g); window.__hbk = 0.85; foot.target = null;
+    if (!TRC.btn) {
+      const b = TRC.btn = document.createElement('button'); b.id = 'trbtn'; b.className = 'btn'; b.textContent = '🚜 Park it';
+      b.style.cssText = 'position:fixed;right:16px;bottom:calc(150px + env(safe-area-inset-bottom));z-index:30;padding:10px 14px;border-radius:14px;font-weight:800;background:rgba(20,16,12,.78);color:#fff;border:1px solid rgba(255,255,255,.25)';
+      b.onclick = () => trOff(); document.body.appendChild(b);
+    }
+    TRC.btn.style.display = '';
+    toast(tool === 'mow' ? '🚜 Mower down. Drive the meadow: the hay you pass over lays down in windrows.' : '🚜 Baler hooked up. Drive the windrows: it drops a bale every six cells.', 'good');
+    return true;
+  }
+  function trOff(quiet) {
+    if (!TRC.on) return; TRC.on = false; delete window.__hbk;
+    if (TRC.g) { if (TRC.g.parent) TRC.g.parent.remove(TRC.g); TRC.g.traverse(o => { if (o.geometry) o.geometry.dispose(); }); (TRC.mats || []).forEach(m => m.dispose()); }
+    TRC.g = null; TRC.wheels = [];
+    if (ME && ME.root) ME.root.position.set(0, 0, 0);
+    if (TRC.btn) TRC.btn.style.display = 'none';
+    save();
+    if (!quiet) toast(TRC.worked ? `🚜 Parked it. ${TRC.tool === 'mow' ? `Mowed ${TRC.worked} cells.` : `${TRC.dropped} bale${TRC.dropped === 1 ? '' : 's'} rolled.`}` : '🚜 Parked the tractor.');
+  }
+  const _tcP = new THREE.Vector3();
+  function trStep(dt) {
+    if (!TRC.on) return;
+    if (!foot.on || inside || !driving) { trOff(true); return; }
+    const spd = Math.hypot(foot.vx || 0, foot.vz || 0);
+    for (const W of TRC.wheels) W.w.rotation.x -= spd * dt / W.r;
+    hbSeat(ME, foot.holder, { bob: -0.24 }, 'walk');
+    if (spd > 0.3 && TRC.q) { foot.holder.updateMatrixWorld(true); _tcP.set(0, 0, TRC.tool === 'mow' ? 2.0 : 2.3); foot.holder.localToWorld(_tcP); TRC.worked += hayWork(TRC.q, _tcP.x, _tcP.z, TRC.tool); }
+    const cx = camera.position.x - foot.x, cz = camera.position.z - foot.z, cd = Math.hypot(cx, cz) || 1, want = 8.2;
+    camera.position.set(foot.x + cx / cd * want, Math.max(camera.position.y, 4.2), foot.z + cz / cd * want);
+    camera.lookAt(foot.x, 1.6, foot.z);
+  }
+  const _trStepFoot = stepFoot;
+  stepFoot = function (dt) { const r = _trStepFoot.apply(this, arguments); try { trStep(dt); } catch (e) { console.warn('tractor: ' + e.message); trOff(true); } return r; };
+  MENUS.meadow = q => {
+    const H = hayS(q), tot = H.c.replace(/x/g, '').length, st = hayCount(H, '0'), cut = hayCount(H, '1'), bal = hayCount(H, '2'), pc = n => Math.round(100 * n / Math.max(1, tot));
+    const S0 = S.ranchFed || {}, fedToday = S0[q.land] === S.day || (S.ranchHand || {})[q.land];
+    const rows = [{ t: `🌾 ${pc(st)}% standing · ${pc(cut)}% in windrows · ${pc(bal)}% baled`, s: H.cutDay != null ? `Cut on day ${H.cutDay}. Grows back ${HAY.regrow} days after the cut.` : 'Tall and ready to cut.', btn: '', off: true, act: () => {} }];
+    if (TRC.on) rows.push({ t: `🚜 On the tractor (${TRC.tool === 'mow' ? 'mower' : 'baler'})`, s: TRC.tool === 'mow' ? `${TRC.worked} cells mowed this run.` : `${TRC.dropped} bales this run.`, btn: 'Park it', act: () => { trOff(); renderMenu(); } });
+    else {
+      rows.push({ t: '🚜 Mow the meadow', s: st ? 'Climb up with the disc mower on the back. Drive over the hay to lay it down.' : 'Nothing standing to cut.', btn: 'Mow', off: !st, act: () => { if (trMount(q, 'mow')) closeMenu(); } });
+      rows.push({ t: '🚜 Bale the windrows', s: cut ? `Hook up the round baler: about ${Math.floor((cut + H.acc) / HAY.cellsPerBale)} bales lying in the windrows.` : 'Mow first, then bale what you cut.', btn: 'Bale', off: !cut, act: () => { if (trMount(q, 'bale')) closeMenu(); } });
+    }
+    rows.push({ t: `🟫 Round bales · ${H.bales.length}`, s: H.bales.length ? `A hay buyer pays ${money(HAY.perBale)} a bale, off the field.` : 'Bale the windrows to roll some.', btn: H.bales.length ? `Sell ${money(H.bales.length * HAY.perBale)}` : 'Sell', off: !H.bales.length, act: () => { haySell(q); renderMenu(); } });
+    rows.push({ t: '🐄 Feed the herd', s: fedToday ? 'Fed today.' : `Roll out ${HAY.feedBales} bales: every animal on this land pays 25% more tonight.`, btn: fedToday ? '' : 'Feed', off: !!fedToday || H.bales.length < HAY.feedBales, act: () => { hayFeed(q); renderMenu(); } });
+    return { title: `🚜 ${q.name}`, sub: `Day ${S.day}`, rows };
+  };
+  // ---- the hay, drawn: one box per cell (standing, or a low windrow once it's cut, gone once it's baled) and the bales
+  const HAYV = new Map(); HAYV.dirty = true;
+  let hayGeo = null;
+  function hayBuildV(q) {
+    if (!hayGeo) hayGeo = { box: new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), tuft: new THREE.CylinderGeometry(0.3, 0.62, 1, 6).translate(0, 0.5, 0), bale: new THREE.CylinderGeometry(0.75, 0.75, 1.2, 16).rotateZ(Math.PI / 2), m: new THREE.MeshStandardMaterial({ color: '#5e7026', roughness: 0.95, flatShading: true }), wm: new THREE.MeshStandardMaterial({ color: '#94803e', roughness: 0.95 }), bm: new THREE.MeshStandardMaterial({ color: '#9a7a3a', roughness: 0.9 }) };
+    const n = q.nx * q.nz * 4, inst = new THREE.InstancedMesh(hayGeo.tuft, hayGeo.m, n), rows = new THREE.InstancedMesh(hayGeo.box, hayGeo.wm, q.nx * q.nz), bales = new THREE.InstancedMesh(hayGeo.bale, hayGeo.bm, HAY.maxBales);
+    inst.castShadow = false; inst.receiveShadow = true; bales.castShadow = true;
+    rows.receiveShadow = true; const g = new THREE.Group(); g.add(inst, rows, bales); return { g, inst, rows, bales, sig: '' };
+  }
+  const _hM = new THREE.Matrix4(), _hQ = new THREE.Quaternion(), _hQ2 = new THREE.Quaternion(), _hS = new THREE.Vector3(), _hP = new THREE.Vector3(), _hC = new THREE.Color(), _hY = new THREE.Vector3(0, 1, 0);
+  function hayDraw(q, v) {
+    const H = hayS(q), sig = H.c + '|' + H.bales.length; if (v.sig === sig) return; v.sig = sig;
+    _hQ.setFromAxisAngle(_hY, q.r * Math.PI / 2);
+    for (let j = 0; j < q.nz; j++) for (let i = 0; i < q.nx; i++) {
+      const k = j * q.nx + i, ch = H.c[k], lx = -q.w / 2 + 1 + q.cs * (i + 0.5), lz = -q.d / 2 + 1 + q.cs * (j + 0.5), [wx, wz] = hayWorld(q, lx, lz), rr = ckRnd(k * 1.7 + q.x);
+      for (let sub = 0; sub < 4; sub++) {   // each cell is four clumps (so the crop doesn't read as one slab); a windrow uses the first
+        const r2 = ckRnd(k * 4.3 + sub * 1.9 + q.z), ox = (sub % 2 - 0.5) * 0.98, oz = (sub > 1 ? 0.5 : -0.5) * 0.98;
+                if (ch === '0') _hS.set(1.25 + r2 * 0.3, 0.55 + r2 * 0.35, 1.25 + r2 * 0.3); else _hS.set(0.0001, 0.0001, 0.0001);
+        const [wx2, wz2] = hayWorld(q, lx + ox + (r2 - 0.5) * 0.3, lz + oz + (rr - 0.5) * 0.3); _hP.set(wx2, 0.02, wz2); _hQ2.setFromAxisAngle(_hY, r2 * 6.28); _hM.compose(_hP, _hQ2, _hS); v.inst.setMatrixAt(k * 4 + sub, _hM);
+      }
+      if (ch === '1') _hS.set(0.8, 0.22 + rr * 0.06, 1.98); else _hS.set(0.0001, 0.0001, 0.0001);
+      _hP.set(wx, 0.02, wz); _hM.compose(_hP, _hQ, _hS); v.rows.setMatrixAt(k, _hM);
+    }
+    v.inst.instanceMatrix.needsUpdate = true; v.rows.instanceMatrix.needsUpdate = true;
+    for (let b = 0; b < HAY.maxBales; b++) {
+      const B = H.bales[b];
+      if (B) { const [wx, wz] = hayWorld(q, B[0], B[1]); _hP.set(wx, 0.75, wz); _hS.set(1, 1, 1); } else { _hP.set(q.x, -50, q.z); _hS.set(0.0001, 0.0001, 0.0001); }
+      _hM.compose(_hP, _hQ, _hS); v.bales.setMatrixAt(b, _hM);
+    }
+    v.bales.instanceMatrix.needsUpdate = true; v.bales.count = Math.max(1, H.bales.length);
+  }
+  function haySync() {
+    const Hh = window.__home && window.__home.PAY && window.__home.PAY.HERDS; if (!Hh) return;
+    const px = foot.on ? foot.x : drv.x, pz = foot.on ? foot.z : drv.z, seen = new Set();
+    for (const q of Hh.values()) {
+      if (q.type !== 'meadow' || Math.hypot(q.x - px, q.z - pz) > 320) continue; seen.add(q.id);
+      let v = HAYV.get(q.id); if (!v) { v = hayBuildV(q); scene.add(v.g); HAYV.set(q.id, v); }
+      hayDraw(q, v);
+    }
+    for (const [id, v] of [...HAYV]) if (!seen.has(id)) { scene.remove(v.g); for (const m of [v.inst, v.rows, v.bales]) if (m.dispose) m.dispose(); HAYV.delete(id); }
+    HAYV.dirty = false;
+  }
+  let hayT = 0;
+  const _hayStepFoot = stepFoot; stepFoot = function (dt) { const r = _hayStepFoot.apply(this, arguments); hayT -= dt; if (hayT <= 0 || HAYV.dirty) { hayT = 1.2; try { haySync(); } catch (e) { console.warn('hay draw: ' + e.message); } } return r; };
+  const _hayStepDrive = stepDrive; stepDrive = function (dt) { const r = _hayStepDrive.apply(this, arguments); hayT -= dt; if (hayT <= 0) { hayT = 2.5; try { haySync(); } catch (e) {} } return r; };
+  window.__hay = { HAY, TRC, hayS, work: hayWork, grow: hayGrow, sell: haySell, feed: hayFeed, mount: trMount, off: trOff, sync: haySync, HAYV, local: hayLocal, world: hayWorld };
+  // ===== RANCH APP (Kimari 2026-11-30, the ranch's "and more"): one phone app for everything on your land. Every pen,
+  // garden, coop, pit, meadow, pond and arena with how it's doing, GPS to any of them, and what you can do from the
+  // phone: pay the neighbor's kid to water the gardens, call the hay buyer for the bales on the field, and sell
+  // everything in the pantry, the egg cartons and the BBQ plates at once. =====
+  const KID_WATER = 10;
+  function ranchGoods() {
+    const dz = Math.floor(eggs() / 12), eg = dz * EGG.dozen, pl = platesWorth(true), Pn = pantry();
+    let use = Object.values(plates()).reduce((t, p) => t + (p.n | 0), 0), side = 0;   // corn and jalapeños that go on the plates aren't sold twice
+    for (const k of ['corn', 'pepper']) { const t = Math.min(use, Pn[k] | 0); side += t * CROP_BY[k].per; use -= t; }
+    const cr = Math.round(crWorth() - side), hn = (S.honey | 0) * HONEY.jar, fr = orWorth();
+    return { cr, dz, eg, pl, hn, fr, all: cr + eg + pl + hn + fr };
+  }
+  function ranchSellAll() {
+    const G = ranchGoods(); if (!G.all) return 0;
+    if (G.pl) platesSell();   // plates first: the garden's corn and jalapeños go on as sides
+    const cr = Math.round(crWorth()); if (cr) { earn(cr, 'Farmers market'); S.pantry = {}; }
+    if (G.dz) { earn(G.eg, 'Eggs at the market'); S.eggs = eggs() - G.dz * 12; }
+    if (G.hn) { earn(G.hn, 'Honey at the market'); S.honey = 0; }
+    if (G.fr) { earn(G.fr, 'Orchard at the market'); S.fruit = {}; }
+    save(); toast(`🧺 Sold the lot at the market: ${money(G.all)}.`, 'good'); return G.all;
+  }
+  function ranchRow(q) {
+    const gps = { btn: 'GPS', act: () => { setPin(q.name, q.x, q.z); closeMenu(); toast(`📍 GPS set: ${q.name}.`); } };
+    if (q.type === 'herd') { const fed = (S.ranchFed || {})[q.land] === S.day || (S.ranchHand || {})[q.land]; return { t: `${q.k === 'horses' ? '🐎' : '🐄'} ${q.name}`, s: fed ? ((S.ranchHand || {})[q.land] ? 'Your hand fed them ✓' : 'Fed today ✓') : 'Not fed today: feed them for 25% more tonight.', ...gps }; }
+    if (q.type === 'garden') {
+      const G = crS(q.id), rs = G.rows.filter(Boolean), ripe = rs.filter(r => r.g >= CROP_BY[r.k].days).length, dry = rs.filter(r => r.g < CROP_BY[r.k].days && r.w !== S.day).length;
+      const s0 = rs.length ? `${rs.length}/${q.rows.length} rows planted${ripe ? ` · ${ripe} ripe` : ''}${dry ? ` · ${dry} need water` : ' · watered'}` : 'Nothing planted.';
+      if (dry) return { t: `🥬 ${q.name}`, s: s0 + `. The neighbor's kid will water it for ${money(KID_WATER)}.`, btn: `Water ${money(KID_WATER)}`, act: () => { if (!spend(KID_WATER, 'The neighbor kid watered the garden')) return; crWater(q); renderMenu(); } };
+      return { t: `🥬 ${q.name}`, s: s0, ...gps };
+    }
+    if (q.type === 'coop') { const C = ckS(q.id); return { t: `🐔 ${q.name}`, s: `${C.hens} hens · ${C.nest} egg${C.nest === 1 ? '' : 's'} in the nest boxes · ${C.fed === S.day ? 'fed ✓' : C.hungry ? `hungry ${C.hungry} day${C.hungry === 1 ? '' : 's'}` : 'not fed today'}`, ...gps }; }
+    if (q.type === 'smoker') { const P = pitS(q.id), m = P.k && MEAT_BY[P.k]; return { t: `🔥 ${q.name}`, s: m ? `${m.ico} ${m.name} ${pitDone(P) ? 'done! Go pull it' : Math.round(100 * P.t / m.cook) + '%'} · ${Math.round(P.temp)}°F · ${P.fuel > 0 ? Math.ceil(P.fuel) + ' split' + (Math.ceil(P.fuel) === 1 ? '' : 's') + ' left' : 'fire\'s out'}` : `Cold pit${P.fuel > 0 ? ` · ${Math.round(P.temp)}°F` : ''}`, ...gps }; }
+    if (q.type === 'meadow') {
+      const H = hayS(q), tot = H.c.replace(/x/g, '').length, st = hayCount(H, '0'), cut = hayCount(H, '1');
+      const s0 = `${Math.round(100 * st / Math.max(1, tot))}% standing${cut ? ` · ${Math.round(100 * cut / Math.max(1, tot))}% in windrows` : ''} · ${H.bales.length} bale${H.bales.length === 1 ? '' : 's'} on the field`;
+      if (H.bales.length) return { t: `🚜 ${q.name}`, s: s0 + '. Call the hay buyer to load them.', btn: `Sell ${money(H.bales.length * HAY.perBale)}`, act: () => { haySell(q); renderMenu(); } };
+      return { t: `🚜 ${q.name}`, s: s0, ...gps };
+    }
+    if (q.type === 'pigpen') { const H = hgS(q.id), n = H.pigs.length, R = hgReady(H).length; return { t: `🐖 ${q.name}`, s: n ? `${n} hog${n === 1 ? '' : 's'} · ${H.pigs.map(p => p.lb + ' lb').join(', ')}${R ? ` · ${R} at market weight` : ''} · ${H.fed === S.day ? 'slopped ✓' : 'not fed today'}` : 'Empty pen.', ...gps }; }
+    if (q.type === 'deerblind') { const D = dS(q.id); return { t: `🦌 ${q.name}`, s: D.feed > 0 ? `Feeder full ${D.feed} more night${D.feed === 1 ? '' : 's'} · deer coming ${D.streak | 0} night${D.streak === 1 ? '' : 's'} running` : 'The feeder\'s empty.', ...gps }; }
+    if (q.type === 'stand') { const T = stS(q.id), box = Math.round(T.box), n = stCount(T); return box ? { t: `🧺 ${q.name}`, s: `${n} things on the counter · ${money(box)} in the honesty box.`, btn: `Collect ${money(box)}`, act: () => { stCollect(q); renderMenu(); } } : { t: `🧺 ${q.name}`, s: n ? `${n} things on the counter.` : 'Bare counter: put your goods out.', ...gps }; }
+    if (q.type === 'orchard') { const O = orS(q.id), n = O.t.filter(Boolean).length, ripe = O.t.reduce((a, t) => a + (t ? t.fruit : 0), 0), young = O.t.filter(t => t && t.age < TREE[t.k].bear).length; return { t: `🍑 ${q.name}`, s: n ? `${n} tree${n === 1 ? '' : 's'}${young ? ` · ${young} still growing` : ''}${ripe ? ` · ${ripe} ripe to pick` : ''}` : 'No trees planted.', ...gps }; }
+    if (q.type === 'apiary') { const B = beeS(q.id), lb = Math.floor(B.honey); return { t: `🐝 ${q.name}`, s: `${B.hives} hive${B.hives === 1 ? '' : 's'} · ${lb} lb of honey in the supers${lb >= beeCap(B) ? ' · full! Pull it before they swarm' : ''}`, ...gps }; }
+    if (q.type === 'firepit') { const F = (S.fires || {})[q.id]; return { t: `🔥 ${q.name}`, s: F && F.left > 0 ? `Burning, about ${Math.ceil(F.left / 60)} min left.` : 'Cold.', ...gps }; }
+    if (q.type === 'pond') return { t: `🎣 ${q.name}`, s: fsStocked(q.land) ? `Stocked through day ${S.pondStock[q.land]}.` : 'Bass, crappie, bluegill and catfish.', ...gps };
+    if (q.type === 'arena') { const b = brBest(q.land); return { t: `🤠 ${q.name}`, s: b ? `Your best barrel run: ${b.toFixed(2)} s.` : 'No barrel runs yet.', ...gps }; }
+    return null;
+  }
+  const RANCH_ORDER = { stand: -1, herd: 0, garden: 1, orchard: 2, coop: 3, pigpen: 3.5, apiary: 4, meadow: 5, smoker: 6, firepit: 7, pond: 8, deerblind: 9, arena: 10 };
+  MENUS.ranch = () => {
+    const Hh = window.__home && window.__home.PAY && window.__home.PAY.HERDS, list = Hh ? [...Hh.values()].filter(q => RANCH_ORDER[q.type] != null) : [];
+    list.sort((a, b) => (a.land < b.land ? -1 : a.land > b.land ? 1 : RANCH_ORDER[a.type] - RANCH_ORDER[b.type]));
+    const G = ranchGoods(), P = pantry(), L = plates(), pc = Object.entries(P).filter(([k, n]) => n > 0 && CROP_BY[k]).map(([k, n]) => `${n} ${CROP_BY[k].ico}`), pn = Object.values(L).reduce((t, p) => t + (p.n | 0), 0);
+    const goods = [...pc, eggs() ? `${eggs()} 🥚` : '', S.honey > 0 ? `${S.honey | 0} 🍯` : '', fruit().peach ? `${S.fruit.peach} 🍑` : '', fruit().pecan ? `${S.fruit.pecan} lb 🌰` : '', fruit().pie ? `${S.fruit.pie} 🥧` : '', pn ? `${pn} 🍽️` : ''].filter(Boolean).join(' · ');
+    const rows = [{ t: '🧺 Your goods', s: goods ? goods + (G.all ? ` · ${money(G.all)} at the market` : ' · eggs sell by the dozen') : 'Nothing to sell yet: crops, fruit, eggs, honey and BBQ plates show up here.', btn: G.all ? `Sell ${money(G.all)}` : 'Sell', off: !G.all, act: () => { ranchSellAll(); renderMenu(); } }];
+    if (!list.length) rows.push({ t: 'No ranch yet', s: 'Buy land, open its planner and put down pens, a garden, a coop, a BBQ pit or a hay meadow.', btn: '', off: true, act: () => {} });
+    let land = null;
+    for (const q of list) { const r = ranchRow(q); if (!r) continue; if (q.land !== land) { land = q.land; const lp = (window.__map && window.__map.places ? window.__map.places() : []).find(p => p.id === q.land); rows.push({ t: `📍 ${lp ? lp.name : 'Your land'}`, s: '', btn: '', off: true, act: () => {} }); } rows.push(r); }
+    return { title: '🤠 Ranch', sub: `Day ${S.day} · ${list.length} spot${list.length === 1 ? '' : 's'} on your land`, rows };
+  };
+  PHONE_APPS.splice(Math.max(0, PHONE_APPS.findIndex(a => a.id === 'realty') + 1), 0, { id: 'ranch', name: 'Ranch', icon: '🤠', bg: 'linear-gradient(135deg,#c8862a,#5a3a12)' });
+  const _rnPhoneApp = phoneApp;
+  phoneApp = function (id) { if (id !== 'ranch') return _rnPhoneApp.apply(this, arguments); closePhone(); openMenu(MENUS.ranch); };
+  // ===== FIRE PIT (Kimari 2026-11-30, the ranch's "and more"): light a fire (a split of oak, it burns about four
+  // minutes, add logs to keep it going), sit on a log bench, roast s'mores. Sitting by a lit fire brings your energy
+  // back. Flames, embers and a warm glow on the ground; the string lights come on at sunset. =====
+  const FP = { light: 4, log: 4, burn: 240, logAdd: 120, max: 600, smore: 3, smoreFood: 10, rest: 0.5 };
+  const fpS = id => { S.fires = S.fires || {}; return S.fires[id] || (S.fires[id] = { left: 0 }); };
+  const SIT = { on: false, q: null, i: 0, btn: null };
+  function fpLight(q) { const F = fpS(q.id); if (F.left > 0) { toast('It\'s already going.'); return false; } if (!spend(FP.light, 'Oak and kindling')) return false; F.left = FP.burn; save(); toast('🔥 The fire caught. Pull up a log.', 'good'); return true; }
+  function fpLog(q) { const F = fpS(q.id); if (F.left <= 0) return fpLight(q); if (F.left >= FP.max - 1) { toast('That\'s plenty of wood on it.'); return false; } if (!spend(FP.log, 'Another log')) return false; F.left = Math.min(FP.max, F.left + FP.logAdd); save(); return true; }
+  function fpSmore(q) { if (fpS(q.id).left <= 0) { toast('Light the fire first.', 'bad'); return false; } if (!spend(FP.smore, 'S\'mores')) return false; S.hunger = clamp100(S.hunger + FP.smoreFood); save(); toast(`🍫 Golden brown marshmallow. Food ${Math.round(S.hunger)}.`, 'good'); return true; }
+  function fpSit(q, i) {
+    if (!foot.on || inside) return false; try { if (HRS.on) hbOff(true); if (TRC.on) trOff(true); } catch (e) {}
+    if (i == null) { let bd = 1e9; q.seats.forEach(([x, z], k) => { const d = Math.hypot(x - foot.x, z - foot.z); if (d < bd) { bd = d; i = k; } }); }
+    const [x, z, yaw] = q.seats[i]; foot.x = x; foot.z = z; foot.vx = foot.vz = 0; foot.target = null; foot.yaw = foot.camYaw = yaw; foot.holder.position.set(x, 0, z); foot.holder.rotation.y = foot.yaw;
+    Object.assign(SIT, { on: true, q, i }); window.__hbk = 0.0001;
+    if (!SIT.btn) { const b = SIT.btn = document.createElement('button'); b.id = 'fpbtn'; b.className = 'btn'; b.textContent = '🪵 Get up'; b.style.cssText = 'position:fixed;right:16px;bottom:calc(150px + env(safe-area-inset-bottom));z-index:30;padding:10px 14px;border-radius:14px;font-weight:800;background:rgba(20,16,12,.78);color:#fff;border:1px solid rgba(255,255,255,.25)'; b.onclick = () => fpUp(); document.body.appendChild(b); }
+    SIT.btn.style.display = ''; return true;
+  }
+  function fpUp(quiet) { if (!SIT.on) return; SIT.on = false; delete window.__hbk; if (ME && ME.root) ME.root.position.set(0, 0, 0); if (SIT.btn) SIT.btn.style.display = 'none'; save(); if (!quiet) toast('You got up off the log.'); }
+  const _fpA = new THREE.Vector3(), _fpB = new THREE.Vector3(), _fpF = new THREE.Vector3(), _fpQ = new THREE.Quaternion();
+  function fpSeat(P, H) {   // sitting on a log: hips on the bench, feet out in front, hands on the knees
+    const IK = window.__ik; if (!P || !P.root || !IK) return; const Hs = P.root.scale.y || 1;
+    P.root.position.set(0, 0.52 - 0.86 * Hs, 0.05); if (P.upper) P.upper.rotation.set(0.12, 0, 0); if (P.head) P.head.rotation.set(-0.08, 0, 0);
+    H.updateMatrixWorld(true); H.getWorldQuaternion(_fpQ); _fpF.set(0, 0, -1).applyQuaternion(_fpQ); P.root.getWorldQuaternion(_fpQ); _fpQ.invert(); _fpF.applyQuaternion(_fpQ);
+    for (let k = 0; k < 2; k++) {
+      const sd = k === 0 ? 1 : -1; _fpA.set(sd * 0.2, 0.02, -0.5); H.localToWorld(_fpA); P.root.worldToLocal(_fpA);
+      IK.legIK(P, k, _fpA.clone(), _fpF.clone(), 1);
+      if (P.upper) { P.root.updateMatrixWorld(true); _fpB.set(sd * 0.2, 0.62, -0.42); H.localToWorld(_fpB); P.upper.worldToLocal(_fpB); IK.armIK(P, k, _fpB, IK.POLE_A[k], 1); }
+    }
+  }
+  function fpStep(dt) {
+    for (const F of Object.values(S.fires || {})) if (F.left > 0) F.left = Math.max(0, F.left - dt);
+    if (!SIT.on) return;
+    if (!foot.on || inside || !driving) { fpUp(true); return; }
+    const [x, z] = SIT.q.seats[SIT.i]; if (Math.hypot(foot.x - x, foot.z - z) > 0.6) { fpUp(true); return; }
+    fpSeat(ME, foot.holder);
+    if (fpS(SIT.q.id).left > 0) S.energy = Math.min(100, (S.energy || 0) + dt * FP.rest);
+  }
+  MENUS.firepit = q => {
+    const F = fpS(q.id), lit = F.left > 0, mm = Math.ceil(F.left / 60);
+    const rows = [
+      { t: lit ? `🔥 Burning · about ${mm} min left` : '🔥 Light the fire', s: lit ? 'Throw another log on to keep it going.' : 'Oak and kindling: it burns about four minutes.', btn: lit ? (F.left >= FP.max - 1 ? '' : `+ log ${money(FP.log)}`) : money(FP.light), off: lit && F.left >= FP.max - 1, act: () => { fpLog(q); renderMenu(); } },
+      SIT.on && SIT.q === q ? { t: '🪵 Get up', s: lit ? 'Your energy\'s coming back by the fire.' : 'The fire\'s out.', btn: 'Get up', act: () => { fpUp(); renderMenu(); } }
+        : { t: '🪵 Sit by the fire', s: lit ? 'Pull up a log. Sitting by a fire brings your energy back.' : 'Take a load off on a log bench.', btn: 'Sit', act: () => { if (fpSit(q)) closeMenu(); } },
+      { t: '🍫 Roast s\'mores', s: lit ? `Marshmallow, chocolate, graham cracker: food +${FP.smoreFood}.` : 'Needs a fire.', btn: money(FP.smore), off: !lit, act: () => { fpSmore(q); renderMenu(); } } ];
+    return { title: `🔥 ${q.name}`, sub: timeName === 'night' ? 'A clear Texas night' : timeName === 'sunset' ? 'The string lights are coming on' : 'Day', rows };
+  };
+  // ---- the fire drawn: flames, embers, a glow on the dirt, the string lights (warm bulbs at sunset and night)
+  const FPV = new Map(); let fpG = null, fpLast = 0;
+  function fpBuild(q) {
+    if (!fpG) fpG = { flame: new THREE.ConeGeometry(0.28, 1, 8, 1, true).translate(0, 0.5, 0), ember: new THREE.SphereGeometry(0.03, 5, 4), glow: new THREE.CircleGeometry(3.2, 24).rotateX(-Math.PI / 2), bulb: new THREE.SphereGeometry(0.06, 6, 5), wire: new THREE.MeshBasicMaterial({ color: '#2a2a2a' }) };
+    const g = new THREE.Group(), flames = [], embers = [];
+    const fm = [new THREE.MeshBasicMaterial({ color: '#ff6a10', transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }), new THREE.MeshBasicMaterial({ color: '#ffc040', transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })];
+    for (let i = 0; i < 7; i++) { const m = new THREE.Mesh(fpG.flame, fm[i < 4 ? 0 : 1]), a = i * 2.4, r = i < 4 ? 0.28 : 0.1; m.position.set(q.x + Math.cos(a) * r, 0.1, q.z + Math.sin(a) * r); g.add(m); flames.push({ m, ph: i * 1.7, s: i < 4 ? 1 : 0.6 }); }
+    const em = new THREE.MeshBasicMaterial({ color: '#ffa040', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+    for (let i = 0; i < 14; i++) { const m = new THREE.Mesh(fpG.ember, em); g.add(m); embers.push({ m, a: i / 14 * 3, vx: 0, vz: 0 }); }
+    const glowM = new THREE.MeshBasicMaterial({ color: '#ff8a30', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }), glow = new THREE.Mesh(fpG.glow, glowM); glow.position.set(q.x, 0.06, q.z); g.add(glow);
+    const bulbM = new THREE.MeshBasicMaterial({ color: '#8a7a5a' }), bulbs = [], P = q.poles, links = [[0, 1], [1, 2], [2, 3], [3, 0], [0, 2]];
+    for (const [a, b] of links) for (let k = 1; k < 10; k++) {
+      const t = k / 10, x = P[a][0] + (P[b][0] - P[a][0]) * t, z = P[a][1] + (P[b][1] - P[a][1]) * t, y = 3.25 - Math.sin(t * Math.PI) * 0.55;
+      const m = new THREE.Mesh(fpG.bulb, bulbM); m.position.set(x, y - 0.08, z); g.add(m); bulbs.push(m);
+      if (k < 10) { const t2 = (k - 1) / 10, x2 = P[a][0] + (P[b][0] - P[a][0]) * t2, z2 = P[a][1] + (P[b][1] - P[a][1]) * t2, y2 = 3.25 - Math.sin(t2 * Math.PI) * 0.55, L = Math.hypot(x - x2, z - z2, y - y2);
+        const w = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, L, 3), fpG.wire); w.position.set((x + x2) / 2, (y + y2) / 2, (z + z2) / 2); w.lookAt(x, y, z); w.rotateX(Math.PI / 2); g.add(w); }
+    }
+    return { g, flames, embers, glow, glowM, bulbM, fm, em };
+  }
+  function fpSync(step) {
+    const now = performance.now(), dt = step > 0 ? step : fpLast ? Math.min(0.5, (now - fpLast) / 1000) : 0.016; fpLast = now;
+    fpStep(dt);
+    const Hh = window.__home && window.__home.PAY && window.__home.PAY.HERDS; if (!Hh) return;
+    const px = foot.on ? foot.x : drv.x, pz = foot.on ? foot.z : drv.z, seen = new Set(), dark = timeName === 'night' ? 1 : timeName === 'sunset' ? 0.6 : 0, t = now / 1000;
+    for (const q of Hh.values()) {
+      if (q.type !== 'firepit' || Math.hypot(q.x - px, q.z - pz) > 220) continue; seen.add(q.id);
+      let v = FPV.get(q.id); if (!v) { v = fpBuild(q); scene.add(v.g); FPV.set(q.id, v); }
+      const F = fpS(q.id), lit = F.left > 0, k = lit ? Math.min(1, F.left / 30) : 0;
+      for (const f of v.flames) { f.m.visible = lit; if (!lit) continue; const fl = 0.75 + Math.sin(t * 9 + f.ph) * 0.15 + Math.sin(t * 23 + f.ph * 3) * 0.1; f.m.scale.set(f.s * (0.9 + fl * 0.2), f.s * fl * 1.3 * (0.5 + k * 0.5), f.s * (0.9 + fl * 0.2)); f.m.rotation.y = t * 0.6 + f.ph; }
+      for (const e of v.embers) {
+        e.a += dt; if (e.a > 3) { e.a -= 3; e.vx = (Math.random() - 0.5) * 0.5; e.vz = (Math.random() - 0.5) * 0.5; }
+        e.m.visible = lit; if (lit) e.m.position.set(q.x + e.vx * e.a, 0.5 + e.a * 1.1, q.z + e.vz * e.a);
+      }
+      v.em.opacity = 0.9; v.glowM.opacity = lit ? (0.1 + dark * 0.22) * (0.85 + Math.sin(t * 11) * 0.15) * (0.4 + 0.6 * k) : 0;
+      v.bulbM.color.set(dark ? '#ffd27a' : '#8a7a5a');
+      if (lit && Math.hypot(q.x - px, q.z - pz) < 18 && Math.random() < dt * 6) fpCrackle(1 - Math.hypot(q.x - px, q.z - pz) / 18);
+    }
+    for (const [id, v] of [...FPV]) if (!seen.has(id)) { scene.remove(v.g); [v.glowM, v.bulbM, v.em, ...v.fm].forEach(m => m.dispose()); FPV.delete(id); }
+  }
+  let fpBuf = null;
+  function fpCrackle(vol) {   // a pop of burning oak
+    const ctx = audioCtx(); if (!ctx || ctx.state !== 'running' || vol <= 0.02) return;
+    if (!fpBuf) { const n = Math.floor(ctx.sampleRate * 0.04), b = ctx.createBuffer(1, n, ctx.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 6); fpBuf = b; }
+    const src = ctx.createBufferSource(); src.buffer = fpBuf; src.playbackRate.value = 0.7 + Math.random() * 0.9;
+    const f = ctx.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 900 + Math.random() * 1500;
+    const gn = ctx.createGain(); gn.gain.value = vol * (0.06 + Math.random() * 0.12); src.connect(f); f.connect(gn); gn.connect(ctx.destination); src.start();
+  }
+  const _fpStepFoot = stepFoot; stepFoot = function (dt) { const r = _fpStepFoot.apply(this, arguments); try { fpSync(); } catch (e) { console.warn('fire pit: ' + e.message); } return r; };
+  const _fpStepDrive = stepDrive; stepDrive = function (dt) { const r = _fpStepDrive.apply(this, arguments); try { fpSync(); } catch (e) {} return r; };
+  window.__fire = { FP, fpS, light: fpLight, log: fpLog, smore: fpSmore, sit: fpSit, up: fpUp, SIT, sync: fpSync, FPV };
+  // ===== BEES (Kimari 2026-11-30, the ranch's "and more"): a bee yard of painted hives in wildflowers. The bees fill the
+  // honey supers overnight (a garden on the same land gives them more to work: +25%; rain keeps them home). Smoke the
+  // hives to calm them, pull the frames and jar the honey: sell the jars or eat biscuits and honey. Leave the supers full
+  // two nights and a hive swarms off. Walk up on unsmoked hives in the day without a veil and you'll get stung. =====
+  const HONEY = { newHive: 180, maxHives: 8, perNight: 2.5, superLb: 30, smoke: 2, smokeFor: 90, jar: 12, jarMax: 160, suit: 45, sting: 4, garden: 1.25, food: 14 };
+  const beeS = id => { S.bees = S.bees || {}; return S.bees[id] || (S.bees[id] = { hives: 4, honey: 0, full: 0, smoke: 0 }); };
+  const jars = () => (S.honey = Math.max(0, S.honey | 0));
+  const beeCap = B => B.hives * HONEY.superLb;
+  const beeGarden = land => { const Hh = window.__home && window.__home.PAY && window.__home.PAY.HERDS; if (!Hh) return false; for (const q of Hh.values()) if (q.type === 'garden' && q.land === land) return true; return false; };
+  function beeSmoke(q) { const B = beeS(q.id); if (!spend(HONEY.smoke, 'Pine straw for the smoker')) return false; B.smoke = HONEY.smokeFor; save(); toast('💨 A few puffs at the entrances. The bees settle down.', 'good'); return true; }
+  function beeHarvest(q) {
+    const B = beeS(q.id), lb = Math.floor(B.honey); if (lb < 1) { toast('The supers are still light. Give them a few nights.'); return 0; }
+    if (!(B.smoke > 0) && !S.beeSuit) { S.health = clamp100(S.health - HONEY.sting * 3); save(); toast('🐝 You opened a hive without smoke. Stung all over. Smoke them first.', 'bad'); return 0; }
+    const n = Math.min(lb, HONEY.jarMax - jars()); if (n <= 0) { toast('Your pantry shelf is full of honey. Sell some.'); return 0; }
+    B.honey -= n; B.full = 0; S.honey = jars() + n; save(); toast(`🍯 Pulled the frames, spun it out: ${n} jar${n === 1 ? '' : 's'} of honey.`, 'good'); return n;
+  }
+  function beeBuy(q) { const B = beeS(q.id); if (B.hives >= HONEY.maxHives) return false; if (!spend(HONEY.newHive, 'A new hive and a package of bees')) return false; B.hives++; save(); toast(`🐝 A new hive on the stand (${B.hives}).`, 'good'); return true; }
+  function beeNight(day) {   // a night's sleep after `day`: the bees bring in nectar, full supers swarm
+    let made = 0, swarm = 0; const wet = rained();
+    const Hh = window.__home && window.__home.PAY && window.__home.PAY.HERDS;
+    for (const [id, B] of Object.entries(S.bees || {})) {
+      const q = Hh && Hh.get(id), cap = beeCap(B);
+      if (B.honey >= cap - 0.01) { if (++B.full >= 2 && B.hives > 1) { B.hives--; B.full = 0; B.honey = Math.min(B.honey, beeCap(B)); swarm++; } continue; }
+      const add = B.hives * HONEY.perNight * (q && beeGarden(q.land) ? HONEY.garden : 1) * (wet ? 0.5 : 1);
+      B.honey = Math.min(cap, B.honey + add); made += add;
+    }
+    if (made || swarm) save();
+    if (swarm) setTimeout(() => toast('🐝 A hive swarmed off into the trees. Pull the honey before the supers fill up.', 'bad'), 3600);
+    return { made, swarm };
+  }
+  const _beeSleep = sleep;
+  sleep = function () { const d0 = S.day, r = _beeSleep.apply(this, arguments); try { if (S.day !== d0) beeNight(d0); } catch (e) { console.warn('bees: ' + e.message); } return r; };
+  MENUS.apiary = q => {
+    const B = beeS(q.id), lb = Math.floor(B.honey), cap = beeCap(B), have = jars(), calm = B.smoke > 0, gdn = beeGarden(q.land);
+    const rows = [
+      { t: calm ? '💨 Smoked · the bees are calm' : '💨 Smoke the hives', s: calm ? `Calm for about ${Math.ceil(B.smoke)} s more. Open them up.` : 'Pine straw in the smoker. Calm bees don\'t sting.', btn: money(HONEY.smoke), act: () => { beeSmoke(q); renderMenu(); } },
+      { t: `🍯 Honey supers · ${lb} lb of ${cap}`, s: lb >= cap ? 'Full! Pull it tonight or a hive will swarm.' : lb ? `About ${lb} jar${lb === 1 ? '' : 's'} to pull.` : 'The bees fill them overnight.', btn: lb ? 'Harvest' : '', off: !lb, act: () => { beeHarvest(q); renderMenu(); } },
+      { t: `🐝 ${B.hives} hive${B.hives === 1 ? '' : 's'}`, s: (gdn ? 'They work your garden too: honey +25%. ' : 'Plant a garden on this land and they make 25% more. ') + (B.hives >= HONEY.maxHives ? 'Every stand\'s full.' : 'A new hive and a package of bees.'), btn: B.hives >= HONEY.maxHives ? '' : `+1 ${money(HONEY.newHive)}`, off: B.hives >= HONEY.maxHives, act: () => { beeBuy(q); renderMenu(); } },
+      { t: `🧺 Your honey · ${have} jar${have === 1 ? '' : 's'}`, s: have ? `Raw Texas wildflower honey, ${money(HONEY.jar)} a jar at the market.` : 'Nothing jarred yet.', btn: have ? `Sell ${money(have * HONEY.jar)}` : 'Sell', off: !have, act: () => { const n = jars(); if (!n) return; earn(n * HONEY.jar, 'Honey at the market'); S.honey = 0; save(); renderMenu(); } },
+      { t: '🥯 Biscuits and honey', s: have ? `One jar: food +${HONEY.food}.` : 'Needs a jar of honey.', btn: 'Eat', off: !have, act: () => { if (!jars()) return; S.honey--; S.hunger = clamp100(S.hunger + HONEY.food); save(); toast(`🥯 Warm biscuits and honey. Food ${Math.round(S.hunger)}.`, 'good'); renderMenu(); } } ];
+    if (!S.beeSuit) rows.push({ t: '🧤 Bee veil and gloves', s: 'Walk the yard without getting stung.', btn: money(HONEY.suit), act: () => { if (!spend(HONEY.suit, 'Bee veil and gloves')) return; S.beeSuit = 1; save(); toast('🧤 Veil on. The bees can bump you all they want.', 'good'); renderMenu(); } });
+    return { title: `🐝 ${q.name}`, sub: timeName === 'night' ? 'The bees are in for the night' : rained() ? 'Raining: the bees stay home' : 'The bees are working the flowers', rows };
+  };
+  // ---- bees drawn: they fly out to the wildflowers and back, a few hang at each entrance; smoke puffs; a buzz up close
+  const BEV = new Map(); let beeG = null, beeLast = 0, beeStingT = 0, beeBuzz = null;
+  const _beM = new THREE.Matrix4(), _beQ = new THREE.Quaternion(), _beS = new THREE.Vector3(1, 1, 1), _beP = new THREE.Vector3(), _beE = new THREE.Euler();
+  function beeBuild(q) {
+    if (!beeG) { const b = new THREE.SphereGeometry(0.03, 6, 4); b.scale(0.8, 0.75, 1.5); beeG = { bee: b, puff: new THREE.SphereGeometry(0.22, 8, 6) }; }
+    const g = new THREE.Group(), mat = new THREE.MeshBasicMaterial({ color: '#2a2008' }), N = 12 * HONEY.maxHives, inst = new THREE.InstancedMesh(beeG.bee, mat, N);
+    inst.frustumCulled = false; g.add(inst);
+    const wing = new THREE.InstancedMesh(beeG.bee, new THREE.MeshBasicMaterial({ color: '#e8b830' }), N); wing.frustumCulled = false; g.add(wing);
+    const puffM = new THREE.MeshBasicMaterial({ color: '#d8d8d2', transparent: true, opacity: 0, depthWrite: false }), puffs = [];
+    for (let i = 0; i < 10; i++) { const m = new THREE.Mesh(beeG.puff, puffM); m.visible = false; g.add(m); puffs.push({ m, a: i * 0.3 }); }
+    const extra = new THREE.Group(); g.add(extra);   // hives five to eight go on the back stands
+    return { g, inst, wing, mat, puffM, puffs, extra, nx: -1 };
+  }
+  function beeHiveMesh(q, h, i) {   // a hive built from boxes for the back-row stands
+    const PAINT = ['#f2efe6', '#efe0a0', '#b8dcc8', '#a8c8e0'], grp = new THREE.Group(), c = new THREE.MeshLambertMaterial({ color: PAINT[i % 4] }), lid = new THREE.MeshLambertMaterial({ color: '#a8acb0' });
+    const add = (w, hh, d, y, m) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, hh, d), m); b.position.y = y; b.castShadow = true; grp.add(b); };
+    add(0.5, 0.245, 0.42, 0.375, c); add(0.5, 0.245, 0.42, 0.63, c); add(0.5, 0.145, 0.42, 0.83, c); add(0.56, 0.05, 0.48, 0.925, lid);
+    grp.position.set(h.x, 0, h.z); grp.rotation.y = q.yaw; return grp;
+  }
+  function beeSync(step) {
+    const now = performance.now(), dt = step > 0 ? step : beeLast ? Math.min(0.5, (now - beeLast) / 1000) : 0.016; beeLast = now;
+    for (const B of Object.values(S.bees || {})) if (B.smoke > 0) B.smoke = Math.max(0, B.smoke - dt);
+    beeStingT = Math.max(0, beeStingT - dt);
+    const Hh = window.__home && window.__home.PAY && window.__home.PAY.HERDS; if (!Hh) return;
+    const px = foot.on ? foot.x : drv.x, pz = foot.on ? foot.z : drv.z, seen = new Set(), t = now / 1000, out = timeName !== 'night' && !rained();
+    let buzz = 0;
+    for (const q of Hh.values()) {
+      if (q.type !== 'apiary') continue; const dq = Math.hypot(q.x - px, q.z - pz); if (dq > 160) continue; seen.add(q.id);
+      let v = BEV.get(q.id); if (!v) { v = beeBuild(q); scene.add(v.g); BEV.set(q.id, v); }
+      const B = beeS(q.id), nH = Math.min(B.hives, q.hives.length);
+      if (v.nx !== nH) { while (v.extra.children.length) { const o = v.extra.children.pop(); o.traverse(m => { if (m.geometry) m.geometry.dispose(); if (m.material) m.material.dispose(); }); } for (let i = 4; i < nH; i++) v.extra.add(beeHiveMesh(q, q.hives[i], i)); v.nx = nH; }
+      let n = 0;
+      if (out && dq < 90) for (let h = 0; h < nH; h++) {
+        const H = q.hives[h], calm = B.smoke > 0 ? 0.35 : 1;
+        for (let k = 0; k < 12; k++, n++) {
+          const ph = (h * 12 + k) * 0.618, cyc = ((t * 0.12 * calm + ph) % 1 + 1) % 1, F = q.flowers[(h * 3 + k) % q.flowers.length];
+          let x, y, z;
+          if (k < 3) { const a = t * (3 + k) + ph * 6; x = H.ex + Math.cos(a) * 0.25; z = H.ez + Math.sin(a) * 0.25; y = 0.35 + Math.sin(a * 1.7) * 0.08; }
+          else if (cyc < 0.4) { const u = cyc / 0.4; x = H.ex + (F[0] - H.ex) * u; z = H.ez + (F[1] - H.ez) * u; y = 0.3 + Math.sin(u * Math.PI) * 1.4; }
+          else if (cyc < 0.6) { const a = t * 5 + ph * 9; x = F[0] + Math.cos(a) * 0.3; z = F[1] + Math.sin(a) * 0.2; y = 0.45 + Math.sin(a * 2) * 0.06; }
+          else { const u = (cyc - 0.6) / 0.4; x = F[0] + (H.ex - F[0]) * u; z = F[1] + (H.ez - F[1]) * u; y = 0.3 + Math.sin(u * Math.PI) * 1.2; }
+          x += Math.sin(t * 17 + ph * 11) * 0.04; y += Math.sin(t * 23 + ph * 7) * 0.03;
+          _beE.set(0, t * 2 + ph * 5, 0); _beQ.setFromEuler(_beE); _beP.set(x, y, z); _beS.set(1, 1, 1); _beM.compose(_beP, _beQ, _beS); v.inst.setMatrixAt(n, _beM);
+          _beP.y += 0.022; _beS.set(1.6, 0.25, 0.7); _beM.compose(_beP, _beQ, _beS); v.wing.setMatrixAt(n, _beM);
+        }
+      }
+      v.inst.count = v.wing.count = n; v.inst.instanceMatrix.needsUpdate = v.wing.instanceMatrix.needsUpdate = true;
+      const sm = B.smoke > 0; v.puffM.opacity = sm ? 0.42 : 0;
+      for (const p of v.puffs) { p.m.visible = sm; if (!sm) continue; p.a += dt; if (p.a > 3) p.a -= 3; const H = q.hives[(p.m.id) % nH]; p.m.position.set(H.ex + Math.sin(p.a * 2 + p.m.id) * 0.2, 0.35 + p.a * 0.6, H.ez + p.a * 0.15); p.m.scale.setScalar(0.5 + p.a * 0.6); }
+      if (out && n) for (let h = 0; h < nH; h++) { const d = Math.hypot(q.hives[h].ex - px, q.hives[h].ez - pz); buzz = Math.max(buzz, Math.max(0, 1 - d / 9)); if (foot.on && d < 1.1 && !(B.smoke > 0) && !S.beeSuit && !beeStingT) { beeStingT = 6; S.health = clamp100(S.health - HONEY.sting); toast('🐝 Ouch! Stung. Smoke the hives or get a veil.', 'bad'); } }
+    }
+    for (const [id, v] of [...BEV]) if (!seen.has(id)) { scene.remove(v.g); v.g.traverse(o => { if (o.material) o.material.dispose(); if (o.geometry && o.geometry !== beeG.bee && o.geometry !== beeG.puff) o.geometry.dispose(); }); BEV.delete(id); }
+    beeHum(buzz);
+  }
+  function beeHum(k) {   // a low hum near the hives
+    const ctx = audioCtx(); if (!ctx || ctx.state !== 'running') return;
+    if (!beeBuzz) { if (k <= 0.01) return; const o = ctx.createOscillator(), o2 = ctx.createOscillator(), f = ctx.createBiquadFilter(), gn = ctx.createGain(); o.type = 'sawtooth'; o.frequency.value = 228; o2.type = 'sawtooth'; o2.frequency.value = 241; f.type = 'bandpass'; f.frequency.value = 480; f.Q.value = 2; gn.gain.value = 0; o.connect(f); o2.connect(f); f.connect(gn); gn.connect(ctx.destination); o.start(); o2.start(); beeBuzz = { o, o2, gn }; }
+    beeBuzz.gn.gain.setTargetAtTime(k * 0.05, ctx.currentTime, 0.2);
+    if (k <= 0.01 && beeBuzz.gn.gain.value < 0.002) { try { beeBuzz.o.stop(); beeBuzz.o2.stop(); beeBuzz.gn.disconnect(); } catch (e) {} beeBuzz = null; }
+  }
+  const _beeStepFoot = stepFoot; stepFoot = function (dt) { const r = _beeStepFoot.apply(this, arguments); try { beeSync(); } catch (e) { console.warn('bees draw: ' + e.message); } return r; };
+  const _beeStepDrive = stepDrive; stepDrive = function (dt) { const r = _beeStepDrive.apply(this, arguments); try { beeSync(); } catch (e) {} return r; };
+  window.__bees = { HONEY, beeS, smoke: beeSmoke, harvest: beeHarvest, buy: beeBuy, night: beeNight, jars, sync: beeSync, BEV };
+  // ===== ORCHARD (Kimari 2026-11-30, the ranch's "and more"): twelve tree spots. Plant Texas peach or pecan saplings;
+  // they grow a little every night (rain or a bee yard on the land helps nothing: trees just take time), then bear.
+  // Peaches ripen a few a night, pecans drop slower; a full tree stops. Pick them, sell them at the market, eat a
+  // peach, bake a peach cobbler (6 peaches) or a pecan pie (8 lb pecans and a jar of your honey). =====
+  const TREE = { peach: { k: 'peach', name: 'Peach tree', ico: '🍑', fruit: 'peaches', cost: 25, bear: 5, per: 6, max: 24, price: 2, food: 6 },
+    pecan: { k: 'pecan', name: 'Pecan tree', ico: '🌰', fruit: 'lb of pecans', cost: 35, bear: 7, per: 3, max: 30, price: 4, food: 4 } };
+  const ORC = { cobbler: 6, cobblerFood: 35, pie: 8, pieFood: 40, pieSell: 60, fruitMax: 400 };
+  const orS = id => { S.orchards = S.orchards || {}; const O = S.orchards[id] || (S.orchards[id] = { t: [] }); while (O.t.length < 12) O.t.push(null); return O; };
+  const fruit = () => { const F = S.fruit && typeof S.fruit === 'object' ? S.fruit : (S.fruit = {}); F.peach = Math.max(0, F.peach | 0); F.pecan = Math.max(0, F.pecan | 0); F.pie = Math.max(0, F.pie | 0); return F; };
+  const orWorth = () => { const F = fruit(); return F.peach * TREE.peach.price + F.pecan * TREE.pecan.price + F.pie * ORC.pieSell; };
+  let orDirty = true;
+  function orPlant(q, i, k) { const O = orS(q.id), T = TREE[k]; if (!T || O.t[i]) return false; if (!spend(T.cost, `${T.name} sapling`)) return false; O.t[i] = { k, age: 0, fruit: 0 }; save(); orDirty = true; toast(`${T.ico} Planted a ${T.name.toLowerCase()} sapling. It bears in ${T.bear} nights.`, 'good'); return true; }
+  function orPick(q) {
+    const O = orS(q.id), F = fruit(); let pe = 0, pc = 0;
+    for (const t of O.t) { if (!t || !t.fruit) continue; const room = ORC.fruitMax - F.peach - F.pecan; const n = Math.min(t.fruit, room); if (n <= 0) break; t.fruit -= n; if (t.k === 'peach') { F.peach += n; pe += n; } else { F.pecan += n; pc += n; } }
+    if (!pe && !pc) { toast('Nothing ripe yet.'); return 0; }
+    save(); orDirty = true; toast(`🧺 Picked ${[pe ? `${pe} peach${pe === 1 ? '' : 'es'}` : '', pc ? `${pc} lb of pecans` : ''].filter(Boolean).join(' and ')}.`, 'good'); return pe + pc;
+  }
+  function orCut(q, i) { const O = orS(q.id); if (!O.t[i]) return false; O.t[i] = null; save(); orDirty = true; toast('🪓 Took the tree out.'); return true; }
+  function orNight(day) {   // a night's sleep: trees grow, grown trees bear
+    let grew = 0, fr = 0;
+    for (const O of Object.values(S.orchards || {})) for (const t of O.t || []) { if (!t) continue; const T = TREE[t.k]; if (!T) continue; if (t.age < T.bear) { t.age++; grew++; } else { const n = Math.min(T.max - t.fruit, T.per); if (n > 0) { t.fruit += n; fr += n; } } }
+    if (grew || fr) { save(); orDirty = true; }
+    return { grew, fr };
+  }
+  const _orSleep = sleep;
+  sleep = function () { const d0 = S.day, r = _orSleep.apply(this, arguments); try { if (S.day !== d0) orNight(d0); } catch (e) { console.warn('orchard: ' + e.message); } return r; };
+  MENUS.orchard = q => {
+    const O = orS(q.id), F = fruit(), ripe = O.t.reduce((n, t) => n + (t ? t.fruit : 0), 0), w = orWorth(), rows = [];
+    rows.push({ t: `🧺 Pick the ripe fruit${ripe ? ` · ${ripe}` : ''}`, s: ripe ? 'Peaches by the each, pecans by the pound.' : 'Nothing ripe yet. Grown trees bear every night.', btn: ripe ? 'Pick' : '', off: !ripe, act: () => { orPick(q); renderMenu(); } });
+    for (let i = 0; i < 12; i++) {
+      const t = O.t[i], row = Math.floor(i / 4) + 1, sp = i % 4 + 1;
+      if (!t) rows.push({ t: `Row ${row}, spot ${sp} · empty`, s: 'Plant a sapling.', btn: 'Plant', act: () => openMenu(() => ({ title: `Plant row ${row}, spot ${sp}`, sub: q.name, rows: Object.values(TREE).map(T => ({ t: `${T.ico} ${T.name}`, s: `Bears in ${T.bear} nights, then ${T.per} ${T.fruit} a night (holds ${T.max}) · ${money(T.price)} each at the market`, btn: money(T.cost), act: () => { if (orPlant(q, i, T.k)) openMenu(() => MENUS.orchard(q)); } })).concat([{ t: 'Back', s: '', btn: 'Back', act: () => openMenu(() => MENUS.orchard(q)) }]) })) });
+      else { const T = TREE[t.k]; rows.push({ t: `Row ${row}, spot ${sp} · ${T.ico} ${T.name}`, s: t.age < T.bear ? `Growing: ${T.bear - t.age} more night${T.bear - t.age === 1 ? '' : 's'} till it bears.` : t.fruit ? `${t.fruit} ${T.fruit} ripe${t.fruit >= T.max ? ' (full)' : ''}.` : 'Bearing. More ripe tomorrow.', btn: 'Cut', act: () => { orCut(q, i); renderMenu(); } }); }
+    }
+    const have = [F.peach ? `${F.peach} 🍑` : '', F.pecan ? `${F.pecan} lb 🌰` : '', F.pie ? `${F.pie} 🥧` : ''].filter(Boolean).join(' · ');
+    rows.push({ t: '🧺 Your fruit', s: have ? `${have} · ${money(w)} at the market` : 'Nothing picked yet.', btn: w ? `Sell ${money(w)}` : 'Sell', off: !w, act: () => { const v = orWorth(); if (!v) return; earn(v, 'Orchard at the market'); S.fruit = {}; save(); renderMenu(); } });
+    rows.push({ t: '🍑 Eat a peach', s: F.peach ? `Juicy: food +${TREE.peach.food}.` : 'Needs a peach.', btn: 'Eat', off: !F.peach, act: () => { if (!fruit().peach) return; S.fruit.peach--; S.hunger = clamp100(S.hunger + TREE.peach.food); save(); toast(`🍑 Food ${Math.round(S.hunger)}.`, 'good'); renderMenu(); } });
+    rows.push({ t: '🥘 Bake a peach cobbler', s: F.peach >= ORC.cobbler ? `${ORC.cobbler} peaches: food +${ORC.cobblerFood}.` : `Needs ${ORC.cobbler} peaches.`, btn: 'Bake', off: F.peach < ORC.cobbler, act: () => { if (fruit().peach < ORC.cobbler) return; S.fruit.peach -= ORC.cobbler; S.hunger = clamp100(S.hunger + ORC.cobblerFood); save(); toast(`🥘 Hot peach cobbler. Food ${Math.round(S.hunger)}.`, 'good'); renderMenu(); } });
+    const hj = S.honey | 0;
+    rows.push({ t: '🥧 Bake a pecan pie', s: F.pecan >= ORC.pie && hj ? `${ORC.pie} lb pecans and a jar of your honey: sells for ${money(ORC.pieSell)} or eat it (food +${ORC.pieFood}).` : `Needs ${ORC.pie} lb of pecans and a jar of honey from a bee yard.`, btn: 'Bake', off: F.pecan < ORC.pie || !hj, act: () => { if (fruit().pecan < ORC.pie || !(S.honey | 0)) return; S.fruit.pecan -= ORC.pie; S.honey--; S.fruit.pie++; save(); toast('🥧 A pecan pie, sweetened with your own honey.', 'good'); renderMenu(); } });
+    if (F.pie) rows.push({ t: '🥧 Eat a slice… or the whole pie', s: `Food +${ORC.pieFood}.`, btn: 'Eat', act: () => { if (!fruit().pie) return; S.fruit.pie--; S.hunger = clamp100(S.hunger + ORC.pieFood); save(); toast(`🥧 Food ${Math.round(S.hunger)}.`, 'good'); renderMenu(); } });
+    return { title: `🍑 ${q.name}`, sub: `Day ${S.day} · ${O.t.filter(Boolean).length}/12 trees`, rows };
+  };
+  // ---- the trees drawn: sized by age, peaches round and light with orange fruit, pecans tall and dark with green nuts
+  const ORV = new Map();
+  function orTreeParts(T, t, x, z, parts, seed) {
+    // peaches: a short trunk that opens into three scaffold limbs and a wide, low, lumpy crown (pruned open in the middle);
+    // pecans: a tall straight trunk and a big rounded crown of dark leaf clusters. Fruit hangs on the outside of the crown.
+    const g = Math.min(1, 0.25 + 0.75 * t.age / T.bear), pecan = T.k === 'pecan', tr = (pecan ? 2.0 : 0.75) * g, r = (pecan ? 1.7 : 1.15) * g, cy = tr + r * (pecan ? 0.85 : 0.6);
+    let gg = new THREE.CylinderGeometry(0.045 + 0.09 * g, 0.07 + 0.13 * g, tr, 7); gg.translate(x, tr / 2, z); parts.push([gg, pecan ? '#5a4a3a' : '#6a4a3a']);
+    for (let k = 0; k < 3; k++) {   // scaffold limbs up into the crown
+      const a = seed + k * 2.094, L = r * (pecan ? 0.9 : 1.0); gg = new THREE.CylinderGeometry(0.025 + 0.04 * g, 0.04 + 0.06 * g, L, 5); gg.translate(0, L / 2, 0); gg.rotateZ(pecan ? 0.45 : 0.75); gg.rotateY(a); gg.translate(x, tr - 0.05, z); parts.push([gg, pecan ? '#5a4a3a' : '#6a4a3a']);
+    }
+    const C = pecan ? ['#3a5a24', '#46682c', '#34521f'] : ['#5a8a32', '#6a9a3a', '#4e7a2c'], n = pecan ? 9 : 8;
+    for (let k = 0; k < n; k++) {   // leaf clusters round the crown, one on top
+      const a = seed * 2 + k * 2.39, top = k === n - 1, o = top ? 0 : r * (pecan ? 0.55 : 0.62), cr = r * (top ? 0.62 : pecan ? 0.55 : 0.5) * (0.85 + (k % 3) * 0.1);
+      gg = new THREE.SphereGeometry(cr, 8, 6); gg.scale(1, pecan ? 0.95 : 0.75, 1); gg.translate(x + Math.cos(a) * o, cy + (top ? r * 0.35 : (k % 2 ? 0.12 : -0.12) * r), z + Math.sin(a) * o); parts.push([gg, C[k % 3]]);
+    }
+    if (t.age >= T.bear && t.fruit) {
+      const m = Math.min(pecan ? 14 : 18, Math.ceil(t.fruit / (pecan ? 2 : 1.3)));
+      for (let k = 0; k < m; k++) {
+        const a = seed * 3 + k * 2.39, rr = r * (pecan ? 1.08 : 1.12), y = cy + (((k * 37) % 7) / 6 - 0.6) * r * (pecan ? 0.8 : 0.6);
+        gg = new THREE.SphereGeometry(pecan ? 0.07 : 0.11, 7, 5); if (pecan) gg.scale(0.8, 1.2, 0.8); gg.translate(x + Math.cos(a) * rr, y, z + Math.sin(a) * rr); parts.push([gg, pecan ? '#7a8a2e' : (k % 3 ? '#f2913a' : '#e2583a')]);
+      }
+    }
+  }
+  function orSync() {
+    const Hh = window.__home && window.__home.PAY && window.__home.PAY.HERDS, EA = window.__epAnim; if (!Hh || !EA) return;
+    const px = foot.on ? foot.x : drv.x, pz = foot.on ? foot.z : drv.z, seen = new Set();
+    for (const q of Hh.values()) {
+      if (q.type !== 'orchard' || Math.hypot(q.x - px, q.z - pz) > 260) continue; seen.add(q.id);
+      const O = orS(q.id), sig = JSON.stringify(O.t), v = ORV.get(q.id);
+      if (v && v.sig === sig) continue;
+      if (v && v.m) { scene.remove(v.m); v.m.geometry.dispose(); v.m.material.dispose(); }
+      const parts = []; O.t.forEach((t, i) => { const T = t && TREE[t.k]; if (T) orTreeParts(T, t, q.spots[i][0], q.spots[i][1], parts, i * 1.31); });
+      if (!parts.length) { ORV.set(q.id, { m: null, sig }); continue; }
+      const m = new THREE.Mesh(EA.evMerge(parts), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 })); m.castShadow = true; m.receiveShadow = true; scene.add(m); ORV.set(q.id, { m, sig });
+    }
+    for (const [id, v] of [...ORV]) if (!seen.has(id)) { if (v.m) { scene.remove(v.m); v.m.geometry.dispose(); v.m.material.dispose(); } ORV.delete(id); }
+    orDirty = false;
+  }
+  let orT = 0;
+  const _orStepFoot = stepFoot; stepFoot = function (dt) { const r = _orStepFoot.apply(this, arguments); orT -= dt; if (orT <= 0 || orDirty) { orT = 1.5; try { orSync(); } catch (e) { console.warn('orchard draw: ' + e.message); } } return r; };
+  const _orStepDrive = stepDrive; stepDrive = function (dt) { const r = _orStepDrive.apply(this, arguments); orT -= dt; if (orT <= 0) { orT = 2.5; try { orSync(); } catch (e) {} } return r; };
+  window.__orchard = { TREE, ORC, orS, plant: orPlant, pick: orPick, cut: orCut, night: orNight, fruit, worth: orWorth, sync: orSync, ORV };
+  // ===== FARM STAND (Kimari 2026-11-30, the ranch's "and more"): a roadside stand on your land. Put your goods out
+  // (vegetables, eggs, honey, peaches, pecans, pies) and folks driving by buy some every night at a quarter more than
+  // the market pays, leaving the money in the honesty box. Collect it, or take your goods back in. =====
+  const STAND = { markup: 1.25, cap: 300 };
+  const GOODS = [
+    ...CROP.map(c => ({ k: c.k, ico: c.ico, name: c.name, price: c.per, have: () => pantry()[c.k] | 0, take: n => { pantry()[c.k] = (pantry()[c.k] | 0) - n; }, give: n => { pantry()[c.k] = (pantry()[c.k] | 0) + n; } })),
+    { k: 'egg', ico: '🥚', name: 'Eggs', price: EGG.dozen / 12, have: () => eggs(), take: n => { S.eggs = eggs() - n; }, give: n => { S.eggs = eggs() + n; } },
+    { k: 'honey', ico: '🍯', name: 'Honey', price: HONEY.jar, have: () => jars(), take: n => { S.honey = jars() - n; }, give: n => { S.honey = jars() + n; } },
+    { k: 'peach', ico: '🍑', name: 'Peaches', price: TREE.peach.price, have: () => fruit().peach, take: n => { fruit().peach -= n; }, give: n => { fruit().peach += n; } },
+    { k: 'pecan', ico: '🌰', name: 'Pecans', price: TREE.pecan.price, have: () => fruit().pecan, take: n => { fruit().pecan -= n; }, give: n => { fruit().pecan += n; } },
+    { k: 'pie', ico: '🥧', name: 'Pecan pies', price: ORC.pieSell, have: () => fruit().pie, take: n => { fruit().pie -= n; }, give: n => { fruit().pie += n; } } ];
+  const GOOD_BY = Object.fromEntries(GOODS.map(g => [g.k, g]));
+  const stS = id => { S.stands = S.stands || {}; const T = S.stands[id] || (S.stands[id] = { stock: {}, box: 0, last: 0 }); T.stock = T.stock || {}; return T; };
+  const stCount = T => Object.values(T.stock).reduce((a, n) => a + (n | 0), 0);
+  const stWorth = T => Object.entries(T.stock).reduce((a, [k, n]) => a + (GOOD_BY[k] ? n * GOOD_BY[k].price * STAND.markup : 0), 0);
+  let stDirty = true;
+  function stPut(q) {   // everything you've got goes out on the counter
+    const T = stS(q.id); let moved = 0;
+    for (const g of GOODS) { const n = Math.min(g.have(), STAND.cap - (T.stock[g.k] | 0)); if (n > 0) { g.take(n); T.stock[g.k] = (T.stock[g.k] | 0) + n; moved += n; } }
+    if (!moved) { toast('Nothing to put out. Pick, gather or bake something first.'); return 0; }
+    save(); stDirty = true; toast(`🧺 Put ${moved} things out on the stand.`, 'good'); return moved;
+  }
+  function stBack(q) { const T = stS(q.id); let n = 0; for (const [k, c] of Object.entries(T.stock)) { if (GOOD_BY[k] && c > 0) { GOOD_BY[k].give(c); n += c; } } T.stock = {}; save(); stDirty = true; if (n) toast(`Took ${n} things back in.`); return n; }
+  function stCollect(q) { const T = stS(q.id), v = Math.round(T.box); if (!v) { toast('The honesty box is empty.'); return 0; } earn(v, 'Farm stand honesty box'); T.box = 0; save(); toast(`💵 ${money(v)} in the honesty box.`, 'good'); return v; }
+  function stNight(day) {   // folks stop by overnight: each kind sells 35-75%, paid at a quarter over market
+    let got = 0, sold = 0;
+    for (const [id, T] of Object.entries(S.stands || {})) {
+      let h = 0; for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+      for (const [k, c] of Object.entries(T.stock || {})) {
+        const g = GOOD_BY[k]; if (!g || !(c > 0)) continue; h = (h * 1103515245 + 12345 + day) >>> 0;
+        const f = 0.35 + ((h >>> 8) % 1000) / 1000 * 0.4, n = Math.max(1, Math.min(c, Math.round(c * f)));
+        T.stock[k] = c - n; T.box = (T.box || 0) + n * g.price * STAND.markup; got += n * g.price * STAND.markup; sold += n;
+      }
+      T.last = Math.round(got);
+    }
+    if (sold) { save(); stDirty = true; setTimeout(() => toast(`🧺 Folks bought ${sold} things off your farm stand overnight: ${money(Math.round(got))} in the honesty box.`, 'good'), 4200); }
+    return { sold, got: Math.round(got * 100) / 100 };
+  }
+  const _stSleep = sleep;
+  sleep = function () { const d0 = S.day, r = _stSleep.apply(this, arguments); try { if (S.day !== d0) stNight(d0); } catch (e) { console.warn('farm stand: ' + e.message); } return r; };
+  MENUS.stand = q => {
+    const T = stS(q.id), on = Object.entries(T.stock).filter(([k, n]) => n > 0 && GOOD_BY[k]), mine = GOODS.filter(g => g.have() > 0), box = Math.round(T.box);
+    const rows = [
+      { t: `💵 Honesty box · ${money(box)}`, s: box ? 'Folks paid on the honor system.' : 'Empty. Folks stop by overnight.', btn: box ? 'Collect' : '', off: !box, act: () => { stCollect(q); renderMenu(); } },
+      { t: '🧺 Put your goods out', s: mine.length ? mine.map(g => `${g.have()} ${g.ico}`).join(' · ') : 'You don\'t have anything to sell right now.', btn: mine.length ? 'Put out' : '', off: !mine.length, act: () => { stPut(q); renderMenu(); } },
+      { t: `🪧 On the stand · ${stCount(T)}`, s: on.length ? on.map(([k, n]) => `${n} ${GOOD_BY[k].ico}`).join(' · ') + ` · about ${money(Math.round(stWorth(T)))} if it all sells` : 'Bare counter.', btn: on.length ? 'Take back' : '', off: !on.length, act: () => { stBack(q); renderMenu(); } } ];
+    return { title: `🧺 ${q.name}`, sub: `Folks pay ${Math.round((STAND.markup - 1) * 100)}% over market · a little more sells every night`, rows };
+  };
+  // ---- the counter drawn: a crate in each of six slots with whatever's on the stand piled in it
+  const STV = new Map(), ST_COL = { corn: '#e8c840', tomato: '#d83a2a', pepper: '#3a8a2a', melon: '#3a7a3a', pumpkin: '#e87a20', egg: '#f2ece0', honey: '#d8961a', peach: '#f2913a', pecan: '#7a5a3a', pie: '#c8883a' };
+  function stSync() {
+    const Hh = window.__home && window.__home.PAY && window.__home.PAY.HERDS, EA = window.__epAnim; if (!Hh || !EA) return;
+    const px = foot.on ? foot.x : drv.x, pz = foot.on ? foot.z : drv.z, seen = new Set();
+    for (const q of Hh.values()) {
+      if (q.type !== 'stand' || Math.hypot(q.x - px, q.z - pz) > 200) continue; seen.add(q.id);
+      const T = stS(q.id), on = Object.entries(T.stock).filter(([k, n]) => n > 0 && GOOD_BY[k]).sort((a, b) => b[1] - a[1]).slice(0, 6), sig = JSON.stringify(on.map(([k, n]) => [k, Math.min(6, Math.ceil(n / 4))])), v = STV.get(q.id);
+      if (v && v.sig === sig) continue;
+      if (v && v.m) { scene.remove(v.m); v.m.geometry.dispose(); v.m.material.dispose(); }
+      const parts = [], cy = Math.cos(q.yaw), sy = Math.sin(q.yaw);
+      on.forEach(([k, n], i) => {
+        const [x, z] = q.slots[i]; let gg = new THREE.BoxGeometry(0.52, 0.16, 0.42); gg.rotateY(q.yaw); gg.translate(x, 1.02, z); parts.push([gg, '#b8884e']);   // the crate
+        const fill = Math.min(6, Math.ceil(n / 4)), big = k === 'melon' || k === 'pumpkin';
+        for (let j = 0; j < (big ? Math.min(2, fill) : fill * 2); j++) {
+          const ox = ((j % 4) - 1.5) * (big ? 0.24 : 0.11), oz = (Math.floor(j / 4) % 3 - 1) * 0.11, y = 1.12 + Math.floor(j / 12) * 0.06, wx = x + ox * cy + oz * sy, wz = z - ox * sy + oz * cy;
+          if (k === 'honey') { gg = new THREE.CylinderGeometry(0.045, 0.045, 0.12, 8); gg.translate(wx, y + 0.02, wz); }
+          else if (k === 'pie') { gg = new THREE.CylinderGeometry(0.12, 0.1, 0.05, 12); gg.translate(wx, y, wz); }
+          else if (k === 'corn') { gg = new THREE.CylinderGeometry(0.03, 0.025, 0.2, 6); gg.rotateZ(Math.PI / 2); gg.rotateY(q.yaw + j); gg.translate(wx, y, wz); }
+          else { const r = big ? 0.13 : k === 'egg' ? 0.035 : k === 'pecan' ? 0.03 : k === 'pepper' ? 0.03 : 0.05; gg = new THREE.SphereGeometry(r, 7, 5); if (k === 'egg') gg.scale(1, 1.3, 1); if (k === 'melon') gg.scale(1, 0.85, 1.3); gg.translate(wx, y + r * 0.6, wz); }
+          parts.push([gg, ST_COL[k] || '#c8a878']);
+        }
+      });
+      if (!parts.length) { STV.set(q.id, { m: null, sig }); continue; }
+      const m = new THREE.Mesh(EA.evMerge(parts), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 })); m.castShadow = true; scene.add(m); STV.set(q.id, { m, sig });
+    }
+    for (const [id, v] of [...STV]) if (!seen.has(id)) { if (v.m) { scene.remove(v.m); v.m.geometry.dispose(); v.m.material.dispose(); } STV.delete(id); }
+    stDirty = false;
+  }
+  let stT = 0;
+  const _stStepFoot = stepFoot; stepFoot = function (dt) { const r = _stStepFoot.apply(this, arguments); stT -= dt; if (stT <= 0 || stDirty) { stT = 1.5; try { stSync(); } catch (e) { console.warn('farm stand draw: ' + e.message); } } return r; };
+  const _stStepDrive = stepDrive; stepDrive = function (dt) { const r = _stStepDrive.apply(this, arguments); stT -= dt; if (stT <= 0) { stT = 2.5; try { stSync(); } catch (e) {} } return r; };
+  window.__stand = { STAND, GOODS, stS, put: stPut, back: stBack, collect: stCollect, night: stNight, worth: stWorth, sync: stSync, STV };
+  // ===== DEER (Kimari 2026-11-30, the ranch's "and more"): a corn feeder and a ground blind. Keep the feeder full and
+  // whitetails come out at sunset and through the night, more each night it stays full, a buck after three. Walk up on
+  // them and they bolt; sit in the blind and they don't know you're there. With a hunting license you can take a buck:
+  // venison for the table (Texas doesn't let you sell wild game) and a mount on your wall count. =====
+  const DEER = { fill: 15, nights: 3, license: 48, spook: 28, venison: 45, meal: 4, mealFood: 30, hit: 0.75 };
+  const dS = id => { S.deer = S.deer || {}; return S.deer[id] || (S.deer[id] = { feed: 0, streak: 0 }); };
+  const DV = new Map(); let dSpook = 0, dLast = 0;
+  function dFill(q) { const D = dS(q.id); if (D.feed >= DEER.nights) { toast('The feeder\'s full.'); return false; } if (!spend(DEER.fill, 'A sack of deer corn')) return false; D.feed = DEER.nights; save(); toast('🌽 Filled the feeder. It throws corn at sunrise and sunset.', 'good'); return true; }
+  function dNight(day) { let n = 0; for (const D of Object.values(S.deer || {})) { if (D.feed > 0) { D.feed--; D.streak = Math.min(9, (D.streak | 0) + 1); n++; } else D.streak = 0; } if (n) save(); return n; }
+  const _dSleep = sleep;
+  sleep = function () { const d0 = S.day, r = _dSleep.apply(this, arguments); try { if (S.day !== d0) dNight(d0); } catch (e) { console.warn('deer: ' + e.message); } return r; };
+  const dOut = () => timeName !== 'day';
+  const dWant = D => (D.feed > 0 || D.streak > 0) ? Math.min(5, 2 + Math.floor((D.streak | 0) / 2)) : 0;
+  const dBuck = D => (D.streak | 0) >= 3 && !D.took;
+  const inBlind = q => SIT.on && SIT.q && SIT.q.id === q.id + ':seat';
+  function dSit(q) { const sq = { id: q.id + ':seat', seats: [q.seat] }; return fpSit(sq, 0); }
+  function dShoot(q) {
+    const D = dS(q.id), v = DV.get(q.id), buck = v && v.deer.find(d => d.buck && d.mode !== 'flee');
+    if (!S.huntLic) { toast('You need a Texas hunting license.', 'bad'); return 0; }
+    if (!inBlind(q)) { toast('Get in the blind first.', 'bad'); return 0; }
+    if (!buck) { toast('No buck at the feeder right now.'); return 0; }
+    let h = 0; for (const ch of q.id + S.day + (D.shots = (D.shots | 0) + 1)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+    const hit = (h % 1000) / 1000 < DEER.hit;
+    for (const d of v.deer) if (!(hit && d === buck)) { d.mode = 'flee'; d.t = 3.5; }
+    if (!hit) { save(); toast('💨 Missed. Every deer in the clearing blew out of there.', 'bad'); return -1; }
+    buck.mode = 'down'; buck.t = 0; D.took = S.day; const pts = 6 + (h >> 10) % 7;
+    S.venison = (S.venison | 0) + DEER.venison; S.bucks = (S.bucks | 0) + 1; S.buckBest = Math.max(S.buckBest | 0, pts); save();
+    toast(`🦌 Clean shot. A ${pts}-point buck: ${DEER.venison} lb of venison in the freezer.`, 'good'); return pts;
+  }
+  MENUS.deerblind = q => {
+    const D = dS(q.id), v = DV.get(q.id), here = v ? v.deer.filter(d => d.mode !== 'flee' && d.mode !== 'down') : [], buck = here.some(d => d.buck), blind = inBlind(q), ven = S.venison | 0;
+    const rows = [
+      { t: D.feed > 0 ? `🌽 Feeder · ${D.feed} night${D.feed === 1 ? '' : 's'} of corn` : '🌽 Fill the feeder', s: D.feed > 0 ? `Deer have been coming ${D.streak | 0} night${D.streak === 1 ? '' : 's'} running${D.streak >= 3 ? ': a buck\'s showing up' : ''}.` : 'A sack of deer corn lasts three nights. They come out at sunset.', btn: D.feed >= DEER.nights ? '' : money(DEER.fill), off: D.feed >= DEER.nights, act: () => { dFill(q); renderMenu(); } },
+      blind ? { t: '🏕️ Climb out of the blind', s: here.length ? `${here.length} deer at the feeder${buck ? ', a buck with them' : ''}.` : dOut() ? 'Quiet. Give it a minute.' : 'They\'re bedded down till sunset.', btn: 'Get out', act: () => { fpUp(); renderMenu(); } }
+        : { t: '🏕️ Sit in the blind', s: 'They can\'t see or smell you in there.', btn: 'Sit', act: () => { if (dSit(q)) closeMenu(); } } ];
+    if (!S.huntLic) rows.push({ t: '🪪 Texas hunting license', s: 'Lets you take a buck off your own land.', btn: money(DEER.license), act: () => { if (!spend(DEER.license, 'Texas hunting license')) return; S.huntLic = 1; save(); toast('🪪 Licensed. Tag your buck.', 'good'); renderMenu(); } });
+    else rows.push({ t: '🎯 Take the shot', s: !blind ? 'From the blind.' : buck ? 'The buck\'s broadside at the feeder.' : 'Wait for the buck.', btn: 'Shoot', off: !blind || !buck, act: () => { dShoot(q); renderMenu(); } });
+    rows.push({ t: `🥩 Venison · ${ven} lb`, s: ven >= DEER.meal ? `Cook a backstrap: ${DEER.meal} lb, food +${DEER.mealFood}. (Texas law: wild game isn't for sale.)` : (S.bucks ? `${S.bucks} buck${S.bucks === 1 ? '' : 's'} on the wall, best ${S.buckBest} points.` : 'Nothing in the freezer.'), btn: 'Cook', off: ven < DEER.meal, act: () => { if ((S.venison | 0) < DEER.meal) return; S.venison -= DEER.meal; S.hunger = clamp100(S.hunger + DEER.mealFood); save(); toast(`🥩 Bacon-wrapped backstrap. Food ${Math.round(S.hunger)}.`, 'good'); renderMenu(); } });
+    return { title: `🦌 ${q.name}`, sub: dOut() ? (timeName === 'night' ? 'Night: deer move' : 'Sunset: prime time') : 'Day: the deer are bedded down', rows };
+  };
+  // ---- whitetails drawn: graze with the head down, look up, flick, bolt
+  let dG = null;
+  function dGeo() {
+    const EA = window.__epAnim; if (!EA) return null; const B = [], H = [], A = [];
+    const sp = (arr, r, sx, sy, sz, x, y, z, c) => { const g = new THREE.SphereGeometry(r, 10, 8); g.scale(sx, sy, sz); g.translate(x, y, z); arr.push([g, c]); };
+    const cy = (arr, r0, r1, h, x, y, z, rx, c) => { const g = new THREE.CylinderGeometry(r0, r1, h, 6); g.translate(0, -h / 2, 0); g.rotateX(rx); g.translate(x, y, z); arr.push([g, c]); };
+    sp(B, 0.3, 0.85, 0.9, 1.7, 0, 0.94, 0, '#7a5a3c'); sp(B, 0.26, 0.72, 0.5, 1.5, 0, 0.78, 0, '#d8c8b0');   // body, white belly
+    for (const [x, z] of [[-0.13, 0.36], [0.13, 0.36], [-0.13, -0.36], [0.13, -0.36]]) { cy(B, 0.06, 0.035, 0.44, x, 0.86, z, 0, '#6a4c32'); cy(B, 0.032, 0.024, 0.42, x, 0.43, z, 0, '#4a3624'); }
+    sp(B, 0.07, 1, 1.4, 0.8, 0, 1.0, -0.52, '#f2efe8');   // the white flag
+    const up = (arr, r0, r1, h, x, y, z, rx, rz, c) => { const g = new THREE.CylinderGeometry(r0, r1, h, 6); g.translate(0, h / 2, 0); g.rotateX(rx); g.rotateZ(rz); g.translate(x, y, z); arr.push([g, c]); };
+    up(H, 0.08, 0.13, 0.52, 0, 0, 0, 0.8, 0, '#7a5a3c');   // the neck, up and forward from the shoulder pivot
+    sp(H, 0.11, 0.9, 0.95, 1.55, 0, 0.4, 0.46, '#7a5a3c'); sp(H, 0.055, 0.9, 0.8, 1.1, 0, 0.36, 0.62, '#2a1e18'); sp(H, 0.07, 1, 0.9, 1, 0, 0.31, 0.47, '#e8e0d0');   // head, black nose, white throat
+    for (const sx of [-1, 1]) { const g = new THREE.ConeGeometry(0.055, 0.18, 6); g.scale(1, 1, 0.45); g.rotateZ(-sx * 0.85); g.translate(sx * 0.13, 0.5, 0.4); H.push([g, '#6a4c32']); sp(H, 0.02, 1, 1, 1, sx * 0.075, 0.44, 0.53, '#0a0a0a'); }   // ears, eyes
+    for (const sx of [-1, 1]) {   // the rack: main beams up and out, sweeping forward, three tines each
+      up(A, 0.013, 0.024, 0.3, sx * 0.06, 0.49, 0.42, -0.35, -sx * 0.55, '#d8cca8');
+      up(A, 0.01, 0.015, 0.34, sx * 0.21, 0.72, 0.32, 1.25, -sx * 0.15, '#d8cca8');
+      for (const k of [0, 1, 2]) up(A, 0.006, 0.011, 0.14 - k * 0.02, sx * (0.22 - k * 0.01), 0.75 + k * 0.02, 0.38 + k * 0.09, 0.1, -sx * 0.1, '#e0d6b8');
+    }
+    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
+    return { body: EA.evMerge(B), head: EA.evMerge(H), rack: EA.evMerge(A), mat };
+  }
+  function dMake(buck, scale) {
+    const g = new THREE.Group(), body = new THREE.Mesh(dG.body, dG.mat), neck = new THREE.Group(); body.castShadow = true; g.add(body);
+    neck.position.set(0, 0.92, 0.42); g.add(neck); const head = new THREE.Mesh(dG.head, dG.mat); head.castShadow = true; neck.add(head);
+    if (buck) neck.add(new THREE.Mesh(dG.rack, dG.mat));
+    g.scale.setScalar(scale); return { g, neck };
+  }
+  function dSync(step) {
+    const now = performance.now(), dt = step > 0 ? step : dLast ? Math.min(0.25, (now - dLast) / 1000) : 0.016; dLast = now;
+    const Hh = window.__home && window.__home.PAY && window.__home.PAY.HERDS; if (!Hh) return; if (!dG) { dG = dGeo(); if (!dG) return; }
+    const px = foot.on ? foot.x : drv.x, pz = foot.on ? foot.z : drv.z, seen = new Set();
+    for (const q of Hh.values()) {
+      if (q.type !== 'deerblind') continue; const dq = Math.hypot(q.feeder[0] - px, q.feeder[1] - pz); if (dq > 160) continue; seen.add(q.id);
+      const D = dS(q.id); let v = DV.get(q.id); if (!v) { v = { grp: new THREE.Group(), deer: [], gone: 0 }; scene.add(v.grp); DV.set(q.id, v); }
+      const want = dOut() && v.gone <= 0 ? dWant(D) : 0;
+      v.gone = Math.max(0, v.gone - dt);
+      while (v.deer.filter(d => d.mode !== 'flee' && d.mode !== 'down').length < want && v.deer.length < 6) {   // walk in from the brush
+        const i = v.deer.length, a = i * 2.4 + (S.day % 7), buck = i === 0 && dBuck(D), M = dMake(buck, buck ? 1.12 : 0.92 + (i % 3) * 0.05);
+        const d = { ...M, buck, x: q.feeder[0] + Math.cos(a) * 22, z: q.feeder[1] + Math.sin(a) * 22, tx: q.feeder[0] + Math.cos(a) * (1.2 + i * 0.5), tz: q.feeder[1] + Math.sin(a) * (1.2 + i * 0.5), yaw: 0, mode: 'walk', t: 0, ph: i * 1.3 };
+        v.grp.add(d.g); v.deer.push(d);
+      }
+      const spooky = foot.on && !inBlind(q) && dq < DEER.spook && !(window.__hbk === 0.0001 && SIT.on);
+      if (spooky && v.deer.some(d => d.mode !== 'flee' && d.mode !== 'down')) { for (const d of v.deer) if (d.mode !== 'down') { d.mode = 'flee'; d.t = 3.5; } v.gone = 40; }
+      for (const d of [...v.deer]) {
+        d.t += dt; let sp = 0, hd = 0;
+        if (d.mode === 'walk') { const ddx = d.tx - d.x, ddz = d.tz - d.z, L = Math.hypot(ddx, ddz); if (L < 0.2) { d.mode = 'graze'; d.t = 0; } else { sp = 1.1; d.yaw = Math.atan2(ddx, ddz); } hd = 0.25; }
+        else if (d.mode === 'graze') { hd = 1.45; if (d.t > 5 + d.ph) { d.mode = 'look'; d.t = 0; } }
+        else if (d.mode === 'look') { hd = -0.15; if (d.t > 2.5) { d.mode = 'graze'; d.t = 0; d.yaw += Math.sin(d.ph + S.day) * 0.6; } }
+        else if (d.mode === 'flee') { sp = 9; hd = -0.3; const ax = d.x - px, az = d.z - pz; d.yaw = Math.atan2(ax, az) + Math.sin(d.ph) * 0.4; d.t2 = (d.t2 || 0) + dt; if (d.t2 > 3.5) { v.grp.remove(d.g); v.deer.splice(v.deer.indexOf(d), 1); continue; } }
+        else if (d.mode === 'down') { d.g.rotation.z = Math.min(Math.PI / 2, d.t * 3); if (d.t > 6) { v.grp.remove(d.g); v.deer.splice(v.deer.indexOf(d), 1); continue; } }
+        d.x += Math.sin(d.yaw) * sp * dt; d.z += Math.cos(d.yaw) * sp * dt;
+        const bob = sp > 3 ? Math.abs(Math.sin(d.t * 9)) * 0.25 : 0;
+        d.g.position.set(d.x, bob, d.z); d.g.rotation.y = d.yaw;
+        d.neck.rotation.x += (hd + (d.mode === 'graze' ? Math.sin(d.t * 2 + d.ph) * 0.06 : 0) - d.neck.rotation.x) * Math.min(1, dt * 4);
+      }
+      if (!dOut() && v.deer.length) for (const d of v.deer) if (d.mode !== 'flee' && d.mode !== 'down') { d.mode = 'flee'; d.t = 0; }   // daylight: back to the brush
+    }
+    for (const [id, v] of [...DV]) if (!seen.has(id)) { scene.remove(v.grp); DV.delete(id); }
+  }
+  const _dStepFoot = stepFoot; stepFoot = function (dt) { const r = _dStepFoot.apply(this, arguments); try { dSync(); } catch (e) { console.warn('deer: ' + e.message); } return r; };
+  const _dStepDrive = stepDrive; stepDrive = function (dt) { const r = _dStepDrive.apply(this, arguments); try { dSync(); } catch (e) {} return r; };
+  window.__deer = { DEER, dS, fill: dFill, night: dNight, sit: dSit, shoot: dShoot, sync: dSync, DV, inBlind };
+  // ===== HOGS (Kimari 2026-11-30, the ranch's "and more"): buy feeder pigs (50 lb), slop them every day and they put on
+  // 35 lb a night (unfed, 8), market weight is 250 lb. Sell at the sale barn by the pound, or butcher one: rib racks and
+  // sausage for your BBQ pit (no meat to buy) and pork chops for the table. They root, trot, and lie in the mud. =====
+  const HOG = { pig: 60, max: 6, slop: 4, start: 50, gain: 35, hungry: 8, market: 250, perLb: 1.1, ribs: 2, links: 3, chops: 4, chopFood: 25 };
+  const hgS = id => { S.hogs = S.hogs || {}; const H = S.hogs[id] || (S.hogs[id] = { pigs: [], fed: -1 }); H.pigs = H.pigs || []; return H; };
+  const pork = () => { const P = S.pork && typeof S.pork === 'object' ? S.pork : (S.pork = {}); P.ribs = P.ribs | 0; P.sausage = P.sausage | 0; P.chops = P.chops | 0; return P; };
+  let hgDirty = true;
+  function hgBuy(q) { const H = hgS(q.id); if (H.pigs.length >= HOG.max) { toast('The pen\'s full.'); return false; } if (!spend(HOG.pig, 'A feeder pig')) return false; H.pigs.push({ lb: HOG.start, s: (Math.random() * 1e6) | 0 }); save(); hgDirty = true; toast(`🐖 A ${HOG.start} lb feeder pig. Slop it every day.`, 'good'); return true; }
+  function hgSlop(q) { const H = hgS(q.id); if (!H.pigs.length) { toast('No pigs to feed.'); return false; } if (H.fed === S.day) { toast('They\'ve been slopped today.'); return false; } if (!spend(HOG.slop * H.pigs.length, 'Hog feed')) return false; H.fed = S.day; H.eat = 25; save(); toast('🪣 Slopped the hogs. Listen to them go.', 'good'); return true; }
+  function hgNight(day) { let n = 0; for (const H of Object.values(S.hogs || {})) { const fed = H.fed === day; for (const p of H.pigs) { p.lb = Math.min(320, p.lb + (fed ? HOG.gain : HOG.hungry)); n++; } } if (n) { save(); hgDirty = true; } return n; }
+  const _hgSleep = sleep;
+  sleep = function () { const d0 = S.day, r = _hgSleep.apply(this, arguments); try { if (S.day !== d0) hgNight(d0); } catch (e) { console.warn('hogs: ' + e.message); } return r; };
+  const hgReady = H => H.pigs.filter(p => p.lb >= HOG.market);
+  function hgSell(q) { const H = hgS(q.id), R = hgReady(H); if (!R.length) { toast('None at market weight yet.'); return 0; } const lb = R.reduce((a, p) => a + p.lb, 0), v = Math.round(lb * HOG.perLb); H.pigs = H.pigs.filter(p => p.lb < HOG.market); earn(v, `${R.length} hog${R.length === 1 ? '' : 's'} at the sale barn`); save(); hgDirty = true; toast(`🐖 Sold ${R.length} hog${R.length === 1 ? '' : 's'}, ${lb} lb: ${money(v)}.`, 'good'); return v; }
+  function hgButcher(q) { const H = hgS(q.id), R = hgReady(H); if (!R.length) { toast('None at market weight yet.'); return false; } H.pigs.splice(H.pigs.indexOf(R[0]), 1); const P = pork(); P.ribs += HOG.ribs; P.sausage += HOG.links; P.chops += HOG.chops; save(); hgDirty = true; toast(`🔪 Back from the processor: ${HOG.ribs} rib racks and ${HOG.links} batches of hot links for the pit, ${HOG.chops} packs of chops.`, 'good'); return true; }
+  // your own pork goes on the BBQ pit instead of buying it
+  { const _pitPut = pitPut; pitPut = function (q, k) { const P = pork(); if ((k === 'ribs' || k === 'sausage') && P[k] > 0 && !pitS(q.id).k) { P[k]--; const r = (() => { const c = S.cash; S.cash += MEAT_BY[k].cost; const ok = _pitPut(q, k); if (!ok) S.cash = c; return ok; })(); if (!r) P[k]++; else toast(`${MEAT_BY[k].ico} Your own ${k === 'ribs' ? 'rib racks' : 'hot links'} on the pit.`, 'good'); return r; } return _pitPut(q, k); }; }
+  MENUS.pigpen = q => {
+    const H = hgS(q.id), R = hgReady(H), P = pork(), fed = H.fed === S.day, n = H.pigs.length;
+    const rows = [
+      { t: fed ? '🪣 Slopped today' : '🪣 Slop the hogs', s: !n ? 'No pigs yet.' : fed ? 'Fed hogs put on 35 lb tonight.' : `Feed for ${n} hog${n === 1 ? '' : 's'}: they put on 35 lb a night fed, hardly any hungry.`, btn: fed || !n ? '' : money(HOG.slop * n), off: fed || !n, act: () => { hgSlop(q); renderMenu(); } },
+      { t: `🐖 The hogs · ${n}/${HOG.max}`, s: n ? H.pigs.map(p => `${p.lb} lb`).join(' · ') + ` (market ${HOG.market})` : 'Buy feeder pigs at 50 lb.', btn: n >= HOG.max ? '' : `+1 ${money(HOG.pig)}`, off: n >= HOG.max, act: () => { hgBuy(q); renderMenu(); } },
+      { t: `💰 Sale barn${R.length ? ` · ${R.length} ready` : ''}`, s: R.length ? `${R.reduce((a, p) => a + p.lb, 0)} lb at ${money(HOG.perLb)}/lb live weight.` : 'Hogs sell at 250 lb.', btn: R.length ? `Sell ${money(Math.round(R.reduce((a, p) => a + p.lb, 0) * HOG.perLb))}` : '', off: !R.length, act: () => { hgSell(q); renderMenu(); } },
+      { t: '🔪 Butcher one', s: R.length ? `${HOG.ribs} rib racks + ${HOG.links} batches of hot links (free on your BBQ pit) and ${HOG.chops} packs of chops.` : 'Needs a hog at market weight.', btn: 'Butcher', off: !R.length, act: () => { hgButcher(q); renderMenu(); } },
+      { t: `🥩 Your pork · ${P.ribs} ribs · ${P.sausage} links · ${P.chops} chops`, s: P.chops ? `Fry a pork chop: food +${HOG.chopFood}.` : 'Ribs and links go on the BBQ pit.', btn: 'Cook', off: !P.chops, act: () => { if (!pork().chops) return; S.pork.chops--; S.hunger = clamp100(S.hunger + HOG.chopFood); save(); toast(`🥩 Smothered pork chop. Food ${Math.round(S.hunger)}.`, 'good'); renderMenu(); } } ];
+    return { title: `🐖 ${q.name}`, sub: `Day ${S.day}`, rows };
+  };
+  // ---- the hogs drawn: pink, spotted and black-belted, sized by weight; they trot, root, crowd the trough when slopped, lie in the mud
+  const HGV = new Map(); let hgG = null, hgLast = 0;
+  function hgGeo(kind) {
+    const EA = window.__epAnim; if (!EA) return null; const B = [], L4 = [];
+    const base = kind === 1 ? '#3a3230' : kind === 2 ? '#e8b8a8' : '#e8b0a0', sp = (r, sx, sy, sz, x, y, z, c, arr = B) => { const g = new THREE.SphereGeometry(r, 12, 9); g.scale(sx, sy, sz); g.translate(x, y, z); arr.push([g, c]); };
+    sp(0.36, 0.95, 0.85, 1.55, 0, 0.48, 0, base);   // body
+    if (kind === 1) sp(0.365, 0.96, 0.86, 0.32, 0, 0.48, 0.05, '#e8dcd4');   // a white belt (Hampshire)
+    if (kind === 2) { sp(0.14, 0.6, 0.8, 1, 0.22, 0.6, -0.15, '#3a3230'); sp(0.12, 0.6, 0.7, 1, -0.2, 0.55, 0.2, '#3a3230'); }   // spots
+    sp(0.22, 1, 0.92, 1, 0, 0.5, 0.56, base); sp(0.11, 1, 0.8, 0.5, 0, 0.45, 0.76, kind === 1 ? '#5a4a48' : '#d88a84');   // head, snout
+    for (const sx of [-1, 1]) { const g = new THREE.ConeGeometry(0.08, 0.16, 6); g.scale(1, 1, 0.35); g.rotateX(0.7); g.rotateZ(-sx * 0.4); g.translate(sx * 0.12, 0.68, 0.56); B.push([g, base]); sp(0.018, 1, 1, 1, sx * 0.09, 0.56, 0.7, '#101010'); }   // ears, eyes
+    { const g = new THREE.TorusGeometry(0.05, 0.012, 5, 10, 4.5); g.translate(0, 0.55, -0.56); B.push([g, base]); }   // curly tail
+    for (const [x, z] of [[-0.17, 0.3], [0.17, 0.3], [-0.17, -0.3], [0.17, -0.3]]) { const g = new THREE.CylinderGeometry(0.06, 0.045, 0.3, 6); g.translate(x, 0.15, z); L4.push([g, base]); sp(0.045, 1, 0.5, 1.2, x, 0.02, z + 0.02, '#3a2a22', L4); }
+    return { body: EA.evMerge(B), legs: EA.evMerge(L4) };
+  }
+  function hgBuild(q) {
+    if (!hgG) { hgG = [0, 1, 2].map(hgGeo); if (!hgG[0]) { hgG = null; return null; } hgG.mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75 }); hgG.mud = new THREE.MeshStandardMaterial({ color: '#4a3826', roughness: 1 }); hgG.mudGeo = new THREE.SphereGeometry(0.36, 10, 6, 0, Math.PI * 2, Math.PI * 0.55, Math.PI * 0.45); }
+    const H = hgS(q.id), g = new THREE.Group(), pigs = [];
+    H.pigs.forEach((p, i) => {
+      const G = hgG[p.s % 3], grp = new THREE.Group(), b = new THREE.Mesh(G.body, hgG.mat), l = new THREE.Mesh(G.legs, hgG.mat), mud = new THREE.Mesh(hgG.mudGeo, hgG.mud);
+      b.castShadow = true; mud.scale.set(0.97, 0.87, 1.57); mud.position.y = 0.48; mud.visible = false; grp.add(b, l, mud);
+      const sc = 0.55 + 0.6 * Math.min(1, (p.lb - 40) / 260); grp.scale.setScalar(sc);
+      const [x, z] = q.W(-2 + (i % 3) * 1.6, -0.5 + Math.floor(i / 3) * 1.4); grp.position.set(x, 0, z); g.add(grp);
+      pigs.push({ grp, body: b, legs: l, mud, x, z, yaw: i * 1.7, tx: x, tz: z, mode: 'stand', t: i * 0.7, ph: (p.s % 100) / 15, muddy: 0 });
+    });
+    return { g, pigs, sig: H.pigs.map(p => p.lb).join(',') };
+  }
+  function hgStep(q, v, dt) {
+    const H = hgS(q.id), eat = (H.eat || 0) > 0, hot = timeName === 'day';
+    for (const p of v.pigs) {
+      p.t -= dt; let sp = 0;
+      if (eat && p.mode !== 'eat' && p.mode !== 'go-eat') { const k = v.pigs.indexOf(p); const [tx, tz] = q.W(-0.9 + k * 0.36, 2.55); Object.assign(p, { tx, tz, mode: 'go-eat' }); }
+      if (p.mode === 'go-eat' || p.mode === 'walk' || p.mode === 'go-wallow') {
+        const dx = p.tx - p.x, dz = p.tz - p.z, L = Math.hypot(dx, dz);
+        if (L < 0.12) { p.mode = p.mode === 'go-eat' ? 'eat' : p.mode === 'go-wallow' ? 'wallow' : 'root'; p.t = p.mode === 'wallow' ? 12 : 3 + (p.ph % 3); }
+        else { sp = p.mode === 'go-eat' ? 1.6 : 0.7; const want = Math.atan2(dx, dz); let d = want - p.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); p.yaw += d * Math.min(1, dt * 5); }
+      } else if (p.t <= 0) {
+        if (p.mode === 'eat' && eat) p.t = 2;
+        else { const r = Math.random(), wallow = hot && r < 0.35;
+          const [tx, tz] = wallow ? q.W(1.2 + Math.cos(p.ph) * 0.6, 1.0 + Math.sin(p.ph) * 0.5) : q.W(-4 + ((r * 97) % 8), -3.2 + ((r * 61) % 6.4)); Object.assign(p, { tx, tz, mode: wallow ? 'go-wallow' : 'walk' }); }
+      }
+      p.x += Math.sin(p.yaw) * sp * dt; p.z += Math.cos(p.yaw) * sp * dt;
+      const lie = p.mode === 'wallow' ? 1 : 0; if (lie) p.muddy = 1; else p.muddy = Math.max(0, p.muddy - dt * 0.01);
+      p.grp.position.set(p.x, sp ? Math.abs(Math.sin(p.t * 14)) * 0.03 : -lie * 0.14, p.z); p.grp.rotation.y = p.yaw;
+      p.body.rotation.z = lie * 1.25; p.body.position.y = -lie * 0.05; p.legs.visible = !lie; p.mud.visible = p.muddy > 0.2; p.mud.rotation.z = p.body.rotation.z;
+      p.body.rotation.x = (p.mode === 'root' || p.mode === 'eat') ? 0.12 + Math.sin(p.t * 6) * 0.04 : 0;
+    }
+    if (H.eat > 0) H.eat -= dt;
+  }
+  function hgSync(step) {
+    const now = performance.now(), dt = step > 0 ? step : hgLast ? Math.min(0.25, (now - hgLast) / 1000) : 0.016; hgLast = now;
+    const Hh = window.__home && window.__home.PAY && window.__home.PAY.HERDS; if (!Hh) return;
+    const px = foot.on ? foot.x : drv.x, pz = foot.on ? foot.z : drv.z, seen = new Set();
+    for (const q of Hh.values()) {
+      if (q.type !== 'pigpen') continue; const d = Math.hypot(q.x - px, q.z - pz); if (d > 140) continue; seen.add(q.id);
+      let v = HGV.get(q.id); const sig = hgS(q.id).pigs.map(p => p.lb).join(',');
+      if (v && v.sig !== sig) { scene.remove(v.g); HGV.delete(q.id); v = null; }
+      if (!v) { v = hgBuild(q); if (!v) continue; scene.add(v.g); HGV.set(q.id, v); }
+      for (let t = dt; t > 1e-4; t -= 0.1) hgStep(q, v, Math.min(t, 0.1));
+      if (d < 14 && v.pigs.length && Math.random() < dt * 0.25) hgGrunt(1 - d / 14);
+    }
+    for (const [id, v] of [...HGV]) if (!seen.has(id)) { scene.remove(v.g); HGV.delete(id); }
+    hgDirty = false;
+  }
+  function hgGrunt(vol) {   // a low snorty grunt
+    const ctx = audioCtx(); if (!ctx || ctx.state !== 'running' || vol <= 0.02) return;
+    const o = ctx.createOscillator(), f = ctx.createBiquadFilter(), gn = ctx.createGain(), t = ctx.currentTime; o.type = 'sawtooth'; o.frequency.setValueAtTime(110 + Math.random() * 40, t); o.frequency.exponentialRampToValueAtTime(70, t + 0.25);
+    f.type = 'lowpass'; f.frequency.value = 600; gn.gain.setValueAtTime(0, t); gn.gain.linearRampToValueAtTime(vol * 0.08, t + 0.03); gn.gain.exponentialRampToValueAtTime(0.001, t + 0.3); o.connect(f); f.connect(gn); gn.connect(ctx.destination); o.start(t); o.stop(t + 0.32);
+  }
+  const _hgStepFoot = stepFoot; stepFoot = function (dt) { const r = _hgStepFoot.apply(this, arguments); try { hgSync(); } catch (e) { console.warn('hogs draw: ' + e.message); } return r; };
+  const _hgStepDrive = stepDrive; stepDrive = function (dt) { const r = _hgStepDrive.apply(this, arguments); try { hgSync(); } catch (e) {} return r; };
+  window.__hogs = { HOG, hgS, buy: hgBuy, slop: hgSlop, night: hgNight, sell: hgSell, butcher: hgButcher, pork, sync: hgSync, HGV };
+  // ===== HOOPS (Kimari 2026-11-30, the ranch's "and more"): the basketball court on your land plays. Walk on, hold Shoot
+  // and let go at the top of the meter (the green gets smaller the farther out you are). Real arcs, swishes that kick
+  // the net, rattles, rim-outs, airballs and bricks off the glass. Shoot around, 10 free throws, or the three-point
+  // contest: 5 racks round the arc, 60 seconds, the last ball on each rack is the money ball (2). Bests are kept. =====
+  const HOOP = { rimX: 11.9, rimY: 3.05, ballR: 0.12, boardX: 12.35, ft: 4.2, three: 6.25, clock: 60, floor: 0.19, g: 9.8, center: 0.85 };
+  const HPS = { on: false, q: null, mode: 'free', balls: [], wait: 0, charging: false, ct: 0, meter: 0, shot: 0, made: 0, score: 0, streak: 0, t: 0, spot: null, rack: 0, ui: null, held: null, racks: null, freeze: false, last: '' };
+  const hoopS = () => { const H = S.hoops && typeof S.hoops === 'object' ? S.hoops : (S.hoops = {}); for (const k of ['best3', 'bestFT', 'made', 'att', 'streak']) H[k] = H[k] | 0; return H; };
+  const hpLoc = (q, x, z) => { const c = q.W(0, 0), a = q.W(1, 0), b = q.W(0, 1), dx = x - c[0], dz = z - c[1]; return [dx * (a[0] - c[0]) + dz * (a[1] - c[1]), dx * (b[0] - c[0]) + dz * (b[1] - c[1])]; };
+  const hpRim = sx => [sx * HOOP.rimX, HOOP.rimY, 0];
+  let hpGeo = null;
+  function hpTex(money) {
+    const c = document.createElement('canvas'); c.width = 128; c.height = 64; const x = c.getContext('2d');
+    if (money) { for (let i = 0; i < 6; i++) { x.fillStyle = ['#c8202a', '#f2efe8', '#1a3a9a'][i % 3]; x.fillRect(i * 22, 0, 22, 64); } }
+    else { x.fillStyle = '#d0601e'; x.fillRect(0, 0, 128, 64); for (let i = 0; i < 400; i++) { x.fillStyle = `rgba(0,0,0,${Math.random() * 0.08})`; x.fillRect(Math.random() * 128, Math.random() * 64, 1.5, 1.5); } }
+    x.strokeStyle = '#1a1210'; x.lineWidth = 2.2; x.beginPath(); x.moveTo(0, 32); x.lineTo(128, 32); for (const v of [0, 32, 64, 96]) { x.moveTo(v, 0); x.lineTo(v, 64); } x.stroke();
+    x.beginPath(); x.arc(32, 32, 20, -1.2, 1.2); x.stroke(); x.beginPath(); x.arc(96, 32, 20, Math.PI - 1.2, Math.PI + 1.2); x.stroke();
+    const t = new THREE.CanvasTexture(c); t.anisotropy = 4; return t;
+  }
+  function hpBallMesh(money) {
+    if (!hpGeo) hpGeo = { g: new THREE.SphereGeometry(HOOP.ballR, 18, 12), m: new THREE.MeshStandardMaterial({ map: hpTex(false), roughness: 0.75 }), mm: new THREE.MeshStandardMaterial({ map: hpTex(true), roughness: 0.6 }) };
+    const m = new THREE.Mesh(hpGeo.g, money ? hpGeo.mm : hpGeo.m); m.castShadow = true; return m;
+  }
+  // ---- nets on every court near you; they kick when a ball goes through
+  const NETS = new Map();
+  function hpNetGeo() {
+    const P = [], n = 12, top = (i, r, y) => [Math.cos(i / n * Math.PI * 2) * r, y, Math.sin(i / n * Math.PI * 2) * r];
+    for (let i = 0; i < n; i++) { const a = top(i, 0.235, 0), b = top(i + 1, 0.235, 0), m = top(i + 0.5, 0.19, -0.2), m2 = top(i + 1.5, 0.19, -0.2), bt = top(i + 1, 0.14, -0.42); P.push(...a, ...m, ...b, ...m, ...m, ...bt, ...m2, ...bt); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); return g;
+  }
+  function hpNets(dt) {
+    const Hh = window.__home && window.__home.PAY && window.__home.PAY.HERDS; if (!Hh) return;
+    const px = foot.on ? foot.x : drv.x, pz = foot.on ? foot.z : drv.z, seen = new Set();
+    for (const q of Hh.values()) {
+      if (q.type !== 'bball' || Math.hypot(q.x - px, q.z - pz) > 160) continue; seen.add(q.id);
+      let v = NETS.get(q.id);
+      if (!v) { const geo = hpNetGeo(), mat = new THREE.LineBasicMaterial({ color: 0xf2f2f2, transparent: true, opacity: 0.85 }), g = new THREE.Group(); v = { g, nets: {} };
+        for (const sx of [-1, 1]) { const r = hpRim(sx), [x, z] = q.W(r[0], r[2]), m = new THREE.LineSegments(geo, mat); m.position.set(x, r[1] - 0.01, z); g.add(m); v.nets[sx] = { m, sw: 0 }; }
+        scene.add(g); NETS.set(q.id, v); }
+      for (const k in v.nets) { const N = v.nets[k]; if (N.sw > 0) { N.sw = Math.max(0, N.sw - dt * 2.2); const w = Math.sin(N.sw * 16) * N.sw; N.m.scale.set(1 - w * 0.12, 1 + w * 0.4, 1 - w * 0.12); } else N.m.scale.set(1, 1, 1); }
+    }
+    for (const [id, v] of [...NETS]) if (!seen.has(id)) { scene.remove(v.g); NETS.delete(id); }
+  }
+  // ---- sounds: the swish, the rim, the glass, the bounce
+  let hpNoise = null;
+  function hpSnd(k, vol = 1) {
+    const ctx = audioCtx(); if (!ctx || ctx.state !== 'running') return; const t = ctx.currentTime, out = ctx.createGain(); out.connect(ctx.destination);
+    if (k === 'swish') {
+      if (!hpNoise) { hpNoise = ctx.createBuffer(1, ctx.sampleRate * 0.4, ctx.sampleRate); const d = hpNoise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+      const n = ctx.createBufferSource(), f = ctx.createBiquadFilter(); n.buffer = hpNoise; f.type = 'bandpass'; f.frequency.setValueAtTime(2400, t); f.frequency.exponentialRampToValueAtTime(5200, t + 0.25); f.Q.value = 0.9;
+      out.gain.setValueAtTime(0, t); out.gain.linearRampToValueAtTime(0.22 * vol, t + 0.05); out.gain.exponentialRampToValueAtTime(0.001, t + 0.34); n.connect(f); f.connect(out); n.start(t); n.stop(t + 0.36); return;
+    }
+    const spec = k === 'rim' ? [[620, 'square', 0.05], [1310, 'triangle', 0.06], [2150, 'sine', 0.04]] : k === 'board' ? [[180, 'triangle', 0.12], [95, 'sine', 0.1]] : [[140, 'sine', 0.16], [78, 'sine', 0.12]];
+    const dur = k === 'rim' ? 0.45 : 0.18;
+    for (const [fq, ty, a] of spec) { const o = ctx.createOscillator(), gn = ctx.createGain(); o.type = ty; o.frequency.setValueAtTime(fq, t); if (k === 'bounce') o.frequency.exponentialRampToValueAtTime(fq * 0.6, t + dur); gn.gain.setValueAtTime(a * vol, t); gn.gain.exponentialRampToValueAtTime(0.0008, t + dur); o.connect(gn); gn.connect(out); o.start(t); o.stop(t + dur + 0.02); }
+  }
+  // ---- the HUD: what's going on, the meter (green = let go), Done, Shoot (hold)
+  function hpUI() {
+    if (HPS.ui) return HPS.ui;
+    const d = HPS.ui = document.createElement('div'); d.id = 'hoopui';
+    d.style.cssText = 'position:fixed;right:112px;bottom:calc(150px + env(safe-area-inset-bottom));z-index:31;display:flex;flex-direction:column;align-items:flex-end;gap:8px;font:800 16px system-ui,sans-serif';
+    d.innerHTML = '<div id="hoopmsg" style="padding:6px 12px;border-radius:12px;background:rgba(12,10,8,.78);color:#fff;max-width:62vw;text-align:right"></div>'
+      + '<div id="hoopbar" style="position:relative;width:200px;height:14px;border-radius:7px;background:rgba(255,255,255,.18);overflow:hidden"><div id="hoopzone" style="position:absolute;top:0;bottom:0;background:rgba(61,220,132,.55)"></div><div id="hoopfill" style="position:absolute;top:0;bottom:0;left:0;width:0;background:#ffd23f;opacity:.9"></div></div>'
+      + '<div style="display:flex;gap:8px"><button id="hoopdone" class="btn" style="padding:10px 12px;border-radius:14px;background:rgba(20,16,12,.78);color:#fff;border:1px solid rgba(255,255,255,.25)">Done</button>'
+      + '<button id="hoopgo" class="btn" style="padding:16px 22px;border-radius:18px;background:#b8501a;color:#fff;border:1px solid rgba(255,255,255,.3);font-size:19px;touch-action:none">🏀 Shoot</button></div>';
+    document.body.appendChild(d);
+    const go = d.querySelector('#hoopgo');
+    go.addEventListener('pointerdown', e => { e.preventDefault(); hpPress(true); });
+    for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) go.addEventListener(ev, () => hpPress(false));
+    d.querySelector('#hoopdone').onclick = () => hpStop();
+    return d;
+  }
+  const hpHW = D => clamp(0.12 - D * 0.006, 0.035, 0.11);   // half the green, by distance
+  function hpDraw() {
+    const d = hpUI(); d.style.display = HPS.on ? 'flex' : 'none'; if (!HPS.on) return;
+    const H = hoopS(), D = hpDist(), hw = hpHW(D);
+    const msg = HPS.mode === 'three' ? `🔥 Rack ${Math.min(5, HPS.rack + 1)}/5 · ${HPS.score} pts · ⏱ ${Math.ceil(HPS.t)}s` : HPS.mode === 'ft' ? `🎯 Free throws ${HPS.made}/${HPS.shot} of 10${H.bestFT ? ` · best ${H.bestFT}` : ''}` : `🏀 ${HPS.made}/${HPS.shot}${HPS.streak > 1 ? ` · 🔥 ${HPS.streak} straight` : ''} · ${D.toFixed(1)} m${D > HOOP.three - 0.05 ? ' (three)' : ''}`;
+    const full = HPS.last ? `${msg}<br><span style="font-weight:600;font-size:14px;opacity:.85">${HPS.last}</span>` : msg;
+    if (HPS._m !== full) { d.querySelector('#hoopmsg').innerHTML = full; HPS._m = full; }
+    const z = d.querySelector('#hoopzone'); z.style.left = ((HOOP.center - hw) * 100) + '%'; z.style.width = (hw * 200) + '%';
+    d.querySelector('#hoopfill').style.width = Math.round(clamp(HPS.meter, 0, 1) * 100) + '%';
+    d.querySelector('#hoopgo').style.opacity = hpCan() || HPS.charging ? 1 : 0.5;
+  }
+  function hpDist() { if (!HPS.q) return 0; const [lx, lz] = hpLoc(HPS.q, foot.x, foot.z), sx = lx >= 0 ? 1 : -1, r = hpRim(sx); return Math.hypot(r[0] - lx, r[2] - lz); }
+  const hpCan = () => HPS.on && HPS.wait <= 0 && !HPS.charging && (HPS.mode === 'free' || (HPS.mode === 'ft' && HPS.shot < 10) || (HPS.mode === 'three' && HPS.shot < 25 && HPS.t > 0));
+  function hpFace(q, lx, lz) { const sx = lx >= 0 ? 1 : -1, r = hpRim(sx), [rx, rz] = q.W(r[0], r[2]); foot.yaw = foot.camYaw = Math.atan2(foot.x - rx, foot.z - rz); foot.holder.rotation.y = foot.yaw; }
+  function hpPut(q, lx, lz) { const [x, z] = q.W(lx, lz); foot.x = x; foot.z = z; foot.vx = foot.vz = 0; foot.target = null; foot.holder.position.set(x, foot.holder.position.y, z); hpFace(q, lx, lz); HPS.spot = [lx, lz]; }
+  const hpThreeSpot = (sx, k) => { const a = [-75, -38, 0, 38, 75][k] * Math.PI / 180, r = hpRim(sx); return [r[0] - sx * Math.cos(a) * (HOOP.three + 0.3), Math.sin(a) * (HOOP.three + 0.3)]; };
+  function hpStart(q, mode = 'free') {
+    if (HPS.on) hpStop(true);
+    if (!foot.on || inside) { toast('Get out and walk onto the court.', 'bad'); return false; }
+    try { if (window.__horse && window.__horse.HRS.on) window.__horse.off(true); } catch (e) {}
+    try { if (window.__fish && window.__fish.stop) window.__fish.stop(true); } catch (e) {}
+    const [lx, lz] = hpLoc(q, foot.x, foot.z), sx = lx >= 0 ? 1 : -1;
+    Object.assign(HPS, { on: true, q, mode, balls: [], wait: 0.3, charging: false, ct: 0, meter: 0, shot: 0, made: 0, score: 0, streak: 0, t: mode === 'three' ? HOOP.clock : 0, spot: null, rack: 0, sx, last: '', _m: '' });
+    HPS.held = hpBallMesh(false); HPS.held.position.set(0, 1.15, -0.38); foot.holder.add(HPS.held);
+    if (mode === 'ft') hpPut(q, sx * (HOOP.rimX - HOOP.ft), 0);
+    else if (mode === 'three') {
+      hpPut(q, ...hpThreeSpot(sx, 0));
+      const g = HPS.racks = new THREE.Group(), wood = new THREE.MeshStandardMaterial({ color: 0x3a3a3e, metalness: 0.6, roughness: 0.4 }); g.balls = [];
+      for (let k = 0; k < 5; k++) { const [x0, z0] = hpThreeSpot(sx, k), r = hpRim(sx), dx = x0 - r[0], dz = z0 - r[2], L = Math.hypot(dx, dz), ox = x0 + dx / L * 0.9 + (-dz / L) * 0.7, oz = z0 + dz / L * 0.9 + (dx / L) * 0.7, [wx, wz] = q.W(ox, oz);
+        const rk = new THREE.Group(); rk.position.set(wx, 0, wz); rk.rotation.y = Math.atan2(dx, dz); g.add(rk);   // a ball rack: two rails on four legs
+        for (const sx2 of [-1, 1]) { const rail = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 1.34), wood); rail.position.set(sx2 * 0.1, 0.8, 0); rk.add(rail); for (const sz of [-1, 1]) { const lg = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.8, 6), wood); lg.position.set(sx2 * 0.13, 0.4, sz * 0.62); lg.rotation.z = -sx2 * 0.06; rk.add(lg); } }
+        for (let i = 0; i < 5; i++) { const b = hpBallMesh(i === 4); const off = (i - 2) * 0.25; b.position.set(wx + Math.sin(rk.rotation.y) * off, 0.93, wz + Math.cos(rk.rotation.y) * off); g.add(b); g.balls.push(b); } }
+      scene.add(g);
+    } else hpFace(q, lx, lz);
+    hpDraw(); toast(mode === 'three' ? '🔥 Three-point contest: 60 seconds, 5 racks, money ball last. Hold Shoot, let go in the green.' : mode === 'ft' ? '🎯 Ten free throws. Hold Shoot, let go in the green.' : '🏀 Hold Shoot, let go in the green. The farther out, the smaller it gets.', 'good');
+    return true;
+  }
+  function hpStop(quiet) {
+    if (!HPS.on) return; HPS.on = false; HPS.charging = false;
+    if (HPS.held) { if (HPS.held.parent) HPS.held.parent.remove(HPS.held); HPS.held = null; }
+    if (HPS.racks) { scene.remove(HPS.racks); HPS.racks.traverse(o => { if (o.geometry && o.geometry !== (hpGeo && hpGeo.g)) o.geometry.dispose(); }); HPS.racks = null; }
+    for (const b of HPS.balls) if (b.m.parent) b.m.parent.remove(b.m); HPS.balls = [];
+    if (HPS.ui) HPS.ui.style.display = 'none';
+    if (!quiet) toast(HPS.shot ? `🏀 ${HPS.made} of ${HPS.shot}.` : 'Ball\'s up.');
+  }
+  function hpPress(down) { if (!HPS.on) return; if (down && hpCan()) { HPS.charging = true; HPS.ct = 0; HPS.meter = 0; } else if (!down && HPS.charging) hpRelease(); }
+  // let go: where it's going is decided by how close to the middle of the green you let go
+  function hpRelease(v) {
+    if (v == null) v = HPS.meter; else if (!hpCan() && !HPS.charging) return null;
+    HPS.charging = false; HPS.meter = v;
+    const q = HPS.q, [lx, lz] = hpLoc(q, foot.x, foot.z), sx = lx >= 0 ? 1 : -1, rc = hpRim(sx);
+    let dx = rc[0] - lx, dz = rc[2] - lz; const D = Math.hypot(dx, dz) || 1; dx /= D; dz /= D; hpFace(q, lx, lz);
+    const err = (v - HOOP.center) / hpHW(D), a = Math.abs(err);
+    const kind = a <= 0.35 ? 'swish' : a <= 1 ? 'roll' : a <= 1.8 ? (Math.random() < 0.4 ? 'roll' : 'rim') : a <= 3 ? 'rim' : 'air';
+    const long = err > 0, R = [lx + dx * 0.3, 2.35, lz + dz * 0.3];
+    let T;
+    if (kind === 'swish') T = [rc[0], rc[1] + 0.02, rc[2]];
+    else if (kind === 'roll') T = [rc[0] - dx * 0.12 * (long ? -1 : 1), rc[1] + 0.06, rc[2] - dz * 0.12 * (long ? -1 : 1)];
+    else if (kind === 'rim') T = [rc[0] - dx * 0.22 * (long ? -1 : 1), rc[1] + 0.06, rc[2] - dz * 0.22 * (long ? -1 : 1)];
+    else T = long ? [sx * (HOOP.boardX - HOOP.ballR), rc[1] + 0.55, rc[2] + (Math.random() - 0.5) * 0.6] : [rc[0] - dx * 1.1, rc[1] - 0.7, rc[2] - dz * 1.1];
+    const ft = 0.75 + D * 0.05, V = [(T[0] - R[0]) / ft, (T[1] - R[1]) / ft + 0.5 * HOOP.g * ft, (T[2] - R[2]) / ft];
+    const money = HPS.mode === 'three' && HPS.shot % 5 === 4, pts = HPS.mode === 'three' ? (money ? 2 : 1) : HPS.mode === 'ft' ? 1 : D > HOOP.three - 0.05 ? 3 : 2;
+    const m = hpBallMesh(money); scene.add(m);
+    if (HPS.racks) { const rb = HPS.racks.balls[HPS.shot]; if (rb) rb.visible = false; }
+    HPS.balls.push({ m, ph: 'fly', R, V, T, ft, t: 0, p: R.slice(), v: [0, 0, 0], kind, long, sx, d: [dx, dz], pts, res: null, inb: false, age: 0, bn: 0 });
+    HPS.shot++; hoopS().att++; HPS.wait = HPS.mode === 'three' ? 0.55 : 0.9;
+    if (HPS.mode === 'three' && HPS.shot % 5 === 0 && HPS.shot < 25) HPS.moveTo = HPS.shot / 5;
+    save(); return kind;
+  }
+  function hpScore(b) {
+    const H = hoopS(); b.res = 'in'; HPS.made++; H.made++; HPS.streak++; if (HPS.streak > H.streak) H.streak = HPS.streak; HPS.score += b.pts;
+    HPS.last = b.kind === 'swish' ? '💦 Cash. Nothing but net.' : 'In off the rim.';
+    const v = NETS.get(HPS.q.id); if (v && v.nets[b.sx]) v.nets[b.sx].sw = 1; hpSnd('swish', b.kind === 'swish' ? 1 : 0.6);
+  }
+  function hpMiss(b, why) { if (b.res) return; b.res = 'out'; HPS.streak = 0; HPS.last = why; }
+  function hpBall(q, b, dt) {
+    b.age += dt; const rc = hpRim(b.sx);
+    if (b.ph === 'fly') {
+      b.t = Math.min(b.ft, b.t + dt); const k = b.t;
+      b.p = [b.R[0] + b.V[0] * k, b.R[1] + b.V[1] * k - 0.5 * HOOP.g * k * k, b.R[2] + b.V[2] * k];
+      if (b.t >= b.ft) {   // it gets there
+        b.ph = 'free'; b.v = [b.V[0], b.V[1] - HOOP.g * b.ft, b.V[2]]; const [dx, dz] = b.d, side = (Math.random() - 0.5) * 1.6;
+        if (b.kind === 'swish') { b.inb = true; b.v[0] = dx * 0.25; b.v[2] = dz * 0.25; }
+        else if (b.kind === 'roll') { b.inb = true; b.v = [dx * 0.5 * (b.long ? -1 : 1), 1.1, dz * 0.5 * (b.long ? -1 : 1)]; hpSnd('rim', 0.55); }
+        else if (b.kind === 'rim') { b.v = [-dx * (b.long ? 2.6 : 1.7) - dz * side, b.long ? 2.9 : 2.2, -dz * (b.long ? 2.6 : 1.7) + dx * side]; hpSnd('rim', 1); hpMiss(b, b.long ? 'Back iron. Rimmed out.' : 'Front rim. Short.'); }
+        else if (b.long) { b.v = [-dx * 1.8, 0.4, -dz * 1.8]; hpSnd('board', 1); hpMiss(b, 'Brick off the glass.'); }
+      }
+    } else {
+      b.v[1] -= HOOP.g * dt;
+      if (b.inb && b.p[1] > rc[1] - 0.3) { const f = Math.min(1, dt * 10); b.p[0] += (rc[0] - b.p[0]) * f; b.p[2] += (rc[2] - b.p[2]) * f; b.v[0] *= 1 - f * 0.5; b.v[2] *= 1 - f * 0.5; }
+      b.p[0] += b.v[0] * dt; b.p[1] += b.v[1] * dt; b.p[2] += b.v[2] * dt;
+      if (b.inb && !b.res && b.p[1] < rc[1] - 0.22) hpScore(b);
+      if (b.p[1] < HOOP.floor) { b.p[1] = HOOP.floor; if (!b.res) hpMiss(b, b.kind === 'air' ? '😬 Airball.' : 'Missed.');
+        if (b.v[1] < -0.9) { b.v[1] = -b.v[1] * 0.62; b.bn++; hpSnd('bounce', Math.min(1, b.bn === 1 ? 0.9 : 0.5)); } else b.v[1] = 0;
+        b.v[0] *= 0.86; b.v[2] *= 0.86; }
+      if (b.age > b.ft + 3.2) b.dead = true;
+    }
+    const [x, z] = q.W(b.p[0], b.p[2]); b.m.position.set(x, b.p[1], z); b.m.rotation.x -= dt * 9;
+  }
+  function hpEnd() {
+    const H = hoopS(), q = HPS.q, mode = HPS.mode;
+    if (mode === 'three') { const pb = HPS.score > H.best3; if (pb) H.best3 = HPS.score; save(); toast(`🔥 Three-point contest: ${HPS.score} of 30${pb ? ' · a new best!' : ` · best ${H.best3}`}.`, 'good'); }
+    else if (mode === 'ft') { const pb = HPS.made > H.bestFT; if (pb) H.bestFT = HPS.made; save(); toast(`🎯 ${HPS.made} of 10 at the line${pb ? ' · a new best!' : ` · best ${H.bestFT}`}.`, 'good'); }
+    HPS.result = { mode, made: HPS.made, score: HPS.score };
+    hpStop(true); if (q) hpStart(q, 'free'); HPS.last = mode === 'three' ? `Contest: ${HPS.result.score}/30` : `Free throws: ${HPS.result.made}/10`;
+  }
+  function hpStep(dt, manual) {
+    if (!HPS.on || (HPS.freeze && !manual)) return;
+    if (!foot.on || inside || (window.__horse && window.__horse.HRS.on)) { hpStop(true); return; }
+    const q = HPS.q, [lx, lz] = hpLoc(q, foot.x, foot.z);
+    if (Math.abs(lx) > 15.5 || Math.abs(lz) > 9) { hpStop(); return; }   // walked off the court
+    if (HPS.spot && HPS.mode !== 'free' && Math.hypot(lx - HPS.spot[0], lz - HPS.spot[1]) > 1.6) { HPS.mode = 'free'; HPS.spot = null; HPS.last = 'Walked off the line: just shooting around now.'; if (HPS.racks) { scene.remove(HPS.racks); HPS.racks = null; } }
+    if (HPS.mode === 'three' && HPS.t > 0) HPS.t = Math.max(0, HPS.t - dt);
+    if (HPS.wait > 0) HPS.wait -= dt;
+    if (HPS.moveTo != null && HPS.wait <= 0.2) { HPS.rack = HPS.moveTo; hpPut(q, ...hpThreeSpot(HPS.sx, HPS.moveTo)); HPS.moveTo = null; }
+    if (HPS.charging) { HPS.ct += dt; const m = HPS.ct / 0.8; HPS.meter = m <= 1 ? m : Math.max(0, 2 - m); if (m >= 2) hpRelease(0); }
+    else if (HPS.meter > 0 && HPS.wait <= 0) HPS.meter = 0;
+    for (const b of HPS.balls) hpBall(q, b, dt);
+    HPS.balls = HPS.balls.filter(b => { if (b.dead && b.m.parent) b.m.parent.remove(b.m); return !b.dead; });
+    if (HPS.held) { HPS.held.visible = hpCan() || HPS.charging; HPS.held.position.y = 1.15 + (HPS.charging ? Math.min(1, HPS.meter * 1.3) * 0.95 : 0); HPS.held.position.z = HPS.charging ? -0.2 : -0.38; }
+    const open = HPS.balls.some(b => !b.res);
+    if (!open && ((HPS.mode === 'three' && (HPS.shot >= 25 || HPS.t <= 0)) || (HPS.mode === 'ft' && HPS.shot >= 10))) { hpEnd(); return; }
+    hpDraw();
+  }
+  MENUS.bball = q => {
+    const H = hoopS();
+    return { title: `🏀 ${q.name.split(' · ')[0]}`, sub: H.att ? `${H.made} of ${H.att} all time · longest streak ${H.streak}` : 'Your own court.', rows: [
+      { t: '🏀 Shoot around', s: 'Shoot from anywhere on the court. Hold Shoot, let go in the green.', btn: 'Play', act: () => { closeMenu(); hpStart(q, 'free'); } },
+      { t: `🎯 Free throws${H.bestFT ? ` · best ${H.bestFT}/10` : ''}`, s: 'Ten from the line.', btn: 'Shoot 10', act: () => { closeMenu(); hpStart(q, 'ft'); } },
+      { t: `🔥 Three-point contest${H.best3 ? ` · best ${H.best3}/30` : ''}`, s: '60 seconds, 5 racks round the arc, the money ball counts 2.', btn: 'Start', act: () => { closeMenu(); hpStart(q, 'three'); } } ] };
+  };
+  { const _hpFoot = stepFoot; stepFoot = function (dt) { const r = _hpFoot.apply(this, arguments); try { hpStep(Math.min(0.1, dt || 0.016)); hpNets(Math.min(0.1, dt || 0.016)); } catch (e) { console.warn('hoops: ' + e.message); } return r; }; }
+  { const _hpDrive = stepDrive; stepDrive = function (dt) { const r = _hpDrive.apply(this, arguments); try { hpNets(Math.min(0.1, dt || 0.016)); } catch (e) {} return r; }; }
+  { const _hpEnter = enterInterior; enterInterior = function () { hpStop(true); return _hpEnter.apply(this, arguments); }; }
+  window.__hoops = { HOOP, HPS, hoopS, start: hpStart, stop: hpStop, press: hpPress, shoot: hpRelease, step: hpStep, loc: hpLoc, NETS, threeSpot: hpThreeSpot };
+  window.__ranchApp = { menu: () => MENUS.ranch(), sellAll: ranchSellAll, goods: ranchGoods };
+  window.__bbq = { MEAT, BBQ, pitS, put: pitPut, wood: pitWood, step: pitStep, pull: pitPull, plates, worth: platesWorth, sell: platesSell, eat: plateEat, sync: pitSync, PITV };
   window.__fish = { FSH, FISH, start: fsStart, cast: fsCast, hook: fsHook, press: fsPress, stop: fsStop, worth: fsWorth, cooler };
   // ---- online: friends see you on your horse (coat, gait from your speed, you in the saddle) and hear it
   const hbNetK = () => HRS.on ? HRS.ci + 1 : 0;
