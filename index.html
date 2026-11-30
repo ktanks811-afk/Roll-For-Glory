@@ -1367,6 +1367,7 @@ body.indoors.has-garage:not(.creating):not(.phoning) #garbtn { display: block; }
     bcage: ['Batting cage', 'Take some cuts.'],
     arange: ['Archery range', 'Draw and let it fly.'],
     hshoe: ['Horseshoe pit', 'Pitch shoes with Hank.'],
+    zipline: ['Zip line', 'Clip in and send it.'],
   };
   const typeLabel = t => (TYPE_INFO[t] || [t])[0];
   const placeGrid = new Grid(60);
@@ -4448,7 +4449,7 @@ uniform mat3 normalMatrix;
   const STYLE = { repair: 'shop', perf: 'shop', visual: 'shop', rims: 'shop', chop: 'shop', gas: 'store', corner: 'store', food: 'diner', clothing: 'boutique', mall: 'mall', pawn: 'pawn', dispensary: 'pawn', plug: 'trap', trap: 'trap',
     bank: 'bank', dealer: 'showroom', usedlot: 'showroom', trailers: 'office', marina: 'office', realty: 'office', police: 'office', court: 'court', hospital: 'clinic', work: 'office', studio: 'studio', airport: 'airport',
     salebarn: 'office', kennel: 'office', growfarm: 'office', home: 'house', property: 'house' };
-  const OUTDOOR = { land: 'buyProp', meet: 'meet', carshow: 'meet', expo: 'meet', sprint: 'race', roll: 'race', drag: 'strip', pstrip: 'pstrip', herd: 'herd', arena: 'arena', pond: 'pond', garden: 'garden', coop: 'coop', smoker: 'smoker', meadow: 'meadow', firepit: 'firepit', apiary: 'apiary', orchard: 'orchard', stand: 'stand', deerblind: 'deerblind', pigpen: 'pigpen', bball: 'bball', clays: 'clays', drange: 'drange', chole: 'chole', swpool: 'swpool', hgym: 'hgym', bcage: 'bcage', arange: 'arange', hshoe: 'hshoe', hoghunt: 'dogs', baypen: 'dogs', rig: 'jobs' };
+  const OUTDOOR = { land: 'buyProp', meet: 'meet', carshow: 'meet', expo: 'meet', sprint: 'race', roll: 'race', drag: 'strip', pstrip: 'pstrip', herd: 'herd', arena: 'arena', pond: 'pond', garden: 'garden', coop: 'coop', smoker: 'smoker', meadow: 'meadow', firepit: 'firepit', apiary: 'apiary', orchard: 'orchard', stand: 'stand', deerblind: 'deerblind', pigpen: 'pigpen', bball: 'bball', clays: 'clays', drange: 'drange', chole: 'chole', swpool: 'swpool', hgym: 'hgym', bcage: 'bcage', arange: 'arange', hshoe: 'hshoe', zipline: 'zipline', hoghunt: 'dogs', baypen: 'dogs', rig: 'jobs' };
   const IN = { scene: null, cam: null, place: null, avatar: null, stations: [], solids: [], W: 0, D: 0, pos: new THREE.Vector3(), target: null, yaw: 0, walk: 0, near: null, camPos: new THREE.Vector3() };
   let inside = false;
   const FLOORS = {};
@@ -8671,6 +8672,7 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
       { k: 'coop', name: 'Chicken coop', ico: '🐔', w: 5, d: 4, pay: 25, payWhy: 'eggs', price: 3500, solid: [3, 2.4], s: 'Six hens and a rooster that range round the coop. Feed them, gather eggs, sell by the dozen or cook breakfast' },
       { k: 'garden', name: 'Garden', ico: '🥬', w: 12, d: 10, pay: 40, payWhy: 'farmers market', price: 2000, s: 'Five raised rows and a hose. Plant corn, tomatoes, peppers, watermelons and pumpkins' },
       { k: 'meadow', name: 'Hay meadow', ico: '🚜', w: 40, d: 30, price: 8000, max: 3, s: 'Forty metres of coastal bermuda and a tractor shed. Mow it, rake it into windrows, round-bale it, sell the bales or feed the herd. Grows back in three days' },
+      { k: 'zip', name: 'Zip line', ico: '🪢', w: 6, d: 120, price: 25000, s: 'A 40 ft launch tower, 360 ft of steel cable with real sag, a landing deck with a spring brake. Clip in, send it, tuck for speed' },
       { k: 'shoes', name: 'Horseshoe pit', ico: '🧲', w: 4, d: 17, price: 1500, s: 'Two clay pits with steel stakes 40 ft apart, backboards and a bench. Pitch shoes with Hank: ringers are 3, close is 1, first to 21' },
       { k: 'archery', name: 'Archery range', ico: '🏹', w: 8, d: 64, price: 6000, s: 'Three lanes with hay-bale targets at 20, 30 and 50 meters, a shooting line and a bow rack. Draw, settle the pin, let it fly' },
       { k: 'cage', name: 'Batting cage', ico: '⚾', w: 6, d: 24, price: 7000, s: 'A netted 70 ft tunnel with a pitching machine, home plate and a turf strip. Pick the speed, time your swing, see how far it would have gone' },
@@ -8834,7 +8836,7 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
       }
       for (const [id, v] of [...STRIPS]) if (v.land === land.id && !want.has(id)) { placeGrid.del(v.p); STRIPS.delete(id); stripGone.push(id); }
       // no grass growing through the asphalt
-      { const L = lotOfLand(land), rects = plan ? plan.items.filter(it => RK_BY[it.k].len || it.k === 'arena' || it.k === 'court' || it.k === 'helipad' || it.k === 'pond' || it.k === 'garden' || it.k === 'coop' || it.k === 'smoker' || it.k === 'meadow' || it.k === 'firepit' || it.k === 'apiary' || it.k === 'orchard' || it.k === 'stand' || it.k === 'deerblind' || it.k === 'pigpen' || it.k === 'trap' || it.k === 'golf' || it.k === 'cornhole' || it.k === 'pool' || it.k === 'gym' || it.k === 'cage' || it.k === 'archery' || it.k === 'shoes').map(it => { const b = itBox(it); return [L.cx + b.x0, L.cz + b.z0, L.cx + b.x1, L.cz + b.z1]; }) : [];
+      { const L = lotOfLand(land), rects = plan ? plan.items.filter(it => RK_BY[it.k].len || it.k === 'arena' || it.k === 'court' || it.k === 'helipad' || it.k === 'pond' || it.k === 'garden' || it.k === 'coop' || it.k === 'smoker' || it.k === 'meadow' || it.k === 'firepit' || it.k === 'apiary' || it.k === 'orchard' || it.k === 'stand' || it.k === 'deerblind' || it.k === 'pigpen' || it.k === 'trap' || it.k === 'golf' || it.k === 'cornhole' || it.k === 'pool' || it.k === 'gym' || it.k === 'cage' || it.k === 'archery' || it.k === 'shoes' || it.k === 'zip').map(it => { const b = itBox(it); return [L.cx + b.x0, L.cz + b.z0, L.cx + b.x1, L.cz + b.z1]; }) : [];
         NOGRASS.set('strip:' + land.id, rects); grassPush();
         const all = plan ? plan.items.map(it => { const b = itBox(it, 1); return [L.cx + b.x0, L.cz + b.z0, L.cx + b.x1, L.cz + b.z1]; }) : [];
         if (all.length) NOTREE.set('land:' + land.id, all); else NOTREE.delete('land:' + land.id); treePush(); }
@@ -8864,6 +8866,11 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
           const q = { id: `coop:${land.id}:${it.x}:${it.z}`, type: 'coop', name: `Chicken coop · ${land.name}`, land: land.id, k: it.k, x: L.cx + it.x, z: L.cz + it.z, r: it.r, nest: [L.cx + nx, L.cz + nz], blurb: 'Feed the hens, gather the eggs.',
             x0: L.cx + b.x0, z0: L.cz + b.z0, x1: L.cx + b.x1, z1: L.cz + b.z1 };
           void ix; void iz; placeGrid.add(q, q.x0, q.z0, q.x1, q.z1); HERDS.set(q.id, q); continue;
+        }
+        if (it.k === 'zip') {   // at the foot of the launch tower's stairs
+          const b = itBox(it, 0), W = (lx, lz) => { const [ax, az] = rotXZ(it, lx, lz); return [L.cx + ax, L.cz + az]; }, c = W(2.2, 56.5);
+          const q = { id: `zip:${land.id}:${it.x}:${it.z}`, type: 'zipline', name: `Zip line · ${land.name}`, land: land.id, k: it.k, x: c[0], z: c[1], r: it.r, W, blurb: 'Clip in and send it.', x0: L.cx + b.x0, z0: L.cz + b.z0, x1: L.cx + b.x1, z1: L.cz + b.z1 };
+          const s0 = W(0.5, 54.5), s1 = W(3.5, 58.5); placeGrid.add(q, Math.min(s0[0], s1[0]), Math.min(s0[1], s1[1]), Math.max(s0[0], s1[0]), Math.max(s0[1], s1[1])); HERDS.set(q.id, q); continue;
         }
         if (it.k === 'shoes') {   // beside pit A
           const b = itBox(it, 0), W = (lx, lz) => { const [ax, az] = rotXZ(it, lx, lz); return [L.cx + ax, L.cz + az]; }, c = W(0, 7.6);
@@ -9285,6 +9292,25 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
           g.cyl(-2.0, -1.2, 0.2, 0, 0.08, '#9aa0a4', 12); g.cyl(-2.0, -1.2, 0.14, 0.08, 0.45, '#d8dcdc', 10);   // waterer
           break;
         }
+        case 'zip': {   // launch tower at +z (deck at 12 m), the cable down to the landing deck at -z (2 m), spring brake, anchor poles
+          const ZC = window.__zipCable;
+          const tower = (z, top, poleTop) => {
+            for (const sx of [-1.4, 1.4]) for (const sz of [-1.4, 1.4]) g.box(sx - 0.12, 0, z + sz - 0.12, sx + 0.12, top + 1.1, z + sz + 0.12, '#6a4a2a');   // posts
+            for (let y = 2.5; y < top - 0.5; y += 3) { g.box(-1.5, y, z - 1.45, 1.5, y + 0.12, z - 1.35, '#7a5a3a'); g.box(-1.5, y, z + 1.35, 1.5, y + 0.12, z + 1.45, '#7a5a3a'); g.box(-1.45, y, z - 1.5, -1.35, y + 0.12, z + 1.5, '#7a5a3a'); g.box(1.35, y, z - 1.5, 1.45, y + 0.12, z + 1.5, '#7a5a3a'); }   // braces
+            g.box(-1.6, top - 0.15, z - 1.6, 1.6, top, z + 1.6, '#8a6a42');   // deck
+            for (const sx of [-1.55, 1.55]) g.box(sx - 0.04, top + 0.95, z - 1.6, sx + 0.04, top + 1.05, z + 1.6, '#6a4a2a');   // side rails
+            g.box(-1.6, top + 0.95, z + Math.sign(z) * 1.55 - 0.04, 1.6, top + 1.05, z + Math.sign(z) * 1.55 + 0.04, '#6a4a2a');   // back rail
+            const n = Math.ceil(top / 0.22); for (let i = 0; i < n; i++) { const y = i * 0.22, zz = z + Math.sign(z) * (1.7 + i * 0.25); g.box(1.6, y, zz - 0.13, 2.5, y + 0.06, zz + 0.13, '#8a6a42'); }   // stairs down the side
+            for (let i = 0; i <= n; i += 4) { const zz = z + Math.sign(z) * (1.7 + i * 0.25); g.box(2.48, 0, zz - 0.05, 2.56, i * 0.22 + 1.0, zz + 0.05, '#6a4a2a'); }
+            g.cyl(0, z + Math.sign(z) * 1.0, 0.11, 0, poleTop, '#5a4a3a', 8);   // the anchor pole
+          };
+          tower(53.5, 12, ZC.y0 + 0.6); tower(-50, 2, 2);
+          g.cyl(0, -54.5, 0.12, 0, ZC.y1 + 0.6, '#5a4a3a', 8);   // landing anchor
+          const N = 36; let [pz, py] = ZC.at(0);
+          for (let i = 1; i <= N; i++) { const [z, y] = ZC.at(i / N), L = Math.hypot(z - pz, y - py); g.boxR(0, (y + py) / 2, (z + pz) / 2, 0.03, 0.03, L, 0, '#2a2a2c', -Math.atan2(py - y, pz - z)); pz = z; py = y; }
+          g.box(-0.18, ZC.at(0.93)[1] - 0.18, ZC.at(0.93)[0] - 0.3, 0.18, ZC.at(0.93)[1] + 0.1, ZC.at(0.93)[0] + 0.3, '#d8302a');   // spring brake block
+          break;
+        }
         case 'shoes': {   // two clay pits 40 ft stake to stake (z = +-6.1), steel stakes, a backboard behind each, the pitching platforms beside
           for (const sz of [-1, 1]) { const z = sz * 6.1;
             g.box(-0.55, 0, z - 0.95, 0.55, 0.06, z + 0.95, '#6a4a2a');   // timber frame
@@ -9695,7 +9721,8 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
     function planZoom(k) { const L = lotOfLand(LP.p), cv = document.getElementById('lp-cv'), mn = Math.min(cv.clientWidth / (L.hw * 2 + 16), cv.clientHeight / (L.hd * 2 + 16)) * 0.8; LP.sc = Math.max(mn, Math.min(12, LP.sc * k)); planDraw(); }
     const toScr = (x, z) => { const cv = document.getElementById('lp-cv'); return [cv.clientWidth / 2 + (x - LP.vx) * LP.sc, cv.clientHeight / 2 + (z - LP.vz) * LP.sc]; };
     const toLot = (sx, sy) => { const cv = document.getElementById('lp-cv'); return [(sx - cv.clientWidth / 2) / LP.sc + LP.vx, (sy - cv.clientHeight / 2) / LP.sc + LP.vz]; };
-    const ITEM_COL = { shoes: '#8a6a42', archery: '#6a8a4a', cage: '#4a7a3a', gym: '#3a3a40', pool: '#3ab0dc', cornhole: '#c8a060', golf: '#5aa84a', trap: '#7a8a6a', pigpen: '#8a6a4a', deerblind: '#6a5a3a', stand: '#b8783a', orchard: '#6a8a3a', apiary: '#d8b040', firepit: '#8a6a4a', meadow: '#9aa84a', smoker: '#5a5a5a', plot: '#c8b08a', barn: '#9a2a22', stable: '#7a5a3a', shop: '#a8aeb4', silo: '#c8ccd0', windmill: '#8a8e92', pond: '#2f6a8a', paddock: '#8aa05a', cattle: '#6a8a3a', horses: '#7a9a4a', hay: '#c8a85a', coop: '#c8b48a', garden: '#5a7a2a', arch: '#6a4a2a', road: '#9a8c74', court: '#b86a3a', helipad: '#7a7e82', pumpjack: '#2a3a5a', strip8: '#3a3c40', strip4: '#3a3c40' };
+    window.__zipCable = window.__zipCable || { z0: 54.5, z1: -54.5, y0: 14.3, y1: 4.2, sag: 2.5, at(u) { const C = window.__zipCable; return [C.z0 + (C.z1 - C.z0) * u, C.y0 + (C.y1 - C.y0) * u - C.sag * 4 * u * (1 - u)]; } };
+const ITEM_COL = { zip: '#7a5a3a', shoes: '#8a6a42', archery: '#6a8a4a', cage: '#4a7a3a', gym: '#3a3a40', pool: '#3ab0dc', cornhole: '#c8a060', golf: '#5aa84a', trap: '#7a8a6a', pigpen: '#8a6a4a', deerblind: '#6a5a3a', stand: '#b8783a', orchard: '#6a8a3a', apiary: '#d8b040', firepit: '#8a6a4a', meadow: '#9aa84a', smoker: '#5a5a5a', plot: '#c8b08a', barn: '#9a2a22', stable: '#7a5a3a', shop: '#a8aeb4', silo: '#c8ccd0', windmill: '#8a8e92', pond: '#2f6a8a', paddock: '#8aa05a', cattle: '#6a8a3a', horses: '#7a9a4a', hay: '#c8a85a', coop: '#c8b48a', garden: '#5a7a2a', arch: '#6a4a2a', road: '#9a8c74', court: '#b86a3a', helipad: '#7a7e82', pumpjack: '#2a3a5a', strip8: '#3a3c40', strip4: '#3a3c40' };
     function planDraw() {
       const cv = document.getElementById('lp-cv'); if (!cv || !LP.on) return;
       const dpr = Math.min(2, devicePixelRatio || 1), W = cv.clientWidth, Hh = cv.clientHeight;
@@ -53477,6 +53504,116 @@ body.phoning #lopill,body.creating #lopill{display:none}
   };
   { const _hsFoot = stepFoot; stepFoot = function (dt) { const r = _hsFoot.apply(this, arguments); try { hsStep(Math.min(0.1, dt || 0.016)); } catch (e) { console.warn('horseshoes: ' + e.message); hsOff(true); } return r; }; }
   { const _hsEnter = enterInterior; enterInterior = function () { hsOff(true); return _hsEnter.apply(this, arguments); }; }
+  // ===== ZIP LINE (Kimari 2026-11-30, the ranch's "and more"): climb the 40 ft tower, clip in, send it. You hang from a
+  // trolley on a sagging cable (steep off the deck, flat at the end), gravity vs air drag vs the trolley's rolling drag,
+  // hold Tuck to cut the drag, spin yourself around, and the spring brake catches you at the landing deck. Best time
+  // and top speed kept. =====
+  const ZPX = { kN: 0.0042, kT: 0.0022, roll: 0.12, brakeU: 0.9, stopU: 0.95, brake: 14, hang: 2.15, len: 0 };
+  const ZPS = { on: false, q: null, st: 'top', u: 0.012, v: 0, t: 0, top: 0, tuck: false, spin: 0, spinV: 0, ui: null, freeze: false, last: '', trolley: null, osc: null };
+  const zipS = () => { const Z = S.zip && typeof S.zip === 'object' ? S.zip : (S.zip = {}); Z.rides = Z.rides | 0; Z.best = +Z.best || 0; Z.top = +Z.top || 0; return Z; };
+  window.__zipCable = window.__zipCable || { z0: 54.5, z1: -54.5, y0: 14.3, y1: 4.2, sag: 2.5, at(u) { const C = window.__zipCable; return [C.z0 + (C.z1 - C.z0) * u, C.y0 + (C.y1 - C.y0) * u - C.sag * 4 * u * (1 - u)]; } };
+  const zpCable = u => window.__zipCable.at(u);
+  const zpSlope = u => { const C = window.__zipCable, dy = (C.y1 - C.y0) - C.sag * 4 * (1 - 2 * u), dz = C.z1 - C.z0, ds = Math.hypot(dy, dz); return { dy, dz, ds }; };
+  function zpUI() {
+    if (ZPS.ui) return ZPS.ui;
+    const d = ZPS.ui = document.createElement('div'); d.id = 'zipui';
+    d.style.cssText = 'position:fixed;right:112px;bottom:calc(150px + env(safe-area-inset-bottom));z-index:31;display:flex;flex-direction:column;align-items:flex-end;gap:8px;font:800 16px system-ui,sans-serif';
+    const sb = 'padding:10px 12px;border-radius:14px;background:rgba(20,16,12,.78);color:#fff;border:1px solid rgba(255,255,255,.25);touch-action:none';
+    d.innerHTML = '<div id="zipmsg" style="padding:6px 12px;border-radius:12px;background:rgba(12,10,8,.78);color:#fff;max-width:62vw;text-align:right"></div>'
+      + `<div style="display:flex;gap:6px"><button id="zipspin" class="btn" style="${sb}">🔄 Spin</button><button id="zipdone" class="btn" style="${sb}">Done</button>`
+      + '<button id="zipgo" class="btn" style="padding:16px 20px;border-radius:18px;background:#c85a1a;color:#fff;border:1px solid rgba(255,255,255,.3);font-size:19px;touch-action:none">🪢 Send it</button></div>';
+    document.body.appendChild(d);
+    const go = d.querySelector('#zipgo');
+    go.addEventListener('pointerdown', e => { e.preventDefault(); try { go.setPointerCapture(e.pointerId); } catch (er) {} if (ZPS.st === 'top') zpGo(); else if (ZPS.st === 'ride') ZPS.tuck = true; else if (ZPS.st === 'done') zpOff(); });
+    for (const k of ['pointerup', 'pointercancel']) go.addEventListener(k, () => { ZPS.tuck = false; });
+    d.querySelector('#zipspin').onclick = () => { if (ZPS.st === 'ride') ZPS.spinV += 2.2; };
+    d.querySelector('#zipdone').onclick = () => zpOff();
+    addEventListener('keydown', e => { if (!ZPS.on || e.repeat) return; if (e.code === 'Space') { e.preventDefault(); if (ZPS.st === 'top') zpGo(); else ZPS.tuck = true; } if (e.code === 'KeyR' && ZPS.st === 'ride') ZPS.spinV += 2.2; });
+    addEventListener('keyup', e => { if (e.code === 'Space') ZPS.tuck = false; });
+    return d;
+  }
+  function zpSnd(on) {   // the trolley's whir: a low saw tone that follows your speed
+    const ctx = audioCtx(); if (!ctx) return;
+    if (on && !ZPS.osc && ctx.state === 'running') { const o = ctx.createOscillator(), g = ctx.createGain(), f = ctx.createBiquadFilter(); o.type = 'sawtooth'; o.frequency.value = 60; f.type = 'lowpass'; f.frequency.value = 900; g.gain.value = 0; o.connect(f); f.connect(g); g.connect(ctx.destination); o.start(); ZPS.osc = { o, g }; }
+    if (!on && ZPS.osc) { try { ZPS.osc.o.stop(); } catch (e) {} ZPS.osc = null; }
+  }
+  function zpTrolley() {
+    const g = new THREE.Group(), steel = new THREE.MeshStandardMaterial({ color: 0x8a8e94, metalness: 0.8, roughness: 0.35 }), y = new THREE.MeshStandardMaterial({ color: 0xe8b81a, roughness: 0.6 });
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.16, 0.24), y); g.add(body);
+    for (const z of [-0.08, 0.08]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.05, 12).rotateZ(Math.PI / 2), steel); w.position.set(0, 0.07, z); g.add(w); }
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.03, 0.03), steel); bar.position.y = -0.2; g.add(bar);
+    const strap = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.2, 0.03), steel); strap.position.y = -0.1; g.add(strap);
+    scene.add(g); return g;
+  }
+  function zpStart(q) {
+    if (ZPS.on) return false;
+    if (!foot.on || inside) { toast('Walk up to the tower.', 'bad'); return false; }
+    try { if (window.__horse && window.__horse.HRS.on) window.__horse.off(true); } catch (e) {}
+    window.__hbk = 0.0001;
+    Object.assign(ZPS, { on: true, q, st: 'top', u: 0.012, v: 0, t: 0, top: 0, tuck: false, spin: 0, spinV: 0, last: '', trolley: zpTrolley(), _m: '' });
+    zpUI().style.display = 'flex'; zpPose(); save();
+    toast('🪢 Clipped in on the deck, 40 ft up. Tap Send it. Hold it to tuck.', 'good');
+    return true;
+  }
+  function zpOff(quiet) {
+    if (!ZPS.on) return; ZPS.on = false; delete window.__hbk; zpSnd(false);
+    if (ZPS.trolley && ZPS.trolley.parent) ZPS.trolley.parent.remove(ZPS.trolley); ZPS.trolley = null;
+    // climb down: the foot of the stairs of whichever deck you're on
+    const q = ZPS.q, [x, z] = ZPS.st === 'top' ? q.W(2.2, 56.5) : q.W(2.2, -53.0); foot.x = x; foot.z = z; foot.holder.position.set(x, foot.gy || 0, z);
+    if (ME && ME.upper) ME.upper.rotation.set(0, 0, 0); if (ME && ME.root) ME.root.rotation.x = 0;
+    if (ZPS.ui) ZPS.ui.style.display = 'none'; save();
+    if (!quiet) toast(ZPS.st === 'done' ? `🪢 ${ZPS.t.toFixed(1)} s, top speed ${Math.round(ZPS.top * 2.237)} mph.` : 'Climbed back down.');
+  }
+  function zpGo() { if (!ZPS.on || ZPS.st !== 'top') return; ZPS.st = 'ride'; ZPS.v = 0.8; ZPS.t = 0; ZPS.top = 0; zpSnd(true); }
+  const _zpA = new THREE.Vector3(), _zpB = new THREE.Vector3();
+  // hang the rider under the trolley (or stand them on the deck), face down the line plus any spin
+  function zpPose() {
+    const q = ZPS.q, [cz, cy] = zpCable(ZPS.u), [tx, tz] = q.W(0, cz), [fx, fz] = q.W(0, cz - 5), yaw = Math.atan2(fx - tx, fz - tz) + ZPS.spin;
+    const T = ZPS.trolley; if (T) { T.position.set(tx, cy, tz); const sl = zpSlope(ZPS.u); T.rotation.set(0, Math.atan2(fx - tx, fz - tz), 0); T.rotateX(Math.atan2(sl.dy, -sl.dz)); }
+    const hang = ZPS.st === 'ride' || ZPS.st === 'done' && !ZPS.landed;
+    const y = hang ? cy - ZPX.hang : ZPS.st === 'top' ? 12 : 2;
+    foot.x = tx; foot.z = tz; foot.holder.position.set(tx, y, tz); foot.yaw = foot.camYaw = yaw; foot.holder.rotation.y = yaw;
+    const P = ME, IK = window.__ik;
+    if (P && P.upper && IK) { foot.holder.updateMatrixWorld(true); P.root.updateMatrixWorld(true); P.upper.rotation.set(0, 0, 0);
+      for (let i = 0; i < 2; i++) { _zpA.set(tx, cy - 0.2, tz); _zpB.set(i === 0 ? -0.17 : 0.17, 0, 0).applyAxisAngle(_zpY, yaw); _zpA.add(_zpB); if (!hang) _zpA.y = y + 1.3; P.upper.worldToLocal(_zpA); IK.armIK(P, i, _zpA, IK.POLE_A[i], 1); } }
+  }
+  const _zpY = new THREE.Vector3(0, 1, 0);
+  function zpStep(dt, manual) {
+    if (!ZPS.on) return; if (ZPS.freeze && !manual) dt = 0;
+    if (!foot.on || inside) { zpOff(true); return; }
+    const q = ZPS.q; foot.vx = foot.vz = 0;
+    if (ZPS.st === 'ride') {
+      ZPS.t += dt;
+      for (let t = dt; t > 1e-5; t -= 0.01) { const h = Math.min(0.01, t), sl = zpSlope(ZPS.u), g = 9.8 * (-sl.dy / sl.ds), k = ZPS.tuck ? ZPX.kT : ZPX.kN;
+        let a = g - k * ZPS.v * ZPS.v - ZPX.roll; if (ZPS.u > ZPX.brakeU) a -= ZPX.brake * (ZPS.u - ZPX.brakeU) / (ZPX.stopU - ZPX.brakeU) + 1.5;
+        ZPS.v = Math.max(0, ZPS.v + a * h); if (ZPS.v < 0.9 && ZPS.u < ZPX.brakeU) ZPS.v = Math.max(ZPS.v, 0.9 * Math.min(1, ZPS.t));   // never hang dead mid-line: Hank's tag line drags you in
+        ZPS.u += ZPS.v * h / sl.ds; ZPS.top = Math.max(ZPS.top, ZPS.v);
+        if (ZPS.u >= ZPX.stopU || (ZPS.u > ZPX.brakeU && ZPS.v < 0.05)) { ZPS.u = Math.min(ZPS.u, ZPX.stopU); ZPS.v = 0; ZPS.st = 'done'; ZPS.dt = 0; zpSnd(false);
+          const Z = zipS(); Z.rides++; const nb = !Z.best || ZPS.t < Z.best; if (nb) Z.best = +ZPS.t.toFixed(2); if (ZPS.top > Z.top) Z.top = +ZPS.top.toFixed(2); save();
+          ZPS.last = `🪢 Brake caught you. ${ZPS.t.toFixed(1)} s, top ${Math.round(ZPS.top * 2.237)} mph${nb ? ' · best run' : ''}.`; break; }
+      }
+      ZPS.spinV *= Math.max(0, 1 - dt * 0.35); ZPS.spin += ZPS.spinV * dt;
+      if (ZPS.osc) { ZPS.osc.o.frequency.value = 50 + ZPS.v * 9; ZPS.osc.g.gain.value = Math.min(0.12, ZPS.v * 0.008); }
+    } else if (ZPS.st === 'done') { ZPS.dt = (ZPS.dt || 0) + dt; ZPS.spinV *= 0.9; ZPS.spin += ZPS.spinV * dt; if (ZPS.dt > 1.4 && !ZPS.landed) { ZPS.landed = true; ZPS.spin = 0; } }
+    zpPose();
+    // legs: a little tucked up when you tuck, swinging with the speed otherwise
+    if (ME && ME.root) ME.root.rotation.x = ZPS.st === 'ride' ? clamp(-ZPS.v * 0.012, -0.25, 0) + (ZPS.tuck ? -0.1 : 0) : 0;
+    // camera: chase behind you down the line; on the deck, over your shoulder at the whole run
+    const [cz, cy] = zpCable(ZPS.u), back = ZPS.st === 'top' ? 4.2 : 5.0, [bx, bz] = q.W(ZPS.st === 'top' ? 2.4 : 0.9, cz + back), [lx, lz] = q.W(0, cz - (ZPS.st === 'top' ? 40 : 12));
+    camera.position.set(bx, (ZPS.st === 'top' ? 12 : cy - ZPX.hang) + (ZPS.st === 'top' ? 2.6 : 2.2), bz); camera.lookAt(lx, ZPS.st === 'top' ? 4 : cy - ZPX.hang - 1.2, lz);
+    const d = zpUI(), Z = zipS(), mph = Math.round(ZPS.v * 2.237);
+    const msg = ZPS.st === 'top' ? `🪢 40 ft up${Z.best ? ` · best ${Z.best.toFixed(1)} s · top ${Math.round(Z.top * 2.237)} mph` : ''}` : `🪢 ${mph} mph · ${ZPS.t.toFixed(1)} s${ZPS.tuck ? ' · tucked' : ''}${ZPS.last && ZPS.st === 'done' ? `<br><span style="font-weight:600;font-size:14px;opacity:.85">${ZPS.last}</span>` : ''}`;
+    if (ZPS._m !== msg) { d.querySelector('#zipmsg').innerHTML = msg; ZPS._m = msg; }
+    const lab = ZPS.st === 'top' ? '🪢 Send it' : ZPS.st === 'ride' ? (ZPS.tuck ? '🦅 Tucked' : '🦅 Hold to tuck') : '🪜 Climb down', go = d.querySelector('#zipgo'); if (go.textContent !== lab) go.textContent = lab;
+  }
+  MENUS.zipline = q => {
+    const Z = zipS();
+    return { title: '🪢 Zip line', sub: Z.rides ? `${Z.rides} rides · best ${Z.best.toFixed(1)} s · top ${Math.round(Z.top * 2.237)} mph` : '360 ft of cable from a 40 ft tower.', rows: [
+      { t: '🪢 Climb up and ride', s: 'Clip in on the deck. Hold to tuck for speed.', btn: 'Ride', act: () => { closeMenu(); zpStart(q); } } ] };
+  };
+  { const _zpFoot = stepFoot; stepFoot = function (dt) { const r = _zpFoot.apply(this, arguments); try { zpStep(Math.min(0.1, dt || 0.016)); } catch (e) { console.warn('zipline: ' + e.message); zpOff(true); } return r; }; }
+  { const _zpEnter = enterInterior; enterInterior = function () { zpOff(true); return _zpEnter.apply(this, arguments); }; }
+  window.__zip = { ZPX, ZPS, zipS, start: zpStart, off: zpOff, go: zpGo, step: zpStep, cable: zpCable };
   window.__shoes = { HSB, HSS, shoeS, start: hsStart, off: hsOff, press: hsPress, throw: hsThrow, step: hsStep, ideal: hsIdeal, aim: hsAim, points: hsPoints };
   window.__arch = { ARX, ARS, archS, start: arStart, off: arOff, down: arDown, up: arUp, step: arStep, loose: arLoose, lane: arLane, pull: arPull, score: arScore };
   window.__cage = { CGM, CGS, cageS, start: cgStart, off: cgOff, press: cgPress, step: cgStep, contact: cgContact };
