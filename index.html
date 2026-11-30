@@ -1363,6 +1363,7 @@ body.indoors.has-garage:not(.creating):not(.phoning) #garbtn { display: block; }
     drange: ['Driving range', 'Hit a bucket of balls.'],
     chole: ['Cornhole', 'Bags to 21.'],
     swpool: ['Pool', 'Swim, cannonball, soak.'],
+    hgym: ['Home gym', 'Lift, get big.'],
   };
   const typeLabel = t => (TYPE_INFO[t] || [t])[0];
   const placeGrid = new Grid(60);
@@ -4444,7 +4445,7 @@ uniform mat3 normalMatrix;
   const STYLE = { repair: 'shop', perf: 'shop', visual: 'shop', rims: 'shop', chop: 'shop', gas: 'store', corner: 'store', food: 'diner', clothing: 'boutique', mall: 'mall', pawn: 'pawn', dispensary: 'pawn', plug: 'trap', trap: 'trap',
     bank: 'bank', dealer: 'showroom', usedlot: 'showroom', trailers: 'office', marina: 'office', realty: 'office', police: 'office', court: 'court', hospital: 'clinic', work: 'office', studio: 'studio', airport: 'airport',
     salebarn: 'office', kennel: 'office', growfarm: 'office', home: 'house', property: 'house' };
-  const OUTDOOR = { land: 'buyProp', meet: 'meet', carshow: 'meet', expo: 'meet', sprint: 'race', roll: 'race', drag: 'strip', pstrip: 'pstrip', herd: 'herd', arena: 'arena', pond: 'pond', garden: 'garden', coop: 'coop', smoker: 'smoker', meadow: 'meadow', firepit: 'firepit', apiary: 'apiary', orchard: 'orchard', stand: 'stand', deerblind: 'deerblind', pigpen: 'pigpen', bball: 'bball', clays: 'clays', drange: 'drange', chole: 'chole', swpool: 'swpool', hoghunt: 'dogs', baypen: 'dogs', rig: 'jobs' };
+  const OUTDOOR = { land: 'buyProp', meet: 'meet', carshow: 'meet', expo: 'meet', sprint: 'race', roll: 'race', drag: 'strip', pstrip: 'pstrip', herd: 'herd', arena: 'arena', pond: 'pond', garden: 'garden', coop: 'coop', smoker: 'smoker', meadow: 'meadow', firepit: 'firepit', apiary: 'apiary', orchard: 'orchard', stand: 'stand', deerblind: 'deerblind', pigpen: 'pigpen', bball: 'bball', clays: 'clays', drange: 'drange', chole: 'chole', swpool: 'swpool', hgym: 'hgym', hoghunt: 'dogs', baypen: 'dogs', rig: 'jobs' };
   const IN = { scene: null, cam: null, place: null, avatar: null, stations: [], solids: [], W: 0, D: 0, pos: new THREE.Vector3(), target: null, yaw: 0, walk: 0, near: null, camPos: new THREE.Vector3() };
   let inside = false;
   const FLOORS = {};
@@ -8667,6 +8668,7 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
       { k: 'coop', name: 'Chicken coop', ico: '🐔', w: 5, d: 4, pay: 25, payWhy: 'eggs', price: 3500, solid: [3, 2.4], s: 'Six hens and a rooster that range round the coop. Feed them, gather eggs, sell by the dozen or cook breakfast' },
       { k: 'garden', name: 'Garden', ico: '🥬', w: 12, d: 10, pay: 40, payWhy: 'farmers market', price: 2000, s: 'Five raised rows and a hose. Plant corn, tomatoes, peppers, watermelons and pumpkins' },
       { k: 'meadow', name: 'Hay meadow', ico: '🚜', w: 40, d: 30, price: 8000, max: 3, s: 'Forty metres of coastal bermuda and a tractor shed. Mow it, rake it into windrows, round-bale it, sell the bales or feed the herd. Grows back in three days' },
+      { k: 'gym', name: 'Home gym', ico: '🏋️', w: 10, d: 8, price: 12000, s: 'An open-front gym on rubber floor: bench press, squat rack, heavy bag, dumbbells and a mirror wall. Lift and you get bigger and stronger' },
       { k: 'pool', name: 'Pool + hot tub', ico: '🏊', w: 20, d: 30, price: 45000, s: 'A big oval pool on a concrete deck with a diving board, a ladder, a bubbling hot tub, loungers and an umbrella. Swim, cannonball, dive, soak' },
       { k: 'cornhole', name: 'Cornhole boards', ico: '🎯', w: 6, d: 13, price: 900, s: 'Two regulation boards 27 ft apart, bags, a cooler and chairs. Play your ranch hand Hank to 21, for fun or for money' },
       { k: 'golf', name: 'Driving range', ico: '⛳', w: 36, d: 120, price: 15000, s: 'A hitting mat, a mown range and three target greens at 50, 80 and 110 m with flags. Driver, 7-iron and wedge: hit a bucket, play closest to the pin' },
@@ -8826,7 +8828,7 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
       }
       for (const [id, v] of [...STRIPS]) if (v.land === land.id && !want.has(id)) { placeGrid.del(v.p); STRIPS.delete(id); stripGone.push(id); }
       // no grass growing through the asphalt
-      { const L = lotOfLand(land), rects = plan ? plan.items.filter(it => RK_BY[it.k].len || it.k === 'arena' || it.k === 'court' || it.k === 'helipad' || it.k === 'pond' || it.k === 'garden' || it.k === 'coop' || it.k === 'smoker' || it.k === 'meadow' || it.k === 'firepit' || it.k === 'apiary' || it.k === 'orchard' || it.k === 'stand' || it.k === 'deerblind' || it.k === 'pigpen' || it.k === 'trap' || it.k === 'golf' || it.k === 'cornhole' || it.k === 'pool').map(it => { const b = itBox(it); return [L.cx + b.x0, L.cz + b.z0, L.cx + b.x1, L.cz + b.z1]; }) : [];
+      { const L = lotOfLand(land), rects = plan ? plan.items.filter(it => RK_BY[it.k].len || it.k === 'arena' || it.k === 'court' || it.k === 'helipad' || it.k === 'pond' || it.k === 'garden' || it.k === 'coop' || it.k === 'smoker' || it.k === 'meadow' || it.k === 'firepit' || it.k === 'apiary' || it.k === 'orchard' || it.k === 'stand' || it.k === 'deerblind' || it.k === 'pigpen' || it.k === 'trap' || it.k === 'golf' || it.k === 'cornhole' || it.k === 'pool' || it.k === 'gym').map(it => { const b = itBox(it); return [L.cx + b.x0, L.cz + b.z0, L.cx + b.x1, L.cz + b.z1]; }) : [];
         NOGRASS.set('strip:' + land.id, rects); grassPush();
         const all = plan ? plan.items.map(it => { const b = itBox(it, 1); return [L.cx + b.x0, L.cz + b.z0, L.cx + b.x1, L.cz + b.z1]; }) : [];
         if (all.length) NOTREE.set('land:' + land.id, all); else NOTREE.delete('land:' + land.id); treePush(); }
@@ -8856,6 +8858,11 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
           const q = { id: `coop:${land.id}:${it.x}:${it.z}`, type: 'coop', name: `Chicken coop · ${land.name}`, land: land.id, k: it.k, x: L.cx + it.x, z: L.cz + it.z, r: it.r, nest: [L.cx + nx, L.cz + nz], blurb: 'Feed the hens, gather the eggs.',
             x0: L.cx + b.x0, z0: L.cz + b.z0, x1: L.cx + b.x1, z1: L.cz + b.z1 };
           void ix; void iz; placeGrid.add(q, q.x0, q.z0, q.x1, q.z1); HERDS.set(q.id, q); continue;
+        }
+        if (it.k === 'gym') {   // in front of the gym
+          const b = itBox(it, 0), W = (lx, lz) => { const [ax, az] = rotXZ(it, lx, lz); return [L.cx + ax, L.cz + az]; }, c = W(0, 3);
+          const q = { id: `hgym:${land.id}:${it.x}:${it.z}`, type: 'hgym', name: `Home gym · ${land.name}`, land: land.id, k: it.k, x: c[0], z: c[1], r: it.r, W, blurb: 'Lift, get big.', x0: L.cx + b.x0, z0: L.cz + b.z0, x1: L.cx + b.x1, z1: L.cz + b.z1 };
+          const s0 = W(-4.5, 1), s1 = W(4.5, 4); placeGrid.add(q, Math.min(s0[0], s1[0]), Math.min(s0[1], s1[1]), Math.max(s0[0], s1[0]), Math.max(s0[1], s1[1])); HERDS.set(q.id, q); continue;
         }
         if (it.k === 'pool') {   // the deck beside the shallow end
           const b = itBox(it, 0), W = (lx, lz) => { const [ax, az] = rotXZ(it, lx, lz); return [L.cx + ax, L.cz + az]; }, c = W(-7.2, 0);
@@ -9257,6 +9264,27 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
           g.cyl(-2.0, -1.2, 0.2, 0, 0.08, '#9aa0a4', 12); g.cyl(-2.0, -1.2, 0.14, 0.08, 0.45, '#d8dcdc', 10);   // waterer
           break;
         }
+        case 'gym': {   // rubber floor, a back wall with mirrors and a roof; bench at x -2.5, squat rack at x 0.6, heavy bag at x 3.2
+          g.box(-w + 0.1, 0, -d + 0.1, w - 0.1, 0.06, d - 0.1, '#26262a');   // rubber floor
+          g.box(-w + 0.1, 0, -d + 0.1, w - 0.1, 3.2, -d + 0.35, '#8a8e92');   // back wall
+          g.box(-w + 0.6, 0.4, -d + 0.36, w - 0.6, 2.4, -d + 0.4, '#c8dce6');   // mirror
+          for (const x of [-w + 0.25, w - 0.25]) { g.box(x - 0.15, 0, -d + 0.1, x + 0.15, 3.2, -d + 0.4, '#5a5e62'); g.box(x - 0.08, 0, d - 0.5, x + 0.08, 3.2, d - 0.34, '#5a5e62'); }   // posts
+          g.box(-w, 3.2, -d, w, 3.32, d - 0.2, '#6a6e72');   // roof
+          // bench press: the bench along z (head at -z), uprights with J-hooks at the head end
+          g.box(-2.7, 0.38, -0.6, -2.3, 0.46, 0.6, '#1a1a1c'); g.box(-2.56, 0, -0.45, -2.44, 0.38, 0.45, '#888');
+          for (const sx of [-0.55, 0.55]) { g.box(-2.5 + sx - 0.04, 0, -0.78, -2.5 + sx + 0.04, 1.3, -0.7, '#3a3a3e'); g.box(-2.5 + sx - 0.05, 1.12, -0.7, -2.5 + sx + 0.05, 1.16, -0.6, '#c8c8c8'); }
+          // squat rack: four uprights, J-hooks at shoulder height
+          for (const [sx, sz] of [[-0.6, -0.7], [0.6, -0.7], [-0.6, 0.5], [0.6, 0.5]]) g.box(0.6 + sx - 0.04, 0, sz - 0.04, 0.6 + sx + 0.04, 2.3, sz + 0.04, '#3a3a3e');
+          g.box(0.0, 2.26, -0.74, 1.2, 2.32, 0.54, '#3a3a3e'); g.box(-0.04, 0, -0.1, 1.24, 0.03, 0.9, '#5a4026');   // top frame, platform
+          // heavy bag hangs from a beam; the bag itself is drawn live so it can swing
+          g.box(3.15, 2.6, -1.2, 3.25, 2.7, 1.2, '#3a3a3e'); g.box(3.15, 0, 1.15, 3.25, 2.7, 1.25, '#3a3a3e');
+          // dumbbell rack along the back wall
+          g.box(-4.2, 0, -3.3, -1.0, 0.55, -2.9, '#3a3a3e');
+          for (let i = 0; i < 8; i++) { const x = -4.0 + i * 0.4; g.cylX(x, 0.62, -3.1, 0.06 + i * 0.004, 0.3, '#18181a', 10); }
+          // plate tree
+          g.cyl(-0.9, -2.6, 0.04, 0, 1.2, '#3a3a3e', 6); for (let i = 0; i < 4; i++) g.cylX(-0.9, 0.3 + i * 0.25, -2.6, 0.22 - i * 0.03, 0.05, '#18181a', 18, Math.PI / 2);
+          break;
+        }
         case 'pool': {   // the oval pool (centre z -2, 12 x 19 m), the board at the +z end, the hot tub in the +x,+z corner
           g.box(-w + 0.3, 0, -d + 0.3, w - 0.3, 0.04, d - 0.3, '#d8d0bf');   // deck
           g.disc(0, 0.05, -2, 6.55, 10.05, '#ece6d8'); g.disc(0, 0.06, -2, 6.1, 9.6, '#1f6f9a'); g.disc(0, 0.08, -2, 6, 9.5, '#3ab0dc', true);   // coping, tile line, water
@@ -9602,7 +9630,7 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
     function planZoom(k) { const L = lotOfLand(LP.p), cv = document.getElementById('lp-cv'), mn = Math.min(cv.clientWidth / (L.hw * 2 + 16), cv.clientHeight / (L.hd * 2 + 16)) * 0.8; LP.sc = Math.max(mn, Math.min(12, LP.sc * k)); planDraw(); }
     const toScr = (x, z) => { const cv = document.getElementById('lp-cv'); return [cv.clientWidth / 2 + (x - LP.vx) * LP.sc, cv.clientHeight / 2 + (z - LP.vz) * LP.sc]; };
     const toLot = (sx, sy) => { const cv = document.getElementById('lp-cv'); return [(sx - cv.clientWidth / 2) / LP.sc + LP.vx, (sy - cv.clientHeight / 2) / LP.sc + LP.vz]; };
-    const ITEM_COL = { pool: '#3ab0dc', cornhole: '#c8a060', golf: '#5aa84a', trap: '#7a8a6a', pigpen: '#8a6a4a', deerblind: '#6a5a3a', stand: '#b8783a', orchard: '#6a8a3a', apiary: '#d8b040', firepit: '#8a6a4a', meadow: '#9aa84a', smoker: '#5a5a5a', plot: '#c8b08a', barn: '#9a2a22', stable: '#7a5a3a', shop: '#a8aeb4', silo: '#c8ccd0', windmill: '#8a8e92', pond: '#2f6a8a', paddock: '#8aa05a', cattle: '#6a8a3a', horses: '#7a9a4a', hay: '#c8a85a', coop: '#c8b48a', garden: '#5a7a2a', arch: '#6a4a2a', road: '#9a8c74', court: '#b86a3a', helipad: '#7a7e82', pumpjack: '#2a3a5a', strip8: '#3a3c40', strip4: '#3a3c40' };
+    const ITEM_COL = { gym: '#3a3a40', pool: '#3ab0dc', cornhole: '#c8a060', golf: '#5aa84a', trap: '#7a8a6a', pigpen: '#8a6a4a', deerblind: '#6a5a3a', stand: '#b8783a', orchard: '#6a8a3a', apiary: '#d8b040', firepit: '#8a6a4a', meadow: '#9aa84a', smoker: '#5a5a5a', plot: '#c8b08a', barn: '#9a2a22', stable: '#7a5a3a', shop: '#a8aeb4', silo: '#c8ccd0', windmill: '#8a8e92', pond: '#2f6a8a', paddock: '#8aa05a', cattle: '#6a8a3a', horses: '#7a9a4a', hay: '#c8a85a', coop: '#c8b48a', garden: '#5a7a2a', arch: '#6a4a2a', road: '#9a8c74', court: '#b86a3a', helipad: '#7a7e82', pumpjack: '#2a3a5a', strip8: '#3a3c40', strip4: '#3a3c40' };
     function planDraw() {
       const cv = document.getElementById('lp-cv'); if (!cv || !LP.on) return;
       const dpr = Math.min(2, devicePixelRatio || 1), W = cv.clientWidth, Hh = cv.clientHeight;
@@ -52767,6 +52795,181 @@ body.phoning #lopill,body.creating #lopill{display:none}
   };
   { const _swFoot = stepFoot; stepFoot = function (dt) { const r = _swFoot.apply(this, arguments); try { swStep(Math.min(0.1, dt || 0.016)); } catch (e) { console.warn('pool: ' + e.message); swOff(true); } return r; }; }
   { const _swEnter = enterInterior; enterInterior = function () { swOff(true); return _swEnter.apply(this, arguments); }; }
+  // ===== HOME GYM (Kimari 2026-11-30, the ranch's "and more"): bench press, squats and the heavy bag. A set is 10 reps:
+  // the bar goes down and drives back up on its own, tap Lock as it hits the top (the green) for a good rep. Heavier
+  // plates shrink the green. Good reps build XP; XP makes you stronger (your max goes up) and bigger (Muscle in your look
+  // creeps up). Four sets a day count, each costs energy. The heavy bag is 20 seconds of punches. =====
+  const GYM = { plates: [135, 185, 225, 275, 315, 405], reps: 10, setsDay: 4, energy: 5, xpMus: 45, musStep: 0.02, bagT: 20 };
+  const GYS = { on: false, q: null, ex: 'bench', st: 'ready', p: 0, dir: -1, rep: 0, good: 0, miss: 0, wi: 0, t: 0, last: '', ui: null, freeze: false, punches: 0, arm: 0, punchT: 0, res: null };
+  const GYP = new Map();   // live props per gym: the two bars and the bag
+  const gymS = () => { const G = S.gym && typeof S.gym === 'object' ? S.gym : (S.gym = {}); G.xp = +G.xp || 0; G.day = G.day | 0; G.sets = G.sets | 0; G.bench = G.bench || 135; G.squat = G.squat || 185; G.gain = +G.gain || 0; return G; };
+  const gyStr = ex => { const G = gymS(); return (ex === 'squat' ? 225 : 155) + G.xp * (ex === 'squat' ? 1.1 : 0.8); };   // what you can move for 10 good reps
+  function gyBar() {
+    const g = new THREE.Group(), steel = new THREE.MeshStandardMaterial({ color: 0xc8ccd0, metalness: 0.9, roughness: 0.3 }), blk = new THREE.MeshStandardMaterial({ color: 0x18181a, roughness: 0.7 });
+    const b = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 2.1, 8), steel); b.rotation.z = Math.PI / 2; g.add(b); g.plates = [];
+    for (const sx of [-1, 1]) for (let i = 0; i < 4; i++) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.225, 0.225, 0.045, 20), blk); p.rotation.z = Math.PI / 2; p.position.x = sx * (0.72 + i * 0.05); g.add(p); g.plates.push(p); }
+    return g;
+  }
+  function gyPlates(bar, lb) { const n = Math.max(0, Math.min(4, Math.round((lb - 45) / 90))); bar.plates.forEach((p, i) => { p.visible = (i % 4) < n; }); }
+  function gyProps(q) {
+    let P = GYP.get(q.id); if (P) return P;
+    const bench = gyBar(), squat = gyBar(), bag = new THREE.Group();
+    const bm = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.19, 1.05, 16), new THREE.MeshStandardMaterial({ color: 0x8a1c1c, roughness: 0.8 })); bm.position.y = -0.95; bm.castShadow = true; bag.add(bm);
+    const ch = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.42, 4), new THREE.MeshStandardMaterial({ color: 0x888888, metalness: 0.8 })); ch.position.y = -0.21; bag.add(ch);
+    P = { bench, squat, bag, sw: 0, sv: 0 }; for (const o of [bench, squat, bag]) scene.add(o); GYP.set(q.id, P); gyRack(q, P); return P;
+  }
+  function gyRack(q, P) {   // everything back where it lives
+    const ry = (q.r || 0) * Math.PI / 2;
+    let [x, z] = q.W(-2.5, -0.65); P.bench.position.set(x, 1.2, z); P.bench.rotation.set(0, ry, 0); gyPlates(P.bench, 135);
+    [x, z] = q.W(0.6, -0.1); P.squat.position.set(x, 1.5, z); P.squat.rotation.set(0, ry, 0); gyPlates(P.squat, 225);
+    [x, z] = q.W(3.2, 0); P.bag.position.set(x, 2.6, z); P.bag.rotation.set(0, ry, 0);
+  }
+  let _gyScanT = 0;
+  function gyScan(dt) {   // keep bars and bags only for gyms nearby
+    _gyScanT -= dt; if (_gyScanT > 0) return; _gyScanT = 1;
+    const H = window.__home && window.__home.PAY && window.__home.PAY.HERDS; if (!H) return;
+    const near = new Set();
+    for (const q of H.values()) if (q.type === 'hgym' && Math.hypot(q.x - foot.x, q.z - foot.z) < 140) { near.add(q.id); gyProps(q); }
+    for (const [id, P] of GYP) if (!near.has(id) && !(GYS.on && GYS.q && GYS.q.id === id)) { for (const o of [P.bench, P.squat, P.bag]) if (o.parent) o.parent.remove(o); GYP.delete(id); }
+  }
+  function gyUI() {
+    if (GYS.ui) return GYS.ui;
+    const d = GYS.ui = document.createElement('div'); d.id = 'gymui';
+    d.style.cssText = 'position:fixed;right:112px;bottom:calc(150px + env(safe-area-inset-bottom));z-index:31;display:flex;flex-direction:column;align-items:flex-end;gap:8px;font:800 16px system-ui,sans-serif';
+    const sb = 'padding:10px 12px;border-radius:14px;background:rgba(20,16,12,.78);color:#fff;border:1px solid rgba(255,255,255,.25)';
+    d.innerHTML = '<div id="gymmsg" style="padding:6px 12px;border-radius:12px;background:rgba(12,10,8,.78);color:#fff;max-width:62vw;text-align:right"></div>'
+      + '<div id="gymbar" style="position:relative;width:220px;height:14px;border-radius:7px;background:rgba(255,255,255,.18);overflow:hidden"><div id="gymzone" style="position:absolute;top:0;bottom:0;right:0;background:rgba(61,220,132,.7)"></div><div id="gympin" style="position:absolute;top:0;bottom:0;width:5px;margin-left:-2px;background:#fff;left:0"></div></div>'
+      + `<div style="display:flex;gap:6px"><button id="gymw" class="btn" style="${sb}">🏋️ 135</button><button id="gymdone" class="btn" style="${sb}">Done</button>`
+      + '<button id="gymgo" class="btn" style="padding:16px 20px;border-radius:18px;background:#8a1c1c;color:#fff;border:1px solid rgba(255,255,255,.3);font-size:19px;touch-action:none">💪 Start set</button></div>';
+    document.body.appendChild(d);
+    d.querySelector('#gymgo').addEventListener('pointerdown', e => { e.preventDefault(); gyPress(); });
+    d.querySelector('#gymw').onclick = () => { if (GYS.st === 'ready' && GYS.ex !== 'bag') { GYS.wi = (GYS.wi + 1) % GYM.plates.length; gyPlates(GYS.P[GYS.ex], gyLb()); } };
+    d.querySelector('#gymdone').onclick = () => gyOff();
+    addEventListener('keydown', e => { if (!GYS.on || e.repeat) return; if (e.code === 'Space') { e.preventDefault(); gyPress(); } });
+    return d;
+  }
+  const gyLb = () => GYM.plates[GYS.wi];
+  const gyZone = () => { const r = gyLb() / gyStr(GYS.ex); return clamp(0.2 - (r - 0.6) * 0.3, 0.05, 0.24); };   // the green at the top: narrower when it's heavy for you
+  function gyStart(q, ex) {
+    if (GYS.on) return false;
+    if (!foot.on || inside) { toast('Walk into the gym.', 'bad'); return false; }
+    try { if (window.__horse && window.__horse.HRS.on) window.__horse.off(true); } catch (e) {}
+    const P = gyProps(q); window.__hbk = 0.0001;
+    const G = gymS(), wi = ex === 'bag' ? 0 : Math.max(0, GYM.plates.findIndex(v => v > (ex === 'squat' ? G.squat : G.bench)) - 1);
+    Object.assign(GYS, { on: true, q, P, ex, st: 'ready', p: 1, dir: -1, rep: 0, good: 0, miss: 0, wi: wi < 0 ? GYM.plates.length - 1 : wi, t: 0, last: '', punches: 0, arm: 0, punchT: 0, res: null, _m: '' });
+    // stand where the lift happens
+    const spot = ex === 'bench' ? [-2.5, 0.55, Math.PI] : ex === 'squat' ? [0.6, 0.15, 0] : [3.2, 0.85, 0];   // bench: your head toward the rack; squat and bag: facing the mirror
+    const [x, z] = q.W(spot[0], spot[1]); foot.x = x; foot.z = z; foot.vx = foot.vz = 0; foot.target = null; foot.holder.position.set(x, foot.holder.position.y, z);
+    foot.yaw = foot.camYaw = (q.r || 0) * Math.PI / 2 + spot[2]; foot.holder.rotation.y = foot.yaw;
+    if (ex !== 'bag') gyPlates(P[ex], gyLb());
+    gyUI().style.display = 'flex'; d0(); save();
+    toast(ex === 'bag' ? '🥊 Tap Punch as fast as you can. 20 seconds.' : '💪 The bar goes down and drives back up. Tap Lock when it hits the green at the top.', 'good');
+    return true;
+    function d0() { const u = GYS.ui; u.querySelector('#gymw').style.display = ex === 'bag' ? 'none' : ''; u.querySelector('#gymbar').style.display = ex === 'bag' ? 'none' : ''; }
+  }
+  function gyOff(quiet) {
+    if (!GYS.on) return; GYS.on = false; delete window.__hbk;
+    if (ME && ME.root) { ME.root.position.set(0, 0, 0); ME.root.rotation.x = 0; } if (ME && ME.upper) ME.upper.rotation.set(0, 0, 0);
+    try { gyRack(GYS.q, GYS.P); } catch (e) {}
+    const [x, z] = GYS.q.W(0, 3); foot.x = x; foot.z = z; foot.holder.position.x = x; foot.holder.position.z = z;
+    if (GYS.ui) GYS.ui.style.display = 'none'; save();
+    if (!quiet) toast('💪 Good workout.');
+  }
+  function gyPress() {
+    if (!GYS.on) return;
+    if (GYS.st === 'ready' || GYS.st === 'done') {
+      const G = gymS(); if ((S.energy || 0) < GYM.energy) { GYS.last = 'Too tired. Eat or sleep first.'; toast(GYS.last, 'bad'); return; }
+      S.energy -= GYM.energy; if (G.day !== S.day) { G.day = S.day; G.sets = 0; }
+      Object.assign(GYS, { st: GYS.ex === 'bag' ? 'bag' : 'lift', p: 1, dir: -1, rep: 0, good: 0, miss: 0, t: 0, punches: 0, last: GYS.ex === 'bag' ? 'Go!' : '' }); return;
+    }
+    if (GYS.st === 'bag') { gyPunch(); return; }
+    if (GYS.st === 'lift' && GYS.dir > 0) {   // only on the way up
+      const z = gyZone(); if (GYS.p >= 1 - z) { GYS.good++; GYS.last = `Rep ${GYS.rep + 1}: locked out ✅`; gySnd('good'); } else { GYS.miss++; GYS.last = `Rep ${GYS.rep + 1}: too early ❌`; gySnd('miss'); }
+      GYS.locked = true;
+    }
+  }
+  function gyPunch() {
+    if (GYS.st !== 'bag' || GYS.punchT > 0.08) return; GYS.punches++; GYS.arm = 1 - GYS.arm; GYS.punchT = 0.22;
+    const P = GYS.P; P.sv += (Math.random() * 0.4 + 0.8) * 0.9; gySnd('hit');
+  }
+  function gySnd(k) {
+    const ctx = audioCtx(); if (!ctx || ctx.state !== 'running') return; const t = ctx.currentTime;
+    const o = ctx.createOscillator(), g = ctx.createGain(); o.type = k === 'hit' ? 'sine' : 'triangle'; o.frequency.setValueAtTime(k === 'hit' ? 110 : k === 'good' ? 880 : 180, t); o.frequency.exponentialRampToValueAtTime(k === 'hit' ? 50 : k === 'good' ? 1200 : 120, t + 0.1);
+    g.gain.setValueAtTime(k === 'hit' ? 0.5 : 0.15, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.14); o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + 0.16);
+  }
+  // the set is over: good reps pay XP (more for heavier), XP lifts your max and your muscle
+  function gyFinish() {
+    const G = gymS(), lb = gyLb(), counts = G.sets < GYM.setsDay; G.sets++;
+    let xp = 0;
+    if (GYS.ex === 'bag') xp = GYS.punches * 0.15; else xp = GYS.good * lb / 135 * (lb / gyStr(GYS.ex) > 0.5 ? 1 : 0.4);
+    if (!counts) xp = 0;
+    G.xp += xp; G.gain += xp;
+    if (GYS.ex !== 'bag' && GYS.good >= 8) { if (GYS.ex === 'bench' && lb > G.bench) G.bench = lb; if (GYS.ex === 'squat' && lb > G.squat) G.squat = lb; }
+    let grew = false; while (G.gain >= GYM.xpMus) { G.gain -= GYM.xpMus; if (S.look) { const m = typeof S.look.mus === 'number' ? S.look.mus : 0.5; if (m < 1) { S.look.mus = Math.min(1, Math.round((m + GYM.musStep) * 100) / 100); grew = true; } } }
+    GYS.res = { good: GYS.good, miss: GYS.miss, punches: GYS.punches, xp: +xp.toFixed(1), grew, mus: S.look && S.look.mus };
+    GYS.last = (GYS.ex === 'bag' ? `🥊 ${GYS.punches} punches.` : `${GYS.good}/${GYM.reps} good reps at ${lb}.`) + (counts ? ` +${xp.toFixed(0)} XP` : ' (4 sets a day count)') + (grew ? ' · 💪 You look bigger.' : '');
+    GYS.st = 'done'; save();
+    if (grew) { try { dressAvatar(); } catch (e) {} toast('💪 All that work is showing. You got bigger.', 'good'); }
+  }
+  const _gyA = new THREE.Vector3(), _gyB = new THREE.Vector3();
+  function gyStep(dt, manual) {
+    gyScan(dt || 0.016);
+    const P0 = GYP.size ? GYP : null;
+    if (P0) for (const P of GYP.values()) { P.sv += (-P.sw * 9 - P.sv * 1.6) * (dt || 0); P.sw += P.sv * (dt || 0); P.bag.rotation.x = P.sw * 0.25; }
+    if (!GYS.on) return; if (GYS.freeze && !manual) dt = 0;
+    if (!foot.on || inside) { gyOff(true); return; }
+    const q = GYS.q, Pr = GYS.P, ry = (q.r || 0) * Math.PI / 2, P = ME, IK = window.__ik, H = foot.holder;
+    foot.vx = foot.vz = 0;
+    if (GYS.st === 'lift') {
+      const sp = 1 / 0.9; GYS.p += GYS.dir * sp * dt;
+      if (GYS.p <= 0) { GYS.p = 0; GYS.dir = 1; GYS.locked = false; }
+      if (GYS.p >= 1) { GYS.p = 1; if (GYS.dir > 0) { if (!GYS.locked) { GYS.miss++; GYS.last = `Rep ${GYS.rep + 1}: never locked ❌`; } GYS.rep++; GYS.dir = -1; if (GYS.rep >= GYM.reps) gyFinish(); } }
+    } else if (GYS.st === 'bag') { GYS.t += dt; GYS.punchT = Math.max(0, GYS.punchT - dt); if (GYS.t >= GYM.bagT) gyFinish(); }
+    // the bars follow the lift
+    const p = GYS.st === 'lift' ? GYS.p : 1;
+    if (GYS.ex === 'bench') { const [x, z] = q.W(-2.5, -0.2); Pr.bench.position.set(x, 0.78 + 0.5 * p, z); Pr.bench.rotation.set(0, ry, 0); }
+    if (GYS.ex === 'squat') { const [x, z] = q.W(0.6, 0.22); Pr.squat.position.set(x, 1.5 - 0.55 * (1 - p), z); Pr.squat.rotation.set(0, ry, 0); }
+    // the body
+    if (P && P.root && IK) {
+      H.updateMatrixWorld(true);
+      if (GYS.ex === 'bench') { P.root.position.set(0, 0.5, -0.55); P.root.rotation.x = Math.PI / 2; }
+      else if (GYS.ex === 'squat') { P.root.position.set(0, -0.5 * (1 - p), 0); P.root.rotation.x = 0.25 * (1 - p); }
+      else { P.root.position.set(0, -0.05, 0); P.root.rotation.x = 0.08; }
+      if (P.upper) P.upper.rotation.set(GYS.ex === 'squat' ? -0.2 * (1 - p) : 0, GYS.ex === 'bag' ? (GYS.arm ? 0.25 : -0.25) * (GYS.punchT / 0.22) : 0, 0);
+      P.root.updateMatrixWorld(true);
+      for (let i = 0; i < 2; i++) { const sd = i === 0 ? -1 : 1;
+        // hands: on the bar, or punching
+        if (GYS.ex === 'bag') { const out = GYS.arm === i && GYS.punchT > 0 ? Math.sin(Math.PI * (1 - GYS.punchT / 0.22)) : 0; _gyA.set(sd * 0.16, 0.42 + out * 0.06, 0.18 + out * 0.42); }
+        else { const bar = Pr[GYS.ex]; _gyA.set(sd * (GYS.ex === 'bench' ? 0.38 : 0.45), 0, 0); _gyA.applyAxisAngle(new THREE.Vector3(0, 1, 0), ry); _gyA.add(bar.position); P.upper.worldToLocal(_gyA); }
+        IK.armIK(P, i, _gyA, IK.POLE_A[i], 1);
+        // feet on the floor
+        if (GYS.ex === 'bench') { _gyB.set(-sd * 0.3, 0.06, -0.5); } else { _gyB.set(-sd * 0.24, 0.06, GYS.ex === 'bag' ? (i ? 0.2 : -0.15) : 0); }
+        H.localToWorld(_gyB); P.root.worldToLocal(_gyB);
+        IK.legIK(P, i, _gyB.clone(), new THREE.Vector3(sd * 0.2, 0, 1).normalize(), 1);
+      }
+    }
+    // camera from the side
+    const cam = GYS.ex === 'bench' ? [[-0.6, 1.6], [-2.5, 0.1], 0.8] : GYS.ex === 'squat' ? [[2.6, 2.6], [0.6, 0], 1.1] : [[4.7, 2.3], [3.0, 0.3], 1.1];
+    const [cx, cz] = q.W(cam[0][0], cam[0][1]), [lx, lz] = q.W(cam[1][0], cam[1][1]); camera.position.set(cx, 1.75, cz); camera.lookAt(lx, cam[2], lz);
+    // HUD
+    const d = gyUI(), G = gymS(), lb = gyLb();
+    const head = GYS.ex === 'bag' ? `🥊 Heavy bag${GYS.st === 'bag' ? ` · ${Math.max(0, GYM.bagT - GYS.t).toFixed(0)} s · ${GYS.punches} punches` : ''}` : `🏋️ ${GYS.ex === 'bench' ? 'Bench' : 'Squat'} ${lb}${GYS.st === 'lift' ? ` · rep ${Math.min(GYM.reps, GYS.rep + 1)}/${GYM.reps} · ${GYS.good} good` : ''}`;
+    const msg = `${head} · sets today ${G.day === S.day ? G.sets : 0}/${GYM.setsDay}${GYS.last ? `<br><span style="font-weight:600;font-size:14px;opacity:.85">${GYS.last}</span>` : ''}`;
+    if (GYS._m !== msg) { d.querySelector('#gymmsg').innerHTML = msg; GYS._m = msg; }
+    d.querySelector('#gymzone').style.width = (gyZone() * 100) + '%'; d.querySelector('#gympin').style.left = (clamp(p, 0, 1) * 100) + '%';
+    const wl = `🏋️ ${lb}`, wb = d.querySelector('#gymw'); if (wb.textContent !== wl) wb.textContent = wl;
+    const lab = GYS.st === 'lift' ? (GYS.dir > 0 ? '🔒 Lock' : '⬇️ …') : GYS.st === 'bag' ? '🥊 Punch' : GYS.st === 'done' ? '💪 Again' : (GYS.ex === 'bag' ? '🥊 Start' : '💪 Start set'), go = d.querySelector('#gymgo'); if (go.textContent !== lab) go.textContent = lab;
+  }
+  MENUS.hgym = q => {
+    const G = gymS();
+    return { title: '🏋️ Home gym', sub: `Bench ${G.bench} · squat ${G.squat} · ${Math.round(G.xp)} XP${S.look && typeof S.look.mus === 'number' ? ` · muscle ${Math.round(S.look.mus * 100)}%` : ''}`, rows: [
+      { t: '🏋️ Bench press', s: '10 reps. Tap Lock at the top.', btn: 'Lift', act: () => { closeMenu(); gyStart(q, 'bench'); } },
+      { t: '🦵 Squats', s: 'Bar on your back, 10 deep reps.', btn: 'Lift', act: () => { closeMenu(); gyStart(q, 'squat'); } },
+      { t: '🥊 Heavy bag', s: '20 seconds, as many punches as you can.', btn: 'Box', act: () => { closeMenu(); gyStart(q, 'bag'); } } ] };
+  };
+  { const _gyFoot = stepFoot; stepFoot = function (dt) { const r = _gyFoot.apply(this, arguments); try { gyStep(Math.min(0.1, dt || 0.016)); } catch (e) { console.warn('gym: ' + e.message); gyOff(true); } return r; }; }
+  { const _gyEnter = enterInterior; enterInterior = function () { gyOff(true); return _gyEnter.apply(this, arguments); }; }
+  window.__gym = { GYM, GYS, GYP, gymS, start: gyStart, off: gyOff, press: gyPress, punch: gyPunch, step: gyStep, str: gyStr, zone: gyZone, finish: gyFinish };
   window.__pool = { SWM, SWS, swimS, start: swStart, off: swOff, jump: swJump, tub: swTub, swim: swSwim, step: swStep, local: (x, z) => swL(SWS.q, x, z), put: (lx, lz) => swPut(lx, lz) };
   window.__cornhole = { CHB, CHS, choleS, start: chStart, off: chOff, press: chPress, throw: chThrow, step: chStep, ideal: chIdeal, aim: chAim };
   window.__golf = { GOLF, CLUBS, GLF, golfS, start: gfStart, off: gfOff, press: gfPress, hit: gfHit, step: gfStep, aim: gfAim };
