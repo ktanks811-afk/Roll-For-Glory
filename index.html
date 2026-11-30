@@ -1357,6 +1357,7 @@ body.indoors.has-garage:not(.creating):not(.phoning) #garbtn { display: block; }
     orchard: ['Orchard', 'Peaches and pecans.'],
     stand: ['Farm stand', 'Fresh from the ranch.'],
     deerblind: ['Deer blind', 'Whitetails at the feeder.'],
+    pigpen: ['Hog pen', 'Raise hogs to market weight.'],
   };
   const typeLabel = t => (TYPE_INFO[t] || [t])[0];
   const placeGrid = new Grid(60);
@@ -4426,7 +4427,7 @@ uniform mat3 normalMatrix;
   const STYLE = { repair: 'shop', perf: 'shop', visual: 'shop', rims: 'shop', chop: 'shop', gas: 'store', corner: 'store', food: 'diner', clothing: 'boutique', mall: 'mall', pawn: 'pawn', dispensary: 'pawn', plug: 'trap', trap: 'trap',
     bank: 'bank', dealer: 'showroom', usedlot: 'showroom', trailers: 'office', marina: 'office', realty: 'office', police: 'office', court: 'court', hospital: 'clinic', work: 'office', studio: 'studio', airport: 'airport',
     salebarn: 'office', kennel: 'office', growfarm: 'office', home: 'house', property: 'house' };
-  const OUTDOOR = { land: 'buyProp', meet: 'meet', carshow: 'meet', expo: 'meet', sprint: 'race', roll: 'race', drag: 'strip', pstrip: 'pstrip', herd: 'herd', arena: 'arena', pond: 'pond', garden: 'garden', coop: 'coop', smoker: 'smoker', meadow: 'meadow', firepit: 'firepit', apiary: 'apiary', orchard: 'orchard', stand: 'stand', deerblind: 'deerblind', hoghunt: 'dogs', baypen: 'dogs', rig: 'jobs' };
+  const OUTDOOR = { land: 'buyProp', meet: 'meet', carshow: 'meet', expo: 'meet', sprint: 'race', roll: 'race', drag: 'strip', pstrip: 'pstrip', herd: 'herd', arena: 'arena', pond: 'pond', garden: 'garden', coop: 'coop', smoker: 'smoker', meadow: 'meadow', firepit: 'firepit', apiary: 'apiary', orchard: 'orchard', stand: 'stand', deerblind: 'deerblind', pigpen: 'pigpen', hoghunt: 'dogs', baypen: 'dogs', rig: 'jobs' };
   const IN = { scene: null, cam: null, place: null, avatar: null, stations: [], solids: [], W: 0, D: 0, pos: new THREE.Vector3(), target: null, yaw: 0, walk: 0, near: null, camPos: new THREE.Vector3() };
   let inside = false;
   const FLOORS = {};
@@ -8649,6 +8650,7 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
       { k: 'coop', name: 'Chicken coop', ico: '🐔', w: 5, d: 4, pay: 25, payWhy: 'eggs', price: 3500, solid: [3, 2.4], s: 'Six hens and a rooster that range round the coop. Feed them, gather eggs, sell by the dozen or cook breakfast' },
       { k: 'garden', name: 'Garden', ico: '🥬', w: 12, d: 10, pay: 40, payWhy: 'farmers market', price: 2000, s: 'Five raised rows and a hose. Plant corn, tomatoes, peppers, watermelons and pumpkins' },
       { k: 'meadow', name: 'Hay meadow', ico: '🚜', w: 40, d: 30, price: 8000, max: 3, s: 'Forty metres of coastal bermuda and a tractor shed. Mow it, rake it into windrows, round-bale it, sell the bales or feed the herd. Grows back in three days' },
+      { k: 'pigpen', name: 'Hog pen', ico: '🐖', w: 10, d: 8, price: 2500, s: 'A board-fenced pen with a mud wallow, a feed trough and a tin lean-to. Raise feeder pigs to market weight, sell them at the sale barn or butcher one for your BBQ pit' },
       { k: 'deerblind', name: 'Deer feeder + blind', ico: '🦌', w: 12, d: 16, price: 3200, s: 'A tripod corn feeder in a clearing and a pop-up ground blind 9 m off. Keep the feeder full and whitetails come out at sunset and night; sit in the blind to watch them, or hunt a buck' },
       { k: 'stand', name: 'Farm stand', ico: '🧺', w: 6, d: 4, price: 1800, s: 'A roadside produce stand with a tin awning and an honesty box. Stock it with your eggs, honey, fruit, pies and vegetables and folks driving by buy them overnight for more than the market pays' },
       { k: 'orchard', name: 'Orchard', ico: '🍑', w: 16, d: 12, price: 4000, s: 'Twelve tree spots in rows with a drip line: plant Texas peaches and pecans. They grow every night, then bear fruit to pick, sell or bake' },
@@ -8803,7 +8805,7 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
       }
       for (const [id, v] of [...STRIPS]) if (v.land === land.id && !want.has(id)) { placeGrid.del(v.p); STRIPS.delete(id); stripGone.push(id); }
       // no grass growing through the asphalt
-      { const L = lotOfLand(land), rects = plan ? plan.items.filter(it => RK_BY[it.k].len || it.k === 'arena' || it.k === 'court' || it.k === 'helipad' || it.k === 'pond' || it.k === 'garden' || it.k === 'coop' || it.k === 'smoker' || it.k === 'meadow' || it.k === 'firepit' || it.k === 'apiary' || it.k === 'orchard' || it.k === 'stand' || it.k === 'deerblind').map(it => { const b = itBox(it); return [L.cx + b.x0, L.cz + b.z0, L.cx + b.x1, L.cz + b.z1]; }) : [];
+      { const L = lotOfLand(land), rects = plan ? plan.items.filter(it => RK_BY[it.k].len || it.k === 'arena' || it.k === 'court' || it.k === 'helipad' || it.k === 'pond' || it.k === 'garden' || it.k === 'coop' || it.k === 'smoker' || it.k === 'meadow' || it.k === 'firepit' || it.k === 'apiary' || it.k === 'orchard' || it.k === 'stand' || it.k === 'deerblind' || it.k === 'pigpen').map(it => { const b = itBox(it); return [L.cx + b.x0, L.cz + b.z0, L.cx + b.x1, L.cz + b.z1]; }) : [];
         NOGRASS.set('strip:' + land.id, rects); grassPush();
         const all = plan ? plan.items.map(it => { const b = itBox(it, 1); return [L.cx + b.x0, L.cz + b.z0, L.cx + b.x1, L.cz + b.z1]; }) : [];
         if (all.length) NOTREE.set('land:' + land.id, all); else NOTREE.delete('land:' + land.id); treePush(); }
@@ -8833,6 +8835,12 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
           const q = { id: `coop:${land.id}:${it.x}:${it.z}`, type: 'coop', name: `Chicken coop · ${land.name}`, land: land.id, k: it.k, x: L.cx + it.x, z: L.cz + it.z, r: it.r, nest: [L.cx + nx, L.cz + nz], blurb: 'Feed the hens, gather the eggs.',
             x0: L.cx + b.x0, z0: L.cz + b.z0, x1: L.cx + b.x1, z1: L.cz + b.z1 };
           void ix; void iz; placeGrid.add(q, q.x0, q.z0, q.x1, q.z1); HERDS.set(q.id, q); continue;
+        }
+        if (it.k === 'pigpen') {   // the pen's inside (pigs stay in it), the trough, the wallow, the lean-to
+          const b = itBox(it, 1), W = (lx, lz) => { const [ax, az] = rotXZ(it, lx, lz); return [L.cx + ax, L.cz + az]; }, c = W(0, 0);
+          const q = { id: `pigpen:${land.id}:${it.x}:${it.z}`, type: 'pigpen', name: `Hog pen · ${land.name}`, land: land.id, k: it.k, x: c[0], z: c[1], r: it.r, W, trough: W(0, 3.0), wallow: W(1.3, 1.1), bed: W(-3.5, -2.8), blurb: 'Raise hogs to market weight.',
+            x0: L.cx + b.x0, z0: L.cz + b.z0, x1: L.cx + b.x1, z1: L.cz + b.z1 };
+          placeGrid.add(q, q.x0, q.z0, q.x1, q.z1); HERDS.set(q.id, q); continue;
         }
         if (it.k === 'deerblind') {   // the feeder (deer come to it) and the seat inside the blind, facing the feeder
           const b = itBox(it, 1), W = (lx, lz) => { const [ax, az] = rotXZ(it, lx, lz); return [L.cx + ax, L.cz + az]; }, f = W(0, -4), st = W(0, 4.9), c = W(0, 0);
@@ -9200,6 +9208,19 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
           g.cyl(-2.0, -1.2, 0.2, 0, 0.08, '#9aa0a4', 12); g.cyl(-2.0, -1.2, 0.14, 0.08, 0.45, '#d8dcdc', 10);   // waterer
           break;
         }
+        case 'pigpen': {   // packed dirt, a mud wallow, a board fence, a trough, a tin lean-to in the back corner
+          g.box(-5, 0, -4, 5, 0.025, 4, '#8a7458'); g.cyl(1.2, 1.0, 1.9, 0.02, 0.045, '#4a3826', 18); g.cyl(1.4, 1.2, 1.2, 0.045, 0.05, '#5a4a36', 14);   // dirt, the wallow (wet in the middle)
+          for (const [x0, z0, x1, z1] of [[-5, -4, 5, -4], [-5, 4, 5, 4], [-5, -4, -5, 4], [5, -4, 5, 4]]) {
+            const L = Math.hypot(x1 - x0, z1 - z0), n = Math.round(L / 2);
+            for (let i = 0; i <= n; i++) { const x = x0 + (x1 - x0) * i / n, z = z0 + (z1 - z0) * i / n; g.box(x - 0.07, 0, z - 0.07, x + 0.07, 1.1, z + 0.07, '#6a5034'); }
+            for (const y of [0.25, 0.6, 0.95]) g.box(Math.min(x0, x1) - 0.04, y, Math.min(z0, z1) - 0.04, Math.max(x0, x1) + 0.04, y + 0.15, Math.max(z0, z1) + 0.04, '#8a6a46');
+          }
+          g.box(-1.2, 0, 3.4, 1.2, 0.32, 3.8, '#7a6a5a'); g.box(-1.1, 0.12, 3.45, 1.1, 0.3, 3.75, '#3a3026');   // the trough
+          for (const [x, z, h] of [[-4.7, -3.7, 1.9], [-2.3, -3.7, 1.9], [-4.7, -1.8, 1.4], [-2.3, -1.8, 1.4]]) g.box(x - 0.06, 0, z - 0.06, x + 0.06, h, z + 0.06, '#6a5034');
+          g.boxR(-3.5, 1.68, -2.75, 2.7, 0.04, 2.2, 0, '#9aa2a6', 0.23); g.box(-4.75, 0, -3.8, -2.25, 1.0, -3.7, '#8a6a46');   // lean-to roof, back boards
+          g.box(-4.6, 0.02, -3.6, -2.4, 0.08, -1.9, '#c8b060');   // straw bedding
+          break;
+        }
         case 'deerblind': {   // a tripod spin-cast feeder on a trampled clearing, a camo hub blind with dark shooting windows
           g.cyl(0, -4, 3.2, 0, 0.025, '#8a7a5a', 20); g.cyl(0, -4, 1.4, 0.02, 0.04, '#7a6a48', 16);
           for (let i = 0; i < 3; i++) { const a = i * 2.094; g.boxR(Math.cos(a) * 0.6, 1.1, -4 + Math.sin(a) * 0.6, 0.05, 2.3, 0.05, 0, '#5a5a56', Math.cos(a) * 0.26, -Math.sin(a) * 0.26); }   // tripod legs
@@ -9482,7 +9503,7 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
     function planZoom(k) { const L = lotOfLand(LP.p), cv = document.getElementById('lp-cv'), mn = Math.min(cv.clientWidth / (L.hw * 2 + 16), cv.clientHeight / (L.hd * 2 + 16)) * 0.8; LP.sc = Math.max(mn, Math.min(12, LP.sc * k)); planDraw(); }
     const toScr = (x, z) => { const cv = document.getElementById('lp-cv'); return [cv.clientWidth / 2 + (x - LP.vx) * LP.sc, cv.clientHeight / 2 + (z - LP.vz) * LP.sc]; };
     const toLot = (sx, sy) => { const cv = document.getElementById('lp-cv'); return [(sx - cv.clientWidth / 2) / LP.sc + LP.vx, (sy - cv.clientHeight / 2) / LP.sc + LP.vz]; };
-    const ITEM_COL = { deerblind: '#6a5a3a', stand: '#b8783a', orchard: '#6a8a3a', apiary: '#d8b040', firepit: '#8a6a4a', meadow: '#9aa84a', smoker: '#5a5a5a', plot: '#c8b08a', barn: '#9a2a22', stable: '#7a5a3a', shop: '#a8aeb4', silo: '#c8ccd0', windmill: '#8a8e92', pond: '#2f6a8a', paddock: '#8aa05a', cattle: '#6a8a3a', horses: '#7a9a4a', hay: '#c8a85a', coop: '#c8b48a', garden: '#5a7a2a', arch: '#6a4a2a', road: '#9a8c74', court: '#b86a3a', helipad: '#7a7e82', pumpjack: '#2a3a5a', strip8: '#3a3c40', strip4: '#3a3c40' };
+    const ITEM_COL = { pigpen: '#8a6a4a', deerblind: '#6a5a3a', stand: '#b8783a', orchard: '#6a8a3a', apiary: '#d8b040', firepit: '#8a6a4a', meadow: '#9aa84a', smoker: '#5a5a5a', plot: '#c8b08a', barn: '#9a2a22', stable: '#7a5a3a', shop: '#a8aeb4', silo: '#c8ccd0', windmill: '#8a8e92', pond: '#2f6a8a', paddock: '#8aa05a', cattle: '#6a8a3a', horses: '#7a9a4a', hay: '#c8a85a', coop: '#c8b48a', garden: '#5a7a2a', arch: '#6a4a2a', road: '#9a8c74', court: '#b86a3a', helipad: '#7a7e82', pumpjack: '#2a3a5a', strip8: '#3a3c40', strip4: '#3a3c40' };
     function planDraw() {
       const cv = document.getElementById('lp-cv'); if (!cv || !LP.on) return;
       const dpr = Math.min(2, devicePixelRatio || 1), W = cv.clientWidth, Hh = cv.clientHeight;
@@ -50727,6 +50748,7 @@ body.phoning #lopill,body.creating #lopill{display:none}
       if (H.bales.length) return { t: `🚜 ${q.name}`, s: s0 + '. Call the hay buyer to load them.', btn: `Sell ${money(H.bales.length * HAY.perBale)}`, act: () => { haySell(q); renderMenu(); } };
       return { t: `🚜 ${q.name}`, s: s0, ...gps };
     }
+    if (q.type === 'pigpen') { const H = hgS(q.id), n = H.pigs.length, R = hgReady(H).length; return { t: `🐖 ${q.name}`, s: n ? `${n} hog${n === 1 ? '' : 's'} · ${H.pigs.map(p => p.lb + ' lb').join(', ')}${R ? ` · ${R} at market weight` : ''} · ${H.fed === S.day ? 'slopped ✓' : 'not fed today'}` : 'Empty pen.', ...gps }; }
     if (q.type === 'deerblind') { const D = dS(q.id); return { t: `🦌 ${q.name}`, s: D.feed > 0 ? `Feeder full ${D.feed} more night${D.feed === 1 ? '' : 's'} · deer coming ${D.streak | 0} night${D.streak === 1 ? '' : 's'} running` : 'The feeder\'s empty.', ...gps }; }
     if (q.type === 'stand') { const T = stS(q.id), box = Math.round(T.box), n = stCount(T); return box ? { t: `🧺 ${q.name}`, s: `${n} things on the counter · ${money(box)} in the honesty box.`, btn: `Collect ${money(box)}`, act: () => { stCollect(q); renderMenu(); } } : { t: `🧺 ${q.name}`, s: n ? `${n} things on the counter.` : 'Bare counter: put your goods out.', ...gps }; }
     if (q.type === 'orchard') { const O = orS(q.id), n = O.t.filter(Boolean).length, ripe = O.t.reduce((a, t) => a + (t ? t.fruit : 0), 0), young = O.t.filter(t => t && t.age < TREE[t.k].bear).length; return { t: `🍑 ${q.name}`, s: n ? `${n} tree${n === 1 ? '' : 's'}${young ? ` · ${young} still growing` : ''}${ripe ? ` · ${ripe} ripe to pick` : ''}` : 'No trees planted.', ...gps }; }
@@ -50736,7 +50758,7 @@ body.phoning #lopill,body.creating #lopill{display:none}
     if (q.type === 'arena') { const b = brBest(q.land); return { t: `🤠 ${q.name}`, s: b ? `Your best barrel run: ${b.toFixed(2)} s.` : 'No barrel runs yet.', ...gps }; }
     return null;
   }
-  const RANCH_ORDER = { stand: -1, herd: 0, garden: 1, orchard: 2, coop: 3, apiary: 4, meadow: 5, smoker: 6, firepit: 7, pond: 8, deerblind: 9, arena: 10 };
+  const RANCH_ORDER = { stand: -1, herd: 0, garden: 1, orchard: 2, coop: 3, pigpen: 3.5, apiary: 4, meadow: 5, smoker: 6, firepit: 7, pond: 8, deerblind: 9, arena: 10 };
   MENUS.ranch = () => {
     const Hh = window.__home && window.__home.PAY && window.__home.PAY.HERDS, list = Hh ? [...Hh.values()].filter(q => RANCH_ORDER[q.type] != null) : [];
     list.sort((a, b) => (a.land < b.land ? -1 : a.land > b.land ? 1 : RANCH_ORDER[a.type] - RANCH_ORDER[b.type]));
@@ -51222,6 +51244,104 @@ body.phoning #lopill,body.creating #lopill{display:none}
   const _dStepFoot = stepFoot; stepFoot = function (dt) { const r = _dStepFoot.apply(this, arguments); try { dSync(); } catch (e) { console.warn('deer: ' + e.message); } return r; };
   const _dStepDrive = stepDrive; stepDrive = function (dt) { const r = _dStepDrive.apply(this, arguments); try { dSync(); } catch (e) {} return r; };
   window.__deer = { DEER, dS, fill: dFill, night: dNight, sit: dSit, shoot: dShoot, sync: dSync, DV, inBlind };
+  // ===== HOGS (Kimari 2026-11-30, the ranch's "and more"): buy feeder pigs (50 lb), slop them every day and they put on
+  // 35 lb a night (unfed, 8), market weight is 250 lb. Sell at the sale barn by the pound, or butcher one: rib racks and
+  // sausage for your BBQ pit (no meat to buy) and pork chops for the table. They root, trot, and lie in the mud. =====
+  const HOG = { pig: 60, max: 6, slop: 4, start: 50, gain: 35, hungry: 8, market: 250, perLb: 1.1, ribs: 2, links: 3, chops: 4, chopFood: 25 };
+  const hgS = id => { S.hogs = S.hogs || {}; const H = S.hogs[id] || (S.hogs[id] = { pigs: [], fed: -1 }); H.pigs = H.pigs || []; return H; };
+  const pork = () => { const P = S.pork && typeof S.pork === 'object' ? S.pork : (S.pork = {}); P.ribs = P.ribs | 0; P.sausage = P.sausage | 0; P.chops = P.chops | 0; return P; };
+  let hgDirty = true;
+  function hgBuy(q) { const H = hgS(q.id); if (H.pigs.length >= HOG.max) { toast('The pen\'s full.'); return false; } if (!spend(HOG.pig, 'A feeder pig')) return false; H.pigs.push({ lb: HOG.start, s: (Math.random() * 1e6) | 0 }); save(); hgDirty = true; toast(`🐖 A ${HOG.start} lb feeder pig. Slop it every day.`, 'good'); return true; }
+  function hgSlop(q) { const H = hgS(q.id); if (!H.pigs.length) { toast('No pigs to feed.'); return false; } if (H.fed === S.day) { toast('They\'ve been slopped today.'); return false; } if (!spend(HOG.slop * H.pigs.length, 'Hog feed')) return false; H.fed = S.day; H.eat = 25; save(); toast('🪣 Slopped the hogs. Listen to them go.', 'good'); return true; }
+  function hgNight(day) { let n = 0; for (const H of Object.values(S.hogs || {})) { const fed = H.fed === day; for (const p of H.pigs) { p.lb = Math.min(320, p.lb + (fed ? HOG.gain : HOG.hungry)); n++; } } if (n) { save(); hgDirty = true; } return n; }
+  const _hgSleep = sleep;
+  sleep = function () { const d0 = S.day, r = _hgSleep.apply(this, arguments); try { if (S.day !== d0) hgNight(d0); } catch (e) { console.warn('hogs: ' + e.message); } return r; };
+  const hgReady = H => H.pigs.filter(p => p.lb >= HOG.market);
+  function hgSell(q) { const H = hgS(q.id), R = hgReady(H); if (!R.length) { toast('None at market weight yet.'); return 0; } const lb = R.reduce((a, p) => a + p.lb, 0), v = Math.round(lb * HOG.perLb); H.pigs = H.pigs.filter(p => p.lb < HOG.market); earn(v, `${R.length} hog${R.length === 1 ? '' : 's'} at the sale barn`); save(); hgDirty = true; toast(`🐖 Sold ${R.length} hog${R.length === 1 ? '' : 's'}, ${lb} lb: ${money(v)}.`, 'good'); return v; }
+  function hgButcher(q) { const H = hgS(q.id), R = hgReady(H); if (!R.length) { toast('None at market weight yet.'); return false; } H.pigs.splice(H.pigs.indexOf(R[0]), 1); const P = pork(); P.ribs += HOG.ribs; P.sausage += HOG.links; P.chops += HOG.chops; save(); hgDirty = true; toast(`🔪 Back from the processor: ${HOG.ribs} rib racks and ${HOG.links} batches of hot links for the pit, ${HOG.chops} packs of chops.`, 'good'); return true; }
+  // your own pork goes on the BBQ pit instead of buying it
+  { const _pitPut = pitPut; pitPut = function (q, k) { const P = pork(); if ((k === 'ribs' || k === 'sausage') && P[k] > 0 && !pitS(q.id).k) { P[k]--; const r = (() => { const c = S.cash; S.cash += MEAT_BY[k].cost; const ok = _pitPut(q, k); if (!ok) S.cash = c; return ok; })(); if (!r) P[k]++; else toast(`${MEAT_BY[k].ico} Your own ${k === 'ribs' ? 'rib racks' : 'hot links'} on the pit.`, 'good'); return r; } return _pitPut(q, k); }; }
+  MENUS.pigpen = q => {
+    const H = hgS(q.id), R = hgReady(H), P = pork(), fed = H.fed === S.day, n = H.pigs.length;
+    const rows = [
+      { t: fed ? '🪣 Slopped today' : '🪣 Slop the hogs', s: !n ? 'No pigs yet.' : fed ? 'Fed hogs put on 35 lb tonight.' : `Feed for ${n} hog${n === 1 ? '' : 's'}: they put on 35 lb a night fed, hardly any hungry.`, btn: fed || !n ? '' : money(HOG.slop * n), off: fed || !n, act: () => { hgSlop(q); renderMenu(); } },
+      { t: `🐖 The hogs · ${n}/${HOG.max}`, s: n ? H.pigs.map(p => `${p.lb} lb`).join(' · ') + ` (market ${HOG.market})` : 'Buy feeder pigs at 50 lb.', btn: n >= HOG.max ? '' : `+1 ${money(HOG.pig)}`, off: n >= HOG.max, act: () => { hgBuy(q); renderMenu(); } },
+      { t: `💰 Sale barn${R.length ? ` · ${R.length} ready` : ''}`, s: R.length ? `${R.reduce((a, p) => a + p.lb, 0)} lb at ${money(HOG.perLb)}/lb live weight.` : 'Hogs sell at 250 lb.', btn: R.length ? `Sell ${money(Math.round(R.reduce((a, p) => a + p.lb, 0) * HOG.perLb))}` : '', off: !R.length, act: () => { hgSell(q); renderMenu(); } },
+      { t: '🔪 Butcher one', s: R.length ? `${HOG.ribs} rib racks + ${HOG.links} batches of hot links (free on your BBQ pit) and ${HOG.chops} packs of chops.` : 'Needs a hog at market weight.', btn: 'Butcher', off: !R.length, act: () => { hgButcher(q); renderMenu(); } },
+      { t: `🥩 Your pork · ${P.ribs} ribs · ${P.sausage} links · ${P.chops} chops`, s: P.chops ? `Fry a pork chop: food +${HOG.chopFood}.` : 'Ribs and links go on the BBQ pit.', btn: 'Cook', off: !P.chops, act: () => { if (!pork().chops) return; S.pork.chops--; S.hunger = clamp100(S.hunger + HOG.chopFood); save(); toast(`🥩 Smothered pork chop. Food ${Math.round(S.hunger)}.`, 'good'); renderMenu(); } } ];
+    return { title: `🐖 ${q.name}`, sub: `Day ${S.day}`, rows };
+  };
+  // ---- the hogs drawn: pink, spotted and black-belted, sized by weight; they trot, root, crowd the trough when slopped, lie in the mud
+  const HGV = new Map(); let hgG = null, hgLast = 0;
+  function hgGeo(kind) {
+    const EA = window.__epAnim; if (!EA) return null; const B = [], L4 = [];
+    const base = kind === 1 ? '#3a3230' : kind === 2 ? '#e8b8a8' : '#e8b0a0', sp = (r, sx, sy, sz, x, y, z, c, arr = B) => { const g = new THREE.SphereGeometry(r, 12, 9); g.scale(sx, sy, sz); g.translate(x, y, z); arr.push([g, c]); };
+    sp(0.36, 0.95, 0.85, 1.55, 0, 0.48, 0, base);   // body
+    if (kind === 1) sp(0.365, 0.96, 0.86, 0.32, 0, 0.48, 0.05, '#e8dcd4');   // a white belt (Hampshire)
+    if (kind === 2) { sp(0.14, 0.6, 0.8, 1, 0.22, 0.6, -0.15, '#3a3230'); sp(0.12, 0.6, 0.7, 1, -0.2, 0.55, 0.2, '#3a3230'); }   // spots
+    sp(0.22, 1, 0.92, 1, 0, 0.5, 0.56, base); sp(0.11, 1, 0.8, 0.5, 0, 0.45, 0.76, kind === 1 ? '#5a4a48' : '#d88a84');   // head, snout
+    for (const sx of [-1, 1]) { const g = new THREE.ConeGeometry(0.08, 0.16, 6); g.scale(1, 1, 0.35); g.rotateX(0.7); g.rotateZ(-sx * 0.4); g.translate(sx * 0.12, 0.68, 0.56); B.push([g, base]); sp(0.018, 1, 1, 1, sx * 0.09, 0.56, 0.7, '#101010'); }   // ears, eyes
+    { const g = new THREE.TorusGeometry(0.05, 0.012, 5, 10, 4.5); g.translate(0, 0.55, -0.56); B.push([g, base]); }   // curly tail
+    for (const [x, z] of [[-0.17, 0.3], [0.17, 0.3], [-0.17, -0.3], [0.17, -0.3]]) { const g = new THREE.CylinderGeometry(0.06, 0.045, 0.3, 6); g.translate(x, 0.15, z); L4.push([g, base]); sp(0.045, 1, 0.5, 1.2, x, 0.02, z + 0.02, '#3a2a22', L4); }
+    return { body: EA.evMerge(B), legs: EA.evMerge(L4) };
+  }
+  function hgBuild(q) {
+    if (!hgG) { hgG = [0, 1, 2].map(hgGeo); if (!hgG[0]) { hgG = null; return null; } hgG.mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75 }); hgG.mud = new THREE.MeshStandardMaterial({ color: '#4a3826', roughness: 1 }); hgG.mudGeo = new THREE.SphereGeometry(0.36, 10, 6, 0, Math.PI * 2, Math.PI * 0.55, Math.PI * 0.45); }
+    const H = hgS(q.id), g = new THREE.Group(), pigs = [];
+    H.pigs.forEach((p, i) => {
+      const G = hgG[p.s % 3], grp = new THREE.Group(), b = new THREE.Mesh(G.body, hgG.mat), l = new THREE.Mesh(G.legs, hgG.mat), mud = new THREE.Mesh(hgG.mudGeo, hgG.mud);
+      b.castShadow = true; mud.scale.set(0.97, 0.87, 1.57); mud.position.y = 0.48; mud.visible = false; grp.add(b, l, mud);
+      const sc = 0.55 + 0.6 * Math.min(1, (p.lb - 40) / 260); grp.scale.setScalar(sc);
+      const [x, z] = q.W(-2 + (i % 3) * 1.6, -0.5 + Math.floor(i / 3) * 1.4); grp.position.set(x, 0, z); g.add(grp);
+      pigs.push({ grp, body: b, legs: l, mud, x, z, yaw: i * 1.7, tx: x, tz: z, mode: 'stand', t: i * 0.7, ph: (p.s % 100) / 15, muddy: 0 });
+    });
+    return { g, pigs, sig: H.pigs.map(p => p.lb).join(',') };
+  }
+  function hgStep(q, v, dt) {
+    const H = hgS(q.id), eat = (H.eat || 0) > 0, hot = timeName === 'day';
+    for (const p of v.pigs) {
+      p.t -= dt; let sp = 0;
+      if (eat && p.mode !== 'eat' && p.mode !== 'go-eat') { const k = v.pigs.indexOf(p); const [tx, tz] = q.W(-0.9 + k * 0.36, 2.55); Object.assign(p, { tx, tz, mode: 'go-eat' }); }
+      if (p.mode === 'go-eat' || p.mode === 'walk' || p.mode === 'go-wallow') {
+        const dx = p.tx - p.x, dz = p.tz - p.z, L = Math.hypot(dx, dz);
+        if (L < 0.12) { p.mode = p.mode === 'go-eat' ? 'eat' : p.mode === 'go-wallow' ? 'wallow' : 'root'; p.t = p.mode === 'wallow' ? 12 : 3 + (p.ph % 3); }
+        else { sp = p.mode === 'go-eat' ? 1.6 : 0.7; const want = Math.atan2(dx, dz); let d = want - p.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); p.yaw += d * Math.min(1, dt * 5); }
+      } else if (p.t <= 0) {
+        if (p.mode === 'eat' && eat) p.t = 2;
+        else { const r = Math.random(), wallow = hot && r < 0.35;
+          const [tx, tz] = wallow ? q.W(1.2 + Math.cos(p.ph) * 0.6, 1.0 + Math.sin(p.ph) * 0.5) : q.W(-4 + ((r * 97) % 8), -3.2 + ((r * 61) % 6.4)); Object.assign(p, { tx, tz, mode: wallow ? 'go-wallow' : 'walk' }); }
+      }
+      p.x += Math.sin(p.yaw) * sp * dt; p.z += Math.cos(p.yaw) * sp * dt;
+      const lie = p.mode === 'wallow' ? 1 : 0; if (lie) p.muddy = 1; else p.muddy = Math.max(0, p.muddy - dt * 0.01);
+      p.grp.position.set(p.x, sp ? Math.abs(Math.sin(p.t * 14)) * 0.03 : -lie * 0.14, p.z); p.grp.rotation.y = p.yaw;
+      p.body.rotation.z = lie * 1.25; p.body.position.y = -lie * 0.05; p.legs.visible = !lie; p.mud.visible = p.muddy > 0.2; p.mud.rotation.z = p.body.rotation.z;
+      p.body.rotation.x = (p.mode === 'root' || p.mode === 'eat') ? 0.12 + Math.sin(p.t * 6) * 0.04 : 0;
+    }
+    if (H.eat > 0) H.eat -= dt;
+  }
+  function hgSync(step) {
+    const now = performance.now(), dt = step > 0 ? step : hgLast ? Math.min(0.25, (now - hgLast) / 1000) : 0.016; hgLast = now;
+    const Hh = window.__home && window.__home.PAY && window.__home.PAY.HERDS; if (!Hh) return;
+    const px = foot.on ? foot.x : drv.x, pz = foot.on ? foot.z : drv.z, seen = new Set();
+    for (const q of Hh.values()) {
+      if (q.type !== 'pigpen') continue; const d = Math.hypot(q.x - px, q.z - pz); if (d > 140) continue; seen.add(q.id);
+      let v = HGV.get(q.id); const sig = hgS(q.id).pigs.map(p => p.lb).join(',');
+      if (v && v.sig !== sig) { scene.remove(v.g); HGV.delete(q.id); v = null; }
+      if (!v) { v = hgBuild(q); if (!v) continue; scene.add(v.g); HGV.set(q.id, v); }
+      for (let t = dt; t > 1e-4; t -= 0.1) hgStep(q, v, Math.min(t, 0.1));
+      if (d < 14 && v.pigs.length && Math.random() < dt * 0.25) hgGrunt(1 - d / 14);
+    }
+    for (const [id, v] of [...HGV]) if (!seen.has(id)) { scene.remove(v.g); HGV.delete(id); }
+    hgDirty = false;
+  }
+  function hgGrunt(vol) {   // a low snorty grunt
+    const ctx = audioCtx(); if (!ctx || ctx.state !== 'running' || vol <= 0.02) return;
+    const o = ctx.createOscillator(), f = ctx.createBiquadFilter(), gn = ctx.createGain(), t = ctx.currentTime; o.type = 'sawtooth'; o.frequency.setValueAtTime(110 + Math.random() * 40, t); o.frequency.exponentialRampToValueAtTime(70, t + 0.25);
+    f.type = 'lowpass'; f.frequency.value = 600; gn.gain.setValueAtTime(0, t); gn.gain.linearRampToValueAtTime(vol * 0.08, t + 0.03); gn.gain.exponentialRampToValueAtTime(0.001, t + 0.3); o.connect(f); f.connect(gn); gn.connect(ctx.destination); o.start(t); o.stop(t + 0.32);
+  }
+  const _hgStepFoot = stepFoot; stepFoot = function (dt) { const r = _hgStepFoot.apply(this, arguments); try { hgSync(); } catch (e) { console.warn('hogs draw: ' + e.message); } return r; };
+  const _hgStepDrive = stepDrive; stepDrive = function (dt) { const r = _hgStepDrive.apply(this, arguments); try { hgSync(); } catch (e) {} return r; };
+  window.__hogs = { HOG, hgS, buy: hgBuy, slop: hgSlop, night: hgNight, sell: hgSell, butcher: hgButcher, pork, sync: hgSync, HGV };
   window.__ranchApp = { menu: () => MENUS.ranch(), sellAll: ranchSellAll, goods: ranchGoods };
   window.__bbq = { MEAT, BBQ, pitS, put: pitPut, wood: pitWood, step: pitStep, pull: pitPull, plates, worth: platesWorth, sell: platesSell, eat: plateEat, sync: pitSync, PITV };
   window.__fish = { FSH, FISH, start: fsStart, cast: fsCast, hook: fsHook, press: fsPress, stop: fsStop, worth: fsWorth, cooler };
