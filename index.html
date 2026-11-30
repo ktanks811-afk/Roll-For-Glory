@@ -1359,6 +1359,7 @@ body.indoors.has-garage:not(.creating):not(.phoning) #garbtn { display: block; }
     deerblind: ['Deer blind', 'Whitetails at the feeder.'],
     pigpen: ['Hog pen', 'Raise hogs to market weight.'],
     bball: ['Basketball court', 'Shoot around.'],
+    clays: ['Trap range', 'Pull! Break clays.'],
   };
   const typeLabel = t => (TYPE_INFO[t] || [t])[0];
   const placeGrid = new Grid(60);
@@ -4439,7 +4440,7 @@ uniform mat3 normalMatrix;
   const STYLE = { repair: 'shop', perf: 'shop', visual: 'shop', rims: 'shop', chop: 'shop', gas: 'store', corner: 'store', food: 'diner', clothing: 'boutique', mall: 'mall', pawn: 'pawn', dispensary: 'pawn', plug: 'trap', trap: 'trap',
     bank: 'bank', dealer: 'showroom', usedlot: 'showroom', trailers: 'office', marina: 'office', realty: 'office', police: 'office', court: 'court', hospital: 'clinic', work: 'office', studio: 'studio', airport: 'airport',
     salebarn: 'office', kennel: 'office', growfarm: 'office', home: 'house', property: 'house' };
-  const OUTDOOR = { land: 'buyProp', meet: 'meet', carshow: 'meet', expo: 'meet', sprint: 'race', roll: 'race', drag: 'strip', pstrip: 'pstrip', herd: 'herd', arena: 'arena', pond: 'pond', garden: 'garden', coop: 'coop', smoker: 'smoker', meadow: 'meadow', firepit: 'firepit', apiary: 'apiary', orchard: 'orchard', stand: 'stand', deerblind: 'deerblind', pigpen: 'pigpen', bball: 'bball', hoghunt: 'dogs', baypen: 'dogs', rig: 'jobs' };
+  const OUTDOOR = { land: 'buyProp', meet: 'meet', carshow: 'meet', expo: 'meet', sprint: 'race', roll: 'race', drag: 'strip', pstrip: 'pstrip', herd: 'herd', arena: 'arena', pond: 'pond', garden: 'garden', coop: 'coop', smoker: 'smoker', meadow: 'meadow', firepit: 'firepit', apiary: 'apiary', orchard: 'orchard', stand: 'stand', deerblind: 'deerblind', pigpen: 'pigpen', bball: 'bball', clays: 'clays', hoghunt: 'dogs', baypen: 'dogs', rig: 'jobs' };
   const IN = { scene: null, cam: null, place: null, avatar: null, stations: [], solids: [], W: 0, D: 0, pos: new THREE.Vector3(), target: null, yaw: 0, walk: 0, near: null, camPos: new THREE.Vector3() };
   let inside = false;
   const FLOORS = {};
@@ -8662,6 +8663,7 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
       { k: 'coop', name: 'Chicken coop', ico: '🐔', w: 5, d: 4, pay: 25, payWhy: 'eggs', price: 3500, solid: [3, 2.4], s: 'Six hens and a rooster that range round the coop. Feed them, gather eggs, sell by the dozen or cook breakfast' },
       { k: 'garden', name: 'Garden', ico: '🥬', w: 12, d: 10, pay: 40, payWhy: 'farmers market', price: 2000, s: 'Five raised rows and a hose. Plant corn, tomatoes, peppers, watermelons and pumpkins' },
       { k: 'meadow', name: 'Hay meadow', ico: '🚜', w: 40, d: 30, price: 8000, max: 3, s: 'Forty metres of coastal bermuda and a tractor shed. Mow it, rake it into windrows, round-bale it, sell the bales or feed the herd. Grows back in three days' },
+      { k: 'trap', name: 'Trap range', ico: '🎯', w: 14, d: 40, price: 9000, s: 'A trap house, a concrete shooting station and a shell cart. Call "Pull!" and break clays with a 12-gauge over-under, rounds of 25' },
       { k: 'pigpen', name: 'Hog pen', ico: '🐖', w: 10, d: 8, price: 2500, s: 'A board-fenced pen with a mud wallow, a feed trough and a tin lean-to. Raise feeder pigs to market weight, sell them at the sale barn or butcher one for your BBQ pit' },
       { k: 'deerblind', name: 'Deer feeder + blind', ico: '🦌', w: 12, d: 16, price: 3200, s: 'A tripod corn feeder in a clearing and a pop-up ground blind 9 m off. Keep the feeder full and whitetails come out at sunset and night; sit in the blind to watch them, or hunt a buck' },
       { k: 'stand', name: 'Farm stand', ico: '🧺', w: 6, d: 4, price: 1800, s: 'A roadside produce stand with a tin awning and an honesty box. Stock it with your eggs, honey, fruit, pies and vegetables and folks driving by buy them overnight for more than the market pays' },
@@ -8817,7 +8819,7 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
       }
       for (const [id, v] of [...STRIPS]) if (v.land === land.id && !want.has(id)) { placeGrid.del(v.p); STRIPS.delete(id); stripGone.push(id); }
       // no grass growing through the asphalt
-      { const L = lotOfLand(land), rects = plan ? plan.items.filter(it => RK_BY[it.k].len || it.k === 'arena' || it.k === 'court' || it.k === 'helipad' || it.k === 'pond' || it.k === 'garden' || it.k === 'coop' || it.k === 'smoker' || it.k === 'meadow' || it.k === 'firepit' || it.k === 'apiary' || it.k === 'orchard' || it.k === 'stand' || it.k === 'deerblind' || it.k === 'pigpen').map(it => { const b = itBox(it); return [L.cx + b.x0, L.cz + b.z0, L.cx + b.x1, L.cz + b.z1]; }) : [];
+      { const L = lotOfLand(land), rects = plan ? plan.items.filter(it => RK_BY[it.k].len || it.k === 'arena' || it.k === 'court' || it.k === 'helipad' || it.k === 'pond' || it.k === 'garden' || it.k === 'coop' || it.k === 'smoker' || it.k === 'meadow' || it.k === 'firepit' || it.k === 'apiary' || it.k === 'orchard' || it.k === 'stand' || it.k === 'deerblind' || it.k === 'pigpen' || it.k === 'trap').map(it => { const b = itBox(it); return [L.cx + b.x0, L.cz + b.z0, L.cx + b.x1, L.cz + b.z1]; }) : [];
         NOGRASS.set('strip:' + land.id, rects); grassPush();
         const all = plan ? plan.items.map(it => { const b = itBox(it, 1); return [L.cx + b.x0, L.cz + b.z0, L.cx + b.x1, L.cz + b.z1]; }) : [];
         if (all.length) NOTREE.set('land:' + land.id, all); else NOTREE.delete('land:' + land.id); treePush(); }
@@ -8847,6 +8849,12 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
           const q = { id: `coop:${land.id}:${it.x}:${it.z}`, type: 'coop', name: `Chicken coop · ${land.name}`, land: land.id, k: it.k, x: L.cx + it.x, z: L.cz + it.z, r: it.r, nest: [L.cx + nx, L.cz + nz], blurb: 'Feed the hens, gather the eggs.',
             x0: L.cx + b.x0, z0: L.cz + b.z0, x1: L.cx + b.x1, z1: L.cz + b.z1 };
           void ix; void iz; placeGrid.add(q, q.x0, q.z0, q.x1, q.z1); HERDS.set(q.id, q); continue;
+        }
+        if (it.k === 'trap') {   // the station you shoot from and the trap house the clays come out of
+          const b = itBox(it, 0), W = (lx, lz) => { const [ax, az] = rotXZ(it, lx, lz); return [L.cx + ax, L.cz + az]; }, c = W(0, 16);
+          const q = { id: `clays:${land.id}:${it.x}:${it.z}`, type: 'clays', name: `Trap range · ${land.name}`, land: land.id, k: it.k, x: c[0], z: c[1], r: it.r, W, blurb: 'Pull! Break clays, rounds of 25.',
+            x0: L.cx + b.x0, z0: L.cz + b.z0, x1: L.cx + b.x1, z1: L.cz + b.z1 };
+          const s0 = W(-2.5, 13.5), s1 = W(2.5, 19); placeGrid.add(q, Math.min(s0[0], s1[0]), Math.min(s0[1], s1[1]), Math.max(s0[0], s1[0]), Math.max(s0[1], s1[1])); HERDS.set(q.id, q); continue;
         }
         if (it.k === 'court') {   // hoops: both rims, the free-throw line and the three-point arc in the court's own frame
           const b = itBox(it, 0), W = (lx, lz) => { const [ax, az] = rotXZ(it, lx, lz); return [L.cx + ax, L.cz + az]; }, c = W(0, 0);
@@ -9226,6 +9234,16 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
           g.cyl(-2.0, -1.2, 0.2, 0, 0.08, '#9aa0a4', 12); g.cyl(-2.0, -1.2, 0.14, 0.08, 0.45, '#d8dcdc', 10);   // waterer
           break;
         }
+        case 'trap': {   // the shooting station at the back (+z), the trap house 15 m out in front, the clays go out over the field (-z)
+          g.box(-1.3, 0, 14.7, 1.3, 0.12, 17.3, '#b8b4aa'); g.box(-0.05, 0.12, 15.6, 0.05, 0.13, 16.4, '#f2efe8');   // the pad, a toe line
+          for (const x of [-4, -2, 2, 4]) g.box(x - 0.5, 0, 15.5, x + 0.5, 0.06, 16.5, '#a8a49a');   // the other four stations
+          g.box(-0.6, 0, 17.6, 0.6, 0.9, 18.2, '#5a3e26'); g.box(-0.55, 0.9, 17.65, 0.55, 1.15, 18.15, '#2a5a3a');   // shell cart, a green shell box on it
+          g.cyl(1.9, 17.8, 0.04, 0, 1.0, '#6a5a4a', 6); g.box(1.3, 0.45, 17.6, 2.5, 0.5, 18.0, '#6a5034');   // a bench
+          g.box(-1.8, 0, -0.6, 1.8, 0.95, 2.4, '#3a5a3a'); g.box(-1.9, 0.95, -0.7, 1.9, 1.0, 2.5, '#f2efe8'); g.box(-0.9, 0.5, -0.62, 0.9, 0.85, -0.6, '#1a1a1a');   // the trap house, the throwing slot
+          for (const z of [-6, -12, -18]) g.box(-0.08, 0, z - 0.08, 0.08, 0.5, z + 0.08, '#e8c21a');   // yardage stakes
+          g.cyl(-6, 17, 0.05, 0, 4.5, '#8a8a8a', 6); g.box(-5.95, 3.7, 16.95, -5.95 + 0.9, 4.4, 17.0, '#c8302a');   // range flag
+          break;
+        }
         case 'pigpen': {   // packed dirt, a mud wallow, a board fence, a trough, a tin lean-to in the back corner
           g.box(-5, 0, -4, 5, 0.025, 4, '#8a7458'); g.cyl(1.2, 1.0, 1.9, 0.02, 0.045, '#4a3826', 18); g.cyl(1.4, 1.2, 1.2, 0.045, 0.05, '#5a4a36', 14);   // dirt, the wallow (wet in the middle)
           for (const [x0, z0, x1, z1] of [[-5, -4, 5, -4], [-5, 4, 5, 4], [-5, -4, -5, 4], [5, -4, 5, 4]]) {
@@ -9524,7 +9542,7 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
     function planZoom(k) { const L = lotOfLand(LP.p), cv = document.getElementById('lp-cv'), mn = Math.min(cv.clientWidth / (L.hw * 2 + 16), cv.clientHeight / (L.hd * 2 + 16)) * 0.8; LP.sc = Math.max(mn, Math.min(12, LP.sc * k)); planDraw(); }
     const toScr = (x, z) => { const cv = document.getElementById('lp-cv'); return [cv.clientWidth / 2 + (x - LP.vx) * LP.sc, cv.clientHeight / 2 + (z - LP.vz) * LP.sc]; };
     const toLot = (sx, sy) => { const cv = document.getElementById('lp-cv'); return [(sx - cv.clientWidth / 2) / LP.sc + LP.vx, (sy - cv.clientHeight / 2) / LP.sc + LP.vz]; };
-    const ITEM_COL = { pigpen: '#8a6a4a', deerblind: '#6a5a3a', stand: '#b8783a', orchard: '#6a8a3a', apiary: '#d8b040', firepit: '#8a6a4a', meadow: '#9aa84a', smoker: '#5a5a5a', plot: '#c8b08a', barn: '#9a2a22', stable: '#7a5a3a', shop: '#a8aeb4', silo: '#c8ccd0', windmill: '#8a8e92', pond: '#2f6a8a', paddock: '#8aa05a', cattle: '#6a8a3a', horses: '#7a9a4a', hay: '#c8a85a', coop: '#c8b48a', garden: '#5a7a2a', arch: '#6a4a2a', road: '#9a8c74', court: '#b86a3a', helipad: '#7a7e82', pumpjack: '#2a3a5a', strip8: '#3a3c40', strip4: '#3a3c40' };
+    const ITEM_COL = { trap: '#7a8a6a', pigpen: '#8a6a4a', deerblind: '#6a5a3a', stand: '#b8783a', orchard: '#6a8a3a', apiary: '#d8b040', firepit: '#8a6a4a', meadow: '#9aa84a', smoker: '#5a5a5a', plot: '#c8b08a', barn: '#9a2a22', stable: '#7a5a3a', shop: '#a8aeb4', silo: '#c8ccd0', windmill: '#8a8e92', pond: '#2f6a8a', paddock: '#8aa05a', cattle: '#6a8a3a', horses: '#7a9a4a', hay: '#c8a85a', coop: '#c8b48a', garden: '#5a7a2a', arch: '#6a4a2a', road: '#9a8c74', court: '#b86a3a', helipad: '#7a7e82', pumpjack: '#2a3a5a', strip8: '#3a3c40', strip4: '#3a3c40' };
     function planDraw() {
       const cv = document.getElementById('lp-cv'); if (!cv || !LP.on) return;
       const dpr = Math.min(2, devicePixelRatio || 1), W = cv.clientWidth, Hh = cv.clientHeight;
@@ -51927,6 +51945,157 @@ body.phoning #lopill,body.creating #lopill{display:none}
       return m; }; }
   { const _blFoot = stepFoot; stepFoot = function (dt) { const r = _blFoot.apply(this, arguments); try { blStep(Math.min(0.1, dt || 0.016)); } catch (e) { console.warn('bull: ' + e.message); blOff(true); } return r; }; }
   { const _blEnter = enterInterior; enterInterior = function () { blOff(true); return _blEnter.apply(this, arguments); }; }
+  // ===== TRAP SHOOTING (Kimari 2026-11-30, the ranch's "and more"): a trap range on your land. Stand on the pad with a
+  // 12-gauge over-under, call "Pull!", the clay comes out of the trap house at a random angle, swing through it and fire
+  // when the swing meter is in the green (that's your lead). Dead birds shatter. Rounds of 25, a box of shells is $12,
+  // best score kept (25 straight is a perfect round). =====
+  const SKX = { box: 12, per: 25, speed: 21, up: 7.2, g: 9.8, swing: 1.15, lead: 0.62, hw: 0.1, ammoMax: 250 };
+  const SKT = { on: false, q: null, st: 'ready', t: 0, clay: null, n: 0, hits: 0, gun: null, ui: null, mk: 0, frags: [], freeze: false, flash: 0, kick: 0, res: null, auto: null };
+  const trapS = () => { const T = S.trapRange && typeof S.trapRange === 'object' ? S.trapRange : (S.trapRange = {}); T.best = T.best | 0; T.rounds = T.rounds | 0; T.straights = T.straights | 0; return T; };
+  const shells = () => (S.shells = Math.max(0, S.shells | 0));
+  const skLoc = (q, x, z) => { const c = q.W(0, 0), a = q.W(1, 0), b = q.W(0, 1), dx = x - c[0], dz = z - c[1]; return [dx * (a[0] - c[0]) + dz * (a[1] - c[1]), dx * (b[0] - c[0]) + dz * (b[1] - c[1])]; };
+  function skGun() {
+    const g = new THREE.Group(), blue = new THREE.MeshStandardMaterial({ color: 0x1a1c20, metalness: 0.85, roughness: 0.32 }), wood = new THREE.MeshStandardMaterial({ color: 0x6a3a1a, roughness: 0.5 }), steel = new THREE.MeshStandardMaterial({ color: 0x9a9ea2, metalness: 0.9, roughness: 0.3 });
+    const add = (geo, m, x, y, z, rx = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.x = rx; o.castShadow = true; g.add(o); return o; };
+    add(new THREE.CylinderGeometry(0.0115, 0.0115, 0.76, 10), blue, 0, 0.012, -0.5, Math.PI / 2); add(new THREE.CylinderGeometry(0.0115, 0.0115, 0.76, 10), blue, 0, -0.012, -0.5, Math.PI / 2);   // over-under barrels
+    add(new THREE.BoxGeometry(0.008, 0.006, 0.74), blue, 0, 0.026, -0.5);   // rib
+    add(new THREE.BoxGeometry(0.044, 0.07, 0.15), steel, 0, -0.004, -0.06);   // engraved receiver
+    add(new THREE.BoxGeometry(0.04, 0.035, 0.28), wood, 0, -0.03, -0.3);   // fore-end
+    const st = add(new THREE.BoxGeometry(0.036, 0.06, 0.36), wood, 0, -0.045, 0.18); st.rotation.x = 0.12;   // stock
+    add(new THREE.BoxGeometry(0.04, 0.12, 0.03), new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.9 }), 0, -0.06, 0.37);   // recoil pad
+    const fl = add(new THREE.SphereGeometry(0.06, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffc860, transparent: true, opacity: 0.9 }), 0, 0, -0.92); fl.visible = false; g.flash = fl;
+    return g;
+  }
+  let skClayGeo = null;
+  function skClay() {
+    if (!skClayGeo) skClayGeo = { g: new THREE.CylinderGeometry(0.055, 0.0, 0.028, 14, 1), m: new THREE.MeshBasicMaterial({ color: 0xff5a10 }), f: new THREE.TetrahedronGeometry(0.025) };
+    const m = new THREE.Mesh(skClayGeo.g, skClayGeo.m); m.scale.setScalar(4); m.castShadow = true;   // bigger than life so you can see it on a phone
+    if (!skClayGeo.glow) { const cv = document.createElement('canvas'); cv.width = cv.height = 64; const x = cv.getContext('2d'), gr = x.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,150,60,0.9)'); gr.addColorStop(0.35, 'rgba(255,110,30,0.45)'); gr.addColorStop(1, 'rgba(255,90,20,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64); skClayGeo.glow = new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), depthWrite: false, transparent: true }); }
+    const gl = new THREE.Sprite(skClayGeo.glow); gl.scale.setScalar(0.2); m.add(gl);   // a glow round it: easy to pick up against the sky
+    return m;
+  }
+  function skUI() {
+    if (SKT.ui) return SKT.ui;
+    const d = SKT.ui = document.createElement('div'); d.id = 'trapui';
+    d.style.cssText = 'position:fixed;right:112px;bottom:calc(150px + env(safe-area-inset-bottom));z-index:31;display:flex;flex-direction:column;align-items:flex-end;gap:8px;font:800 16px system-ui,sans-serif';
+    d.innerHTML = '<div id="trapmsg" style="padding:6px 12px;border-radius:12px;background:rgba(12,10,8,.78);color:#fff;max-width:62vw;text-align:right"></div>'
+      + '<div style="position:relative;width:200px;height:14px;border-radius:7px;background:rgba(255,255,255,.18);overflow:hidden"><div id="trapzone" style="position:absolute;top:0;bottom:0;background:rgba(61,220,132,.6)"></div><div id="trappin" style="position:absolute;top:0;bottom:0;width:5px;margin-left:-2px;background:#fff;left:0"></div></div>'
+      + '<div style="display:flex;gap:8px"><button id="trapdone" class="btn" style="padding:10px 12px;border-radius:14px;background:rgba(20,16,12,.78);color:#fff;border:1px solid rgba(255,255,255,.25)">Done</button>'
+      + '<button id="trapgo" class="btn" style="padding:16px 22px;border-radius:18px;background:#2a4a2a;color:#fff;border:1px solid rgba(255,255,255,.3);font-size:19px;touch-action:none">Pull!</button></div>';
+    document.body.appendChild(d);
+    d.querySelector('#trapgo').addEventListener('pointerdown', e => { e.preventDefault(); skPress(); });
+    d.querySelector('#trapdone').onclick = () => skOff();
+    addEventListener('keydown', e => { if (SKT.on && (e.code === 'Space' || e.code === 'KeyF') && !e.repeat) { e.preventDefault(); skPress(); } });
+    return d;
+  }
+  let skNoise = null;
+  function skSnd(k) {
+    const ctx = audioCtx(); if (!ctx || ctx.state !== 'running') return; const t = ctx.currentTime;
+    if (!skNoise) { skNoise = ctx.createBuffer(1, ctx.sampleRate * 0.6, ctx.sampleRate); const d = skNoise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+    const n = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); n.buffer = skNoise;
+    if (k === 'boom') { f.type = 'lowpass'; f.frequency.setValueAtTime(3200, t); f.frequency.exponentialRampToValueAtTime(300, t + 0.4); g.gain.setValueAtTime(0.9, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.55);
+      const o = ctx.createOscillator(), og = ctx.createGain(); o.frequency.setValueAtTime(90, t); o.frequency.exponentialRampToValueAtTime(35, t + 0.25); og.gain.setValueAtTime(0.7, t); og.gain.exponentialRampToValueAtTime(0.001, t + 0.3); o.connect(og); og.connect(ctx.destination); o.start(t); o.stop(t + 0.32); }
+    else if (k === 'break') { f.type = 'highpass'; f.frequency.value = 2500; g.gain.setValueAtTime(0.25, t + 0.06); g.gain.exponentialRampToValueAtTime(0.001, t + 0.2); }
+    else { f.type = 'bandpass'; f.frequency.value = 900; f.Q.value = 3; g.gain.setValueAtTime(0.3, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.12); }   // the thrower's clack
+    n.connect(f); f.connect(g); g.connect(ctx.destination); n.start(t); n.stop(t + 0.6);
+  }
+  function skStart(q) {
+    if (SKT.on) return false;
+    if (!foot.on || inside) { toast('Walk up to the shooting station.', 'bad'); return false; }
+    try { if (window.__horse && window.__horse.HRS.on) window.__horse.off(true); } catch (e) {}
+    try { if (window.__hoops) window.__hoops.stop(true); } catch (e) {}
+    if (shells() < 1) { if (!spend(SKX.box, 'A box of 12-gauge target loads')) return false; S.shells += SKX.per; }
+    const [x, z] = q.W(0, 16), [hx, hz] = q.W(0, 1);
+    foot.x = x; foot.z = z; foot.vx = foot.vz = 0; foot.target = null; foot.yaw = foot.camYaw = Math.atan2(x - hx, z - hz); foot.holder.position.set(x, foot.holder.position.y, z); foot.holder.rotation.y = foot.yaw;
+    const gun = skGun(); foot.holder.add(gun); window.__hbk = 0.0001;
+    Object.assign(SKT, { on: true, q, st: 'ready', t: 0, clay: null, n: 0, hits: 0, gun, mk: 0, frags: [], flash: 0, kick: 0, res: null, last: '', _m: '' });
+    skUI().style.display = 'flex'; skDraw(); save();
+    toast('🎯 Call "Pull!", then swing through the clay and fire when the meter hits the green.', 'good');
+    return true;
+  }
+  function skOff(quiet) {
+    if (!SKT.on) return; SKT.on = false; delete window.__hbk;
+    if (SKT.gun) { if (SKT.gun.parent) SKT.gun.parent.remove(SKT.gun); SKT.gun = null; }
+    if (SKT.clay && SKT.clay.m.parent) SKT.clay.m.parent.remove(SKT.clay.m); SKT.clay = null;
+    for (const f of SKT.frags) if (f.m.parent) f.m.parent.remove(f.m); SKT.frags = [];
+    if (SKT.ui) SKT.ui.style.display = 'none';
+    if (!quiet) toast(SKT.n ? `🎯 ${SKT.hits} of ${SKT.n}.` : 'Cased the gun.');
+  }
+  function skDraw() {
+    const d = skUI(); d.style.display = SKT.on ? 'flex' : 'none'; if (!SKT.on) return;
+    const msg = `🎯 ${SKT.hits}/${SKT.n} of 25 · 🧨 ${shells()} shells${SKT.last ? `<br><span style="font-weight:600;font-size:14px;opacity:.85">${SKT.last}</span>` : ''}`;
+    if (SKT._m !== msg) { d.querySelector('#trapmsg').innerHTML = msg; SKT._m = msg; }
+    const z = d.querySelector('#trapzone'); z.style.left = ((SKX.lead - SKX.hw) * 100) + '%'; z.style.width = (SKX.hw * 200) + '%';
+    d.querySelector('#trappin').style.left = (clamp(SKT.mk, 0, 1) * 100) + '%';
+    const go = d.querySelector('#trapgo'), lab = SKT.st === 'fly' ? '💥 Fire' : 'Pull!'; if (go.textContent !== lab) go.textContent = lab;
+  }
+  function skPress() { if (!SKT.on) return; if (SKT.st === 'ready') skPull(); else if (SKT.st === 'fly') skFire(); }
+  function skPull() {
+    if (SKT.st !== 'ready' || SKT.n >= 25) return false;
+    if (shells() < 1) { if (!spend(SKX.box, 'A box of 12-gauge target loads')) { toast('Out of shells.', 'bad'); return false; } S.shells += SKX.per; }
+    const a = (Math.random() * 2 - 1) * 0.6, sp = SKX.speed * (0.92 + Math.random() * 0.16);
+    const m = skClay(); scene.add(m);
+    SKT.clay = { m, p: [Math.sin(a) * 0.3, 0.9, 0.9], v: [Math.sin(a) * sp, SKX.up * (0.9 + Math.random() * 0.2), -Math.cos(a) * sp], spin: 0 };
+    SKT.st = 'fly'; SKT.t = 0; SKT.mk = 0; SKT.n++; skSnd('clack'); return true;
+  }
+  function skFire(v) {
+    if (SKT.st !== 'fly' || !SKT.clay) return null;
+    if (v == null) v = SKT.mk; SKT.mk = v; S.shells = Math.max(0, shells() - 1);
+    SKT.flash = 0.06; SKT.kick = 1; skSnd('boom');
+    const err = Math.abs(v - SKX.lead) / SKX.hw, far = v > 1;
+    const hit = !far && (err <= 1 || (err <= 1.5 && Math.random() < 0.35));
+    if (hit) { SKT.hits++; SKT.last = err < 0.4 ? '💥 Smoked it. Dead bird.' : 'Dead bird.'; skBreak(); }
+    else SKT.last = far ? 'Too far out. Lost.' : v < SKX.lead ? 'Behind it. Lost.' : 'In front of it. Lost.';
+    SKT.st = hit ? 'wait' : 'miss'; SKT.t = 0; save(); return hit;
+  }
+  function skBreak() {
+    const c = SKT.clay; if (!c) return; skSnd('break');
+    for (let i = 0; i < 12; i++) { const m = new THREE.Mesh(skClayGeo.f, skClayGeo.m); m.position.copy(c.m.position); scene.add(m);
+      SKT.frags.push({ m, v: [c.v[0] * 0.5 + (Math.random() - 0.5) * 6, c.v[1] * 0.3 + Math.random() * 4, c.v[2] * 0.5 + (Math.random() - 0.5) * 6], t: 0, w: [Math.random() * 20, Math.random() * 20] }); }
+    if (c.m.parent) c.m.parent.remove(c.m); SKT.clay = null;
+  }
+  const _skA = new THREE.Vector3(), _skB = new THREE.Vector3();
+  function skStep(dt, manual) {
+    if (!SKT.on) return; if (SKT.freeze && !manual) dt = 0;
+    if (!foot.on || inside) { skOff(true); return; }
+    const q = SKT.q; foot.vx = foot.vz = 0;
+    // the clay: out of the house, up and away, slowing in the air
+    const c = SKT.clay;
+    if (c) { c.v[1] -= SKX.g * 0.55 * dt; const dr = 1 - Math.min(1, dt * 0.25); c.v[0] *= dr; c.v[2] *= dr; for (let i = 0; i < 3; i++) c.p[i] += c.v[i] * dt; c.spin += dt * 30;
+      const [x, z] = q.W(c.p[0], c.p[2]); c.m.position.set(x, c.p[1], z); c.m.rotation.set(0.7, c.spin, 0);
+      if (c.p[1] < 0.05) { if (c.m.parent) c.m.parent.remove(c.m); SKT.clay = null; if (SKT.st === 'fly') { SKT.st = 'miss'; SKT.t = 0; SKT.last = 'Never fired. Lost.'; } } }
+    if (SKT.st === 'fly') { SKT.t += dt; SKT.mk = SKT.t / SKX.swing; if (SKT.auto != null && SKT.mk >= SKT.auto) skFire(SKT.auto); else if (SKT.mk > 1.3) { SKT.st = 'miss'; SKT.t = 0; SKT.last = 'Never fired. Lost.'; } }
+    else if (SKT.st === 'wait' || SKT.st === 'miss') { SKT.t += dt; if (SKT.t > 1.1) { if (c && c.m.parent) { c.m.parent.remove(c.m); SKT.clay = null; } SKT.st = 'ready'; SKT.mk = 0; if (SKT.n >= 25) skEnd(); } }
+    for (const f of SKT.frags) { f.t += dt; f.v[1] -= SKX.g * dt; f.m.position.x += f.v[0] * dt; f.m.position.y = Math.max(0.02, f.m.position.y + f.v[1] * dt); f.m.position.z += f.v[2] * dt; f.m.rotation.x += f.w[0] * dt; f.m.rotation.y += f.w[1] * dt; }
+    SKT.frags = SKT.frags.filter(f => { if (f.t > 3) { if (f.m.parent) f.m.parent.remove(f.m); return false; } return true; });
+    if (!SKT.on) return;
+    // the gun at your shoulder, pointed where you're swinging, kick on the shot, both hands on it
+    const G = SKT.gun, H = foot.holder; SKT.kick = Math.max(0, SKT.kick - dt * 6); SKT.flash = Math.max(0, SKT.flash - dt); G.flash.visible = SKT.flash > 0;
+    G.position.set(0.16, 1.5, -0.12 + SKT.kick * 0.05); H.updateMatrixWorld(true);
+    if (SKT.clay) _skB.copy(SKT.clay.m.position); else { const [hx, hz] = q.W(0, -6); _skB.set(hx, 2.2, hz); }
+    G.lookAt(_skB); G.rotateY(Math.PI); G.rotateX(SKT.kick * 0.12);   // lookAt points +z at it: the barrels run down -z
+    const P = ME, IK = window.__ik;
+    if (P && P.upper && IK) { H.updateMatrixWorld(true); P.root.updateMatrixWorld(true); if (P.root) P.root.position.set(0, 0, 0); if (P.upper) P.upper.rotation.set(0.04, -0.35, 0);
+      for (let i = 0; i < 2; i++) { _skA.set(0, -0.045, i === 0 ? 0.12 : -0.3); G.localToWorld(_skA); P.upper.worldToLocal(_skA); IK.armIK(P, i, _skA, IK.POLE_A[i], 1); } }
+    // over your shoulder, looking where the gun points
+    const [bx, bz] = q.W(0.9, 19.5); camera.position.set(bx, 2.35, bz); camera.lookAt(_skB.x, Math.max(1.2, SKT.clay ? _skB.y : 1.8), _skB.z);
+    skDraw();
+  }
+  function skEnd() {
+    const T = trapS(), pb = SKT.hits > T.best; T.rounds++; if (pb) T.best = SKT.hits; if (SKT.hits === 25) T.straights++; save();
+    SKT.res = { hits: SKT.hits, n: SKT.n, best: T.best };
+    toast(SKT.hits === 25 ? '🏆 25 straight! A perfect round.' : `🎯 Round over: ${SKT.hits} of 25${pb ? ' · a new best!' : ` · best ${T.best}`}.`, 'good');
+    SKT.n = 0; SKT.hits = 0; SKT.last = `Last round: ${SKT.res.hits}/25. Pull for another.`;
+  }
+  MENUS.clays = q => {
+    const T = trapS(), sh = shells();
+    return { title: `🎯 ${q.name.split(' · ')[0]}`, sub: T.rounds ? `${T.rounds} rounds · best ${T.best}/25${T.straights ? ` · ${T.straights} straights` : ''}` : 'Rounds of 25 clays.', rows: [
+      { t: '🎯 Shoot a round', s: sh ? `${sh} shells in the cart.` : `Needs shells: a box of ${SKX.per} is ${money(SKX.box)}.`, btn: sh ? 'Shoot' : money(SKX.box), act: () => { closeMenu(); skStart(q); } },
+      { t: '🧨 A box of shells', s: `${SKX.per} target loads.`, btn: money(SKX.box), off: sh >= SKX.ammoMax, act: () => { if (spend(SKX.box, 'A box of 12-gauge target loads')) { S.shells = shells() + SKX.per; save(); } renderMenu(); } } ] };
+  };
+  { const _skFoot = stepFoot; stepFoot = function (dt) { const r = _skFoot.apply(this, arguments); try { skStep(Math.min(0.1, dt || 0.016)); } catch (e) { console.warn('trap: ' + e.message); skOff(true); } return r; }; }
+  { const _skEnter = enterInterior; enterInterior = function () { skOff(true); return _skEnter.apply(this, arguments); }; }
+  window.__trap = { SKX, SKT, trapS, shells, start: skStart, off: skOff, pull: skPull, fire: skFire, step: skStep };
   window.__bull = { BULLS, BLR, bullS, start: blStart, off: blOff, step: blStep, me: () => ME };
   window.__hoops = { HOOP, HPS, hoopS, start: hpStart, stop: hpStop, press: hpPress, shoot: hpRelease, step: hpStep, loc: hpLoc, NETS, threeSpot: hpThreeSpot };
   window.__ranchApp = { menu: () => MENUS.ranch(), sellAll: ranchSellAll, goods: ranchGoods };
