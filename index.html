@@ -1366,6 +1366,7 @@ body.indoors.has-garage:not(.creating):not(.phoning) #garbtn { display: block; }
     hgym: ['Home gym', 'Lift, get big.'],
     bcage: ['Batting cage', 'Take some cuts.'],
     arange: ['Archery range', 'Draw and let it fly.'],
+    hshoe: ['Horseshoe pit', 'Pitch shoes with Hank.'],
   };
   const typeLabel = t => (TYPE_INFO[t] || [t])[0];
   const placeGrid = new Grid(60);
@@ -4447,7 +4448,7 @@ uniform mat3 normalMatrix;
   const STYLE = { repair: 'shop', perf: 'shop', visual: 'shop', rims: 'shop', chop: 'shop', gas: 'store', corner: 'store', food: 'diner', clothing: 'boutique', mall: 'mall', pawn: 'pawn', dispensary: 'pawn', plug: 'trap', trap: 'trap',
     bank: 'bank', dealer: 'showroom', usedlot: 'showroom', trailers: 'office', marina: 'office', realty: 'office', police: 'office', court: 'court', hospital: 'clinic', work: 'office', studio: 'studio', airport: 'airport',
     salebarn: 'office', kennel: 'office', growfarm: 'office', home: 'house', property: 'house' };
-  const OUTDOOR = { land: 'buyProp', meet: 'meet', carshow: 'meet', expo: 'meet', sprint: 'race', roll: 'race', drag: 'strip', pstrip: 'pstrip', herd: 'herd', arena: 'arena', pond: 'pond', garden: 'garden', coop: 'coop', smoker: 'smoker', meadow: 'meadow', firepit: 'firepit', apiary: 'apiary', orchard: 'orchard', stand: 'stand', deerblind: 'deerblind', pigpen: 'pigpen', bball: 'bball', clays: 'clays', drange: 'drange', chole: 'chole', swpool: 'swpool', hgym: 'hgym', bcage: 'bcage', arange: 'arange', hoghunt: 'dogs', baypen: 'dogs', rig: 'jobs' };
+  const OUTDOOR = { land: 'buyProp', meet: 'meet', carshow: 'meet', expo: 'meet', sprint: 'race', roll: 'race', drag: 'strip', pstrip: 'pstrip', herd: 'herd', arena: 'arena', pond: 'pond', garden: 'garden', coop: 'coop', smoker: 'smoker', meadow: 'meadow', firepit: 'firepit', apiary: 'apiary', orchard: 'orchard', stand: 'stand', deerblind: 'deerblind', pigpen: 'pigpen', bball: 'bball', clays: 'clays', drange: 'drange', chole: 'chole', swpool: 'swpool', hgym: 'hgym', bcage: 'bcage', arange: 'arange', hshoe: 'hshoe', hoghunt: 'dogs', baypen: 'dogs', rig: 'jobs' };
   const IN = { scene: null, cam: null, place: null, avatar: null, stations: [], solids: [], W: 0, D: 0, pos: new THREE.Vector3(), target: null, yaw: 0, walk: 0, near: null, camPos: new THREE.Vector3() };
   let inside = false;
   const FLOORS = {};
@@ -8670,6 +8671,7 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
       { k: 'coop', name: 'Chicken coop', ico: '🐔', w: 5, d: 4, pay: 25, payWhy: 'eggs', price: 3500, solid: [3, 2.4], s: 'Six hens and a rooster that range round the coop. Feed them, gather eggs, sell by the dozen or cook breakfast' },
       { k: 'garden', name: 'Garden', ico: '🥬', w: 12, d: 10, pay: 40, payWhy: 'farmers market', price: 2000, s: 'Five raised rows and a hose. Plant corn, tomatoes, peppers, watermelons and pumpkins' },
       { k: 'meadow', name: 'Hay meadow', ico: '🚜', w: 40, d: 30, price: 8000, max: 3, s: 'Forty metres of coastal bermuda and a tractor shed. Mow it, rake it into windrows, round-bale it, sell the bales or feed the herd. Grows back in three days' },
+      { k: 'shoes', name: 'Horseshoe pit', ico: '🧲', w: 4, d: 17, price: 1500, s: 'Two clay pits with steel stakes 40 ft apart, backboards and a bench. Pitch shoes with Hank: ringers are 3, close is 1, first to 21' },
       { k: 'archery', name: 'Archery range', ico: '🏹', w: 8, d: 64, price: 6000, s: 'Three lanes with hay-bale targets at 20, 30 and 50 meters, a shooting line and a bow rack. Draw, settle the pin, let it fly' },
       { k: 'cage', name: 'Batting cage', ico: '⚾', w: 6, d: 24, price: 7000, s: 'A netted 70 ft tunnel with a pitching machine, home plate and a turf strip. Pick the speed, time your swing, see how far it would have gone' },
       { k: 'gym', name: 'Home gym', ico: '🏋️', w: 10, d: 8, price: 12000, s: 'An open-front gym on rubber floor: bench press, squat rack, heavy bag, dumbbells and a mirror wall. Lift and you get bigger and stronger' },
@@ -8832,7 +8834,7 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
       }
       for (const [id, v] of [...STRIPS]) if (v.land === land.id && !want.has(id)) { placeGrid.del(v.p); STRIPS.delete(id); stripGone.push(id); }
       // no grass growing through the asphalt
-      { const L = lotOfLand(land), rects = plan ? plan.items.filter(it => RK_BY[it.k].len || it.k === 'arena' || it.k === 'court' || it.k === 'helipad' || it.k === 'pond' || it.k === 'garden' || it.k === 'coop' || it.k === 'smoker' || it.k === 'meadow' || it.k === 'firepit' || it.k === 'apiary' || it.k === 'orchard' || it.k === 'stand' || it.k === 'deerblind' || it.k === 'pigpen' || it.k === 'trap' || it.k === 'golf' || it.k === 'cornhole' || it.k === 'pool' || it.k === 'gym' || it.k === 'cage' || it.k === 'archery').map(it => { const b = itBox(it); return [L.cx + b.x0, L.cz + b.z0, L.cx + b.x1, L.cz + b.z1]; }) : [];
+      { const L = lotOfLand(land), rects = plan ? plan.items.filter(it => RK_BY[it.k].len || it.k === 'arena' || it.k === 'court' || it.k === 'helipad' || it.k === 'pond' || it.k === 'garden' || it.k === 'coop' || it.k === 'smoker' || it.k === 'meadow' || it.k === 'firepit' || it.k === 'apiary' || it.k === 'orchard' || it.k === 'stand' || it.k === 'deerblind' || it.k === 'pigpen' || it.k === 'trap' || it.k === 'golf' || it.k === 'cornhole' || it.k === 'pool' || it.k === 'gym' || it.k === 'cage' || it.k === 'archery' || it.k === 'shoes').map(it => { const b = itBox(it); return [L.cx + b.x0, L.cz + b.z0, L.cx + b.x1, L.cz + b.z1]; }) : [];
         NOGRASS.set('strip:' + land.id, rects); grassPush();
         const all = plan ? plan.items.map(it => { const b = itBox(it, 1); return [L.cx + b.x0, L.cz + b.z0, L.cx + b.x1, L.cz + b.z1]; }) : [];
         if (all.length) NOTREE.set('land:' + land.id, all); else NOTREE.delete('land:' + land.id); treePush(); }
@@ -8862,6 +8864,11 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
           const q = { id: `coop:${land.id}:${it.x}:${it.z}`, type: 'coop', name: `Chicken coop · ${land.name}`, land: land.id, k: it.k, x: L.cx + it.x, z: L.cz + it.z, r: it.r, nest: [L.cx + nx, L.cz + nz], blurb: 'Feed the hens, gather the eggs.',
             x0: L.cx + b.x0, z0: L.cz + b.z0, x1: L.cx + b.x1, z1: L.cz + b.z1 };
           void ix; void iz; placeGrid.add(q, q.x0, q.z0, q.x1, q.z1); HERDS.set(q.id, q); continue;
+        }
+        if (it.k === 'shoes') {   // beside pit A
+          const b = itBox(it, 0), W = (lx, lz) => { const [ax, az] = rotXZ(it, lx, lz); return [L.cx + ax, L.cz + az]; }, c = W(0, 7.6);
+          const q = { id: `hshoe:${land.id}:${it.x}:${it.z}`, type: 'hshoe', name: `Horseshoe pit · ${land.name}`, land: land.id, k: it.k, x: c[0], z: c[1], r: it.r, W, blurb: 'Pitch shoes with Hank.', x0: L.cx + b.x0, z0: L.cz + b.z0, x1: L.cx + b.x1, z1: L.cz + b.z1 };
+          const s0 = W(-1.6, 5.0), s1 = W(1.6, 8.3); placeGrid.add(q, Math.min(s0[0], s1[0]), Math.min(s0[1], s1[1]), Math.max(s0[0], s1[0]), Math.max(s0[1], s1[1])); HERDS.set(q.id, q); continue;
         }
         if (it.k === 'archery') {   // on the shooting line
           const b = itBox(it, 0), W = (lx, lz) => { const [ax, az] = rotXZ(it, lx, lz); return [L.cx + ax, L.cz + az]; }, c = W(0, 28.8);
@@ -9278,6 +9285,18 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
           g.cyl(-2.0, -1.2, 0.2, 0, 0.08, '#9aa0a4', 12); g.cyl(-2.0, -1.2, 0.14, 0.08, 0.45, '#d8dcdc', 10);   // waterer
           break;
         }
+        case 'shoes': {   // two clay pits 40 ft stake to stake (z = +-6.1), steel stakes, a backboard behind each, the pitching platforms beside
+          for (const sz of [-1, 1]) { const z = sz * 6.1;
+            g.box(-0.55, 0, z - 0.95, 0.55, 0.06, z + 0.95, '#6a4a2a');   // timber frame
+            g.box(-0.45, 0.01, z - 0.85, 0.45, 0.065, z + 0.85, '#b88a5a');   // the clay
+            g.cyl(0, z, 0.014, 0.06, 0.42, '#8a8e94', 8);   // stake
+            g.box(-0.8, 0, z + sz * 1.1, 0.8, 0.5, z + sz * 1.16, '#6a4a2a');   // backboard
+            for (const sx of [-1, 1]) g.box(sx * 0.58, 0, z - 0.9, sx * 1.15, 0.05, z + 0.9, '#9a7a52');   // platforms
+            g.box(-1.15, 0.05, z - sz * 0.95 - 0.02, 1.15, 0.055, z - sz * 0.95 + 0.02, '#f2efe8');   // foul line
+          }
+          g.box(1.3, 0, -0.8, 1.7, 0.45, 0.8, '#6a4a2a'); g.box(1.25, 0.45, -0.85, 1.75, 0.5, 0.85, '#8a6a42');   // bench
+          break;
+        }
         case 'archery': {   // a mowed lane, the concrete shooting line at +z, three bale targets down range (20/30/50 m)
           g.box(-w + 0.2, 0, -d + 0.2, w - 0.2, 0.02, d - 0.2, '#5e8a40');   // mowed lane
           for (const x of [-1.25, 1.25]) g.box(x - 0.02, 0.02, -d + 0.4, x + 0.02, 0.026, 26.5, '#e8e4da');   // lane lines
@@ -9676,7 +9695,7 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
     function planZoom(k) { const L = lotOfLand(LP.p), cv = document.getElementById('lp-cv'), mn = Math.min(cv.clientWidth / (L.hw * 2 + 16), cv.clientHeight / (L.hd * 2 + 16)) * 0.8; LP.sc = Math.max(mn, Math.min(12, LP.sc * k)); planDraw(); }
     const toScr = (x, z) => { const cv = document.getElementById('lp-cv'); return [cv.clientWidth / 2 + (x - LP.vx) * LP.sc, cv.clientHeight / 2 + (z - LP.vz) * LP.sc]; };
     const toLot = (sx, sy) => { const cv = document.getElementById('lp-cv'); return [(sx - cv.clientWidth / 2) / LP.sc + LP.vx, (sy - cv.clientHeight / 2) / LP.sc + LP.vz]; };
-    const ITEM_COL = { archery: '#6a8a4a', cage: '#4a7a3a', gym: '#3a3a40', pool: '#3ab0dc', cornhole: '#c8a060', golf: '#5aa84a', trap: '#7a8a6a', pigpen: '#8a6a4a', deerblind: '#6a5a3a', stand: '#b8783a', orchard: '#6a8a3a', apiary: '#d8b040', firepit: '#8a6a4a', meadow: '#9aa84a', smoker: '#5a5a5a', plot: '#c8b08a', barn: '#9a2a22', stable: '#7a5a3a', shop: '#a8aeb4', silo: '#c8ccd0', windmill: '#8a8e92', pond: '#2f6a8a', paddock: '#8aa05a', cattle: '#6a8a3a', horses: '#7a9a4a', hay: '#c8a85a', coop: '#c8b48a', garden: '#5a7a2a', arch: '#6a4a2a', road: '#9a8c74', court: '#b86a3a', helipad: '#7a7e82', pumpjack: '#2a3a5a', strip8: '#3a3c40', strip4: '#3a3c40' };
+    const ITEM_COL = { shoes: '#8a6a42', archery: '#6a8a4a', cage: '#4a7a3a', gym: '#3a3a40', pool: '#3ab0dc', cornhole: '#c8a060', golf: '#5aa84a', trap: '#7a8a6a', pigpen: '#8a6a4a', deerblind: '#6a5a3a', stand: '#b8783a', orchard: '#6a8a3a', apiary: '#d8b040', firepit: '#8a6a4a', meadow: '#9aa84a', smoker: '#5a5a5a', plot: '#c8b08a', barn: '#9a2a22', stable: '#7a5a3a', shop: '#a8aeb4', silo: '#c8ccd0', windmill: '#8a8e92', pond: '#2f6a8a', paddock: '#8aa05a', cattle: '#6a8a3a', horses: '#7a9a4a', hay: '#c8a85a', coop: '#c8b48a', garden: '#5a7a2a', arch: '#6a4a2a', road: '#9a8c74', court: '#b86a3a', helipad: '#7a7e82', pumpjack: '#2a3a5a', strip8: '#3a3c40', strip4: '#3a3c40' };
     function planDraw() {
       const cv = document.getElementById('lp-cv'); if (!cv || !LP.on) return;
       const dpr = Math.min(2, devicePixelRatio || 1), W = cv.clientWidth, Hh = cv.clientHeight;
@@ -53304,6 +53323,161 @@ body.phoning #lopill,body.creating #lopill{display:none}
   };
   { const _arFoot = stepFoot; stepFoot = function (dt) { const r = _arFoot.apply(this, arguments); try { arStep(Math.min(0.1, dt || 0.016)); } catch (e) { console.warn('archery: ' + e.message); arOff(true); } return r; }; }
   { const _arEnter = enterInterior; enterInterior = function () { arOff(true); return _arEnter.apply(this, arguments); }; }
+  // ===== HORSESHOE PIT (Kimari 2026-11-30, the ranch's "and more"): stakes 40 ft apart, you and Hank pitch two shoes each
+  // an inning from pit A at the stake in pit B. Aim with the arrows, tap for the meter, tap to let it go; the shoe turns over
+  // in the air, lands in the clay and slides. Over the stake = ringer (3), within a shoe's width (6 in) = 1. Cancellation
+  // scoring: ringers cancel in pairs, then only the closest player's shoes that beat the other's best count. First to 21. =====
+  const HSB = { g: 9.8, th: 0.62, rel: 0.85, stake: [0, -6.1], ring: 0.075, near: 0.152, clank: 0.17, pit: [0.45, 0.85], bet: 100, to: 21 };
+  const HSS = { on: false, q: null, st: 'ready', m: 0, dir: 1, aim: 0, shoes: [], turn: 'me', n: 0, score: { me: 0, ai: 0 }, inn: 0, bet: 0, last: '', freeze: false, noise: true, t: 0, armT: 0, ui: null, res: null };
+  const shoeS = () => { const C = S.shoes && typeof S.shoes === 'object' ? S.shoes : (S.shoes = {}); C.w = C.w | 0; C.l = C.l | 0; C.ringers = C.ringers | 0; return C; };
+  const hsOrigin = who => who === 'me' ? [-0.55, 6.2] : [0.55, 6.2];
+  const hsDist = who => { const [ox, oz] = hsOrigin(who); return Math.hypot(HSB.stake[0] - ox, HSB.stake[1] - oz); };
+  const hsIdeal = who => (hsDist(who) - 8) / 8;   // meter value that lands right on the stake
+  const _hsG = {};
+  function hsShoe(col) {   // a U of steel (open toward -z in its own frame), calks on the heels
+    if (!_hsG.u) { _hsG.u = new THREE.TorusGeometry(0.075, 0.018, 6, 18, Math.PI * 1.55); _hsG.u.rotateZ(-Math.PI / 2 + Math.PI * 0.225); _hsG.u.rotateX(Math.PI / 2); _hsG.c = new THREE.BoxGeometry(0.03, 0.02, 0.02); }
+    const g = new THREE.Group(), mat = new THREE.MeshStandardMaterial({ color: col, metalness: 0.35, roughness: 0.55 });
+    const u = new THREE.Mesh(_hsG.u, mat); u.castShadow = true; g.add(u);
+    for (const sx of [-1, 1]) { const c = new THREE.Mesh(_hsG.c, mat); c.position.set(sx * 0.03, -0.012, -0.068); g.add(c); }
+    scene.add(g); return g;
+  }
+  function hsUI() {
+    if (HSS.ui) return HSS.ui;
+    const d = HSS.ui = document.createElement('div'); d.id = 'shoesui';
+    d.style.cssText = 'position:fixed;right:112px;bottom:calc(150px + env(safe-area-inset-bottom));z-index:31;display:flex;flex-direction:column;align-items:flex-end;gap:8px;font:800 16px system-ui,sans-serif';
+    const sb = 'padding:10px 12px;border-radius:14px;background:rgba(20,16,12,.78);color:#fff;border:1px solid rgba(255,255,255,.25)';
+    d.innerHTML = '<div id="shoesmsg" style="padding:6px 12px;border-radius:12px;background:rgba(12,10,8,.78);color:#fff;max-width:62vw;text-align:right"></div>'
+      + '<div style="position:relative;width:220px;height:14px;border-radius:7px;background:rgba(255,255,255,.18);overflow:hidden"><div id="shoessweet" style="position:absolute;top:0;bottom:0;background:rgba(61,220,132,.7)"></div><div id="shoespin" style="position:absolute;top:0;bottom:0;width:5px;margin-left:-2px;background:#ffd23a"></div></div>'
+      + `<div style="display:flex;gap:6px"><button id="shoesl" class="btn" style="${sb}">◀</button><button id="shoesr" class="btn" style="${sb}">▶</button><button id="shoesdone" class="btn" style="${sb}">Done</button>`
+      + '<button id="shoesgo" class="btn" style="padding:16px 20px;border-radius:18px;background:#8a5a2a;color:#fff;border:1px solid rgba(255,255,255,.3);font-size:19px;touch-action:none">🧲 Pitch</button></div>';
+    document.body.appendChild(d);
+    d.querySelector('#shoesgo').addEventListener('pointerdown', e => { e.preventDefault(); hsPress(); });
+    d.querySelector('#shoesl').onclick = () => hsAim(-1); d.querySelector('#shoesr').onclick = () => hsAim(1);
+    d.querySelector('#shoesdone').onclick = () => hsOff();
+    addEventListener('keydown', e => { if (!HSS.on || e.repeat) return; if (e.code === 'Space') { e.preventDefault(); hsPress(); } if (e.code === 'ArrowLeft' || e.code === 'KeyA') hsAim(-1); if (e.code === 'ArrowRight' || e.code === 'KeyD') hsAim(1); });
+    return d;
+  }
+  function hsAim(s) { if (!HSS.on || HSS.st !== 'ready' || HSS.turn !== 'me') return; HSS.aim = clamp(HSS.aim + s * 0.004, -0.05, 0.05); hsFace(); }
+  function hsFace() { const q = HSS.q, [ox, oz] = hsOrigin('me'), b = Math.atan2(HSB.stake[0] - ox, HSB.stake[1] - oz) - HSS.aim, [tx, tz] = q.W(ox, oz + 0.3), [fx, fz] = q.W(ox + Math.sin(b) * 9, oz + 0.3 + Math.cos(b) * 9); foot.yaw = foot.camYaw = Math.atan2(tx - fx, tz - fz); foot.holder.rotation.y = foot.yaw; }
+  function hsSnd(k) {
+    const ctx = audioCtx(); if (!ctx || ctx.state !== 'running') return; const t = ctx.currentTime;
+    const o = ctx.createOscillator(), g = ctx.createGain(); o.type = k === 'ring' || k === 'clank' ? 'square' : 'triangle'; o.frequency.setValueAtTime(k === 'ring' ? 1320 : k === 'clank' ? 980 : 80, t); o.frequency.exponentialRampToValueAtTime(k === 'ring' ? 1250 : k === 'clank' ? 700 : 55, t + (k === 'ring' ? 0.5 : 0.1));
+    g.gain.setValueAtTime(k === 'ring' ? 0.22 : k === 'clank' ? 0.25 : 0.3, t); g.gain.exponentialRampToValueAtTime(0.001, t + (k === 'ring' ? 0.7 : 0.15)); o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + 0.75);
+  }
+  function hsStart(q, bet) {
+    if (HSS.on) return false;
+    if (!foot.on || inside) { toast('Walk up to the pit.', 'bad'); return false; }
+    if (bet && !spend(bet, 'Horseshoes with Hank')) return false;
+    try { if (window.__horse && window.__horse.HRS.on) window.__horse.off(true); } catch (e) {}
+    const [x, z] = q.W(-0.65, 6.5); foot.x = x; foot.z = z; foot.vx = foot.vz = 0; foot.target = null; foot.holder.position.set(x, foot.holder.position.y, z); window.__hbk = 0.0001;
+    Object.assign(HSS, { on: true, q, st: 'ready', m: 0, dir: 1, aim: 0, shoes: [], turn: 'me', n: 0, score: { me: 0, ai: 0 }, inn: 1, bet: bet || 0, last: '', t: 0, armT: 0, res: null, _m: '' });
+    hsFace(); hsUI().style.display = 'flex'; save();
+    toast(bet ? `🧲 ${money(bet)} on it with Hank. First to ${HSB.to}. Tap Pitch, tap again to let it go.` : '🧲 Hank flips a shoe, you pitch first. Tap Pitch, tap again in the green.', 'good');
+    return true;
+  }
+  function hsOff(quiet) {
+    if (!HSS.on) return; HSS.on = false; delete window.__hbk;
+    for (const b of HSS.shoes) if (b.m.parent) b.m.parent.remove(b.m); HSS.shoes = [];
+    if (HSS.ui) HSS.ui.style.display = 'none'; if (ME && ME.upper) ME.upper.rotation.set(0, 0, 0);
+    if (!quiet) toast(HSS.st === 'over' ? 'Good game.' : `Left it at ${HSS.score.me}-${HSS.score.ai}.`);
+  }
+  function hsPress() {
+    if (!HSS.on || HSS.turn !== 'me') return;
+    if (HSS.st === 'ready') { HSS.st = 'power'; HSS.m = 0; HSS.dir = 1; }
+    else if (HSS.st === 'power') hsThrow('me', HSS.m, HSS.aim);
+  }
+  // let a shoe go: power sets the range (8 to 16 m), aim turns it; a 35 degree pitch with a turn and a quarter
+  function hsThrow(who, power, aim) {
+    if (!HSS.on) return null;
+    const [ox, oz] = hsOrigin(who), R = 8 + 8 * clamp(power, 0, 1), th = HSB.th, dh = HSB.rel - 0.06;
+    const v = Math.sqrt(HSB.g * R * R / (2 * Math.cos(th) ** 2 * (dh + R * Math.tan(th)))), b = Math.atan2(HSB.stake[0] - ox, HSB.stake[1] - oz) - aim;
+    const m = hsShoe(who === 'me' ? 0x2a4a8a : 0x8a2a1e);
+    const sh = { who, m, p: [ox, HSB.rel, oz], v: [Math.sin(b) * v * Math.cos(th), v * Math.sin(th), Math.cos(b) * v * Math.cos(th)], st: 'air', flip: 0, yaw: b + (Math.random() - 0.5) * 0.6, d: 9 };
+    HSS.shoes.push(sh); HSS.cur = sh; HSS.st = 'fly'; HSS.armT = 0; HSS.n++; HSS.thrower = who; return { R: +R.toFixed(2) };
+  }
+  const hsInPit = (x, z) => Math.abs(x) <= HSB.pit[0] && Math.abs(z - HSB.stake[1]) <= HSB.pit[1];
+  function hsRinger(B) { B.st = 'rest'; B.ring = true; B.d = 0; B.p[0] = HSB.stake[0]; B.p[2] = HSB.stake[1] - 0.04; B.p[1] = 0.075; B.yaw = Math.PI; hsSnd('ring'); }
+  function hsShoeStep(B, h) {
+    const sx = HSB.stake[0], sz = HSB.stake[1];
+    if (B.st === 'air') {
+      B.v[1] -= HSB.g * h; for (let i = 0; i < 3; i++) B.p[i] += B.v[i] * h; B.flip += 7.85 * h;
+      if (B.p[1] <= 0.075) {
+        const d = Math.hypot(B.p[0] - sx, B.p[2] - sz);
+        if (d < HSB.ring) { hsRinger(B); return; }
+        if (d < HSB.clank) { const nx = (B.p[0] - sx) / d, nz = (B.p[2] - sz) / d; B.v[0] = nx * 0.9; B.v[2] = nz * 0.9; B.p[0] = sx + nx * HSB.clank; B.p[2] = sz + nz * HSB.clank; hsSnd('clank'); }
+        else { const k = hsInPit(B.p[0], B.p[2]) ? 0.22 : 0.08; B.v[0] *= k; B.v[2] *= k; hsSnd('dirt'); }
+        B.st = 'slide'; B.p[1] = 0.075; B.v[1] = 0; B.flip = 0;
+      }
+    } else if (B.st === 'slide') {
+      const sp = Math.hypot(B.v[0], B.v[2]), f = Math.max(0, sp - 6.0 * h) / (sp || 1); B.v[0] *= f; B.v[2] *= f;
+      B.p[0] += B.v[0] * h; B.p[2] += B.v[2] * h;
+      const d = Math.hypot(B.p[0] - sx, B.p[2] - sz);
+      if (d < HSB.ring) { if (sp < 1.4) { hsRinger(B); return; } const nx = (B.p[0] - sx) / (d || 1), nz = (B.p[2] - sz) / (d || 1); B.p[0] = sx + nx * HSB.ring; B.p[2] = sz + nz * HSB.ring; B.v = [0, 0, 0]; hsSnd('clank'); }
+      if (sp < 0.02) { B.st = 'rest'; B.v = [0, 0, 0]; B.d = Math.max(HSB.ring, Math.hypot(B.p[0] - sx, B.p[2] - sz)); }
+    }
+  }
+  // an inning's points: ringers cancel in pairs, then the player with the closest live shoe scores each of theirs that beats the other's best
+  function hsPoints(list) {
+    const L = list.map(b => ({ who: b.who, ring: !!b.ring, d: b.ring ? 0 : b.d }));
+    for (;;) { const a = L.findIndex(b => b.who === 'me' && b.ring), c = L.findIndex(b => b.who === 'ai' && b.ring); if (a < 0 || c < 0) break; L.splice(Math.max(a, c), 1); L.splice(Math.min(a, c), 1); }
+    const best = w => Math.min(9, ...L.filter(b => b.who === w).map(b => b.d)), bm = best('me'), ba = best('ai');
+    if (bm === ba) return { who: null, pts: 0 };
+    const w = bm < ba ? 'me' : 'ai', other = Math.min(bm, ba) === bm ? ba : bm;
+    let pts = 0; for (const b of L) if (b.who === w && b.d < other) pts += b.ring ? 3 : b.d <= HSB.near ? 1 : 0;
+    return { who: pts ? w : null, pts };
+  }
+  function hsTally() {
+    const C = shoeS(), r = hsPoints(HSS.shoes), rm = HSS.shoes.filter(b => b.who === 'me' && b.ring).length, ra = HSS.shoes.filter(b => b.who === 'ai' && b.ring).length;
+    C.ringers += rm; if (r.who) HSS.score[r.who] += r.pts; HSS.res = { ...r, rm, ra };
+    HSS.last = `Inning ${HSS.inn}: ` + (r.who === 'me' ? `you score ${r.pts}.` : r.who === 'ai' ? `Hank scores ${r.pts}.` : rm && rm === ra ? 'ringers cancel, nothing.' : 'nobody close, nothing.');
+    const { me: sm, ai: sa } = HSS.score;
+    if ((sm >= HSB.to || sa >= HSB.to) && sm !== sa) {
+      HSS.st = 'over'; const won = sm > sa; if (won) C.w++; else C.l++;
+      if (won && HSS.bet) S.cash += HSS.bet * 2;
+      HSS.last = won ? `🏆 You beat Hank ${sm}-${sa}!${HSS.bet ? ` +${money(HSS.bet * 2)}` : ''}` : `Hank wins ${sa}-${sm}. "Shoes don't lie."`;
+      toast(HSS.last, won ? 'good' : 'bad');
+    } else { HSS.st = 'tally'; HSS.t = 0; HSS.inn++; }
+    save();
+  }
+  const _hsA = new THREE.Vector3();
+  function hsStep(dt, manual) {
+    if (!HSS.on) return; if (HSS.freeze && !manual) dt = 0;
+    if (!foot.on || inside) { hsOff(true); return; }
+    const q = HSS.q; foot.vx = foot.vz = 0;
+    if (HSS.st === 'power') { HSS.m += HSS.dir * dt / 1.0; if (HSS.m >= 1) { HSS.m = 1; HSS.dir = -1; } if (HSS.m <= 0) { HSS.m = 0; HSS.dir = 1; } }
+    for (const B of HSS.shoes) if (B.st !== 'rest') for (let t = dt; t > 1e-5; t -= 0.005) hsShoeStep(B, Math.min(0.005, t));
+    if (HSS.st === 'fly' && HSS.cur && HSS.cur.st === 'rest') { HSS.st = 'settle'; HSS.t = 0; const B = HSS.cur, inch = Math.round(B.d * 39.37);
+      HSS.last = `${B.who === 'me' ? 'You' : 'Hank'}: ${B.ring ? '🔔 RINGER!' : B.d <= HSB.near ? `${inch} in. from the stake, counts` : B.d < 1.5 ? `${inch} in. off` : 'way off'}`; }
+    if (HSS.st === 'settle') { HSS.t += dt; if (HSS.t > 0.9) { if (HSS.n >= 4) hsTally(); else { HSS.turn = HSS.n % 2 ? 'ai' : 'me'; HSS.st = HSS.turn === 'me' ? 'ready' : 'aiwait'; HSS.t = 0; } } }
+    else if (HSS.st === 'aiwait') { HSS.t += dt; if (HSS.t > 0.9) { const n = HSS.noise ? 1 : 0, gs = () => (Math.random() + Math.random() + Math.random() - 1.5) * 0.9; hsThrow('ai', hsIdeal('ai') + gs() * 0.04 * n, gs() * 0.02 * n); } }
+    else if (HSS.st === 'tally') { HSS.t += dt; if (HSS.t > 2.4) { for (const b of HSS.shoes) if (b.m.parent) b.m.parent.remove(b.m); HSS.shoes = []; HSS.n = 0; HSS.turn = 'me'; HSS.st = 'ready'; } }
+    for (const B of HSS.shoes) { const [wx, wz] = q.W(B.p[0], B.p[2]); B.m.position.set(wx, B.p[1], wz); B.m.rotation.set(0, B.yaw + (q.r || 0) * Math.PI / 2, 0); if (B.st === 'air') B.m.rotateX(B.flip); }
+    // the pitch: arm swings back with the meter, through and up on the release
+    if (HSS.st === 'fly' && HSS.thrower === 'me') HSS.armT = Math.min(1, HSS.armT + dt * 5);
+    const back = HSS.st === 'power' ? 0.4 + HSS.m * 0.6 : 0, thru = HSS.st === 'fly' && HSS.thrower === 'me' ? HSS.armT : 0, P = ME, IK = window.__ik;
+    if (P && P.upper && IK) {
+      P.root.updateMatrixWorld(true); P.upper.rotation.set(0.15 + back * 0.2 - thru * 0.12, 0, 0);
+      if (back || thru) { _hsA.set(-0.22, 0.02 - back * 0.1 + thru * 0.45, 0.1 - back * 0.45 + thru * 0.5); IK.armIK(P, 0, _hsA, IK.POLE_A[0], 1); }
+    }
+    // camera: over your shoulder at the far stake; it cuts down beside pit B while a shoe lands and gets scored
+    const near = HSS.cur && (HSS.st === 'fly' && HSS.cur.p[2] < -2 || HSS.st === 'settle' || HSS.st === 'tally') || HSS.cam === 'pit';
+    if (near) { const [cx, cz] = q.W(0.8, -4.6), [lx, lz] = q.W(0, -6.1); camera.position.set(cx, 0.95, cz); camera.lookAt(lx, 0.05, lz); }
+    else { const [cx, cz] = q.W(-0.35, 9.0), [lx, lz] = q.W(0, -5.0); camera.position.set(cx, 2.0, cz); camera.lookAt(lx, 0.1, lz); }
+    const d = hsUI(), msg = `🧲 You ${HSS.score.me} · Hank ${HSS.score.ai} · inning ${HSS.inn}${HSS.bet ? ` · ${money(HSS.bet)} on it` : ''}${HSS.last ? `<br><span style="font-weight:600;font-size:14px;opacity:.85">${HSS.last}</span>` : ''}`;
+    if (HSS._m !== msg) { d.querySelector('#shoesmsg').innerHTML = msg; HSS._m = msg; }
+    const id = hsIdeal('me'); const sw = d.querySelector('#shoessweet'); sw.style.left = ((id - 0.025) * 100) + '%'; sw.style.width = '5%';
+    d.querySelector('#shoespin').style.left = (clamp(HSS.m, 0, 1) * 100) + '%';
+    const lab = HSS.st === 'over' ? '🏆 Done' : HSS.turn !== 'me' || HSS.st === 'aiwait' ? "Hank's shoe" : HSS.st === 'ready' ? '🧲 Pitch' : HSS.st === 'power' ? '🫳 Let go' : '…', go = d.querySelector('#shoesgo'); if (go.textContent !== lab) go.textContent = lab;
+  }
+  MENUS.hshoe = q => {
+    const C = shoeS();
+    return { title: '🧲 Horseshoe pit', sub: C.w + C.l ? `You ${C.w}-${C.l} against Hank · ${C.ringers} ringers` : 'Hank pitched shoes before he could walk.', rows: [
+      { t: `🧲 Play Hank to ${HSB.to}`, s: 'Ringers 3, close 1, cancellation scoring.', btn: 'Play', act: () => { closeMenu(); hsStart(q, 0); } },
+      { t: '💵 Play Hank for money', s: `Put ${money(HSB.bet)} up, win ${money(HSB.bet * 2)} back.`, btn: money(HSB.bet), act: () => { closeMenu(); hsStart(q, HSB.bet); } } ] };
+  };
+  { const _hsFoot = stepFoot; stepFoot = function (dt) { const r = _hsFoot.apply(this, arguments); try { hsStep(Math.min(0.1, dt || 0.016)); } catch (e) { console.warn('horseshoes: ' + e.message); hsOff(true); } return r; }; }
+  { const _hsEnter = enterInterior; enterInterior = function () { hsOff(true); return _hsEnter.apply(this, arguments); }; }
+  window.__shoes = { HSB, HSS, shoeS, start: hsStart, off: hsOff, press: hsPress, throw: hsThrow, step: hsStep, ideal: hsIdeal, aim: hsAim, points: hsPoints };
   window.__arch = { ARX, ARS, archS, start: arStart, off: arOff, down: arDown, up: arUp, step: arStep, loose: arLoose, lane: arLane, pull: arPull, score: arScore };
   window.__cage = { CGM, CGS, cageS, start: cgStart, off: cgOff, press: cgPress, step: cgStep, contact: cgContact };
   window.__gym = { GYM, GYS, GYP, gymS, start: gyStart, off: gyOff, press: gyPress, punch: gyPunch, step: gyStep, str: gyStr, zone: gyZone, finish: gyFinish };
