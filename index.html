@@ -1361,6 +1361,7 @@ body.indoors.has-garage:not(.creating):not(.phoning) #garbtn { display: block; }
     bball: ['Basketball court', 'Shoot around.'],
     clays: ['Trap range', 'Pull! Break clays.'],
     drange: ['Driving range', 'Hit a bucket of balls.'],
+    chole: ['Cornhole', 'Bags to 21.'],
   };
   const typeLabel = t => (TYPE_INFO[t] || [t])[0];
   const placeGrid = new Grid(60);
@@ -4442,7 +4443,7 @@ uniform mat3 normalMatrix;
   const STYLE = { repair: 'shop', perf: 'shop', visual: 'shop', rims: 'shop', chop: 'shop', gas: 'store', corner: 'store', food: 'diner', clothing: 'boutique', mall: 'mall', pawn: 'pawn', dispensary: 'pawn', plug: 'trap', trap: 'trap',
     bank: 'bank', dealer: 'showroom', usedlot: 'showroom', trailers: 'office', marina: 'office', realty: 'office', police: 'office', court: 'court', hospital: 'clinic', work: 'office', studio: 'studio', airport: 'airport',
     salebarn: 'office', kennel: 'office', growfarm: 'office', home: 'house', property: 'house' };
-  const OUTDOOR = { land: 'buyProp', meet: 'meet', carshow: 'meet', expo: 'meet', sprint: 'race', roll: 'race', drag: 'strip', pstrip: 'pstrip', herd: 'herd', arena: 'arena', pond: 'pond', garden: 'garden', coop: 'coop', smoker: 'smoker', meadow: 'meadow', firepit: 'firepit', apiary: 'apiary', orchard: 'orchard', stand: 'stand', deerblind: 'deerblind', pigpen: 'pigpen', bball: 'bball', clays: 'clays', drange: 'drange', hoghunt: 'dogs', baypen: 'dogs', rig: 'jobs' };
+  const OUTDOOR = { land: 'buyProp', meet: 'meet', carshow: 'meet', expo: 'meet', sprint: 'race', roll: 'race', drag: 'strip', pstrip: 'pstrip', herd: 'herd', arena: 'arena', pond: 'pond', garden: 'garden', coop: 'coop', smoker: 'smoker', meadow: 'meadow', firepit: 'firepit', apiary: 'apiary', orchard: 'orchard', stand: 'stand', deerblind: 'deerblind', pigpen: 'pigpen', bball: 'bball', clays: 'clays', drange: 'drange', chole: 'chole', hoghunt: 'dogs', baypen: 'dogs', rig: 'jobs' };
   const IN = { scene: null, cam: null, place: null, avatar: null, stations: [], solids: [], W: 0, D: 0, pos: new THREE.Vector3(), target: null, yaw: 0, walk: 0, near: null, camPos: new THREE.Vector3() };
   let inside = false;
   const FLOORS = {};
@@ -8665,6 +8666,7 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
       { k: 'coop', name: 'Chicken coop', ico: '🐔', w: 5, d: 4, pay: 25, payWhy: 'eggs', price: 3500, solid: [3, 2.4], s: 'Six hens and a rooster that range round the coop. Feed them, gather eggs, sell by the dozen or cook breakfast' },
       { k: 'garden', name: 'Garden', ico: '🥬', w: 12, d: 10, pay: 40, payWhy: 'farmers market', price: 2000, s: 'Five raised rows and a hose. Plant corn, tomatoes, peppers, watermelons and pumpkins' },
       { k: 'meadow', name: 'Hay meadow', ico: '🚜', w: 40, d: 30, price: 8000, max: 3, s: 'Forty metres of coastal bermuda and a tractor shed. Mow it, rake it into windrows, round-bale it, sell the bales or feed the herd. Grows back in three days' },
+      { k: 'cornhole', name: 'Cornhole boards', ico: '🎯', w: 6, d: 13, price: 900, s: 'Two regulation boards 27 ft apart, bags, a cooler and chairs. Play your ranch hand Hank to 21, for fun or for money' },
       { k: 'golf', name: 'Driving range', ico: '⛳', w: 36, d: 120, price: 15000, s: 'A hitting mat, a mown range and three target greens at 50, 80 and 110 m with flags. Driver, 7-iron and wedge: hit a bucket, play closest to the pin' },
       { k: 'trap', name: 'Trap range', ico: '🎯', w: 14, d: 40, price: 9000, s: 'A trap house, a concrete shooting station and a shell cart. Call "Pull!" and break clays with a 12-gauge over-under, rounds of 25' },
       { k: 'pigpen', name: 'Hog pen', ico: '🐖', w: 10, d: 8, price: 2500, s: 'A board-fenced pen with a mud wallow, a feed trough and a tin lean-to. Raise feeder pigs to market weight, sell them at the sale barn or butcher one for your BBQ pit' },
@@ -8822,7 +8824,7 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
       }
       for (const [id, v] of [...STRIPS]) if (v.land === land.id && !want.has(id)) { placeGrid.del(v.p); STRIPS.delete(id); stripGone.push(id); }
       // no grass growing through the asphalt
-      { const L = lotOfLand(land), rects = plan ? plan.items.filter(it => RK_BY[it.k].len || it.k === 'arena' || it.k === 'court' || it.k === 'helipad' || it.k === 'pond' || it.k === 'garden' || it.k === 'coop' || it.k === 'smoker' || it.k === 'meadow' || it.k === 'firepit' || it.k === 'apiary' || it.k === 'orchard' || it.k === 'stand' || it.k === 'deerblind' || it.k === 'pigpen' || it.k === 'trap' || it.k === 'golf').map(it => { const b = itBox(it); return [L.cx + b.x0, L.cz + b.z0, L.cx + b.x1, L.cz + b.z1]; }) : [];
+      { const L = lotOfLand(land), rects = plan ? plan.items.filter(it => RK_BY[it.k].len || it.k === 'arena' || it.k === 'court' || it.k === 'helipad' || it.k === 'pond' || it.k === 'garden' || it.k === 'coop' || it.k === 'smoker' || it.k === 'meadow' || it.k === 'firepit' || it.k === 'apiary' || it.k === 'orchard' || it.k === 'stand' || it.k === 'deerblind' || it.k === 'pigpen' || it.k === 'trap' || it.k === 'golf' || it.k === 'cornhole').map(it => { const b = itBox(it); return [L.cx + b.x0, L.cz + b.z0, L.cx + b.x1, L.cz + b.z1]; }) : [];
         NOGRASS.set('strip:' + land.id, rects); grassPush();
         const all = plan ? plan.items.map(it => { const b = itBox(it, 1); return [L.cx + b.x0, L.cz + b.z0, L.cx + b.x1, L.cz + b.z1]; }) : [];
         if (all.length) NOTREE.set('land:' + land.id, all); else NOTREE.delete('land:' + land.id); treePush(); }
@@ -8852,6 +8854,11 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
           const q = { id: `coop:${land.id}:${it.x}:${it.z}`, type: 'coop', name: `Chicken coop · ${land.name}`, land: land.id, k: it.k, x: L.cx + it.x, z: L.cz + it.z, r: it.r, nest: [L.cx + nx, L.cz + nz], blurb: 'Feed the hens, gather the eggs.',
             x0: L.cx + b.x0, z0: L.cz + b.z0, x1: L.cx + b.x1, z1: L.cz + b.z1 };
           void ix; void iz; placeGrid.add(q, q.x0, q.z0, q.x1, q.z1); HERDS.set(q.id, q); continue;
+        }
+        if (it.k === 'cornhole') {   // where you stand to pitch, beside board A
+          const b = itBox(it, 0), W = (lx, lz) => { const [ax, az] = rotXZ(it, lx, lz); return [L.cx + ax, L.cz + az]; }, c = W(-0.8, 4.4);
+          const q = { id: `chole:${land.id}:${it.x}:${it.z}`, type: 'chole', name: `Cornhole · ${land.name}`, land: land.id, k: it.k, x: c[0], z: c[1], r: it.r, W, blurb: 'Play Hank to 21.', x0: L.cx + b.x0, z0: L.cz + b.z0, x1: L.cx + b.x1, z1: L.cz + b.z1 };
+          const s0 = W(-2, 3), s1 = W(2, 6.5); placeGrid.add(q, Math.min(s0[0], s1[0]), Math.min(s0[1], s1[1]), Math.max(s0[0], s1[0]), Math.max(s0[1], s1[1])); HERDS.set(q.id, q); continue;
         }
         if (it.k === 'golf') {   // the tee and the three greens, in the range's own frame
           const b = itBox(it, 0), W = (lx, lz) => { const [ax, az] = rotXZ(it, lx, lz); return [L.cx + ax, L.cz + az]; }, c = W(0, 56);
@@ -9243,6 +9250,20 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
           g.cyl(-2.0, -1.2, 0.2, 0, 0.08, '#9aa0a4', 12); g.cyl(-2.0, -1.2, 0.14, 0.08, 0.45, '#d8dcdc', 10);   // waterer
           break;
         }
+        case 'cornhole': {   // board A at +z (faces -z), board B at -z (faces +z): sloped tops in steps, legs, the hole
+          g.box(-w + 0.3, 0, -d + 0.3, w - 0.3, 0.02, d - 0.3, '#7a9a52');   // a mown patch
+          const brd = (zc, s) => {   // s = +1: front edge toward +z (board B); -1: front toward -z (board A)
+            for (let i = 0; i < 8; i++) { const za = zc + s * (0.61 - i * 0.1525), zb = za - s * 0.1525, h = 0.08 + (i + 0.5) / 8 * 0.22;
+              g.box(-0.305, h - 0.03, Math.min(za, zb), 0.305, h, Math.max(za, zb), i % 2 ? '#d9bf86' : '#d4b97e'); }
+            g.box(-0.305, 0, zc - s * 0.6, -0.27, 0.3, zc - s * 0.56, '#6a4a2a'); g.box(0.27, 0, zc - s * 0.6, 0.305, 0.3, zc - s * 0.56, '#6a4a2a');   // back legs
+            g.box(-0.31, 0.1, zc - 0.61, -0.29, 0.2, zc + 0.61, s > 0 ? '#2a5ac8' : '#c8302a'); g.box(0.29, 0.1, zc - 0.61, 0.31, 0.2, zc + 0.61, s > 0 ? '#2a5ac8' : '#c8302a');   // painted rails
+            const hz = zc - s * 0.38; g.cyl(0, hz, 0.076, 0.08 + (0.99 / 1.22) * 0.22, 0.08 + (0.99 / 1.22) * 0.22 + 0.012, '#141414', 16);
+          };
+          brd(4.6, -1); brd(-4.6, 1);
+          g.box(1.0, 0, 5.4, 1.5, 0.38, 5.8, '#e8e4da'); g.box(1.0, 0.38, 5.4, 1.5, 0.42, 5.8, '#2a5ac8');   // cooler
+          for (const cx of [-1.6, 1.8]) { g.box(cx - 0.25, 0.4, 6.0, cx + 0.25, 0.44, 6.4, '#2a4a7a'); g.box(cx - 0.25, 0.44, 6.36, cx + 0.25, 0.85, 6.4, '#2a4a7a'); g.box(cx - 0.25, 0, 6.0, cx - 0.22, 0.4, 6.4, '#888'); g.box(cx + 0.22, 0, 6.0, cx + 0.25, 0.4, 6.4, '#888'); }
+          break;
+        }
         case 'golf': {   // the tee at the back (+z), the range runs out to -z: a mown strip, three greens with flags and rings
           g.box(-w + 1, 0, -d + 1, w - 1, 0.025, d - 1, '#6aa84a');   // mown range
           for (let z = -d + 1; z < d - 1; z += 8) g.box(-w + 1, 0.025, z, w - 1, 0.03, z + 4, '#78b456');   // mowing stripes
@@ -9563,7 +9584,7 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
     function planZoom(k) { const L = lotOfLand(LP.p), cv = document.getElementById('lp-cv'), mn = Math.min(cv.clientWidth / (L.hw * 2 + 16), cv.clientHeight / (L.hd * 2 + 16)) * 0.8; LP.sc = Math.max(mn, Math.min(12, LP.sc * k)); planDraw(); }
     const toScr = (x, z) => { const cv = document.getElementById('lp-cv'); return [cv.clientWidth / 2 + (x - LP.vx) * LP.sc, cv.clientHeight / 2 + (z - LP.vz) * LP.sc]; };
     const toLot = (sx, sy) => { const cv = document.getElementById('lp-cv'); return [(sx - cv.clientWidth / 2) / LP.sc + LP.vx, (sy - cv.clientHeight / 2) / LP.sc + LP.vz]; };
-    const ITEM_COL = { golf: '#5aa84a', trap: '#7a8a6a', pigpen: '#8a6a4a', deerblind: '#6a5a3a', stand: '#b8783a', orchard: '#6a8a3a', apiary: '#d8b040', firepit: '#8a6a4a', meadow: '#9aa84a', smoker: '#5a5a5a', plot: '#c8b08a', barn: '#9a2a22', stable: '#7a5a3a', shop: '#a8aeb4', silo: '#c8ccd0', windmill: '#8a8e92', pond: '#2f6a8a', paddock: '#8aa05a', cattle: '#6a8a3a', horses: '#7a9a4a', hay: '#c8a85a', coop: '#c8b48a', garden: '#5a7a2a', arch: '#6a4a2a', road: '#9a8c74', court: '#b86a3a', helipad: '#7a7e82', pumpjack: '#2a3a5a', strip8: '#3a3c40', strip4: '#3a3c40' };
+    const ITEM_COL = { cornhole: '#c8a060', golf: '#5aa84a', trap: '#7a8a6a', pigpen: '#8a6a4a', deerblind: '#6a5a3a', stand: '#b8783a', orchard: '#6a8a3a', apiary: '#d8b040', firepit: '#8a6a4a', meadow: '#9aa84a', smoker: '#5a5a5a', plot: '#c8b08a', barn: '#9a2a22', stable: '#7a5a3a', shop: '#a8aeb4', silo: '#c8ccd0', windmill: '#8a8e92', pond: '#2f6a8a', paddock: '#8aa05a', cattle: '#6a8a3a', horses: '#7a9a4a', hay: '#c8a85a', coop: '#c8b48a', garden: '#5a7a2a', arch: '#6a4a2a', road: '#9a8c74', court: '#b86a3a', helipad: '#7a7e82', pumpjack: '#2a3a5a', strip8: '#3a3c40', strip4: '#3a3c40' };
     function planDraw() {
       const cv = document.getElementById('lp-cv'); if (!cv || !LP.on) return;
       const dpr = Math.min(2, devicePixelRatio || 1), W = cv.clientWidth, Hh = cv.clientHeight;
@@ -52453,6 +52474,143 @@ body.phoning #lopill,body.creating #lopill{display:none}
   };
   { const _gfFoot = stepFoot; stepFoot = function (dt) { const r = _gfFoot.apply(this, arguments); try { gfStep(Math.min(0.1, dt || 0.016)); } catch (e) { console.warn('golf: ' + e.message); gfOff(true); } return r; }; }
   { const _gfEnter = enterInterior; enterInterior = function () { gfOff(true); return _gfEnter.apply(this, arguments); }; }
+  // ===== CORNHOLE (Kimari 2026-11-30, the ranch's "and more"): two boards 27 ft apart. You pitch from beside board A
+  // against Hank the ranch hand, 4 bags each an inning, turns alternate. Aim with the arrows, tap to start the meter, tap
+  // to let it go. In the hole = 3, on the board = 1, cancellation scoring, first to 21. Bags land, slide and can slide in. =====
+  const CHB = { g: 9.8, th: 0.6, rel: 0.95, hole: [0, -4.98], hr: 0.076, bz0: -5.21, bz1: -3.99, bw: 0.305, bet: 100 };
+  const CHS = { on: false, q: null, st: 'ready', m: 0, dir: 1, aim: 0, bags: [], turn: 'me', n: 0, score: { me: 0, ai: 0 }, inn: 0, bet: 0, last: '', freeze: false, noise: true, t: 0, armT: 0, ui: null, res: null };
+  const choleS = () => { const C = S.cornhole && typeof S.cornhole === 'object' ? S.cornhole : (S.cornhole = {}); C.w = C.w | 0; C.l = C.l | 0; C.holes = C.holes | 0; return C; };
+  const chH = z => 0.08 + clamp((CHB.bz1 - z) / (CHB.bz1 - CHB.bz0), 0, 1) * 0.22;   // board B's top at local z
+  const chOrigin = who => who === 'me' ? [-0.6, 4.0] : [0.6, 4.0];
+  const chIdeal = who => { const [ox, oz] = chOrigin(who); return (Math.hypot(CHB.hole[0] - ox, CHB.hole[1] - oz) - 5) / 8; };
+  function chBag(col) {
+    const g = new THREE.Group(), mat = new THREE.MeshStandardMaterial({ color: col, roughness: 0.95 });
+    const b = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.035, 0.15), mat); b.castShadow = true; g.add(b);
+    const p = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 6), mat); p.scale.set(1, 0.28, 1); p.position.y = 0.012; g.add(p); return g;
+  }
+  function chUI() {
+    if (CHS.ui) return CHS.ui;
+    const d = CHS.ui = document.createElement('div'); d.id = 'choleui';
+    d.style.cssText = 'position:fixed;right:112px;bottom:calc(150px + env(safe-area-inset-bottom));z-index:31;display:flex;flex-direction:column;align-items:flex-end;gap:8px;font:800 16px system-ui,sans-serif';
+    const sb = 'padding:10px 12px;border-radius:14px;background:rgba(20,16,12,.78);color:#fff;border:1px solid rgba(255,255,255,.25)';
+    d.innerHTML = '<div id="cholemsg" style="padding:6px 12px;border-radius:12px;background:rgba(12,10,8,.78);color:#fff;max-width:62vw;text-align:right"></div>'
+      + '<div style="position:relative;width:220px;height:14px;border-radius:7px;background:rgba(255,255,255,.18);overflow:hidden"><div id="cholesweet" style="position:absolute;top:0;bottom:0;background:rgba(61,220,132,.7)"></div><div id="cholepin" style="position:absolute;top:0;bottom:0;width:5px;margin-left:-2px;background:#fff;left:0"></div></div>'
+      + `<div style="display:flex;gap:6px"><button id="cholel" class="btn" style="${sb}">◀</button><button id="choler" class="btn" style="${sb}">▶</button><button id="choledone" class="btn" style="${sb}">Done</button>`
+      + '<button id="cholego" class="btn" style="padding:16px 20px;border-radius:18px;background:#2a5ac8;color:#fff;border:1px solid rgba(255,255,255,.3);font-size:19px;touch-action:none">🎯 Pitch</button></div>';
+    document.body.appendChild(d);
+    d.querySelector('#cholego').addEventListener('pointerdown', e => { e.preventDefault(); chPress(); });
+    d.querySelector('#cholel').onclick = () => chAim(-1); d.querySelector('#choler').onclick = () => chAim(1);
+    d.querySelector('#choledone').onclick = () => chOff();
+    addEventListener('keydown', e => { if (!CHS.on || e.repeat) return; if (e.code === 'Space') { e.preventDefault(); chPress(); } if (e.code === 'ArrowLeft' || e.code === 'KeyA') chAim(-1); if (e.code === 'ArrowRight' || e.code === 'KeyD') chAim(1); });
+    return d;
+  }
+  function chAim(s) { if (!CHS.on || CHS.st !== 'ready' || CHS.turn !== 'me') return; CHS.aim = clamp(CHS.aim + s * 0.006, -0.08, 0.08); chFace(); }
+  function chFace() { const q = CHS.q, [ox, oz] = chOrigin('me'), b = Math.atan2(CHB.hole[0] - ox, CHB.hole[1] - oz) - CHS.aim, [tx, tz] = q.W(ox, oz + 0.4), [fx, fz] = q.W(ox + Math.sin(b) * 9, oz + 0.4 + Math.cos(b) * 9); foot.yaw = foot.camYaw = Math.atan2(tx - fx, tz - fz); foot.holder.rotation.y = foot.yaw; }
+  function chSnd(k) {
+    const ctx = audioCtx(); if (!ctx || ctx.state !== 'running') return; const t = ctx.currentTime;
+    const o = ctx.createOscillator(), g = ctx.createGain(); o.type = k === 'hole' ? 'sine' : 'triangle'; o.frequency.setValueAtTime(k === 'board' ? 140 : k === 'hole' ? 90 : 70, t); o.frequency.exponentialRampToValueAtTime(k === 'hole' ? 50 : 60, t + 0.12);
+    g.gain.setValueAtTime(k === 'board' ? 0.4 : 0.2, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.18); o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + 0.2);
+  }
+  function chStart(q, bet) {
+    if (CHS.on) return false;
+    if (!foot.on || inside) { toast('Walk up to the boards.', 'bad'); return false; }
+    if (bet && !spend(bet, 'Cornhole with Hank')) return false;
+    try { if (window.__horse && window.__horse.HRS.on) window.__horse.off(true); } catch (e) {}
+    const [x, z] = q.W(-0.8, 4.4); foot.x = x; foot.z = z; foot.vx = foot.vz = 0; foot.target = null; foot.holder.position.set(x, foot.holder.position.y, z); window.__hbk = 0.0001;
+    Object.assign(CHS, { on: true, q, st: 'ready', m: 0, dir: 1, aim: 0, bags: [], turn: 'me', n: 0, score: { me: 0, ai: 0 }, inn: 1, bet: bet || 0, last: '', t: 0, armT: 0, res: null, _m: '' });
+    chFace(); chUI().style.display = 'flex'; save();
+    toast(bet ? `🎯 ${money(bet)} on it with Hank. First to 21. Tap Pitch, tap again to let it go.` : '🎯 Hank says you go first. Tap Pitch to start the meter, tap again to let it go.', 'good');
+    return true;
+  }
+  function chOff(quiet) {
+    if (!CHS.on) return; CHS.on = false; delete window.__hbk;
+    for (const b of CHS.bags) if (b.m.parent) b.m.parent.remove(b.m); CHS.bags = [];
+    if (CHS.ui) CHS.ui.style.display = 'none'; if (ME && ME.upper) ME.upper.rotation.set(0, 0, 0);
+    if (!quiet) toast(CHS.st === 'over' ? 'Good game.' : `Left it at ${CHS.score.me}-${CHS.score.ai}.`);
+  }
+  function chPress() {
+    if (!CHS.on || CHS.turn !== 'me') return;
+    if (CHS.st === 'ready') { CHS.st = 'power'; CHS.m = 0; CHS.dir = 1; }
+    else if (CHS.st === 'power') chThrow('me', CHS.m, CHS.aim);
+  }
+  // let a bag go: power sets the range (5 to 13 m), aim turns it; the flight solves for a 34 degree lob
+  function chThrow(who, power, aim) {
+    if (!CHS.on) return null;
+    const [ox, oz] = chOrigin(who), R = 5 + 8 * clamp(power, 0, 1), th = CHB.th, dh = CHB.rel - 0.25;
+    const v = Math.sqrt(CHB.g * R * R / (2 * Math.cos(th) ** 2 * (dh + R * Math.tan(th)))), b = Math.atan2(CHB.hole[0] - ox, CHB.hole[1] - oz) - aim;
+    const m = chBag(who === 'me' ? 0x2a5ac8 : 0xc8302a); scene.add(m);
+    const bag = { who, m, p: [ox, CHB.rel, oz], v: [Math.sin(b) * v * Math.cos(th), v * Math.sin(th), Math.cos(b) * v * Math.cos(th)], st: 'air', spin: (Math.random() - 0.5) * 6, yaw: Math.random() * 6 };
+    CHS.bags.push(bag); CHS.cur = bag; CHS.st = 'fly'; CHS.armT = 0; CHS.n++; CHS.thrower = who; return { R: +R.toFixed(2) };
+  }
+  function chBagStep(B, h) {
+    if (B.st === 'air') {
+      B.v[1] -= CHB.g * h; for (let i = 0; i < 3; i++) B.p[i] += B.v[i] * h; B.yaw += B.spin * h;
+      const onB = Math.abs(B.p[0]) <= CHB.bw && B.p[2] >= CHB.bz0 && B.p[2] <= CHB.bz1;
+      if (onB && B.p[1] <= chH(B.p[2]) + 0.02 && B.v[1] < 0) {
+        const dh = Math.hypot(B.p[0] - CHB.hole[0], B.p[2] - CHB.hole[1]);
+        if (dh < CHB.hr - 0.01) { B.st = 'hole'; chSnd('hole'); return; }
+        B.st = 'slide'; B.p[1] = chH(B.p[2]) + 0.02; B.v[0] *= 0.22; B.v[2] *= 0.22; B.v[1] = 0; chSnd('board');
+      } else if (B.p[1] <= 0.02) { B.st = 'rest'; B.p[1] = 0.02; B.v = [0, 0, 0]; B.score = 0; chSnd('dirt'); }
+    } else if (B.st === 'slide') {
+      const sp = Math.hypot(B.v[0], B.v[2]), f = Math.max(0, sp - 4.0 * h) / (sp || 1); B.v[0] *= f; B.v[2] *= f;
+      B.p[0] += B.v[0] * h; B.p[2] += B.v[2] * h;
+      if (Math.hypot(B.p[0] - CHB.hole[0], B.p[2] - CHB.hole[1]) < CHB.hr - 0.005) { B.st = 'hole'; chSnd('hole'); return; }
+      if (Math.abs(B.p[0]) > CHB.bw || B.p[2] < CHB.bz0 || B.p[2] > CHB.bz1) { B.st = 'air'; B.v[1] = 0; return; }   // off the edge
+      B.p[1] = chH(B.p[2]) + 0.02; if (sp < 0.03) { B.st = 'rest'; B.v = [0, 0, 0]; B.score = 1; }
+    } else if (B.st === 'hole') { B.p[1] = Math.max(0.05, B.p[1] - h * 1.5); B.p[0] += (CHB.hole[0] - B.p[0]) * 0.2; B.p[2] += (CHB.hole[1] - B.p[2]) * 0.2; if (B.p[1] <= 0.12) { B.st = 'rest'; B.score = 3; B.m.visible = false; } }
+  }
+  function chTally() {
+    let me = 0, ai = 0; for (const b of CHS.bags) { if (b.who === 'me') me += b.score || 0; else ai += b.score || 0; }
+    const C = choleS(); C.holes += CHS.bags.filter(b => b.who === 'me' && b.score === 3).length;
+    const d = me - ai; if (d > 0) CHS.score.me += d; else if (d < 0) CHS.score.ai -= d;
+    CHS.res = { me, ai, d };
+    CHS.last = d > 0 ? `Inning ${CHS.inn}: you ${me}, Hank ${ai}. You get ${d}.` : d < 0 ? `Inning ${CHS.inn}: you ${me}, Hank ${ai}. Hank gets ${-d}.` : `Inning ${CHS.inn}: ${me}-${ai}, a wash.`;
+    const { me: sm, ai: sa } = CHS.score;
+    if ((sm >= 21 || sa >= 21) && sm !== sa) {
+      CHS.st = 'over'; const won = sm > sa; if (won) C.w++; else C.l++;
+      if (won && CHS.bet) { S.cash += CHS.bet * 2; }
+      CHS.last = won ? `🏆 You beat Hank ${sm}-${sa}!${CHS.bet ? ` +${money(CHS.bet * 2)}` : ''}` : `Hank wins ${sa}-${sm}. "Run it back?"`;
+      toast(CHS.last, won ? 'good' : 'bad');
+    } else { CHS.st = 'tally'; CHS.t = 0; CHS.inn++; }
+    save();
+  }
+  const _chA = new THREE.Vector3();
+  function chStep(dt, manual) {
+    if (!CHS.on) return; if (CHS.freeze && !manual) dt = 0;
+    if (!foot.on || inside) { chOff(true); return; }
+    const q = CHS.q; foot.vx = foot.vz = 0;
+    if (CHS.st === 'power') { CHS.m += CHS.dir * dt / 0.9; if (CHS.m >= 1) { CHS.m = 1; CHS.dir = -1; } if (CHS.m <= 0) { CHS.m = 0; CHS.dir = 1; } }
+    for (const B of CHS.bags) if (B.st !== 'rest') for (let t = dt; t > 1e-5; t -= 0.01) chBagStep(B, Math.min(0.01, t));
+    if (CHS.st === 'fly' && CHS.cur && CHS.cur.st === 'rest') { CHS.st = 'settle'; CHS.t = 0; const sc = CHS.cur.score; CHS.last = `${CHS.cur.who === 'me' ? 'You' : 'Hank'}: ${sc === 3 ? 'CORNHOLE! +3' : sc === 1 ? 'on the board, +1' : 'in the dirt'}`; if (sc === 3 && CHS.cur.who === 'me') toast('🎯 CORNHOLE!', 'good'); }
+    if (CHS.st === 'settle') { CHS.t += dt; if (CHS.t > 0.7) { if (CHS.n >= 8) chTally(); else { CHS.turn = CHS.turn === 'me' ? 'ai' : 'me'; CHS.st = CHS.turn === 'me' ? 'ready' : 'aiwait'; CHS.t = 0; } } }
+    else if (CHS.st === 'aiwait') { CHS.t += dt; if (CHS.t > 0.9) { const n = CHS.noise ? 1 : 0, gs = () => (Math.random() + Math.random() + Math.random() - 1.5) * 0.9; chThrow('ai', chIdeal('ai') + gs() * 0.09 * n, gs() * 0.03 * n); } }
+    else if (CHS.st === 'tally') { CHS.t += dt; if (CHS.t > 2.2) { for (const b of CHS.bags) if (b.m.parent) b.m.parent.remove(b.m); CHS.bags = []; CHS.n = 0; CHS.turn = 'me'; CHS.st = 'ready'; } }
+    for (const B of CHS.bags) { const [wx, wz] = q.W(B.p[0], B.p[2]); B.m.position.set(wx, B.p[1], wz); B.m.rotation.set(B.st === 'air' ? B.yaw * 0.3 : 0, B.yaw + (q.r || 0), 0); }
+    // the underhand pitch: arm back with the meter, swing through on the throw
+    if (CHS.st === 'fly' && CHS.thrower === 'me') CHS.armT = Math.min(1, CHS.armT + dt * 5);
+    const back = CHS.st === 'power' ? 0.4 + CHS.m * 0.6 : 0, thru = CHS.st === 'fly' && CHS.thrower === 'me' ? CHS.armT : 0, P = ME, IK = window.__ik;
+    if (P && P.upper && IK) {
+      P.root.updateMatrixWorld(true); P.upper.rotation.set(0.1 + back * 0.3 - thru * 0.1, -back * 0.15, 0);
+      if (back || thru) { _chA.set(-0.26, 0.02 + back * 0.08 + thru * 0.45, 0.1 - back * 0.75 + thru * 0.6); IK.armIK(P, 0, _chA, IK.POLE_A[0], 1); }
+    }
+    // camera: over your shoulder down to board B
+    const [cx, cz] = q.W(-0.45, 6.9), [lx, lz] = q.W(0, -4.6); const bc = CHS.cur && (CHS.st === 'fly' || CHS.st === 'settle') && CHS.cur.p[2] < -1;   // once the bag is most of the way there, cut to a view beside board B
+    if (CHS.cam) { camera.position.fromArray(CHS.cam[0]); camera.lookAt(...CHS.cam[1]); } else if (bc) { const [ax, az] = q.W(-1.9, -1.6), [bx, bz] = q.W(0.1, -4.8); camera.position.set(ax, 1.25, az); camera.lookAt(bx, 0.15, bz); } else { camera.position.set(cx, 1.9, cz); camera.lookAt(lx, 0.1, lz); }
+    const d = chUI(), msg = `🎯 You ${CHS.score.me} · Hank ${CHS.score.ai} · inning ${CHS.inn}${CHS.bet ? ` · ${money(CHS.bet)} on it` : ''}${CHS.last ? `<br><span style="font-weight:600;font-size:14px;opacity:.85">${CHS.last}</span>` : ''}`;
+    if (CHS._m !== msg) { d.querySelector('#cholemsg').innerHTML = msg; CHS._m = msg; }
+    const id = chIdeal('me'); const sw = d.querySelector('#cholesweet'); sw.style.left = ((id - 0.04) * 100) + '%'; sw.style.width = '8%';
+    d.querySelector('#cholepin').style.left = (clamp(CHS.m, 0, 1) * 100) + '%';
+    const lab = CHS.st === 'over' ? '🏆 Done' : CHS.turn !== 'me' || CHS.st === 'aiwait' ? "Hank's bag" : CHS.st === 'ready' ? '🎯 Pitch' : CHS.st === 'power' ? '🫳 Let go' : '…', go = d.querySelector('#cholego'); if (go.textContent !== lab) go.textContent = lab;
+  }
+  MENUS.chole = q => {
+    const C = choleS();
+    return { title: '🎯 Cornhole', sub: C.w + C.l ? `You ${C.w}-${C.l} against Hank · ${C.holes} cornholes` : 'Hank the ranch hand is always down for a game.', rows: [
+      { t: '🎯 Play Hank to 21', s: 'For bragging rights.', btn: 'Play', act: () => { closeMenu(); chStart(q, 0); } },
+      { t: '💵 Play Hank for money', s: `Put ${money(CHB.bet)} up, win ${money(CHB.bet * 2)} back.`, btn: money(CHB.bet), act: () => { closeMenu(); chStart(q, CHB.bet); } } ] };
+  };
+  { const _chFoot = stepFoot; stepFoot = function (dt) { const r = _chFoot.apply(this, arguments); try { chStep(Math.min(0.1, dt || 0.016)); } catch (e) { console.warn('cornhole: ' + e.message); chOff(true); } return r; }; }
+  { const _chEnter = enterInterior; enterInterior = function () { chOff(true); return _chEnter.apply(this, arguments); }; }
+  window.__cornhole = { CHB, CHS, choleS, start: chStart, off: chOff, press: chPress, throw: chThrow, step: chStep, ideal: chIdeal, aim: chAim };
   window.__golf = { GOLF, CLUBS, GLF, golfS, start: gfStart, off: gfOff, press: gfPress, hit: gfHit, step: gfStep, aim: gfAim };
   window.__trap = { SKX, SKT, trapS, shells, start: skStart, off: skOff, pull: skPull, fire: skFire, step: skStep };
   window.__bull = { BULLS, BLR, bullS, start: blStart, off: blOff, step: blStep, me: () => ME };
