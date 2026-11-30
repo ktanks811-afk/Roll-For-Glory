@@ -1368,6 +1368,7 @@ body.indoors.has-garage:not(.creating):not(.phoning) #garbtn { display: block; }
     arange: ['Archery range', 'Draw and let it fly.'],
     hshoe: ['Horseshoe pit', 'Pitch shoes with Hank.'],
     zipline: ['Zip line', 'Clip in and send it.'],
+    rswing: ['Rope swing', 'Swing out and let go.'],
   };
   const typeLabel = t => (TYPE_INFO[t] || [t])[0];
   const placeGrid = new Grid(60);
@@ -4449,7 +4450,7 @@ uniform mat3 normalMatrix;
   const STYLE = { repair: 'shop', perf: 'shop', visual: 'shop', rims: 'shop', chop: 'shop', gas: 'store', corner: 'store', food: 'diner', clothing: 'boutique', mall: 'mall', pawn: 'pawn', dispensary: 'pawn', plug: 'trap', trap: 'trap',
     bank: 'bank', dealer: 'showroom', usedlot: 'showroom', trailers: 'office', marina: 'office', realty: 'office', police: 'office', court: 'court', hospital: 'clinic', work: 'office', studio: 'studio', airport: 'airport',
     salebarn: 'office', kennel: 'office', growfarm: 'office', home: 'house', property: 'house' };
-  const OUTDOOR = { land: 'buyProp', meet: 'meet', carshow: 'meet', expo: 'meet', sprint: 'race', roll: 'race', drag: 'strip', pstrip: 'pstrip', herd: 'herd', arena: 'arena', pond: 'pond', garden: 'garden', coop: 'coop', smoker: 'smoker', meadow: 'meadow', firepit: 'firepit', apiary: 'apiary', orchard: 'orchard', stand: 'stand', deerblind: 'deerblind', pigpen: 'pigpen', bball: 'bball', clays: 'clays', drange: 'drange', chole: 'chole', swpool: 'swpool', hgym: 'hgym', bcage: 'bcage', arange: 'arange', hshoe: 'hshoe', zipline: 'zipline', hoghunt: 'dogs', baypen: 'dogs', rig: 'jobs' };
+  const OUTDOOR = { land: 'buyProp', meet: 'meet', carshow: 'meet', expo: 'meet', sprint: 'race', roll: 'race', drag: 'strip', pstrip: 'pstrip', herd: 'herd', arena: 'arena', pond: 'pond', garden: 'garden', coop: 'coop', smoker: 'smoker', meadow: 'meadow', firepit: 'firepit', apiary: 'apiary', orchard: 'orchard', stand: 'stand', deerblind: 'deerblind', pigpen: 'pigpen', bball: 'bball', clays: 'clays', drange: 'drange', chole: 'chole', swpool: 'swpool', hgym: 'hgym', bcage: 'bcage', arange: 'arange', hshoe: 'hshoe', zipline: 'zipline', rswing: 'rswing', hoghunt: 'dogs', baypen: 'dogs', rig: 'jobs' };
   const IN = { scene: null, cam: null, place: null, avatar: null, stations: [], solids: [], W: 0, D: 0, pos: new THREE.Vector3(), target: null, yaw: 0, walk: 0, near: null, camPos: new THREE.Vector3() };
   let inside = false;
   const FLOORS = {};
@@ -8672,6 +8673,7 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
       { k: 'coop', name: 'Chicken coop', ico: '🐔', w: 5, d: 4, pay: 25, payWhy: 'eggs', price: 3500, solid: [3, 2.4], s: 'Six hens and a rooster that range round the coop. Feed them, gather eggs, sell by the dozen or cook breakfast' },
       { k: 'garden', name: 'Garden', ico: '🥬', w: 12, d: 10, pay: 40, payWhy: 'farmers market', price: 2000, s: 'Five raised rows and a hose. Plant corn, tomatoes, peppers, watermelons and pumpkins' },
       { k: 'meadow', name: 'Hay meadow', ico: '🚜', w: 40, d: 30, price: 8000, max: 3, s: 'Forty metres of coastal bermuda and a tractor shed. Mow it, rake it into windrows, round-bale it, sell the bales or feed the herd. Grows back in three days' },
+      { k: 'ropeswing', name: 'Rope swing', ico: '🌳', w: 20, d: 26, price: 8000, s: 'A swimming hole under a big live oak, a rope off the long branch and a 10 ft rock bluff to swing from. Let go at the top, flip, Hank scores the splash' },
       { k: 'zip', name: 'Zip line', ico: '🪢', w: 6, d: 120, price: 25000, s: 'A 40 ft launch tower, 360 ft of steel cable with real sag, a landing deck with a spring brake. Clip in, send it, tuck for speed' },
       { k: 'shoes', name: 'Horseshoe pit', ico: '🧲', w: 4, d: 17, price: 1500, s: 'Two clay pits with steel stakes 40 ft apart, backboards and a bench. Pitch shoes with Hank: ringers are 3, close is 1, first to 21' },
       { k: 'archery', name: 'Archery range', ico: '🏹', w: 8, d: 64, price: 6000, s: 'Three lanes with hay-bale targets at 20, 30 and 50 meters, a shooting line and a bow rack. Draw, settle the pin, let it fly' },
@@ -8836,7 +8838,7 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
       }
       for (const [id, v] of [...STRIPS]) if (v.land === land.id && !want.has(id)) { placeGrid.del(v.p); STRIPS.delete(id); stripGone.push(id); }
       // no grass growing through the asphalt
-      { const L = lotOfLand(land), rects = plan ? plan.items.filter(it => RK_BY[it.k].len || it.k === 'arena' || it.k === 'court' || it.k === 'helipad' || it.k === 'pond' || it.k === 'garden' || it.k === 'coop' || it.k === 'smoker' || it.k === 'meadow' || it.k === 'firepit' || it.k === 'apiary' || it.k === 'orchard' || it.k === 'stand' || it.k === 'deerblind' || it.k === 'pigpen' || it.k === 'trap' || it.k === 'golf' || it.k === 'cornhole' || it.k === 'pool' || it.k === 'gym' || it.k === 'cage' || it.k === 'archery' || it.k === 'shoes' || it.k === 'zip').map(it => { const b = itBox(it); return [L.cx + b.x0, L.cz + b.z0, L.cx + b.x1, L.cz + b.z1]; }) : [];
+      { const L = lotOfLand(land), rects = plan ? plan.items.filter(it => RK_BY[it.k].len || it.k === 'arena' || it.k === 'court' || it.k === 'helipad' || it.k === 'pond' || it.k === 'garden' || it.k === 'coop' || it.k === 'smoker' || it.k === 'meadow' || it.k === 'firepit' || it.k === 'apiary' || it.k === 'orchard' || it.k === 'stand' || it.k === 'deerblind' || it.k === 'pigpen' || it.k === 'trap' || it.k === 'golf' || it.k === 'cornhole' || it.k === 'pool' || it.k === 'gym' || it.k === 'cage' || it.k === 'archery' || it.k === 'shoes' || it.k === 'zip' || it.k === 'ropeswing').map(it => { const b = itBox(it); return [L.cx + b.x0, L.cz + b.z0, L.cx + b.x1, L.cz + b.z1]; }) : [];
         NOGRASS.set('strip:' + land.id, rects); grassPush();
         const all = plan ? plan.items.map(it => { const b = itBox(it, 1); return [L.cx + b.x0, L.cz + b.z0, L.cx + b.x1, L.cz + b.z1]; }) : [];
         if (all.length) NOTREE.set('land:' + land.id, all); else NOTREE.delete('land:' + land.id); treePush(); }
@@ -8866,6 +8868,11 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
           const q = { id: `coop:${land.id}:${it.x}:${it.z}`, type: 'coop', name: `Chicken coop · ${land.name}`, land: land.id, k: it.k, x: L.cx + it.x, z: L.cz + it.z, r: it.r, nest: [L.cx + nx, L.cz + nz], blurb: 'Feed the hens, gather the eggs.',
             x0: L.cx + b.x0, z0: L.cz + b.z0, x1: L.cx + b.x1, z1: L.cz + b.z1 };
           void ix; void iz; placeGrid.add(q, q.x0, q.z0, q.x1, q.z1); HERDS.set(q.id, q); continue;
+        }
+        if (it.k === 'ropeswing') {   // at the foot of the bluff's steps
+          const b = itBox(it, 0), W = (lx, lz) => { const [ax, az] = rotXZ(it, lx, lz); return [L.cx + ax, L.cz + az]; }, c = W(2.0, 12.6);
+          const q = { id: `rswing:${land.id}:${it.x}:${it.z}`, type: 'rswing', name: `Rope swing · ${land.name}`, land: land.id, k: it.k, x: c[0], z: c[1], r: it.r, W, blurb: 'Swing out and let go.', x0: L.cx + b.x0, z0: L.cz + b.z0, x1: L.cx + b.x1, z1: L.cz + b.z1 };
+          const s0 = W(0.5, 10.8), s1 = W(3.5, 13.0); placeGrid.add(q, Math.min(s0[0], s1[0]), Math.min(s0[1], s1[1]), Math.max(s0[0], s1[0]), Math.max(s0[1], s1[1])); HERDS.set(q.id, q); continue;
         }
         if (it.k === 'zip') {   // at the foot of the launch tower's stairs
           const b = itBox(it, 0), W = (lx, lz) => { const [ax, az] = rotXZ(it, lx, lz); return [L.cx + ax, L.cz + az]; }, c = W(2.2, 56.5);
@@ -9290,6 +9297,17 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
           g.box(-0.5, 0.52, 1.21, 0.5, 1.4, 1.23, '#8a6a4a');   // pop door
           g.cyl(-2.0, 1.2, 0.22, 0, 0.12, '#9aa0a4', 12); g.cyl(-2.0, 1.2, 0.08, 0.12, 0.5, '#c8ccd0', 10);   // feeder
           g.cyl(-2.0, -1.2, 0.2, 0, 0.08, '#9aa0a4', 12); g.cyl(-2.0, -1.2, 0.14, 0.08, 0.45, '#d8dcdc', 10);   // waterer
+          break;
+        }
+        case 'ropeswing': {   // the hole (oval, centre z -4.5), the bluff at +z (3 m), a live oak at -x with its long branch out over the water
+          g.disc(0, 0.03, -4.5, 7.9, 9.3, '#8a7350'); g.disc(0, 0.05, -4.5, 7.2, 8.6, '#5a4a32'); g.disc(0, 0.1, -4.5, 7, 8.4, '#2f7f8a', true);   // mud bank, shallows, water
+          g.box(-2.6, 0, 6.4, 2.6, 2.6, 10.6, '#8a8278'); g.box(-2.4, 2.6, 6.5, 2.4, 3.0, 10.4, '#9a9288'); g.box(-0.6, 3.0, 6.3, 0.6, 3.06, 7.0, '#8a6a42');   // the bluff, its cap, the plank lip
+          for (let i = 0; i < 12; i++) g.box(1.4, 0, 10.6 + i * 0.22, 2.4, 3.0 - i * 0.25, 10.85 + i * 0.22, '#8a8278');   // rock steps down the back
+          g.cyl(-5.5, 3.2, 0.75, 0, 9.4, '#4a3a28', 10, 0.55);   // trunk
+          g.boxR(-2.6, 10.2, 2.4, 6.4, 0.55, 0.55, 0, '#4a3a28', 0, 0.22); g.boxR(0.6, 11.0, 2.0, 1.6, 0.36, 0.36, 0, '#4a3a28', 0, 0.12);   // the long limb out over the water
+          g.boxR(-7.2, 8.8, 4.2, 3.4, 0.45, 0.45, 0.5, '#4a3a28', 0, -0.5); g.boxR(-5.3, 9.6, 6.0, 0.4, 0.4, 3.0, 0, '#4a3a28', 0.35);
+          for (const [x, y, z, r] of [[-5.5, 10.6, 3.2, 3.6], [-2.4, 11.4, 2.4, 2.6], [0.4, 11.9, 1.8, 1.9], [-8.4, 9.8, 4.6, 2.8], [-5.0, 10.4, 6.8, 2.6], [-6.4, 12.4, 3.0, 2.4]]) { g.dome(x, y - 0.6, z, r, '#3e6a2a'); g.dome(x + 0.3, y - 0.2, z - 0.2, r * 0.75, '#4a7a32'); }   // canopy
+          g.cyl(0.0, 2.0, 0.12, 10.75, 11.25, '#6a5a3a', 6);   // the knot round the limb
           break;
         }
         case 'zip': {   // launch tower at +z (deck at 12 m), the cable down to the landing deck at -z (2 m), spring brake, anchor poles
@@ -9722,7 +9740,7 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
     const toScr = (x, z) => { const cv = document.getElementById('lp-cv'); return [cv.clientWidth / 2 + (x - LP.vx) * LP.sc, cv.clientHeight / 2 + (z - LP.vz) * LP.sc]; };
     const toLot = (sx, sy) => { const cv = document.getElementById('lp-cv'); return [(sx - cv.clientWidth / 2) / LP.sc + LP.vx, (sy - cv.clientHeight / 2) / LP.sc + LP.vz]; };
     window.__zipCable = window.__zipCable || { z0: 54.5, z1: -54.5, y0: 14.3, y1: 4.2, sag: 2.5, at(u) { const C = window.__zipCable; return [C.z0 + (C.z1 - C.z0) * u, C.y0 + (C.y1 - C.y0) * u - C.sag * 4 * u * (1 - u)]; } };
-const ITEM_COL = { zip: '#7a5a3a', shoes: '#8a6a42', archery: '#6a8a4a', cage: '#4a7a3a', gym: '#3a3a40', pool: '#3ab0dc', cornhole: '#c8a060', golf: '#5aa84a', trap: '#7a8a6a', pigpen: '#8a6a4a', deerblind: '#6a5a3a', stand: '#b8783a', orchard: '#6a8a3a', apiary: '#d8b040', firepit: '#8a6a4a', meadow: '#9aa84a', smoker: '#5a5a5a', plot: '#c8b08a', barn: '#9a2a22', stable: '#7a5a3a', shop: '#a8aeb4', silo: '#c8ccd0', windmill: '#8a8e92', pond: '#2f6a8a', paddock: '#8aa05a', cattle: '#6a8a3a', horses: '#7a9a4a', hay: '#c8a85a', coop: '#c8b48a', garden: '#5a7a2a', arch: '#6a4a2a', road: '#9a8c74', court: '#b86a3a', helipad: '#7a7e82', pumpjack: '#2a3a5a', strip8: '#3a3c40', strip4: '#3a3c40' };
+const ITEM_COL = { ropeswing: '#3a7a9a', zip: '#7a5a3a', shoes: '#8a6a42', archery: '#6a8a4a', cage: '#4a7a3a', gym: '#3a3a40', pool: '#3ab0dc', cornhole: '#c8a060', golf: '#5aa84a', trap: '#7a8a6a', pigpen: '#8a6a4a', deerblind: '#6a5a3a', stand: '#b8783a', orchard: '#6a8a3a', apiary: '#d8b040', firepit: '#8a6a4a', meadow: '#9aa84a', smoker: '#5a5a5a', plot: '#c8b08a', barn: '#9a2a22', stable: '#7a5a3a', shop: '#a8aeb4', silo: '#c8ccd0', windmill: '#8a8e92', pond: '#2f6a8a', paddock: '#8aa05a', cattle: '#6a8a3a', horses: '#7a9a4a', hay: '#c8a85a', coop: '#c8b48a', garden: '#5a7a2a', arch: '#6a4a2a', road: '#9a8c74', court: '#b86a3a', helipad: '#7a7e82', pumpjack: '#2a3a5a', strip8: '#3a3c40', strip4: '#3a3c40' };
     function planDraw() {
       const cv = document.getElementById('lp-cv'); if (!cv || !LP.on) return;
       const dpr = Math.min(2, devicePixelRatio || 1), W = cv.clientWidth, Hh = cv.clientHeight;
@@ -53613,6 +53631,161 @@ body.phoning #lopill,body.creating #lopill{display:none}
   };
   { const _zpFoot = stepFoot; stepFoot = function (dt) { const r = _zpFoot.apply(this, arguments); try { zpStep(Math.min(0.1, dt || 0.016)); } catch (e) { console.warn('zipline: ' + e.message); zpOff(true); } return r; }; }
   { const _zpEnter = enterInterior; enterInterior = function () { zpOff(true); return _zpEnter.apply(this, arguments); }; }
+  // ===== ROPE SWING (Kimari 2026-11-30, the ranch's "and more"): a swimming hole under a live oak. Grab the rope on the
+  // 10 ft bluff, swing out (a real pendulum off the limb), let go, tap Flip for each flip you want, hit the water. Feet
+  // or head first is clean, anything else is a belly flop. Hank scores the splash out of 10 from height, flips and entry;
+  // best score and most flips kept. =====
+  const RSX = { pv: [0, 11, 2], hand0: [0, 5.0, 6.6], wy: 0.1, ctr: [0, -4.5], rx: 7, rz: 8.4, damp: 0.04, push: 0.45, flipW: 7.6, hang: 2.05 };
+  RSX.L = Math.hypot(RSX.hand0[1] - RSX.pv[1], RSX.hand0[2] - RSX.pv[2]); RSX.ph0 = -Math.asin((RSX.hand0[2] - RSX.pv[2]) / RSX.L);
+  const RSS = { on: false, q: null, st: 'ready', ph: 0, w: 0, rph: 0, rw: 0, p: [0, 0, 0], v: [0, 0, 0], th: 0, thT: 0, flips: 0, peak: 0, t: 0, ui: null, freeze: false, last: '', rope: null, fx: [], res: null };
+  const ropeS = () => { const R = S.rswing && typeof S.rswing === 'object' ? S.rswing : (S.rswing = {}); R.best = +R.best || 0; R.flips = R.flips | 0; R.jumps = R.jumps | 0; return R; };
+  const rsHands = ph => [RSX.pv[0], RSX.pv[1] - RSX.L * Math.cos(ph), RSX.pv[2] - RSX.L * Math.sin(ph)];
+  const rsInWater = (x, z) => (x - RSX.ctr[0]) ** 2 / (RSX.rx * RSX.rx) + (z - RSX.ctr[1]) ** 2 / (RSX.rz * RSX.rz) < 1;
+  const rsW3 = (lx, y, lz) => { const [x, z] = RSS.q.W(lx, lz); return new THREE.Vector3(x, y, z); };
+  function rsUI() {
+    if (RSS.ui) return RSS.ui;
+    const d = RSS.ui = document.createElement('div'); d.id = 'rswingui';
+    d.style.cssText = 'position:fixed;right:112px;bottom:calc(150px + env(safe-area-inset-bottom));z-index:31;display:flex;flex-direction:column;align-items:flex-end;gap:8px;font:800 16px system-ui,sans-serif';
+    const sb = 'padding:10px 12px;border-radius:14px;background:rgba(20,16,12,.78);color:#fff;border:1px solid rgba(255,255,255,.25)';
+    d.innerHTML = '<div id="rswingmsg" style="padding:6px 12px;border-radius:12px;background:rgba(12,10,8,.78);color:#fff;max-width:62vw;text-align:right"></div>'
+      + `<div style="display:flex;gap:6px"><button id="rswingdone" class="btn" style="${sb}">Done</button>`
+      + '<button id="rswinggo" class="btn" style="padding:16px 20px;border-radius:18px;background:#1f7a8a;color:#fff;border:1px solid rgba(255,255,255,.3);font-size:19px;touch-action:none">🌳 Swing</button></div>';
+    document.body.appendChild(d);
+    d.querySelector('#rswinggo').addEventListener('pointerdown', e => { e.preventDefault(); rsPress(); });
+    d.querySelector('#rswingdone').onclick = () => rsOff();
+    addEventListener('keydown', e => { if (!RSS.on || e.repeat) return; if (e.code === 'Space') { e.preventDefault(); rsPress(); } });
+    return d;
+  }
+  let _rsTex = null;
+  function rsSplash(n, big) {
+    if (!_rsTex) { const cv = document.createElement('canvas'); cv.width = cv.height = 64; const x = cv.getContext('2d'), gr = x.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,0.95)'); gr.addColorStop(0.5, 'rgba(225,245,255,0.5)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64); _rsTex = new THREE.CanvasTexture(cv); }
+    const [wx, wz] = RSS.q.W(RSS.p[0], RSS.p[2]);
+    for (let i = 0; i < n && RSS.fx.length < 90; i++) {
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: _rsTex, transparent: true, depthWrite: false })), a = Math.random() * Math.PI * 2, r = Math.random() * (big ? 2.6 : 0.9);
+      sp.position.set(wx, RSX.wy + 0.1, wz); sp.scale.setScalar(big ? 0.55 + Math.random() * 0.45 : 0.3); scene.add(sp);
+      RSS.fx.push({ sp, v: [Math.cos(a) * r, (big ? 3.8 : 1.4) + Math.random() * (big ? 4.5 : 1.2), Math.sin(a) * r], t: 0, life: big ? 1.4 : 0.7 });
+    }
+  }
+  function rsSnd(k) {
+    const ctx = audioCtx(); if (!ctx || ctx.state !== 'running') return; const t = ctx.currentTime, len = k === 'splash' ? 0.6 : 0.25;
+    const b = ctx.createBuffer(1, Math.floor(ctx.sampleRate * len), ctx.sampleRate), dd = b.getChannelData(0); for (let i = 0; i < dd.length; i++) dd[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / dd.length, k === 'splash' ? 1.5 : 3);
+    const src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); src.buffer = b; f.type = 'lowpass'; f.frequency.value = k === 'splash' ? 1800 : k === 'slap' ? 3200 : 500; g.gain.value = k === 'splash' ? 0.5 : 0.4;
+    src.connect(f); f.connect(g); g.connect(ctx.destination); src.start(t);
+  }
+  function rsRope() {
+    const g = new THREE.Group(), m = new THREE.MeshStandardMaterial({ color: 0xb89a6a, roughness: 0.95 });
+    const r = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 1, 6).translate(0, -0.5, 0), m); g.add(r);
+    const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.42, 8).rotateZ(Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x6a4a2a, roughness: 0.7 })); g.add(stick);
+    const knot = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), m); g.add(knot);
+    g.userData = { r, stick, knot }; scene.add(g); return g;
+  }
+  function rsPlaceRope(ph) {   // rope from the limb to the hand stick at angle ph
+    const R = RSS.rope; if (!R) return; const pv = rsW3(RSX.pv[0], RSX.pv[1], RSX.pv[2]), h = rsHands(ph), hp = rsW3(h[0], h[1], h[2]);
+    R.position.copy(pv); const dir = _rsA.copy(hp).sub(pv).normalize(); R.quaternion.setFromUnitVectors(_rsB.set(0, -1, 0), dir);
+    R.userData.r.scale.y = RSX.L; R.userData.stick.position.set(0, -RSX.L, 0); R.userData.knot.position.set(0, -RSX.L + 0.12, 0);
+  }
+  function rsFace() { const q = RSS.q; foot.yaw = foot.camYaw = (q.r || 0) * Math.PI / 2 + Math.PI; foot.holder.rotation.y = foot.yaw; }
+  function rsReady() {   // back up on the bluff, the rope hooked back in hand
+    Object.assign(RSS, { st: 'ready', ph: RSX.ph0, w: 0, rph: RSX.ph0, rw: 0, th: 0, thT: 0, flips: 0, peak: 0, t: 0, res: RSS.res });
+    const [x, z] = RSS.q.W(0, 6.75); foot.x = x; foot.z = z; foot.vx = foot.vz = 0; rsFace();
+  }
+  function rsStart(q) {
+    if (RSS.on) return false;
+    if (!foot.on || inside) { toast('Walk up to the bluff.', 'bad'); return false; }
+    try { if (window.__horse && window.__horse.HRS.on) window.__horse.off(true); } catch (e) {}
+    window.__hbk = 0.0001;
+    Object.assign(RSS, { on: true, q, last: '', res: null, rope: rsRope(), fx: [], _m: '' }); rsReady();
+    rsUI().style.display = 'flex'; save();
+    toast('🌳 Up on the bluff with the rope. Tap Swing, tap Let go near the top, tap Flip in the air.', 'good');
+    return true;
+  }
+  function rsOff(quiet) {
+    if (!RSS.on) return; RSS.on = false; delete window.__hbk;
+    if (RSS.rope && RSS.rope.parent) RSS.rope.parent.remove(RSS.rope); RSS.rope = null;
+    for (const f of RSS.fx) if (f.sp.parent) { f.sp.parent.remove(f.sp); f.sp.material.dispose(); } RSS.fx = [];
+    const [x, z] = RSS.q.W(2.0, 13.4); foot.x = x; foot.z = z; foot.holder.position.set(x, foot.gy || 0, z);
+    if (ME && ME.root) { ME.root.position.set(0, 0, 0); ME.root.rotation.x = 0; } if (ME && ME.upper) ME.upper.rotation.set(0, 0, 0);
+    if (RSS.ui) RSS.ui.style.display = 'none'; save();
+    if (!quiet) toast(RSS.res ? `🌳 Last splash: ${RSS.res.score}/10.` : 'Dried off.');
+  }
+  function rsPress() {
+    if (!RSS.on) return;
+    if (RSS.st === 'ready') { RSS.st = 'swing'; RSS.w = RSX.push; RSS.t = 0; RSS.last = ''; return; }
+    if (RSS.st === 'swing') return rsLet();
+    if (RSS.st === 'air') return rsFlip();
+  }
+  function rsLet() {   // let go: the body leaves with the hands' velocity off the rope
+    if (RSS.st !== 'swing') return null;
+    const L = RSX.L, ph = RSS.ph, w = RSS.w, h = rsHands(ph);
+    RSS.p = [h[0], h[1] - RSX.hang, h[2]]; RSS.v = [0, L * Math.sin(ph) * w, -L * Math.cos(ph) * w];
+    RSS.rph = ph; RSS.rw = w; RSS.st = 'air'; RSS.t = 0; RSS.th = ph * 0.5; RSS.thT = RSS.th; RSS.flips = 0; RSS.peak = RSS.p[1];
+    return { ph: +(ph * 180 / Math.PI).toFixed(1), v: RSS.v.map(x => +x.toFixed(2)) };
+  }
+  function rsFlip() { if (RSS.st !== 'air') return; RSS.thT += Math.PI * 2; RSS.last = `${Math.round((RSS.thT - RSS.th) / (Math.PI * 2))} flip${RSS.thT - RSS.th > 7 ? 's' : ''} called`; }
+  function rsEnter() {   // hit the water (or the bank): judge the entry and score it
+    const R = ropeS(), fl = Math.floor((RSS.th + 0.6) / (Math.PI * 2)), m = ((RSS.th % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+    const feet = m < 0.65 || m > Math.PI * 2 - 0.65, head = Math.abs(m - Math.PI) < 0.65, spin = RSS.thT - RSS.th > 0.6, water = rsInWater(RSS.p[0], RSS.p[2]);
+    const clean = water && !spin && (feet || head), h = RSS.peak - RSX.wy;
+    let score = water ? 3 + h * 0.35 + fl * 2.2 + (clean ? 1.6 : -2.5) : 0; score = Math.round(clamp(score, water ? 1 : 0, 10) * 10) / 10;
+    const kind = !water ? 'bank' : clean ? (feet ? 'feet' : 'head') : 'flop';
+    RSS.res = { kind, score, flips: fl, h: +h.toFixed(1), z: +RSS.p[2].toFixed(1) }; R.jumps++;
+    if (water && score > R.best) R.best = score; if (clean && fl > R.flips) R.flips = fl;
+    RSS.last = kind === 'bank' ? '🤕 Came down on the bank. Hank winces.' : kind === 'flop' ? `💥 BELLY FLOP. Hank: "${score}." You can hear it from the house.` : `💦 ${fl ? `${fl} flip${fl > 1 ? 's' : ''}, ` : ''}${kind === 'head' ? 'head' : 'feet'} first. Hank: "${score}/10."${score >= R.best && water ? ' Best yet.' : ''}`;
+    RSS.st = 'water'; RSS.t = 0; RSS.v = [0, 0, 0];
+    if (water) { rsSplash(kind === 'flop' ? 30 : 18 + fl * 6, true); rsSnd(kind === 'flop' ? 'slap' : 'splash'); } else rsSnd('thud');
+    save();
+  }
+  const _rsA = new THREE.Vector3(), _rsB = new THREE.Vector3(), _rsC = new THREE.Vector3();
+  function rsStep(dt, manual) {
+    if (!RSS.on) return; if (RSS.freeze && !manual) dt = 0;
+    if (!foot.on || inside) { rsOff(true); return; }
+    const q = RSS.q, g = 9.8, L = RSX.L; foot.vx = foot.vz = 0; RSS.t += dt;
+    for (let t = dt; t > 1e-5; t -= 0.005) { const h = Math.min(0.005, t);
+      if (RSS.st === 'swing') { RSS.w += (-(g / L) * Math.sin(RSS.ph) - RSX.damp * RSS.w) * h; RSS.ph += RSS.w * h; RSS.rph = RSS.ph;
+        if (RSS.ph < RSX.ph0 + 0.02 && RSS.w < 0 && RSS.t > 1) { rsLet(); RSS.last = 'Hung on too long, Hank shoves you off.'; } }
+      else { RSS.rw += (-(g / L) * Math.sin(RSS.rph) - 0.25 * RSS.rw) * h; RSS.rph += RSS.rw * h; }   // the empty rope swings itself out
+      if (RSS.st === 'air') { RSS.v[1] -= g * h; for (let k = 0; k < 3; k++) RSS.p[k] += RSS.v[k] * h; RSS.peak = Math.max(RSS.peak, RSS.p[1]);
+        if (RSS.th < RSS.thT) RSS.th = Math.min(RSS.thT, RSS.th + RSX.flipW * h);
+        const ground = rsInWater(RSS.p[0], RSS.p[2]) ? RSX.wy : RSS.p[2] > 6.3 && Math.abs(RSS.p[0]) < 2.6 ? 3.0 : 0.03;
+        if (RSS.p[1] + 0.9 <= ground + 0.9 && RSS.v[1] < 0) { rsEnter(); break; } }
+    }
+    if (RSS.st === 'water') { const sink = RSS.t < 0.5 ? -1.2 * (RSS.t / 0.5) : -1.2 + Math.min(1.2, (RSS.t - 0.5) * 1.5); if (RSS.res.kind !== 'bank') RSS.p[1] = RSX.wy + sink - 0.4; if (RSS.t > 2.6) rsReady(); }
+    if (RSS.st === 'ready' && RSS.rw === 0) RSS.rph = RSX.ph0;
+    if (RSS.st === 'ready') RSS.rph += (RSX.ph0 - RSS.rph) * Math.min(1, dt * 4);
+    // splash spray
+    for (let i = RSS.fx.length - 1; i >= 0; i--) { const f = RSS.fx[i]; f.t += dt; f.v[1] -= 9.8 * dt * 0.8; f.sp.position.x += f.v[0] * dt; f.sp.position.y += f.v[1] * dt; f.sp.position.z += f.v[2] * dt; f.sp.material.opacity = Math.max(0, 1 - f.t / f.life);
+      if (f.t > f.life) { if (f.sp.parent) f.sp.parent.remove(f.sp); f.sp.material.dispose(); RSS.fx.splice(i, 1); } }
+    rsPlaceRope(RSS.st === 'swing' ? RSS.ph : RSS.rph);
+    // the body: on the rope you hang under the stick; in the air you fly the arc and turn your flips about your middle
+    const P = ME, IK = window.__ik; let lx = 0, ly, lz, rot = 0, mode = RSS.st;
+    if (mode === 'swing' || mode === 'ready') { const h = rsHands(mode === 'swing' ? RSS.ph : RSX.ph0); lz = h[2]; ly = mode === 'ready' ? 3.0 : h[1] - RSX.hang; rot = mode === 'swing' ? RSS.ph * 0.55 : 0; if (mode === 'ready') lz = 6.75; }
+    else { lx = RSS.p[0]; ly = RSS.p[1]; lz = RSS.p[2]; rot = mode === 'air' ? RSS.th : 0; }
+    const [wx, wz] = q.W(lx, lz); foot.x = wx; foot.z = wz; foot.holder.position.set(wx, ly, wz); rsFace();
+    if (P && P.root) { P.root.rotation.x = rot; P.root.position.set(0, 0.95 - 0.95 * Math.cos(rot), -0.95 * Math.sin(rot)); }
+    if (P && P.upper && IK) { foot.holder.updateMatrixWorld(true); P.root.updateMatrixWorld(true); P.upper.rotation.set(0, 0, 0);
+      const tuck = mode === 'air' && RSS.th < RSS.thT;
+      for (let i = 0; i < 2; i++) { const sd = i === 0 ? -1 : 1;
+        if (mode === 'swing' || mode === 'ready') { const h = rsHands(mode === 'swing' ? RSS.ph : RSX.ph0); _rsA.copy(rsW3(h[0] + sd * 0.07, h[1] - 0.04, mode === 'ready' ? h[2] : h[2])); P.upper.worldToLocal(_rsA); }
+        else if (tuck) { _rsA.set(sd * 0.14, 0.05, 0.38); } else if (mode === 'air') { _rsA.set(sd * 0.5, 0.5, 0.1); } else _rsA.set(sd * 0.45, 0.2, 0.25);
+        IK.armIK(P, i, _rsA, IK.POLE_A[i], 1);
+        if (tuck) _rsB.set(sd * 0.16, 0.78, 0.28); else if (mode === 'swing') _rsB.set(sd * 0.12, 0.12, 0.18 + 0.15 * Math.max(0, RSS.w)); else if (mode === 'air') _rsB.set(sd * 0.1, 0.05, 0.05); else _rsB.set(sd * 0.11, 0.0, 0.0);
+        if (mode !== 'ready') IK.legIK(P, i, _rsB.clone(), new THREE.Vector3(sd * 0.25, 0, 1).normalize(), 1);
+      } }
+    // camera: from the side of the hole for the swing and the flight, over your shoulder on the bluff
+    if (mode === 'ready') { const [cx, cz] = q.W(1.6, 10.8), [ax, az] = q.W(0, -5); camera.position.set(cx, 5.4, cz); camera.lookAt(ax, 1.2, az); }
+    else { const tz = mode === 'swing' ? rsHands(RSS.ph)[2] : RSS.p[2], ty = mode === 'swing' ? rsHands(RSS.ph)[1] - 1.1 : RSS.p[1] + 0.9, [cx, cz] = q.W(3.2, 11.8), [ax, az] = q.W(0, tz - 2.5); camera.position.set(cx, 6.8, cz); camera.lookAt(ax, Math.max(0.6, ty - 1.0), az); }   // from up behind the bluff, following you out over the water
+    const d = rsUI(), R = ropeS(), msg = `🌳 Rope swing${R.best ? ` · best splash ${R.best}/10` : ''}${R.flips ? ` · most flips ${R.flips}` : ''}${RSS.last ? `<br><span style="font-weight:600;font-size:14px;opacity:.85">${RSS.last}</span>` : ''}`;
+    if (RSS._m !== msg) { d.querySelector('#rswingmsg').innerHTML = msg; RSS._m = msg; }
+    const lab = mode === 'ready' ? '🌳 Swing' : mode === 'swing' ? '🖐️ Let go' : mode === 'air' ? '🔄 Flip' : '🏊 …', go = d.querySelector('#rswinggo'); if (go.textContent !== lab) go.textContent = lab;
+  }
+  MENUS.rswing = q => {
+    const R = ropeS();
+    return { title: '🌳 Rope swing', sub: R.jumps ? `${R.jumps} jumps · best splash ${R.best}/10 · most flips ${R.flips}` : 'Hank will score your splash.', rows: [
+      { t: '🌳 Swing out', s: 'Let go near the top, tap Flip for every flip.', btn: 'Swing', act: () => { closeMenu(); rsStart(q); } } ] };
+  };
+  { const _rsFoot = stepFoot; stepFoot = function (dt) { const r = _rsFoot.apply(this, arguments); try { rsStep(Math.min(0.1, dt || 0.016)); } catch (e) { console.warn('rope swing: ' + e.message); rsOff(true); } return r; }; }
+  { const _rsEnter = enterInterior; enterInterior = function () { rsOff(true); return _rsEnter.apply(this, arguments); }; }
+  window.__rswing = { RSX, RSS, ropeS, start: rsStart, off: rsOff, press: rsPress, let: rsLet, flip: rsFlip, step: rsStep, hands: rsHands, inWater: rsInWater };
   window.__zip = { ZPX, ZPS, zipS, start: zpStart, off: zpOff, go: zpGo, step: zpStep, cable: zpCable };
   window.__shoes = { HSB, HSS, shoeS, start: hsStart, off: hsOff, press: hsPress, throw: hsThrow, step: hsStep, ideal: hsIdeal, aim: hsAim, points: hsPoints };
   window.__arch = { ARX, ARS, archS, start: arStart, off: arOff, down: arDown, up: arUp, step: arStep, loose: arLoose, lane: arLane, pull: arPull, score: arScore };
