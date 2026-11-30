@@ -8659,6 +8659,7 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
         { t: fed ? '✓ Fed today' : '🌾 Feed the herd', s: fed ? (hand ? 'Your ranch hand fed them. +25% tonight.' : 'They\'re fed. +25% on cattle, horses and chickens tonight.') : `Every animal on ${land.name} pays 25% more tonight. ${c ? money(c) + ' of feed' : 'Your own hay bales, free'}.`, btn: fed ? '' : c ? `Feed ${money(c)}` : 'Feed', off: fed, act: () => { if (feedHerd(land)) renderMenu(); } },
         hand ? { t: '🤠 Ranch hand', s: `Feeds them every day for ${money(HAND)} a day, taken when you sleep.`, btn: 'Let go', act: () => { hireHand(land, false); renderMenu(); } }
              : { t: '🤠 Hire a ranch hand', s: `${money(HAND)} a day. They feed the animals every day so you don't have to.`, btn: 'Hire', act: () => { hireHand(land, true); renderMenu(); } },
+        ...(q.k === 'horses' ? [{ t: '🐎 Saddle up', s: 'Ride one of your horses. Walk, trot, canter and gallop around your land and the roads.', btn: 'Ride', act: () => { closeMenu(); if (window.__horse) window.__horse.mount(Math.abs(Math.round(q.x * 7 + q.z * 3))); } }] : []),
         { t: '📒 Ranch ledger', s: `${land.name} pays ${money(pay.total)} a day`, btn: 'Open', act: () => { closeMenu(); planOpen(land); LP.ledger = true; planUI(); } }] };
     };
     function stripPush() {
@@ -35116,6 +35117,7 @@ body.ks-on > *:not(#stage):not(#ks):not(#toast):not(#menu):not(#englab):not(#par
     arm.quaternion.slerp(K.qa, w); fore.quaternion.slerp(K.qf, w);
   }
   const _wp = new THREE.Vector3(), _wp2 = new THREE.Vector3(), POLE_A = [new THREE.Vector3(-0.8, -1, -0.1), new THREE.Vector3(0.8, -1, -0.1)];
+  window.__ik = { legIK, armIK, POLE_A };   // horseback uses the same two-bone IK
   // where a point on the bike is, in the person's root space (k: 'inner' point, or steer-relative grip)
   function mtToRoot(P, m, x, y, z, steer) {
     const R = m.userData.rig, inn = m.userData.inner; _wp.set(x, y, z);
@@ -39242,9 +39244,9 @@ body.ks-on > *:not(#stage):not(#ks):not(#toast):not(#menu):not(#englab):not(#par
     // FLUID-MOTION: you have momentum. Speed builds over a few tenths of a second and bleeds off when you let go, a hard
     // turn while running slows you through it, and walls take the speed you push into them.
     let k = 0, dvx = 0, dvz = 0;
-    if (moving) { k = Math.min(1, l); wx /= l; wz /= l; dvx = wx * sp * k; dvz = wz * sp * k; }
+    if (moving) { k = Math.min(1, l); wx /= l; wz /= l; const hk = window.__hbk || 1, hs = hk > 1 ? 7.6 * k * k : sp * k; dvx = wx * hs * hk; dvz = wz * hs * hk; }   // hk: on horseback, the stick alone goes walk to gallop (about 14 m/s at full)
     let vx = foot.vx || 0, vz = foot.vz || 0; const spd0 = Math.hypot(vx, vz);
-    { const ex = dvx - vx, ez = dvz - vz, el = Math.hypot(ex, ez), acc = moving ? lerp(10, 14, foot.runB) : 16; if (el > 1e-6) { const st = Math.min(el, acc * dt); vx += ex / el * st; vz += ez / el * st; } }
+    { const ex = dvx - vx, ez = dvz - vz, el = Math.hypot(ex, ez), acc = (moving ? lerp(10, 14, foot.runB) : 16) * (window.__hbk ? 0.7 : 1); if (el > 1e-6) { const st = Math.min(el, acc * dt); vx += ex / el * st; vz += ez / el * st; } }
     if (Math.hypot(vx, vz) > 0.03) {
       let nx = foot.x + vx * dt, nz = foot.z + vz * dt; const R = 0.35;
       for (const b of solids.at(nx, nz)) {
@@ -48835,6 +48837,130 @@ body.phoning #lopill,body.creating #lopill{display:none}
     giveCar() { const c = newCar(BUILT[0], '#6b6f5a', 58); c.fuel = 0.6; S.car = c; syncCarModel(); deliverCar(); save(); },
     advance: syAdvance, pinAt: () => pin.visible ? [pin.position.x, pin.position.z] : null, mk: () => SY.mk && SY.mk.visible ? [SY.mk.position.x, SY.mk.position.z] : null };
   // ===== STORY END =====
+  // ===== HORSEBACK (Kimari 2026-11-30, the ranch's "and more"): saddle up one of the horses in your pen and ride. The
+  // horse carries you on foot's controls (the stick walks, trots, canters and gallops it; run gallops), legs on real
+  // gait timing (walk 4-beat, trot diagonal pairs, canter 3-beat, gallop), the body bobbing with it, you in the saddle
+  // with your feet in the stirrups and your hands on the horn. Get off with the button; it goes back to the pen. =====
+  const HRS = { on: false, g: null, inner: null, legs: [], ph: 0, gait: 'stand', bob: 0, pitch: 0, coat: '#6b3f22', mane: '#17110d', btn: null, spd: 0, neck: null, tail: null };
+  const HRS_K = 1.8;   // foot speeds x this: walk ~2 m/s, trot ~4.5, canter ~8, gallop ~13
+  const HRS_GAIT = {   // leg order LF, RF, LH, RH: phase offsets, stride (m), leg swing, knee lift, body bob
+    walk: { off: [0.25, 0.75, 0, 0.5], len: 1.7, amp: 0.32, knee: 0.55, bob: 0.025 },
+    trot: { off: [0, 0.5, 0.5, 0], len: 2.6, amp: 0.45, knee: 0.85, bob: 0.06 },
+    canter: { off: [0.33, 0.62, 0, 0.33], len: 3.4, amp: 0.6, knee: 0.95, bob: 0.08 },
+    gallop: { off: [0.45, 0.56, 0, 0.1], len: 5.6, amp: 0.78, knee: 1.1, bob: 0.07 } };
+  const HRS_COATS = [['#6b3f22', '#17110d'], ['#2a1d16', '#0d0a08'], ['#a8743c', '#f0e2c2'], ['#d9d2c4', '#bdb5a6'], ['#4a3a30', '#141010']];
+  function hbBuild(coat, mane) {
+    const EA = window.__epAnim; if (!EA) return null; const { evLoft, evCyl, evBox, evMerge } = EA;
+    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0 });
+    const mesh = (parts) => { const m = new THREE.Mesh(evMerge(parts), mat); m.castShadow = true; return m; };
+    const g = new THREE.Group(), inner = new THREE.Group(); inner.rotation.y = Math.PI / 2; g.add(inner);   // built nose +x; the holder's forward is -z
+    const body = new THREE.Group(); inner.add(body);
+    const SAD = '#5a3418', TACK = '#2a1a10', BL = '#7a1c1c';
+    body.add(mesh([
+      evLoft([[-0.92, 1.42, 0.1, 0.08], [-0.86, 1.38, 0.26, 0.2], [-0.62, 1.34, 0.34, 0.27], [-0.2, 1.3, 0.36, 0.28], [0.25, 1.32, 0.35, 0.27], [0.55, 1.38, 0.33, 0.24], [0.74, 1.46, 0.27, 0.19]], coat, 14),
+      evLoft([[-0.5, 1.66, 0.02, 0.33], [-0.1, 1.62, 0.025, 0.36], [0.3, 1.66, 0.02, 0.33]], BL, 10),          // saddle blanket
+      evLoft([[-0.42, 1.74, 0.1, 0.24], [-0.3, 1.7, 0.06, 0.26], [0.02, 1.69, 0.06, 0.26], [0.2, 1.74, 0.1, 0.22]], SAD, 10),   // seat, cantle to pommel
+      evCyl(0.035, 0.05, 0.16, 0.22, 1.84, 0, SAD), evCyl(0.06, 0.06, 0.03, 0.22, 1.93, 0, SAD),                 // the horn
+      evBox(0.04, 0.62, 0.05, -0.08, 1.38, 0.34, TACK), evBox(0.04, 0.62, 0.05, -0.08, 1.38, -0.34, TACK),     // stirrup leathers
+      evBox(0.14, 0.03, 0.1, -0.08, 1.06, 0.36, '#8a8a8a'), evBox(0.14, 0.03, 0.1, -0.08, 1.06, -0.36, '#8a8a8a'),   // stirrups
+      evBox(0.05, 0.05, 0.62, -0.05, 1.0, 0, TACK, 0) ]));   // girth
+    const neck = new THREE.Group(); neck.position.set(0.66, 1.5, 0); body.add(neck);
+    neck.add(mesh([
+      evLoft([[0, 0, 0.26, 0.15], [0.2, 0.28, 0.2, 0.12], [0.34, 0.54, 0.15, 0.1], [0.46, 0.66, 0.13, 0.1], [0.7, 0.56, 0.12, 0.09], [0.9, 0.44, 0.08, 0.07]], coat, 10),
+      evBox(0.05, 0.7, 0.06, 0.2, 0.42, 0, mane, -0.6),
+      evCyl(0.012, 0.03, 0.12, 0.42, 0.78, 0.07, coat), evCyl(0.012, 0.03, 0.12, 0.42, 0.78, -0.07, coat),     // ears
+      evBox(0.3, 0.025, 0.2, 0.74, 0.5, 0, TACK), evBox(0.025, 0.2, 0.2, 0.52, 0.62, 0, TACK),                // bridle
+      evBox(0.6, 0.015, 0.015, 0.38, 0.2, 0.1, TACK, 0.55), evBox(0.6, 0.015, 0.015, 0.38, 0.2, -0.1, TACK, 0.55) ]));   // reins back to your hands
+    const tail = new THREE.Group(); tail.position.set(-0.98, 1.38, 0); body.add(tail);
+    tail.add(mesh([evCyl(0.07, 0.11, 0.85, -0.12, -0.38, 0, mane, 0.25)]));
+    const legs = [];
+    for (const [lx, lz, back] of [[0.5, -0.17, 0], [0.5, 0.17, 0], [-0.6, -0.17, 1], [-0.6, 0.17, 1]]) {
+      const up = new THREE.Group(); up.position.set(lx, 1.12, lz); inner.add(up);
+      up.add(mesh([evCyl(back ? 0.14 : 0.11, 0.06, 0.56, back ? 0.03 : 0, -0.28, 0, coat, back ? -0.12 : 0)]));
+      const kn = new THREE.Group(); kn.position.set(0, -0.55, 0); up.add(kn);
+      kn.add(mesh([evCyl(0.055, 0.045, 0.46, 0, -0.23, 0, coat), evCyl(0.055, 0.068, 0.1, 0, -0.5, 0, '#241c16')]));
+      legs.push({ up, kn, back });
+    }
+    return { g, inner, body, neck, tail, legs, mat };
+  }
+  function hbMount(coatIdx) {
+    if (HRS.on || !foot.on || inside) return false;
+    const c = HRS_COATS[(coatIdx | 0) % HRS_COATS.length]; HRS.coat = c[0]; HRS.mane = c[1];
+    const R = hbBuild(HRS.coat, HRS.mane); if (!R) { toast('The horses aren\'t ready yet. Try again in a second.', 'bad'); return false; }
+    Object.assign(HRS, R, { on: true, ph: 0, gait: 'stand', bob: 0, pitch: 0, spd: 0 });
+    foot.holder.add(R.g); window.__hbk = HRS_K; foot.target = null;
+    if (!HRS.btn) {
+      const b = HRS.btn = document.createElement('button'); b.id = 'hbbtn'; b.className = 'btn'; b.textContent = '🐎 Get off';
+      b.style.cssText = 'position:fixed;right:16px;bottom:calc(150px + env(safe-area-inset-bottom));z-index:30;padding:10px 14px;border-radius:14px;font-weight:800;background:rgba(20,16,12,.78);color:#fff;border:1px solid rgba(255,255,255,.25)';
+      b.onclick = () => hbOff(); document.body.appendChild(b);
+    }
+    HRS.btn.style.display = '';
+    toast('🐎 Saddled up. Push the stick to walk, further to trot, all the way (or run) to gallop.', 'good');
+    return true;
+  }
+  function hbOff(quiet) {
+    if (!HRS.on) return; HRS.on = false; delete window.__hbk;
+    if (HRS.g) { if (HRS.g.parent) HRS.g.parent.remove(HRS.g); HRS.g.traverse(o => { if (o.geometry) o.geometry.dispose(); }); if (HRS.mat) HRS.mat.dispose(); }
+    HRS.g = null; HRS.legs = [];
+    if (ME && ME.root) ME.root.position.set(0, 0, 0);
+    if (HRS.btn) HRS.btn.style.display = 'none';
+    if (!quiet) toast('You got down. The horse heads back to the pen.');
+  }
+  const _hbq = new THREE.Quaternion(), _hbA = new THREE.Vector3(), _hbB = new THREE.Vector3(), _hbF = new THREE.Vector3(), _hbP = new THREE.Vector3();
+  function hbStep(dt) {
+    if (!HRS.on) return;
+    if (!foot.on || inside || !driving) { hbOff(true); return; }
+    const spd = Math.hypot(foot.vx || 0, foot.vz || 0); HRS.spd = spd;
+    const gait = spd < 0.25 ? 'stand' : spd < 3.2 ? 'walk' : spd < 6.2 ? 'trot' : spd < 9.6 ? 'canter' : 'gallop';
+    HRS.gait = gait; const G = HRS_GAIT[gait === 'stand' ? 'walk' : gait], t = performance.now() / 1000;
+    HRS.ph = (HRS.ph + dt * spd / G.len) % 1;
+    const still = gait === 'stand' ? 1 - clamp(spd / 0.25, 0, 1) : 0;
+    for (let i = 0; i < 4; i++) {
+      const L = HRS.legs[i], p = (HRS.ph + G.off[i]) % 1, a = Math.sin(p * Math.PI * 2);
+      const lift = Math.max(0, Math.cos(p * Math.PI * 2 - 0.6));   // knee folds as the leg comes forward
+      L.up.rotation.z = a * G.amp * (1 - still) * (L.back ? 0.85 : 1);
+      L.kn.rotation.z = -(lift * G.knee * (1 - still)) * (L.back ? -0.7 : 1);
+    }
+    // the body: bobs on each beat (twice a stride at the trot), rocks fore and aft at the canter / gallop
+    const beats = gait === 'trot' ? 2 : gait === 'walk' ? 2 : 1;
+    const bobT = Math.abs(Math.sin(HRS.ph * Math.PI * beats)) * G.bob * (1 - still);
+    HRS.bob += (bobT - HRS.bob) * Math.min(1, dt * 18);
+    const rock = (gait === 'canter' || gait === 'gallop') ? Math.sin(HRS.ph * Math.PI * 2) * 0.05 : 0;
+    HRS.pitch += (rock - HRS.pitch) * Math.min(1, dt * 10);
+    HRS.body.position.y = HRS.bob; HRS.body.rotation.z = HRS.pitch;
+    HRS.neck.rotation.z = -HRS.pitch * 1.6 + (gait === 'gallop' ? -0.18 : 0) + (still ? Math.sin(t * 0.5) * 0.05 : 0);
+    HRS.tail.rotation.z = 0.2 + Math.sin(t * 1.3) * 0.08 + clamp(spd / 13, 0, 1) * 0.5; HRS.tail.rotation.x = Math.sin(t * 0.9) * 0.15;
+    // the holder leans with foot's turn lean; the horse banks less than a person would
+    // you in the saddle: hips on the seat, feet in the stirrups, hands on the horn
+    const P = ME, IK = window.__ik; if (!P || !P.root || !IK) return;
+    const Hs = P.root.scale.y || 1, H = foot.holder;
+    P.root.position.set(0, 1.7 + HRS.bob - 0.86 * Hs, 0.1);
+    if (P.upper) P.upper.rotation.set(gait === 'gallop' ? 0.22 : gait === 'canter' ? 0.12 : 0.04, 0, 0);
+    if (P.head) P.head.rotation.set(gait === 'gallop' ? -0.18 : -0.04, 0, 0);
+    H.updateMatrixWorld(true);
+    // the knees point forward, a little out
+    H.getWorldQuaternion(_hbq); _hbF.set(0, 0, -1).applyQuaternion(_hbq); P.root.getWorldQuaternion(_hbq); _hbq.invert(); _hbF.applyQuaternion(_hbq);
+    for (let i = 0; i < 2; i++) {
+      const sd = i === 0 ? 1 : -1;   // [0] is the right side
+      _hbA.set(sd * 0.36, 1.08 + HRS.bob, 0.1); H.localToWorld(_hbA); P.root.worldToLocal(_hbA);
+      _hbP.copy(_hbF); _hbP.x += sd * 0.35; _hbP.normalize();
+      IK.legIK(P, i, _hbA.clone(), _hbP.clone(), 1);
+      if (P.upper) {
+        P.root.updateMatrixWorld(true);
+        _hbB.set(sd * 0.1, 1.96 + HRS.bob, -0.32); H.localToWorld(_hbB); P.upper.worldToLocal(_hbB);
+        IK.armIK(P, i, _hbB, IK.POLE_A[i], 1);
+      }
+    }
+    // the camera sits further back and higher than on foot
+    const cx = camera.position.x - foot.x, cz = camera.position.z - foot.z, cd = Math.hypot(cx, cz) || 1, want = 6.4;
+    camera.position.set(foot.x + cx / cd * want, Math.max(camera.position.y, 3.1), foot.z + cz / cd * want);
+    camera.lookAt(foot.x, 1.9, foot.z);
+  }
+  const _hbStepFoot = stepFoot;
+  stepFoot = function (dt) { const r = _hbStepFoot.apply(this, arguments); try { hbStep(dt); } catch (e) { console.warn('horse: ' + e.message); hbOff(true); } return r; };
+  window.__horse = { HRS, mount: hbMount, off: hbOff, step: hbStep, GAIT: HRS_GAIT, joy: typeof joy !== 'undefined' ? joy : null };
+  { const _hbEnter = enterInterior; enterInterior = function () { hbOff(true); return _hbEnter.apply(this, arguments); }; }
+  { const _hbGetIn = getIn; getIn = function () { hbOff(true); return _hbGetIn.apply(this, arguments); }; }
   boot();
 })();
 </script>
