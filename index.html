@@ -1362,6 +1362,7 @@ body.indoors.has-garage:not(.creating):not(.phoning) #garbtn { display: block; }
     clays: ['Trap range', 'Pull! Break clays.'],
     drange: ['Driving range', 'Hit a bucket of balls.'],
     chole: ['Cornhole', 'Bags to 21.'],
+    swpool: ['Pool', 'Swim, cannonball, soak.'],
   };
   const typeLabel = t => (TYPE_INFO[t] || [t])[0];
   const placeGrid = new Grid(60);
@@ -4443,7 +4444,7 @@ uniform mat3 normalMatrix;
   const STYLE = { repair: 'shop', perf: 'shop', visual: 'shop', rims: 'shop', chop: 'shop', gas: 'store', corner: 'store', food: 'diner', clothing: 'boutique', mall: 'mall', pawn: 'pawn', dispensary: 'pawn', plug: 'trap', trap: 'trap',
     bank: 'bank', dealer: 'showroom', usedlot: 'showroom', trailers: 'office', marina: 'office', realty: 'office', police: 'office', court: 'court', hospital: 'clinic', work: 'office', studio: 'studio', airport: 'airport',
     salebarn: 'office', kennel: 'office', growfarm: 'office', home: 'house', property: 'house' };
-  const OUTDOOR = { land: 'buyProp', meet: 'meet', carshow: 'meet', expo: 'meet', sprint: 'race', roll: 'race', drag: 'strip', pstrip: 'pstrip', herd: 'herd', arena: 'arena', pond: 'pond', garden: 'garden', coop: 'coop', smoker: 'smoker', meadow: 'meadow', firepit: 'firepit', apiary: 'apiary', orchard: 'orchard', stand: 'stand', deerblind: 'deerblind', pigpen: 'pigpen', bball: 'bball', clays: 'clays', drange: 'drange', chole: 'chole', hoghunt: 'dogs', baypen: 'dogs', rig: 'jobs' };
+  const OUTDOOR = { land: 'buyProp', meet: 'meet', carshow: 'meet', expo: 'meet', sprint: 'race', roll: 'race', drag: 'strip', pstrip: 'pstrip', herd: 'herd', arena: 'arena', pond: 'pond', garden: 'garden', coop: 'coop', smoker: 'smoker', meadow: 'meadow', firepit: 'firepit', apiary: 'apiary', orchard: 'orchard', stand: 'stand', deerblind: 'deerblind', pigpen: 'pigpen', bball: 'bball', clays: 'clays', drange: 'drange', chole: 'chole', swpool: 'swpool', hoghunt: 'dogs', baypen: 'dogs', rig: 'jobs' };
   const IN = { scene: null, cam: null, place: null, avatar: null, stations: [], solids: [], W: 0, D: 0, pos: new THREE.Vector3(), target: null, yaw: 0, walk: 0, near: null, camPos: new THREE.Vector3() };
   let inside = false;
   const FLOORS = {};
@@ -8666,6 +8667,7 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
       { k: 'coop', name: 'Chicken coop', ico: '🐔', w: 5, d: 4, pay: 25, payWhy: 'eggs', price: 3500, solid: [3, 2.4], s: 'Six hens and a rooster that range round the coop. Feed them, gather eggs, sell by the dozen or cook breakfast' },
       { k: 'garden', name: 'Garden', ico: '🥬', w: 12, d: 10, pay: 40, payWhy: 'farmers market', price: 2000, s: 'Five raised rows and a hose. Plant corn, tomatoes, peppers, watermelons and pumpkins' },
       { k: 'meadow', name: 'Hay meadow', ico: '🚜', w: 40, d: 30, price: 8000, max: 3, s: 'Forty metres of coastal bermuda and a tractor shed. Mow it, rake it into windrows, round-bale it, sell the bales or feed the herd. Grows back in three days' },
+      { k: 'pool', name: 'Pool + hot tub', ico: '🏊', w: 20, d: 30, price: 45000, s: 'A big oval pool on a concrete deck with a diving board, a ladder, a bubbling hot tub, loungers and an umbrella. Swim, cannonball, dive, soak' },
       { k: 'cornhole', name: 'Cornhole boards', ico: '🎯', w: 6, d: 13, price: 900, s: 'Two regulation boards 27 ft apart, bags, a cooler and chairs. Play your ranch hand Hank to 21, for fun or for money' },
       { k: 'golf', name: 'Driving range', ico: '⛳', w: 36, d: 120, price: 15000, s: 'A hitting mat, a mown range and three target greens at 50, 80 and 110 m with flags. Driver, 7-iron and wedge: hit a bucket, play closest to the pin' },
       { k: 'trap', name: 'Trap range', ico: '🎯', w: 14, d: 40, price: 9000, s: 'A trap house, a concrete shooting station and a shell cart. Call "Pull!" and break clays with a 12-gauge over-under, rounds of 25' },
@@ -8824,7 +8826,7 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
       }
       for (const [id, v] of [...STRIPS]) if (v.land === land.id && !want.has(id)) { placeGrid.del(v.p); STRIPS.delete(id); stripGone.push(id); }
       // no grass growing through the asphalt
-      { const L = lotOfLand(land), rects = plan ? plan.items.filter(it => RK_BY[it.k].len || it.k === 'arena' || it.k === 'court' || it.k === 'helipad' || it.k === 'pond' || it.k === 'garden' || it.k === 'coop' || it.k === 'smoker' || it.k === 'meadow' || it.k === 'firepit' || it.k === 'apiary' || it.k === 'orchard' || it.k === 'stand' || it.k === 'deerblind' || it.k === 'pigpen' || it.k === 'trap' || it.k === 'golf' || it.k === 'cornhole').map(it => { const b = itBox(it); return [L.cx + b.x0, L.cz + b.z0, L.cx + b.x1, L.cz + b.z1]; }) : [];
+      { const L = lotOfLand(land), rects = plan ? plan.items.filter(it => RK_BY[it.k].len || it.k === 'arena' || it.k === 'court' || it.k === 'helipad' || it.k === 'pond' || it.k === 'garden' || it.k === 'coop' || it.k === 'smoker' || it.k === 'meadow' || it.k === 'firepit' || it.k === 'apiary' || it.k === 'orchard' || it.k === 'stand' || it.k === 'deerblind' || it.k === 'pigpen' || it.k === 'trap' || it.k === 'golf' || it.k === 'cornhole' || it.k === 'pool').map(it => { const b = itBox(it); return [L.cx + b.x0, L.cz + b.z0, L.cx + b.x1, L.cz + b.z1]; }) : [];
         NOGRASS.set('strip:' + land.id, rects); grassPush();
         const all = plan ? plan.items.map(it => { const b = itBox(it, 1); return [L.cx + b.x0, L.cz + b.z0, L.cx + b.x1, L.cz + b.z1]; }) : [];
         if (all.length) NOTREE.set('land:' + land.id, all); else NOTREE.delete('land:' + land.id); treePush(); }
@@ -8854,6 +8856,11 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
           const q = { id: `coop:${land.id}:${it.x}:${it.z}`, type: 'coop', name: `Chicken coop · ${land.name}`, land: land.id, k: it.k, x: L.cx + it.x, z: L.cz + it.z, r: it.r, nest: [L.cx + nx, L.cz + nz], blurb: 'Feed the hens, gather the eggs.',
             x0: L.cx + b.x0, z0: L.cz + b.z0, x1: L.cx + b.x1, z1: L.cz + b.z1 };
           void ix; void iz; placeGrid.add(q, q.x0, q.z0, q.x1, q.z1); HERDS.set(q.id, q); continue;
+        }
+        if (it.k === 'pool') {   // the deck beside the shallow end
+          const b = itBox(it, 0), W = (lx, lz) => { const [ax, az] = rotXZ(it, lx, lz); return [L.cx + ax, L.cz + az]; }, c = W(-7.2, 0);
+          const q = { id: `swpool:${land.id}:${it.x}:${it.z}`, type: 'swpool', name: `Pool · ${land.name}`, land: land.id, k: it.k, x: c[0], z: c[1], r: it.r, W, blurb: 'Swim, cannonball, soak.', x0: L.cx + b.x0, z0: L.cz + b.z0, x1: L.cx + b.x1, z1: L.cz + b.z1 };
+          const s0 = W(-9.5, -3), s1 = W(-6.5, 3); placeGrid.add(q, Math.min(s0[0], s1[0]), Math.min(s0[1], s1[1]), Math.max(s0[0], s1[0]), Math.max(s0[1], s1[1])); HERDS.set(q.id, q); continue;
         }
         if (it.k === 'cornhole') {   // where you stand to pitch, beside board A
           const b = itBox(it, 0), W = (lx, lz) => { const [ax, az] = rotXZ(it, lx, lz); return [L.cx + ax, L.cz + az]; }, c = W(-0.8, 4.4);
@@ -9250,6 +9257,17 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
           g.cyl(-2.0, -1.2, 0.2, 0, 0.08, '#9aa0a4', 12); g.cyl(-2.0, -1.2, 0.14, 0.08, 0.45, '#d8dcdc', 10);   // waterer
           break;
         }
+        case 'pool': {   // the oval pool (centre z -2, 12 x 19 m), the board at the +z end, the hot tub in the +x,+z corner
+          g.box(-w + 0.3, 0, -d + 0.3, w - 0.3, 0.04, d - 0.3, '#d8d0bf');   // deck
+          g.disc(0, 0.05, -2, 6.55, 10.05, '#ece6d8'); g.disc(0, 0.06, -2, 6.1, 9.6, '#1f6f9a'); g.disc(0, 0.08, -2, 6, 9.5, '#3ab0dc', true);   // coping, tile line, water
+          g.box(-0.4, 0, 8.6, 0.4, 0.85, 9.5, '#c8c8c8'); g.box(-0.26, 0.85, 5.2, 0.26, 0.92, 9.5, '#eef4f6');   // diving board stand + plank
+          for (const sx of [-0.45, 0.45]) { g.cyl(sx, 9.7, 0.03, 0, 1.4, '#c8ccd0', 6); g.box(sx - 0.02, 1.36, 8.4, sx + 0.02, 1.4, 9.7, '#c8ccd0'); }
+          for (const lz of [-2.4, -1.6]) g.cyl(5.75, lz, 0.03, 0, 1.0, '#c8ccd0', 6);   // ladder rails
+          g.cyl(7.8, 11, 1.7, 0, 0.5, '#9a8a76', 24); g.disc(7.8, 0.52, 11, 1.45, 1.45, '#62c8e8', true);   // hot tub
+          for (const z of [3, 7]) { g.box(-8.6, 0.25, z - 0.9, -7.8, 0.31, z + 0.6, '#f2efe8'); g.boxR(-8.2, 0.52, z + 0.75, 0.8, 0.06, 0.6, 0, '#f2efe8', -0.9); for (const [lx, lz] of [[-8.55, z - 0.85], [-7.85, z - 0.85], [-8.55, z + 0.55], [-7.85, z + 0.55]]) g.box(lx - 0.03, 0, lz - 0.03, lx + 0.03, 0.25, lz + 0.03, '#888'); }
+          g.cyl(-8.2, 5, 0.04, 0, 2.3, '#cccccc', 6); g.cyl(-8.2, 5, 1.5, 2.15, 2.55, '#c8302a', 8, 0.05);   // umbrella
+          break;
+        }
         case 'cornhole': {   // board A at +z (faces -z), board B at -z (faces +z): sloped tops in steps, legs, the hole
           g.box(-w + 0.3, 0, -d + 0.3, w - 0.3, 0.02, d - 0.3, '#7a9a52');   // a mown patch
           const brd = (zc, s) => {   // s = +1: front edge toward +z (board B); -1: front toward -z (board A)
@@ -9584,7 +9602,7 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
     function planZoom(k) { const L = lotOfLand(LP.p), cv = document.getElementById('lp-cv'), mn = Math.min(cv.clientWidth / (L.hw * 2 + 16), cv.clientHeight / (L.hd * 2 + 16)) * 0.8; LP.sc = Math.max(mn, Math.min(12, LP.sc * k)); planDraw(); }
     const toScr = (x, z) => { const cv = document.getElementById('lp-cv'); return [cv.clientWidth / 2 + (x - LP.vx) * LP.sc, cv.clientHeight / 2 + (z - LP.vz) * LP.sc]; };
     const toLot = (sx, sy) => { const cv = document.getElementById('lp-cv'); return [(sx - cv.clientWidth / 2) / LP.sc + LP.vx, (sy - cv.clientHeight / 2) / LP.sc + LP.vz]; };
-    const ITEM_COL = { cornhole: '#c8a060', golf: '#5aa84a', trap: '#7a8a6a', pigpen: '#8a6a4a', deerblind: '#6a5a3a', stand: '#b8783a', orchard: '#6a8a3a', apiary: '#d8b040', firepit: '#8a6a4a', meadow: '#9aa84a', smoker: '#5a5a5a', plot: '#c8b08a', barn: '#9a2a22', stable: '#7a5a3a', shop: '#a8aeb4', silo: '#c8ccd0', windmill: '#8a8e92', pond: '#2f6a8a', paddock: '#8aa05a', cattle: '#6a8a3a', horses: '#7a9a4a', hay: '#c8a85a', coop: '#c8b48a', garden: '#5a7a2a', arch: '#6a4a2a', road: '#9a8c74', court: '#b86a3a', helipad: '#7a7e82', pumpjack: '#2a3a5a', strip8: '#3a3c40', strip4: '#3a3c40' };
+    const ITEM_COL = { pool: '#3ab0dc', cornhole: '#c8a060', golf: '#5aa84a', trap: '#7a8a6a', pigpen: '#8a6a4a', deerblind: '#6a5a3a', stand: '#b8783a', orchard: '#6a8a3a', apiary: '#d8b040', firepit: '#8a6a4a', meadow: '#9aa84a', smoker: '#5a5a5a', plot: '#c8b08a', barn: '#9a2a22', stable: '#7a5a3a', shop: '#a8aeb4', silo: '#c8ccd0', windmill: '#8a8e92', pond: '#2f6a8a', paddock: '#8aa05a', cattle: '#6a8a3a', horses: '#7a9a4a', hay: '#c8a85a', coop: '#c8b48a', garden: '#5a7a2a', arch: '#6a4a2a', road: '#9a8c74', court: '#b86a3a', helipad: '#7a7e82', pumpjack: '#2a3a5a', strip8: '#3a3c40', strip4: '#3a3c40' };
     function planDraw() {
       const cv = document.getElementById('lp-cv'); if (!cv || !LP.on) return;
       const dpr = Math.min(2, devicePixelRatio || 1), W = cv.clientWidth, Hh = cv.clientHeight;
@@ -52610,6 +52628,146 @@ body.phoning #lopill,body.creating #lopill{display:none}
   };
   { const _chFoot = stepFoot; stepFoot = function (dt) { const r = _chFoot.apply(this, arguments); try { chStep(Math.min(0.1, dt || 0.016)); } catch (e) { console.warn('cornhole: ' + e.message); chOff(true); } return r; }; }
   { const _chEnter = enterInterior; enterInterior = function () { chOff(true); return _chEnter.apply(this, arguments); }; }
+  // ===== POOL + HOT TUB (Kimari 2026-11-30, the ranch's "and more"): an oval pool on your land. Get in and swim
+  // (freestyle when you move, treading water when you stop), cannonball or dive off the board (Hank scores the splash),
+  // or soak in the hot tub to get your energy back. Swimming stays inside the pool; Get out puts you on the deck. =====
+  const SWM = { rx: 6, rz: 9.5, cz: -2, wy: 0.08, tip: 5.5, tub: [7.8, 11], tubY: 0.52, spd: 0.4 };
+  const SWS = { on: false, q: null, mode: 'swim', ph: 0, spd: 0, th: 0, ry: -1.2, jump: null, fx: [], ui: null, freeze: false, last: '', lp: null, sT: 0, rating: 0 };
+  const swimS = () => { const P = S.pool && typeof S.pool === 'object' ? S.pool : (S.pool = {}); P.best = +P.best || 0; P.n = P.n | 0; P.soak = +P.soak || 0; return P; };
+  function swL(q, wx, wz) { const o = q.W(0, 0), a = q.W(1, 0), b = q.W(0, 1), dx = wx - o[0], dz = wz - o[1]; return [dx * (a[0] - o[0]) + dz * (a[1] - o[1]), dx * (b[0] - o[0]) + dz * (b[1] - o[1])]; }
+  function swClamp(l, m) { const ex = l[0] / (SWM.rx - m), ez = (l[1] - SWM.cz) / (SWM.rz - m), r = Math.hypot(ex, ez); if (r > 1) { l[0] /= r; l[1] = SWM.cz + (l[1] - SWM.cz) / r; return true; } return false; }
+  function swPut(lx, lz) { const [x, z] = SWS.q.W(lx, lz); foot.x = x; foot.z = z; foot.holder.position.x = x; foot.holder.position.z = z; }
+  function swFaceL(dx, dz) { const q = SWS.q, [ax, az] = q.W(0, 0), [bx, bz] = q.W(dx, dz); foot.yaw = foot.camYaw = Math.atan2(-(bx - ax), -(bz - az)); foot.holder.rotation.y = foot.yaw; }
+  let _swTex = null;
+  function swSplash(lx, lz, n, big) {
+    if (!_swTex) { const cv = document.createElement('canvas'); cv.width = cv.height = 64; const x = cv.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,0.95)'); g.addColorStop(0.5, 'rgba(225,245,255,0.5)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); _swTex = new THREE.CanvasTexture(cv); }
+    const [wx, wz] = SWS.q.W(lx, lz);
+    for (let i = 0; i < n && SWS.fx.length < 90; i++) {
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: _swTex, transparent: true, depthWrite: false })), a = Math.random() * Math.PI * 2, r = Math.random() * (big ? 2.4 : 0.8);
+      sp.position.set(wx, SWM.wy + 0.1, wz); sp.scale.setScalar(big ? 0.5 + Math.random() * 0.4 : 0.25); scene.add(sp);
+      SWS.fx.push({ sp, v: [Math.cos(a) * r, (big ? 3.5 : 1.2) + Math.random() * (big ? 4 : 1), Math.sin(a) * r], t: 0, life: big ? 1.3 : 0.6, steam: false });
+    }
+  }
+  function swSteam() {
+    if (!_swTex || SWS.fx.length > 70) return; const [wx, wz] = SWS.q.W(SWM.tub[0] + (Math.random() - 0.5) * 2.2, SWM.tub[1] + (Math.random() - 0.5) * 2.2);
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: _swTex, transparent: true, depthWrite: false, opacity: 0.35 })); sp.position.set(wx, SWM.tubY + 0.1, wz); sp.scale.setScalar(0.5); scene.add(sp);
+    SWS.fx.push({ sp, v: [0.05, 0.45, 0.02], t: 0, life: 2.4, steam: true });
+  }
+  function swSnd(k) {
+    const ctx = audioCtx(); if (!ctx || ctx.state !== 'running') return; const t = ctx.currentTime, len = k === 'big' ? 1.0 : 0.3;
+    const buf = ctx.createBuffer(1, ctx.sampleRate * len | 0, ctx.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, k === 'big' ? 2.2 : 3);
+    const src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); src.buffer = buf; f.type = 'lowpass'; f.frequency.value = k === 'big' ? 1400 : 2600; g.gain.value = k === 'big' ? 0.55 : 0.12;
+    src.connect(f); f.connect(g); g.connect(ctx.destination); src.start(t);
+  }
+  function swUI() {
+    if (SWS.ui) return SWS.ui;
+    const d = SWS.ui = document.createElement('div'); d.id = 'swimui';
+    d.style.cssText = 'position:fixed;right:112px;bottom:calc(150px + env(safe-area-inset-bottom));z-index:31;display:flex;flex-direction:column;align-items:flex-end;gap:8px;font:800 16px system-ui,sans-serif';
+    const sb = 'padding:10px 12px;border-radius:14px;background:rgba(20,16,12,.78);color:#fff;border:1px solid rgba(255,255,255,.25)';
+    d.innerHTML = '<div id="swimmsg" style="padding:6px 12px;border-radius:12px;background:rgba(12,10,8,.78);color:#fff;max-width:62vw;text-align:right"></div>'
+      + `<div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><button id="swc" class="btn" style="${sb}">💣 Cannonball</button><button id="swd" class="btn" style="${sb}">🤿 Dive</button><button id="swt" class="btn" style="${sb}">♨️ Hot tub</button><button id="swo" class="btn" style="${sb}">🚪 Get out</button></div>`;
+    document.body.appendChild(d);
+    d.querySelector('#swc').onclick = () => swJump('cannon'); d.querySelector('#swd').onclick = () => swJump('dive');
+    d.querySelector('#swt').onclick = () => { if (SWS.mode === 'tub') swSwim(); else swTub(); };
+    d.querySelector('#swo').onclick = () => swOff();
+    return d;
+  }
+  function swStart(q, mode) {
+    if (SWS.on) return false;
+    if (!foot.on || inside) { toast('Walk up to the pool.', 'bad'); return false; }
+    try { if (window.__horse && window.__horse.HRS.on) window.__horse.off(true); } catch (e) {}
+    Object.assign(SWS, { on: true, q, mode: 'swim', ph: 0, spd: 0, th: 0, ry: -1.2, jump: null, last: '', lp: null, sT: 0, _m: '' });
+    swUI().style.display = 'flex';
+    if (mode === 'cannon' || mode === 'dive') swJump(mode); else if (mode === 'tub') swTub(); else swSwim(true);
+    return true;
+  }
+  function swSwim(fresh) { if (!SWS.on) return; SWS.mode = 'swim'; window.__hbk = SWM.spd; if (fresh) { swPut(-4.6, -2); swFaceL(1, 0); swSplash(-4.6, -2, 10, false); swSnd('small'); } else { swPut(4.0, 5.0); swFaceL(-1, -1); } SWS.last = 'Move to swim. Stop to tread water.'; }
+  function swTub() { if (!SWS.on) return; SWS.mode = 'tub'; window.__hbk = 0.0001; swPut(SWM.tub[0], SWM.tub[1]); swFaceL(-1, -0.4); SWS.last = '♨️ Soaking. Your energy comes back.'; }
+  function swJump(kind) {
+    if (!SWS.on || SWS.mode === 'air') return null; SWS.mode = 'air'; window.__hbk = 0.0001;
+    swPut(0, SWM.tip + 0.3); swFaceL(0, -1);
+    SWS.jump = { kind, t: 0, y: 0.95, vy: kind === 'cannon' ? 3.4 : 3.8, vz: kind === 'cannon' ? 2.0 : 2.8, z: SWM.tip + 0.3, splashed: false, peak: 0.95 };
+    SWS.last = kind === 'cannon' ? '💣 CANNONBALL!' : '🤿 Off the board…'; return true;
+  }
+  function swOff(quiet) {
+    if (!SWS.on) return; SWS.on = false; delete window.__hbk;
+    for (const f of SWS.fx) if (f.sp.parent) { f.sp.parent.remove(f.sp); f.sp.material.dispose(); } SWS.fx = [];
+    if (ME && ME.root) { ME.root.position.set(0, 0, 0); ME.root.rotation.x = 0; } if (ME && ME.upper) ME.upper.rotation.set(0, 0, 0);
+    try { swPut(-7.2, 0); } catch (e) {}
+    if (SWS.ui) SWS.ui.style.display = 'none'; save();
+    if (!quiet) toast('You dried off.');
+  }
+  const _swA = new THREE.Vector3(), _swB = new THREE.Vector3();
+  function swStep(dt, manual) {
+    if (!SWS.on) return; if (SWS.freeze && !manual) dt = 0;
+    if (!foot.on || inside) { swOff(true); return; }
+    const q = SWS.q, P = ME, IK = window.__ik, sw = swimS();
+    let l = swL(q, foot.x, foot.z);
+    if (SWS.mode === 'swim') {
+      swClamp(l, 0.5);
+      const fw = [Math.sin(foot.yaw), Math.cos(foot.yaw)], c = swL(q, foot.x - fw[0] * 1.5, foot.z - fw[1] * 1.5), h = [c[0], c[1]];   // where your head is
+      if (SWS.th < -0.6 && swClamp(h, 0.3)) { l[0] += h[0] - c[0]; l[1] += h[1] - c[1]; swClamp(l, 0.5); }
+      swPut(l[0], l[1]);
+      if (SWS.lp && dt > 0) { const m = Math.hypot(l[0] - SWS.lp[0], l[1] - SWS.lp[1]) / dt; SWS.spd += (m - SWS.spd) * Math.min(1, dt * 6); }
+      SWS.lp = l.slice();
+      const mv = SWS.spd > 0.3, th = mv ? -1.35 : 0, ry = mv ? -0.15 : -1.2; SWS.th += (th - SWS.th) * Math.min(1, dt * 4); SWS.ry += (ry - SWS.ry) * Math.min(1, dt * 4);
+      SWS.ph += dt * (mv ? 4.2 : 2.2);
+      if (mv) { SWS.sT += dt; if (SWS.sT > 0.55) { SWS.sT = 0; const hp = swL(q, foot.x - fw[0] * 1.4, foot.z - fw[1] * 1.4); swSplash(hp[0], hp[1], 3, false); swSnd('small'); } }
+    } else if (SWS.mode === 'tub') {
+      swPut(SWM.tub[0], SWM.tub[1]); SWS.th = 0; SWS.ry = SWM.tubY - 1.25; SWS.ph += dt;
+      if (dt > 0) { S.energy = Math.min(100, (S.energy || 0) + dt * 3); sw.soak += dt; SWS.sT += dt; if (SWS.sT > 0.25) { SWS.sT = 0; swSteam(); } }
+    } else if (SWS.mode === 'air') {
+      const J = SWS.jump; J.t += dt; J.vy -= 9.8 * dt; J.y += J.vy * dt; J.z -= J.vz * dt; J.peak = Math.max(J.peak, J.y);
+      swPut(0, J.z); SWS.ry = J.y; SWS.th = J.kind === 'dive' ? -0.2 - 2.7 * clamp(J.t / 0.95, 0, 1) : 0;
+      if (!J.splashed && J.y < SWM.wy) {
+        J.splashed = true; const big = J.kind === 'cannon'; swSplash(0, J.z, big ? 46 : 8, big); swSnd(big ? 'big' : 'small'); sw.n++;
+        const r = big ? Math.round((6 + Math.random() * 3 + Math.min(1, J.peak - 1.5)) * 2) / 2 : Math.round((7 + Math.random() * 3) * 2) / 2;
+        SWS.rating = Math.min(10, r); if (big && SWS.rating > sw.best) sw.best = SWS.rating;
+        SWS.last = big ? `💦 Hank holds up a ${SWS.rating}! ${SWS.rating >= 9 ? '"You soaked the whole deck!"' : SWS.rating >= 7.5 ? '"Big one!"' : '"Tuck them knees, son."'}` : `🤿 Clean entry: ${SWS.rating}/10.`;
+        save();
+      }
+      if (J.y < -1.0) { SWS.mode = 'swim'; window.__hbk = SWM.spd; SWS.ry = -1.0; SWS.th = 0; SWS.lp = null; }
+    }
+    // particles
+    for (let i = SWS.fx.length - 1; i >= 0; i--) { const f = SWS.fx[i]; f.t += dt; if (!f.steam) f.v[1] -= 9.8 * dt; f.sp.position.x += f.v[0] * dt; f.sp.position.y += f.v[1] * dt; f.sp.position.z += f.v[2] * dt; if (f.steam) f.sp.scale.setScalar(0.5 + f.t * 0.5);
+      f.sp.material.opacity = (f.steam ? 0.35 : 0.95) * (1 - f.t / f.life); if (f.t > f.life || (!f.steam && f.sp.position.y < SWM.wy && f.v[1] < 0)) { scene.remove(f.sp); f.sp.material.dispose(); SWS.fx.splice(i, 1); } }
+    // the body: sunk in the water, laid out to swim, tucked for a cannonball
+    if (P && P.root && IK) {
+      P.root.position.set(0, SWS.ry, SWS.mode === 'tub' ? 0.25 : 0); P.root.rotation.x = SWS.th;   // keep the rig's own y turn if (P.upper) P.upper.rotation.set(0, 0, 0);
+      foot.holder.updateMatrixWorld(true); P.root.updateMatrixWorld(true);
+      const J = SWS.jump, tuck = SWS.mode === 'air' && J && J.kind === 'cannon', dive = SWS.mode === 'air' && J && J.kind === 'dive';
+      for (let i = 0; i < 2; i++) { const sd = i === 0 ? -1 : 1;   // [0] is the right arm (-x)
+        if (tuck) _swA.set(sd * 0.14, 0.05, 0.38); else if (dive) _swA.set(sd * 0.08, 0.85, 0.12);
+        else if (SWS.mode === 'tub') _swA.set(sd * 0.55, 0.28, -0.12);
+        else if (SWS.spd > 0.3) { const p = SWS.ph + i * Math.PI; _swA.set(sd * 0.2, 0.32 + 0.45 * Math.cos(p), 0.24 * Math.sin(p)); }
+        else _swA.set(sd * 0.45, 0.18, 0.25 + 0.1 * Math.sin(SWS.ph * 2 + i * Math.PI));
+        IK.armIK(P, i, _swA, IK.POLE_A[i], 1);
+        // legs, in the root's frame (same as the arms: [0] is -x, forward is +z): tucked, seated, kicking or treading
+        const fl = SWS.ph * 2 + i * Math.PI;
+        if (tuck) _swB.set(sd * 0.16, 0.78, 0.28); else if (dive) _swB.set(sd * 0.06, 0.02, 0); else if (SWS.mode === 'tub') _swB.set(sd * 0.18, 0.32, 0.62);
+        else if (SWS.spd > 0.3) _swB.set(sd * 0.12, 0.04, 0.1 * Math.sin(fl)); else _swB.set(sd * 0.2, 0.08 + 0.06 * Math.sin(fl), 0.06 + 0.08 * Math.cos(fl));
+        IK.legIK(P, i, _swB.clone(), new THREE.Vector3(sd * 0.25, 0, 1).normalize(), 1);
+      }
+    }
+    if (SWS.mode === 'swim') {   // camera just behind and above you, low over the water
+      const by = Math.sin(foot.yaw), bz = Math.cos(foot.yaw), hx = SWS.mode === 'swim' && SWS.th < -0.6 ? -by * 1.3 : 0, hz = SWS.mode === 'swim' && SWS.th < -0.6 ? -bz * 1.3 : 0;
+      camera.position.set(foot.x + by * 3.4 + hx, 1.9, foot.z + bz * 3.4 + hz); camera.lookAt(foot.x + hx - by * 2, 0.15, foot.z + hz - bz * 2);
+    }
+    const d = swUI(), msg = `${SWS.mode === 'tub' ? `♨️ Hot tub · energy ${Math.round(S.energy || 0)}` : SWS.mode === 'air' ? '💦 Airborne' : `🏊 ${SWS.spd > 0.3 ? 'Swimming' : 'Treading water'}`}${sw.best ? ` · best splash ${sw.best}` : ''}${SWS.last ? `<br><span style="font-weight:600;font-size:14px;opacity:.85">${SWS.last}</span>` : ''}`;
+    if (SWS._m !== msg) { d.querySelector('#swimmsg').innerHTML = msg; SWS._m = msg; }
+    const tb = d.querySelector('#swt'), tl = SWS.mode === 'tub' ? '🏊 Swim' : '♨️ Hot tub'; if (tb.textContent !== tl) tb.textContent = tl;
+  }
+  MENUS.swpool = q => {
+    const P = swimS();
+    return { title: '🏊 Pool', sub: P.best ? `Best cannonball: Hank gave you a ${P.best} · ${P.n} jumps off the board` : 'The water is just right.', rows: [
+      { t: '🏊 Get in and swim', s: 'Move to swim, stop to tread water.', btn: 'Swim', act: () => { closeMenu(); swStart(q, 'swim'); } },
+      { t: '💣 Cannonball', s: 'Off the board. Hank scores the splash.', btn: 'Jump', act: () => { closeMenu(); swStart(q, 'cannon'); } },
+      { t: '🤿 Dive', s: 'Head first off the board.', btn: 'Dive', act: () => { closeMenu(); swStart(q, 'dive'); } },
+      { t: '♨️ Hot tub', s: 'Soak and get your energy back.', btn: 'Soak', act: () => { closeMenu(); swStart(q, 'tub'); } } ] };
+  };
+  { const _swFoot = stepFoot; stepFoot = function (dt) { const r = _swFoot.apply(this, arguments); try { swStep(Math.min(0.1, dt || 0.016)); } catch (e) { console.warn('pool: ' + e.message); swOff(true); } return r; }; }
+  { const _swEnter = enterInterior; enterInterior = function () { swOff(true); return _swEnter.apply(this, arguments); }; }
+  window.__pool = { SWM, SWS, swimS, start: swStart, off: swOff, jump: swJump, tub: swTub, swim: swSwim, step: swStep, local: (x, z) => swL(SWS.q, x, z), put: (lx, lz) => swPut(lx, lz) };
   window.__cornhole = { CHB, CHS, choleS, start: chStart, off: chOff, press: chPress, throw: chThrow, step: chStep, ideal: chIdeal, aim: chAim };
   window.__golf = { GOLF, CLUBS, GLF, golfS, start: gfStart, off: gfOff, press: gfPress, hit: gfHit, step: gfStep, aim: gfAim };
   window.__trap = { SKX, SKT, trapS, shells, start: skStart, off: skOff, pull: skPull, fire: skFire, step: skStep };
