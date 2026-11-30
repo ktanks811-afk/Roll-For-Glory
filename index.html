@@ -1346,6 +1346,9 @@ body.indoors.has-garage:not(.creating):not(.phoning) #garbtn { display: block; }
     landmark: ['Landmark', 'A Fort Worth landmark.'],
     pstrip: ['Drag strip', 'A player-built strip. Race the tree.'],
     herd: ['Pasture', 'Your animals. Feed them or hire a hand.'],
+    arena: ['Rodeo arena', 'Saddle up and run the barrels.'],
+    pond: ['Stock pond', 'Cast a line.'],
+    garden: ['Garden', 'Plant, water, harvest.'],
   };
   const typeLabel = t => (TYPE_INFO[t] || [t])[0];
   const placeGrid = new Grid(60);
@@ -4415,7 +4418,7 @@ uniform mat3 normalMatrix;
   const STYLE = { repair: 'shop', perf: 'shop', visual: 'shop', rims: 'shop', chop: 'shop', gas: 'store', corner: 'store', food: 'diner', clothing: 'boutique', mall: 'mall', pawn: 'pawn', dispensary: 'pawn', plug: 'trap', trap: 'trap',
     bank: 'bank', dealer: 'showroom', usedlot: 'showroom', trailers: 'office', marina: 'office', realty: 'office', police: 'office', court: 'court', hospital: 'clinic', work: 'office', studio: 'studio', airport: 'airport',
     salebarn: 'office', kennel: 'office', growfarm: 'office', home: 'house', property: 'house' };
-  const OUTDOOR = { land: 'buyProp', meet: 'meet', carshow: 'meet', expo: 'meet', sprint: 'race', roll: 'race', drag: 'strip', pstrip: 'pstrip', herd: 'herd', hoghunt: 'dogs', baypen: 'dogs', rig: 'jobs' };
+  const OUTDOOR = { land: 'buyProp', meet: 'meet', carshow: 'meet', expo: 'meet', sprint: 'race', roll: 'race', drag: 'strip', pstrip: 'pstrip', herd: 'herd', arena: 'arena', pond: 'pond', garden: 'garden', hoghunt: 'dogs', baypen: 'dogs', rig: 'jobs' };
   const IN = { scene: null, cam: null, place: null, avatar: null, stations: [], solids: [], W: 0, D: 0, pos: new THREE.Vector3(), target: null, yaw: 0, walk: 0, near: null, camPos: new THREE.Vector3() };
   let inside = false;
   const FLOORS = {};
@@ -8633,9 +8636,10 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
       { k: 'paddock', name: 'Paddock', ico: '🚧', w: 40, d: 30, price: 6000, s: 'Three-rail fence with a gate' },
       { k: 'cattle', name: 'Cattle (8 head)', ico: '🐄', w: 30, d: 24, pay: 650, payWhy: 'calves sold at the sale barn', price: 16000, s: 'Fenced pasture, trough and eight head' },
       { k: 'horses', name: 'Horses (4)', ico: '🐎', w: 24, d: 18, pay: 400, payWhy: 'boarding and trail rides', price: 28000, s: 'Fenced pen with four horses' },
+      { k: 'arena', name: 'Rodeo arena', ico: '🤠', w: 44, d: 34, pay: 300, payWhy: 'jackpot barrel races', price: 60000, max: 2, s: 'Pipe-fenced dirt arena with three barrels, bleachers and a clock. Saddle up and run the cloverleaf' },
       { k: 'hay', name: 'Hay bales', ico: '🟫', w: 8, d: 6, pay: 60, payWhy: 'bales sold', price: 1500, s: 'Six round bales' },
       { k: 'coop', name: 'Chicken coop', ico: '🐔', w: 5, d: 4, pay: 25, payWhy: 'eggs', price: 3500, solid: [3, 2.4], s: 'Coop and wire run' },
-      { k: 'garden', name: 'Garden', ico: '🥬', w: 12, d: 10, pay: 40, payWhy: 'farmers market', price: 2000, s: 'Raised rows' },
+      { k: 'garden', name: 'Garden', ico: '🥬', w: 12, d: 10, pay: 40, payWhy: 'farmers market', price: 2000, s: 'Five raised rows and a hose. Plant corn, tomatoes, peppers, watermelons and pumpkins' },
       { k: 'arch', name: 'Entrance arch', ico: '⛩️', w: 12, d: 2, price: 12000, s: 'Your ranch\'s name over the gate' },
       { k: 'road', name: 'Gravel road', ico: '🛣️', w: 8, d: 40, price: 3000, flat: 1, s: 'Forty metres of drive. Turn it to run the other way' },
       { k: 'court', name: 'Basketball court', ico: '🏀', w: 28, d: 15, price: 18000, flat: 1, s: 'Full court with lines and two hoops' },
@@ -8646,6 +8650,7 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
     ];
     const RK_BY = Object.fromEntries(RK.map(r => [r.k, r]));
     const RMAX = 140;
+    const ARENA_BAR = [[-9, 4], [9, 4], [0, -9]];   // barrels in the arena's own frame (first, second, third at the top)
     const PLOTS = new Map();   // plot place id -> place (yours and the ones on other players' land)
     const RL = new Map();      // land id -> { p, lot, g, rs, spin, at, sig }
     const lotsSave = () => (S.lots && typeof S.lots === 'object' ? S.lots : (S.lots = {}));
@@ -8737,6 +8742,25 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
     const STRIPS = new Map();   // track id -> { t, p, land, on }
     let stripGone = [];
     const NOGRASS = new Map(); let grassDue = false;
+    // ---- no trees growing through what you build: the plants under every item on your land are taken down (scaled
+    // to nothing, same as a tree you knock flat), and put back if you take the item away
+    const NOTREE = new Map(); let treeDue = false; const TREE_WAS = new Map();   // key -> [[plant, sx, sy, sz]]
+    function treePush() {
+      treeDue = true; const D = window.__scn && window.__scn.debug; if (!D || !D.PL || !D.PL.cells.size) return;
+      const PL = D.PL, cs = PL.CS; let ch = false;
+      for (const [key, was] of TREE_WAS) { if (NOTREE.has(key)) continue; for (const [i, a, b, c] of was) { PL.SX[i] = a; PL.SY[i] = b; PL.SZ[i] = c; } TREE_WAS.delete(key); ch = true; }
+      for (const [key, rects] of NOTREE) {
+        const old = TREE_WAS.get(key); if (old) { for (const [i, a, b, c] of old) { PL.SX[i] = a; PL.SY[i] = b; PL.SZ[i] = c; } ch = true; }
+        const was = [];
+        for (const [x0, z0, x1, z1] of rects) for (let ci = Math.floor((x0 - 4) / cs); ci <= Math.floor((x1 + 4) / cs); ci++) for (let cj = Math.floor((z0 - 4) / cs); cj <= Math.floor((z1 + 4) / cs); cj++) {
+          const cell = PL.cells.get(ci * 100003 + cj); if (!cell) continue;
+          for (const i of cell) { const x = PL.X[i], z = PL.Z[i]; if (x < x0 - 2 || x > x1 + 2 || z < z0 - 2 || z > z1 + 2 || PL.SX[i] < 0.01) continue; was.push([i, PL.SX[i], PL.SY[i], PL.SZ[i]]); PL.SX[i] = PL.SY[i] = PL.SZ[i] = 0.001; }
+        }
+        if (was.length) { TREE_WAS.set(key, was); ch = true; } else TREE_WAS.delete(key);
+      }
+      if (ch && window.__scn.relayout) try { window.__scn.relayout(); } catch (e) {}
+      treeDue = false;
+    }
     function grassPush() { grassDue = true; if (!window.__egNoGrass) return; try { for (const [k, r] of NOGRASS) window.__egNoGrass(k, r); grassDue = false; } catch (e) {} }
     const hsh = str => { let h = 7; for (const ch of String(str)) h = (h * 31 + ch.charCodeAt(0)) % 999983; return h; };
     const stripId = (land, it) => `ps${hsh(land.id)}_${it.x}_${it.z}_${it.r}`;
@@ -8764,8 +8788,10 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
       }
       for (const [id, v] of [...STRIPS]) if (v.land === land.id && !want.has(id)) { placeGrid.del(v.p); STRIPS.delete(id); stripGone.push(id); }
       // no grass growing through the asphalt
-      { const L = lotOfLand(land), rects = plan ? plan.items.filter(it => RK_BY[it.k].len).map(it => { const b = itBox(it); return [L.cx + b.x0, L.cz + b.z0, L.cx + b.x1, L.cz + b.z1]; }) : [];
-        NOGRASS.set('strip:' + land.id, rects); grassPush(); }
+      { const L = lotOfLand(land), rects = plan ? plan.items.filter(it => RK_BY[it.k].len || it.k === 'arena' || it.k === 'court' || it.k === 'helipad' || it.k === 'pond' || it.k === 'garden').map(it => { const b = itBox(it); return [L.cx + b.x0, L.cz + b.z0, L.cx + b.x1, L.cz + b.z1]; }) : [];
+        NOGRASS.set('strip:' + land.id, rects); grassPush();
+        const all = plan ? plan.items.map(it => { const b = itBox(it, 1); return [L.cx + b.x0, L.cz + b.z0, L.cx + b.x1, L.cz + b.z1]; }) : [];
+        if (all.length) NOTREE.set('land:' + land.id, all); else NOTREE.delete('land:' + land.id); treePush(); }
       stripPush();
     }
     const HERDS = new Map();   // place id -> place, the pens on your own land
@@ -8774,12 +8800,37 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
       if (!plan || !owns(land)) return;
       const L = lotOfLand(land);
       for (const it of plan.items) {
+        if (it.k === 'arena') {
+          const b = itBox(it, 2), W = (lx, lz) => { const [ax, az] = rotXZ(it, lx, lz); return [L.cx + ax, L.cz + az]; };
+          const q = { id: `arena:${land.id}:${it.x}:${it.z}`, type: 'arena', name: `Rodeo arena · ${land.name}`, land: land.id, k: it.k, x: L.cx + it.x, z: L.cz + it.z, blurb: 'Saddle up and run the barrels.',
+            x0: L.cx + b.x0, z0: L.cz + b.z0, x1: L.cx + b.x1, z1: L.cz + b.z1, bar: ARENA_BAR.map(([a, c]) => W(a, c)), start: W(0, RK_BY.arena.d / 2 - 3.6), out: W(0, RK_BY.arena.d / 2 + 6) };
+          placeGrid.add(q, q.x0, q.z0, q.x1, q.z1); HERDS.set(q.id, q); continue;
+        }
+        if (it.k === 'garden') {   // crops: one row per mound, ends in world space
+          const R = RK_BY.garden, b = itBox(it, 2), w = R.w / 2, d = R.d / 2, rows = [];
+          for (let z = -d + 1.5; z < d - 1; z += 1.6) { const [ax, az] = rotXZ(it, -w + 1.2, z), [bx, bz] = rotXZ(it, w - 1.2, z); rows.push([L.cx + ax, L.cz + az, L.cx + bx, L.cz + bz]); }
+          const q = { id: `garden:${land.id}:${it.x}:${it.z}`, type: 'garden', name: `Garden · ${land.name}`, land: land.id, k: it.k, x: L.cx + it.x, z: L.cz + it.z, rows, blurb: 'Plant, water, harvest.',
+            x0: L.cx + b.x0, z0: L.cz + b.z0, x1: L.cx + b.x1, z1: L.cz + b.z1 };
+          placeGrid.add(q, q.x0, q.z0, q.x1, q.z1); HERDS.set(q.id, q); continue;
+        }
+        if (it.k === 'pond') {   // fishing: the water is an ellipse (w-1.6 by d-1.4 in its own frame)
+          const R = RK_BY.pond, b = itBox(it, 3), odd = it.r % 2 === 1, rx = (odd ? R.d / 2 - 1.4 : R.w / 2 - 1.6), rz = (odd ? R.w / 2 - 1.6 : R.d / 2 - 1.4);
+          const q = { id: `pond:${land.id}:${it.x}:${it.z}`, type: 'pond', name: `Stock pond · ${land.name}`, land: land.id, k: it.k, x: L.cx + it.x, z: L.cz + it.z, rx, rz, blurb: 'Cast a line. Bass, crappie, bluegill and catfish.',
+            x0: L.cx + b.x0, z0: L.cz + b.z0, x1: L.cx + b.x1, z1: L.cz + b.z1 };
+          placeGrid.add(q, q.x0, q.z0, q.x1, q.z1); HERDS.set(q.id, q); continue;
+        }
         if (it.k !== 'cattle' && it.k !== 'horses') continue;
         const b = itBox(it, 3), x = L.cx + it.x, z = L.cz + it.z;
         const q = { id: `herd:${land.id}:${it.x}:${it.z}`, type: 'herd', name: `${RK_BY[it.k].name} · ${land.name}`, land: land.id, k: it.k, x, z, blurb: 'Feed them for 25% more tonight, or hire a hand.', x0: L.cx + b.x0, z0: L.cz + b.z0, x1: L.cx + b.x1, z1: L.cz + b.z1 };
         placeGrid.add(q, q.x0, q.z0, q.x1, q.z1); HERDS.set(q.id, q);
       }
     }
+    MENUS.arena = q => {
+      const land = (DATA.P || []).find(x => x.id === q.land), Hs = window.__horse, best = Hs && Hs.best(q.land);
+      return { title: `🤠 ${q.name}`, sub: best ? `Your best: ${best.toFixed(2)} s` : 'Run the cloverleaf: round all three barrels, then race home.', rows: [
+        { t: '🛢️ Run the barrels', s: 'Through the gate, all the way round barrel one, two and three (the arrow shows which), then flat out home through the gate. Knock one over and it\'s 5 seconds.' + (Hs && Hs.HRS.on ? '' : ' We\'ll saddle a horse for you.'), btn: 'Run', act: () => { closeMenu(); if (Hs) Hs.barrels(q); } },
+        { t: '🏆 Your times', s: Hs ? Hs.times(q.land) : '', btn: 'OK', act: () => closeMenu() }] };
+    };
     MENUS.herd = q => {
       const land = (DATA.P || []).find(x => x.id === q.land);
       if (!land || !owns(land)) return { title: q.name, sub: '', rows: [{ t: 'Not yours', s: '', btn: 'OK', act: () => closeMenu() }] };
@@ -9048,6 +9099,21 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
           g.box(-1.5, 0, d - 2.2, 1.5, 0.6, d - 1.6, '#7a5a3a');
           break;
         }
+        case 'arena': {   // the barrel pattern: barrels at ARENA_BAR, the timer line across the gate at +z
+          g.box(-w + 0.5, 0, -d + 0.5, w - 0.5, 0.07, d - 0.5, '#a8865a');
+          for (let i = 0; i < 40; i++) { const x = (rnd() - 0.5) * (R.w - 4), z = (rnd() - 0.5) * (R.d - 4); g.box(x - 1.4, 0.07, z - 0.3, x + 1.4, 0.075, z + 0.3, '#9a7a50'); }   // drag marks
+          const PIPE = '#e8e4dc', x0 = -w + 0.5, x1 = w - 0.5, z0 = -d + 0.5, z1 = d - 0.5;
+          for (const y of [0.55, 1.05, 1.55]) { g.box(x0, y, z0 - 0.05, x1, y + 0.08, z0 + 0.05, PIPE); g.box(x0 - 0.05, y, z0, x0 + 0.05, y + 0.08, z1, PIPE); g.box(x1 - 0.05, y, z0, x1 + 0.05, y + 0.08, z1, PIPE);
+            g.box(x0, y, z1 - 0.05, -3, y + 0.08, z1 + 0.05, PIPE); g.box(3, y, z1 - 0.05, x1, y + 0.08, z1 + 0.05, PIPE); }
+          for (let x = x0; x <= x1 + 0.01; x += 3) { g.cyl(x, z0, 0.07, 0, 1.75, PIPE, 6); if (Math.abs(x) > 3) g.cyl(x, z1, 0.07, 0, 1.75, PIPE, 6); }
+          for (let z = z0; z <= z1 + 0.01; z += 3) { g.cyl(x0, z, 0.07, 0, 1.75, PIPE, 6); g.cyl(x1, z, 0.07, 0, 1.75, PIPE, 6); }
+          g.box(-3.2, 0, z1 - 0.1, -3, 3.4, z1 + 0.1, '#5a4632'); g.box(3, 0, z1 - 0.1, 3.2, 3.4, z1 + 0.1, '#5a4632'); g.box(-3.2, 3.2, z1 - 0.1, 3.2, 3.4, z1 + 0.1, '#5a4632');   // the alley gate
+          g.box(-3, 0.071, z1 - 3.1, 3, 0.08, z1 - 2.9, '#f2efe8');   // timer line
+          for (const [bx, bz] of ARENA_BAR) { g.cyl(bx, bz, 0.3, 0, 0.9, '#2a5aa8', 12); for (const y of [0.15, 0.45, 0.75]) g.cyl(bx, bz, 0.31, y, y + 0.05, '#c8ccd0', 12); g.cyl(bx, bz, 0.31, 0.88, 0.92, '#1a3a78', 12); }
+          for (let r = 0; r < 4; r++) g.box(-14, r * 0.45, -d - 1.2 - r * 0.8, 14, r * 0.45 + 0.45, -d - 0.4 - r * 0.8, r % 2 ? '#8a8e92' : '#9aa0a6');   // bleachers behind
+          g.box(w - 6, 0, z1 + 0.6, w - 5.8, 3.6, z1 + 0.8, '#3a3a3a'); g.box(w - 8, 2.6, z1 + 0.5, w - 3.8, 3.8, z1 + 0.62, '#141414'); g.box(w - 7.7, 2.85, z1 + 0.63, w - 4.1, 3.55, z1 + 0.64, '#c83a1a');   // the clock
+          break;
+        }
         case 'hay': for (let i = 0; i < 6; i++) { const x = -2.6 + (i % 3) * 2.6, z = i < 3 ? -1.4 : 1.4; g.cylX(x, 0.75, z, 0.75, 1.2, '#c8a85a', 12); g.cylX(x, 0.75, z, 0.5, 1.22, '#a88a42', 10); } break;
         case 'coop': {
           g.box(-1.5, 0.5, -1.2, 1.5, 2.0, 1.2, '#c8b48a'); g.endHex = '#c8b48a'; g.gable(-1.5, 1.5, -1.2, 1.2, 2.0, 0.8, '#7a2a22', 0.2);
@@ -9058,7 +9124,8 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
         }
         case 'garden': {
           g.box(-w + 0.3, 0, -d + 0.3, w - 0.3, 0.08, d - 0.3, '#6a5a42');
-          for (let z = -d + 1.5; z < d - 1; z += 1.6) { g.box(-w + 1, 0, z - 0.45, w - 1, 0.3, z + 0.45, '#5a3a22'); for (let x = -w + 1.5; x < w - 1; x += 0.9) { const rr = 0.16 + rnd() * 0.1; g.dome(x, 0.3, z, rr, rnd() > 0.3 ? '#3a7a2a' : '#6a9a3a'); g.dome(x + 0.12, 0.3, z + 0.1, rr * 0.7, '#4a8a32'); } }
+          for (let z = -d + 1.5; z < d - 1; z += 1.6) { g.box(-w + 1, 0, z - 0.45, w - 1, 0.3, z + 0.45, '#5a3a22'); for (let x = -w + 1.3; x < w - 1; x += 1.1) g.box(x - 0.05, 0.3, z - 0.3, x + 0.05, 0.31, z + 0.3, '#4a3020'); }
+          g.box(w - 0.9, 0, -d + 0.4, w - 0.4, 0.9, -d + 0.9, '#2a6a3a'); g.cyl(w - 0.65, -d + 0.65, 0.3, 0.9, 0.95, '#2a6a3a', 10);   // the hose reel
           break;
         }
         case 'arch': {
@@ -9188,6 +9255,7 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
     function ranchStep() {
       if (stripGone.length || [...STRIPS.values()].some(v => !v.on)) stripPush();
       if (grassDue) grassPush();
+      if (treeDue) treePush();
       const cx = camera.position.x, cz = camera.position.z;
       for (const r of RL.values()) {
         if (!r.lot || !r.lot.items.length) { if (r.g) ranchDrop(r); continue; }
@@ -49952,6 +50020,302 @@ body.phoning #lopill,body.creating #lopill{display:none}
   }
   const _hbStepFoot = stepFoot;
   stepFoot = function (dt) { const r = _hbStepFoot.apply(this, arguments); try { hbStep(dt); } catch (e) { console.warn('horse: ' + e.message); hbOff(true); } return r; };
+  // ---- barrel racing (Kimari 2026-11-30 "keep doin the same process"): the cloverleaf in your rodeo arena. You start in
+  // the alley, the clock starts when you cross the timer line, you go round barrel one, two and three (all the way round
+  // each: about 300 degrees counts), then back across the line. A barrel you hit costs 5 s. Best times saved per arena.
+  const BR = { on: false, q: null, t: 0, i: 0, ang: 0, prev: null, pen: 0, hit: [], phase: '', hud: null, mark: null, cd: 0 };
+  const brS = () => (S.barrels && typeof S.barrels === 'object' ? S.barrels : (S.barrels = {}));
+  const brBest = land => { const b = brS()[land]; return b && b.best ? b.best : 0; };
+  function brTimes(land) { const b = brS()[land]; if (!b || !b.runs || !b.runs.length) return 'No runs yet.'; return b.runs.slice(-5).reverse().map(r => `${r.t.toFixed(2)} s${r.pen ? ` (+${r.pen})` : ''}`).join(' · ') + ` · best ${b.best.toFixed(2)} s`; }
+  function brHud(txt) {
+    if (!BR.hud) { const d = BR.hud = document.createElement('div'); d.id = 'brhud'; d.style.cssText = 'position:fixed;left:50%;top:calc(64px + env(safe-area-inset-top));transform:translateX(-50%);z-index:30;padding:6px 14px;border-radius:12px;background:rgba(12,10,8,.78);color:#fff;font:800 20px/1.2 system-ui,sans-serif;text-align:center;pointer-events:none;white-space:nowrap'; document.body.appendChild(d); }
+    BR.hud.style.display = txt ? '' : 'none'; if (txt) BR.hud.innerHTML = txt;
+  }
+  function brMark(x, z) {
+    if (!BR.mark) { const m = BR.mark = new THREE.Mesh(new THREE.ConeGeometry(0.45, 0.9, 12), new THREE.MeshBasicMaterial({ color: 0xffd23f })); m.rotation.x = Math.PI; scene.add(m); }
+    BR.mark.visible = x != null; if (x != null) BR.mark.position.set(x, 2.3 + Math.sin(performance.now() / 250) * 0.2, z);
+  }
+  function brStart(q) {
+    if (BR.on) return false;
+    if (!HRS.on && !hbMount(1)) return false;
+    // into the alley, facing in
+    const [sx, sz] = q.out, [tx, tz] = q.start, yaw = Math.atan2(-(tx - sx), -(tz - sz));
+    foot.x = sx; foot.z = sz; foot.vx = foot.vz = 0; foot.target = null; foot.yaw = foot.camYaw = yaw; foot.holder.position.set(sx, foot.holder.position.y, sz); foot.holder.rotation.y = yaw;
+    Object.assign(BR, { on: true, q, t: 0, i: 0, ang: 0, prev: null, pen: 0, hit: [false, false, false], phase: 'wait', cd: 0 });
+    brHud('Cross the line to start the clock'); toast('🛢️ Barrels: through the gate and follow the arrow. Go all the way round each one.', 'good');
+    return true;
+  }
+  function brEnd(msg, kind) { BR.on = false; brHud(''); brMark(null); if (msg) toast(msg, kind || ''); }
+  function brStep(dt) {
+    if (!BR.on) return;
+    if (!HRS.on || !foot.on) { brEnd('Barrel run off: you got down.', 'bad'); return; }
+    const q = BR.q, [sx, sz] = q.start, [ox, oz] = q.out, x = foot.x, z = foot.z;
+    // which side of the timer line you're on: + is inside the arena
+    const nx = sx - ox, nz = sz - oz, nl = Math.hypot(nx, nz) || 1, side = ((x - sx) * nx + (z - sz) * nz) / nl;
+    if (BR.phase === 'wait') { brMark(q.bar[0][0], q.bar[0][1]); if (side > 0) { BR.phase = 'run'; BR.t = 0; } return; }
+    BR.t += dt;
+    if (BR.t > 60) { brEnd('No time: 60 seconds is a no-time. Try it again.', 'bad'); return; }
+    for (let k = 0; k < 3; k++) { const [bx, bz] = q.bar[k]; if (!BR.hit[k] && Math.hypot(x - bx, z - bz) < 0.85) { BR.hit[k] = true; BR.pen += 5; toast(`💥 Knocked barrel ${k + 1}. +5 seconds.`, 'bad'); } }
+    if (BR.i < 3) {
+      const [bx, bz] = q.bar[BR.i], a = Math.atan2(z - bz, x - bx), d = Math.hypot(x - bx, z - bz);
+      if (BR.prev != null && d < 10) { let da = a - BR.prev; while (da > Math.PI) da -= Math.PI * 2; while (da < -Math.PI) da += Math.PI * 2; BR.ang += da; }
+      BR.prev = a;
+      if (Math.abs(BR.ang) > Math.PI * 1.65) { BR.i++; BR.ang = 0; BR.prev = null; if (BR.i < 3) toast(`Barrel ${BR.i} ✓`); }
+      brMark(...(BR.i < 3 ? q.bar[BR.i] : [sx, sz]));
+      brHud(`⏱ ${BR.t.toFixed(2)}${BR.pen ? ` <small>+${BR.pen}</small>` : ''} · barrel ${Math.min(3, BR.i + 1)}`);
+    } else {
+      brMark(sx, sz); brHud(`⏱ ${BR.t.toFixed(2)}${BR.pen ? ` <small>+${BR.pen}</small>` : ''} · home!`);
+      if (side < 0) {   // back across the line
+        const tot = BR.t + BR.pen, b = brS()[q.land] || (brS()[q.land] = { best: 0, runs: [] }), pb = !b.best || tot < b.best;
+        b.runs.push({ t: +tot.toFixed(2), pen: BR.pen, day: S.day }); if (b.runs.length > 20) b.runs.splice(0, b.runs.length - 20); if (pb) b.best = +tot.toFixed(2);
+        BR.last = tot; save();
+        brEnd(`🏁 ${tot.toFixed(2)} s${BR.pen ? ` (${BR.pen} s in penalties)` : ''}${pb ? ' · new best!' : ` · best ${b.best.toFixed(2)} s`}`, pb ? 'good' : '');
+        if (pb && typeof netSay === 'function' && typeof netOn === 'function' && netOn()) try { netSay(`🛢️ ran the barrels in ${tot.toFixed(2)} s at ${(DATA.P || []).find(p => p.id === q.land)?.name || 'my arena'}`); } catch (e) {}
+      }
+    }
+  }
+  const _brStepFoot = stepFoot;
+  stepFoot = function (dt) { const r = _brStepFoot.apply(this, arguments); try { brStep(dt); } catch (e) { console.warn('barrels: ' + e.message); brEnd(); } return r; };
+  // ===== FISHING (Kimari 2026-11-30, the ranch's "and more"): cast at your stock pond. The bobber sits out on the water,
+  // a fish bites (the bobber dips), hook it in time, then reel: hold to bring it in, but the fish runs and the line's
+  // tension climbs; let off when it runs or it snaps. Bluegill, crappie, largemouth, channel cat and the odd big flathead.
+  // Keep them in your cooler: sell the catch at the pond or fry one up. =====
+  const FISH = [
+    { k: 'bluegill', name: 'Bluegill', ico: '🐟', w: 35, lb: [0.2, 1.1], per: 2 },
+    { k: 'crappie', name: 'Crappie', ico: '🐟', w: 20, lb: [0.4, 2.2], per: 4 },
+    { k: 'bass', name: 'Largemouth bass', ico: '🐟', w: 25, lb: [1, 9.5], per: 6 },
+    { k: 'channel', name: 'Channel catfish', ico: '🐡', w: 15, lb: [2, 15], per: 3 },
+    { k: 'flathead', name: 'Flathead catfish', ico: '🐡', w: 5, lb: [10, 48], per: 3 } ];
+  const FSH = { on: false, q: null, st: '', t: 0, biteAt: 0, at: null, bob: null, rod: null, line: null, fish: null, dist: 0, ten: 0, hold: false, run: 0, runT: 0, ui: null, anchor: null };
+  const ROD_PRICE = 75, STOCK_PRICE = 800;
+  const cooler = () => (Array.isArray(S.cooler) ? S.cooler : (S.cooler = []));
+  const fsStocked = land => !!(S.pondStock && S.pondStock[land] >= S.day);
+  function fsUI() {
+    if (FSH.ui) return FSH.ui;
+    const d = FSH.ui = document.createElement('div'); d.id = 'fishui';
+    d.style.cssText = 'position:fixed;right:16px;bottom:calc(150px + env(safe-area-inset-bottom));z-index:31;display:flex;flex-direction:column;align-items:flex-end;gap:8px;font:800 16px system-ui,sans-serif';
+    d.innerHTML = '<div id="fishmsg" style="padding:6px 12px;border-radius:12px;background:rgba(12,10,8,.78);color:#fff;max-width:60vw;text-align:right"></div>'
+      + '<div id="fishbar" style="width:180px;height:12px;border-radius:6px;background:rgba(255,255,255,.18);overflow:hidden;display:none"><div style="height:100%;width:0;background:#3ddc84"></div></div>'
+      + '<div style="display:flex;gap:8px"><button id="fishdone" class="btn" style="padding:10px 12px;border-radius:14px;background:rgba(20,16,12,.78);color:#fff;border:1px solid rgba(255,255,255,.25)">Done</button>'
+      + '<button id="fishgo" class="btn" style="padding:16px 22px;border-radius:18px;background:#1f6a3a;color:#fff;border:1px solid rgba(255,255,255,.3);font-size:19px;touch-action:none">🎣 Cast</button></div>';
+    document.body.appendChild(d);
+    const go = d.querySelector('#fishgo');
+    go.addEventListener('pointerdown', e => { e.preventDefault(); fsPress(true); });
+    for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) go.addEventListener(ev, () => fsPress(false));
+    d.querySelector('#fishdone').onclick = () => fsStop();
+    return d;
+  }
+  function fsMsg(t, btn, bar) {
+    const d = fsUI(); d.style.display = FSH.on ? 'flex' : 'none';
+    if (t != null) d.querySelector('#fishmsg').innerHTML = t;
+    if (btn != null) d.querySelector('#fishgo').textContent = btn;
+    const b = d.querySelector('#fishbar'); b.style.display = bar == null ? 'none' : '';
+    if (bar != null) { const f = b.firstChild; f.style.width = Math.round(clamp(bar, 0, 1) * 100) + '%'; f.style.background = bar > 0.8 ? '#ff4a3a' : bar > 0.55 ? '#ffd23f' : '#3ddc84'; }
+  }
+  function fsPress(down) {
+    if (!FSH.on) return;
+    if (down && (FSH.st === 'idle' || FSH.st === 'miss')) return fsCast();
+    if (down && FSH.st === 'bite') return fsHook();
+    if (FSH.st === 'fight') FSH.hold = down;
+  }
+  function fsStart(q) {
+    if (FSH.on) return false;
+    if (!foot.on || inside) { toast('Get out and walk up to the bank.', 'bad'); return false; }
+    if (!S.rod) { if (!spend(ROD_PRICE, 'Rod, reel and a box of tackle')) return false; S.rod = 1; save(); toast('🎣 Bought a rod and reel.', 'good'); }
+    try { if (window.__horse && window.__horse.HRS.on) window.__horse.off(true); } catch (e) {}
+    // walk to the bank nearest you, facing the water
+    const a = Math.atan2((foot.z - q.z) / q.rz, (foot.x - q.x) / q.rx), bx = q.x + Math.cos(a) * (q.rx + 1.1), bz = q.z + Math.sin(a) * (q.rz + 1.1);
+    const yaw = Math.atan2(-(q.x - bx), -(q.z - bz));
+    foot.x = bx; foot.z = bz; foot.vx = foot.vz = 0; foot.target = null; foot.yaw = foot.camYaw = yaw; foot.holder.position.set(bx, foot.holder.position.y, bz); foot.holder.rotation.y = yaw;
+    Object.assign(FSH, { on: true, q, st: 'idle', t: 0, fish: null, hold: false, ten: 0, anchor: [bx, bz] });
+    // the rod in your hands, a line and a bobber
+    const rod = FSH.rod = new THREE.Group(); rod.position.set(0.12, 1.12, -0.32); rod.rotation.x = -0.87;
+    const mat = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.5 });
+    const blank = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.018, 2.3, 6), mat); blank.position.y = 1.0; rod.add(blank);
+    const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.36, 8), new THREE.MeshStandardMaterial({ color: 0x5a3a22, roughness: 0.9 })); grip.position.y = -0.1; rod.add(grip);
+    const reel = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.05, 10), new THREE.MeshStandardMaterial({ color: 0x8a8e92, metalness: 0.6, roughness: 0.4 })); reel.rotation.z = Math.PI / 2; reel.position.set(0, 0.08, 0.05); rod.add(reel);
+    FSH.tip = new THREE.Object3D(); FSH.tip.position.y = 2.15; rod.add(FSH.tip);
+    foot.holder.add(rod);
+    const bob = FSH.bob = new THREE.Group(); const top = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), new THREE.MeshStandardMaterial({ color: 0xe8241a, emissive: 0x401008 })); const bot = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xf2efe8 })); top.scale.y = 0.8; bob.add(top, bot); bob.visible = false; scene.add(bob);
+    const lg = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]); FSH.line = new THREE.Line(lg, new THREE.LineBasicMaterial({ color: 0xdedede, transparent: true, opacity: 0.7 })); FSH.line.frustumCulled = false; FSH.line.visible = false; scene.add(FSH.line);
+    fsMsg(`${q.name.split(' · ')[0]}${fsStocked(q.land) ? ' · stocked 🐟' : ''}. Tap Cast.`, '🎣 Cast');
+    return true;
+  }
+  function fsCast() {
+    const q = FSH.q, [ax, az] = FSH.anchor, dx = q.x - ax, dz = q.z - az, d = Math.hypot(dx, dz) || 1, out = Math.min(d + Math.min(q.rx, q.rz) * 0.4, 9);
+    FSH.at = [ax + dx / d * out, az + dz / d * out]; FSH.dist = out; FSH.st = 'wait'; FSH.t = 0;
+    FSH.biteAt = (fsStocked(q.land) ? 2 : 3.5) + Math.random() * (fsStocked(q.land) ? 5 : 9);
+    FSH.bob.visible = true; FSH.line.visible = true; FSH.castT = 0;
+    fsMsg('Waiting on a bite...', '…');
+  }
+  function fsPick() {
+    const st = fsStocked(FSH.q.land), tot = FISH.reduce((t, f) => t + f.w * (st && f.lb[1] > 5 ? 1.8 : 1), 0); let r = Math.random() * tot;
+    for (const f of FISH) { r -= f.w * (st && f.lb[1] > 5 ? 1.8 : 1); if (r <= 0) return f; } return FISH[0];
+  }
+  function fsHook() {
+    const f = fsPick(), u = Math.pow(Math.random(), 1.8), lb = +(f.lb[0] + (f.lb[1] - f.lb[0]) * u).toFixed(1);
+    FSH.fish = { f, lb, str: 0.35 + Math.min(1.3, lb / 14) }; FSH.st = 'fight'; FSH.ten = 0.15; FSH.run = 1; FSH.runT = 0.8 + Math.random(); FSH.hold = false;
+    try { navigator.vibrate && navigator.vibrate(60); } catch (e) {}
+    fsMsg('🐟 Fish on! Hold to reel. Let off when it runs.', 'Reel (hold)', FSH.ten);
+  }
+  function fsLand() {
+    const { f, lb } = FSH.fish, c = cooler(); c.push({ k: f.k, lb }); if (c.length > 24) c.shift();
+    S.fishBest = S.fishBest || {}; const pb = !S.fishBest[f.k] || lb > S.fishBest[f.k]; if (pb) S.fishBest[f.k] = lb; save();
+    toast(`${f.ico} ${f.name}, ${lb} lb${pb ? ' · your biggest yet!' : ''}`, 'good'); FSH.last = { k: f.k, lb };
+    FSH.st = 'idle'; FSH.fish = null; FSH.bob.visible = false; FSH.line.visible = false; fsMsg(`In the cooler: ${c.length}. Cast again?`, '🎣 Cast');
+  }
+  function fsLose(why) { FSH.st = 'miss'; FSH.fish = null; FSH.bob.visible = false; FSH.line.visible = false; FSH.lost = why; fsMsg(why, '🎣 Cast'); }
+  function fsStop(quiet) {
+    if (!FSH.on) return; FSH.on = false;
+    for (const k of ['rod', 'bob', 'line']) { const o = FSH[k]; if (o) { if (o.parent) o.parent.remove(o); o.traverse(m => { if (m.geometry) m.geometry.dispose(); if (m.material) m.material.dispose(); }); FSH[k] = null; } }
+    if (FSH.ui) FSH.ui.style.display = 'none';
+    if (!quiet) toast(`Put the rod up. ${cooler().length} in the cooler.`);
+  }
+  const _fsV = new THREE.Vector3(), _fsW = new THREE.Vector3();
+  function fsStep(dt) {
+    if (!FSH.on) return;
+    if (!foot.on || inside || (window.__horse && window.__horse.HRS.on)) { fsStop(true); return; }
+    if (Math.hypot(foot.x - FSH.anchor[0], foot.z - FSH.anchor[1]) > 1.2) { fsStop(); return; }   // walked off
+    FSH.t += dt;
+    const P = ME, IK = window.__ik, H = foot.holder;
+    if (P && P.upper && IK) {   // both hands on the grip
+      H.updateMatrixWorld(true); P.root.updateMatrixWorld(true);
+      const shake = FSH.st === 'fight' ? Math.sin(FSH.t * 30) * 0.02 * (FSH.run ? 1 : 0.3) : 0;
+      FSH.rod.rotation.x = FSH.st === 'fight' ? -0.55 - (FSH.hold ? 0.25 : 0) + shake : FSH.st === 'wait' || FSH.st === 'bite' ? -0.95 : -0.87;
+      for (let i = 0; i < 2; i++) { _fsV.set(i === 0 ? 0.13 : 0.1, i === 0 ? 1.1 : 1.24, i === 0 ? -0.33 : -0.2); H.localToWorld(_fsV); P.upper.worldToLocal(_fsV); IK.armIK(P, i, _fsV, IK.POLE_A[i], 1); }
+    }
+    if (FSH.st === 'wait' || FSH.st === 'bite' || FSH.st === 'fight') {
+      const [bx, bz] = FSH.at; let by = 0.1 + Math.sin(FSH.t * 2.2) * 0.012;
+      if (FSH.st === 'wait' && FSH.t > FSH.biteAt) { FSH.st = 'bite'; FSH.biteT = 0; fsMsg('❗ Bite! Hook it!', '❗ Hook!'); try { navigator.vibrate && navigator.vibrate([40, 40, 40]); } catch (e) {} }
+      if (FSH.st === 'bite') { FSH.biteT += dt; by -= 0.06 + Math.abs(Math.sin(FSH.biteT * 14)) * 0.05; if (FSH.biteT > 1.4) fsLose('Too slow. It spit the hook.'); }
+      if (FSH.st === 'fight') {
+        const F = FSH.fish; FSH.runT -= dt; if (FSH.runT <= 0) { FSH.run = FSH.run ? 0 : 1; FSH.runT = FSH.run ? 0.5 + Math.random() * 1.3 * F.str : 0.7 + Math.random() * 1.4; }
+        if (FSH.hold) { FSH.dist -= (FSH.run ? 0.5 : 2.1) * dt; FSH.ten += (FSH.run ? 0.55 * F.str + 0.15 : 0.1) * dt; }
+        else { FSH.dist += FSH.run ? F.str * 1.1 * dt : 0; FSH.ten -= 0.55 * dt; }
+        FSH.ten = clamp(FSH.ten, 0, 1.2);
+        if (FSH.ten >= 1) { fsLose('💥 Snap! The line broke.'); }
+        else if (FSH.dist > 16) { fsLose('It ran off with the line. Gone.'); }
+        else if (FSH.dist <= 0.8) { fsLand(); }
+        else {
+          const [ax, az] = FSH.anchor, dx = FSH.at[0] - ax, dz = FSH.at[1] - az, d = Math.hypot(dx, dz) || 1;
+          FSH.at = [ax + dx / d * FSH.dist + (FSH.run ? Math.sin(FSH.t * 3) * 0.04 : 0), az + dz / d * FSH.dist]; by = 0.05;
+          fsMsg(`${FSH.run ? '🐟 It\'s running! Let off!' : 'Reel! Reel!'} · ${FSH.dist.toFixed(1)} m`, FSH.hold ? 'Reeling…' : 'Reel (hold)', FSH.ten);
+        }
+      }
+      if (FSH.bob) FSH.bob.position.set(FSH.at[0], by, FSH.at[1]);
+      if (FSH.line && FSH.tip) { FSH.tip.getWorldPosition(_fsW); const a = FSH.line.geometry.attributes.position.array; a[0] = _fsW.x; a[1] = _fsW.y; a[2] = _fsW.z; a[3] = FSH.at[0]; a[4] = by + 0.05; a[5] = FSH.at[1]; FSH.line.geometry.attributes.position.needsUpdate = true; }
+    }
+  }
+  const _fsStepFoot = stepFoot;
+  stepFoot = function (dt) { const r = _fsStepFoot.apply(this, arguments); try { fsStep(dt); } catch (e) { console.warn('fishing: ' + e.message); fsStop(true); } return r; };
+  const _fsEnter = enterInterior; enterInterior = function () { fsStop(true); return _fsEnter.apply(this, arguments); };
+  const _fsGetIn = getIn; getIn = function () { fsStop(true); return _fsGetIn.apply(this, arguments); };
+  const fsWorth = () => cooler().reduce((t, c) => { const f = FISH.find(x => x.k === c.k); return t + (f ? f.per * c.lb : 0); }, 0);
+  MENUS.pond = q => {
+    const c = cooler(), st = fsStocked(q.land), worth = Math.round(fsWorth());
+    const best = S.fishBest ? Object.entries(S.fishBest).map(([k, lb]) => `${FISH.find(f => f.k === k)?.name || k} ${lb} lb`).join(' · ') : '';
+    return { title: `🎣 ${q.name}`, sub: `${c.length} in your cooler${st ? ' · stocked' : ''}${best ? ' · best: ' + best : ''}`, rows: [
+      { t: '🎣 Go fishing', s: S.rod ? 'Cast from the bank. Hook it when the bobber dips, then reel: let off when it runs.' : `You need a rod and reel (${money(ROD_PRICE)}). We'll get you one.`, btn: S.rod ? 'Fish' : `Fish ${money(ROD_PRICE)}`, act: () => { closeMenu(); fsStart(q); } },
+      { t: '💵 Sell your catch', s: c.length ? `${c.length} fish to the bait shop by the pound: ${money(worth)}` : 'Nothing in the cooler yet.', btn: c.length ? money(worth) : 'Sell', off: !c.length, act: () => { if (!c.length) return; earn(worth, `${c.length} fish sold`); S.cooler = []; save(); renderMenu(); } },
+      { t: '🔥 Fry one up', s: c.length ? 'Cornmeal and a skillet. Food +35, energy +5.' : 'Catch one first.', btn: 'Eat', off: !c.length, act: () => { const f = c.pop(); S.hunger = clamp100(S.hunger + 35); S.energy = clamp100(S.energy + 5); save(); toast(`🔥 Fried ${FISH.find(x => x.k === f.k)?.name || 'fish'}. Food ${Math.round(S.hunger)}.`, 'good'); renderMenu(); } },
+      st ? { t: '🐟 Stocked', s: `Bigger fish and quicker bites through day ${S.pondStock[q.land]}.`, btn: '', off: true, act: () => {} }
+         : { t: '🐟 Stock the pond', s: `${money(STOCK_PRICE)}: a truck of bass and catfish. Bigger fish and quicker bites for a week.`, btn: money(STOCK_PRICE), act: () => { if (!spend(STOCK_PRICE, 'Stocked the pond')) return; S.pondStock = S.pondStock || {}; S.pondStock[q.land] = S.day + 7; save(); toast('🐟 The truck backed up and dumped them in. Give them a day.', 'good'); renderMenu(); } }] };
+  };
+  // ===== CROPS (Kimari 2026-11-30, the ranch's "and more"): your garden's five rows. Plant a row (seed costs a little),
+  // water the garden each day (the hose at the card, or rain does it), and every night you sleep a watered row grows a
+  // day. Ripe rows get harvested into your pantry: sell it at the farmers market or eat it. A row left dry three days
+  // in a row wilts and dies. =====
+  const CROP = [
+    { k: 'corn', name: 'Sweet corn', ico: '🌽', seed: 20, days: 4, yield: 12, per: 3, food: 12 },
+    { k: 'tomato', name: 'Tomatoes', ico: '🍅', seed: 15, days: 3, yield: 15, per: 2, food: 8 },
+    { k: 'pepper', name: 'Jalapeños', ico: '🌶️', seed: 12, days: 3, yield: 20, per: 1.5, food: 4 },
+    { k: 'melon', name: 'Watermelons', ico: '🍉', seed: 30, days: 5, yield: 4, per: 9, food: 25 },
+    { k: 'pumpkin', name: 'Pumpkins', ico: '🎃', seed: 35, days: 6, yield: 3, per: 12, food: 20 } ];
+  const CROP_BY = Object.fromEntries(CROP.map(c => [c.k, c]));
+  const crS = id => { S.crops = S.crops || {}; return S.crops[id] || (S.crops[id] = { rows: [] }); };
+  const pantry = () => (S.pantry && typeof S.pantry === 'object' ? S.pantry : (S.pantry = {}));
+  const rained = () => { try { const W = window.__weather || window.__wx; return !!(W && (W.rain > 0.2 || (W.now && W.now.rain > 0.2))); } catch (e) { return false; } };
+  function crRow(q, i) { const G = crS(q.id); return G.rows[i] || null; }
+  function crPlant(q, i, k) {
+    const c = CROP_BY[k]; if (!c || crRow(q, i)) return false;
+    if (!spend(c.seed, `${c.name} seed`)) return false;
+    crS(q.id).rows[i] = { k, g: 0, w: -1, dry: 0, day: S.day }; save(); crDirty = true;
+    toast(`${c.ico} Planted a row of ${c.name.toLowerCase()}. Water it every day: ripe in ${c.days} days.`, 'good'); return true;
+  }
+  function crWater(q) { const G = crS(q.id); let n = 0; for (const r of G.rows) if (r && r.g < CROP_BY[r.k].days) { if (r.w !== S.day) n++; r.w = S.day; } save(); crDirty = true; if (n) toast(`💧 Watered ${n} row${n === 1 ? '' : 's'}.`, 'good'); else toast('Nothing needs water.'); return n; }
+  function crHarvest(q, i) {
+    const r = crRow(q, i); if (!r) return false; const c = CROP_BY[r.k]; if (r.g < c.days) return false;
+    const P = pantry(); P[r.k] = (P[r.k] || 0) + c.yield; crS(q.id).rows[i] = null; save(); crDirty = true;
+    toast(`🧺 Picked ${c.yield} ${c.name.toLowerCase()}.`, 'good'); return true;
+  }
+  function crGrow(day) {   // a night's sleep after `day`
+    const wet = rained(); let grew = 0, died = 0;
+    for (const G of Object.values(S.crops || {})) for (let i = 0; i < G.rows.length; i++) {
+      const r = G.rows[i]; if (!r) continue; const c = CROP_BY[r.k]; if (!c || r.g >= c.days) continue;
+      if (r.w === day || wet) { r.g++; r.dry = 0; grew++; } else if (++r.dry >= 3) { G.rows[i] = null; died++; }
+    }
+    if (grew || died) { save(); crDirty = true; }
+    if (died) setTimeout(() => toast(`🥀 ${died} garden row${died === 1 ? '' : 's'} dried up and died. Water them every day.`, 'bad'), 3200);
+    return { grew, died };
+  }
+  const _crSleep = sleep;
+  sleep = function () { const d0 = S.day, r = _crSleep.apply(this, arguments); try { if (S.day !== d0) crGrow(d0); } catch (e) { console.warn('crops: ' + e.message); } return r; };
+  const crWorth = () => Object.entries(pantry()).reduce((t, [k, n]) => t + (CROP_BY[k] ? CROP_BY[k].per * n : 0), 0);
+  MENUS.garden = q => {
+    const G = crS(q.id), P = pantry(), have = Object.entries(P).filter(([k, n]) => n > 0 && CROP_BY[k]);
+    const needs = G.rows.some(r => r && r.g < CROP_BY[r.k].days && r.w !== S.day);
+    const rows = [{ t: needs ? '💧 Water the garden' : '💧 Watered today', s: needs ? 'Run the hose down every row. Watered rows grow a day each night you sleep.' : 'Every row\'s had its water. Come back tomorrow.', btn: needs ? 'Water' : '', off: !needs, act: () => { crWater(q); renderMenu(); } }];
+    for (let i = 0; i < q.rows.length; i++) {
+      const r = G.rows[i], c = r && CROP_BY[r.k];
+      if (!r) rows.push({ t: `Row ${i + 1} · empty`, s: 'Turned and ready.', btn: 'Plant', act: () => openMenu(() => ({ title: `Plant row ${i + 1}`, sub: q.name, rows: CROP.map(cc => ({ t: `${cc.ico} ${cc.name}`, s: `Ripe in ${cc.days} watered days · picks ${cc.yield} · ${money(cc.per)} each at the market`, btn: money(cc.seed), act: () => { if (crPlant(q, i, cc.k)) openMenu(() => MENUS.garden(q)); } })).concat([{ t: 'Back', s: '', btn: 'Back', act: () => openMenu(() => MENUS.garden(q)) }]) })) });
+      else if (r.g >= c.days) rows.push({ t: `Row ${i + 1} · ${c.ico} ${c.name} · ripe!`, s: `Pick ${c.yield}.`, btn: 'Harvest', act: () => { crHarvest(q, i); renderMenu(); } });
+      else rows.push({ t: `Row ${i + 1} · ${c.ico} ${c.name} · day ${r.g}/${c.days}`, s: r.w === S.day ? 'Watered today ✓' : r.dry ? `Thirsty: ${r.dry} dry day${r.dry === 1 ? '' : 's'}. Water it.` : 'Needs water today.', btn: '', off: true, act: () => {} });
+    }
+    rows.push({ t: '🧺 Your harvest', s: have.length ? have.map(([k, n]) => `${n} ${CROP_BY[k].ico}`).join(' · ') + ` · ${money(Math.round(crWorth()))} at the market` : 'Nothing picked yet.', btn: have.length ? `Sell ${money(Math.round(crWorth()))}` : 'Sell', off: !have.length, act: () => { const v = Math.round(crWorth()); if (!v) return; earn(v, 'Farmers market'); S.pantry = {}; save(); renderMenu(); } });
+    if (have.length) rows.push({ t: '🍽️ Eat from the garden', s: `A ${CROP_BY[have[0][0]].name.toLowerCase().replace(/s$/, '')} plate: food +${CROP_BY[have[0][0]].food * 2}.`, btn: 'Eat', act: () => { const k = have[0][0], c = CROP_BY[k], n = Math.min(P[k], 2); P[k] -= n; S.hunger = clamp100(S.hunger + c.food * n); save(); toast(`${c.ico} Food ${Math.round(S.hunger)}.`, 'good'); renderMenu(); } });
+    return { title: `🥬 ${q.name}`, sub: `Day ${S.day}${rained() ? ' · it rained, the garden\'s watered' : ''}`, rows };
+  };
+  // ---- what's growing, drawn on the rows of gardens near you (rebuilt when anything changes)
+  let crDirty = true; const CRV = new Map();   // garden id -> { g, sig }
+  function crPlantGeo(c, gr, x, y, z, wet) {   // one plant at growth gr (0..1)
+    const P = [], k = 0.25 + gr * 0.75, leaf = wet ? '#3a8a2a' : '#5a8a32';
+    if (c.k === 'corn') { P.push(['cyl', 0.03, 0.04, 1.9 * k, x, y + 0.95 * k, z, '#6a9a3a']); for (let j = 0; j < 4; j++) P.push(['box', 0.5 * k, 0.02, 0.1, x + (j % 2 ? 0.18 : -0.18) * k, y + (0.4 + j * 0.35) * k, z, leaf, (j % 2 ? -0.5 : 0.5)]); if (gr >= 1) P.push(['cyl', 0.05, 0.04, 0.24, x + 0.07, y + 1.1, z, '#e8d060'], ['cyl', 0.012, 0.012, 0.3, x, y + 1.95, z, '#c8a860']); }
+    else if (c.k === 'melon' || c.k === 'pumpkin') { P.push(['box', 0.9 * k, 0.06, 0.25 * k, x, y + 0.05, z, leaf, 0.3]); if (gr > 0.45) { const r = (c.k === 'melon' ? 0.22 : 0.26) * Math.min(1, (gr - 0.3) * 1.5); P.push(['ball', r, x + 0.12, y + r * 0.85, z + 0.08, c.k === 'melon' ? '#2a6a2a' : '#e07a1a', c.k === 'melon' ? 1.5 : 1]); } }
+    else { const h = (c.k === 'tomato' ? 0.9 : 0.6) * k; P.push(['cyl', 0.02, 0.025, h, x, y + h / 2, z, '#4a7a2a'], ['ball', h * 0.42, x, y + h * 0.75, z, leaf, 1]); if (c.k === 'tomato') P.push(['cyl', 0.012, 0.012, 1.1, x + 0.12, y + 0.55, z, '#a88a5a']); if (gr >= 0.6) for (let j = 0; j < 5; j++) { const a = j * 1.3, rr = h * 0.4; P.push(['ball', c.k === 'tomato' ? 0.055 : 0.035, x + Math.cos(a) * rr, y + h * (0.55 + (j % 3) * 0.12), z + Math.sin(a) * rr, gr >= 1 ? (c.k === 'tomato' ? '#d8281a' : '#2a8a2a') : '#8aa84a', c.k === 'pepper' ? 2 : 1]); } }
+    return P;
+  }
+  function crBuild(q) {
+    const G = crS(q.id), EA = window.__epAnim; if (!EA) return null; const parts = [];
+    for (let i = 0; i < q.rows.length; i++) {
+      const r = G.rows[i]; if (!r) continue; const c = CROP_BY[r.k], gr = clamp(r.g / c.days, 0, 1), [x0, z0, x1, z1] = q.rows[i], n = c.k === 'melon' || c.k === 'pumpkin' ? 5 : 9;
+      for (let j = 0; j < n; j++) { const t = (j + 0.5) / n, x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t;
+        for (const p of crPlantGeo(c, gr, x, 0.3, z, r.w === S.day)) {
+          let gg; if (p[0] === 'cyl') { gg = new THREE.CylinderGeometry(p[1], p[2], Math.max(0.01, p[3]), 6, 1); gg.translate(p[4], p[5], p[6]); parts.push([gg, p[7]]); }
+          else if (p[0] === 'box') { gg = new THREE.BoxGeometry(p[1], p[2], p[3]); gg.rotateZ(p[8] || 0); gg.rotateY(Math.atan2(z1 - z0, x1 - x0) * -1 + (j % 2 ? 1.2 : 0)); gg.translate(p[4], p[5], p[6]); parts.push([gg, p[7]]); }
+          else { gg = new THREE.SphereGeometry(p[1], 8, 6); gg.scale(1, 1 / (p[6] || 1) > 0.9 ? 1 : 1, p[6] || 1); gg.translate(p[2], p[3], p[4]); parts.push([gg, p[5]]); }
+        } }
+    }
+    if (!parts.length) return new THREE.Group();
+    const m = new THREE.Mesh(EA.evMerge(parts), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 })); m.castShadow = true; return m;
+  }
+  function crSync() {
+    const H = window.__home && window.__home.PAY && window.__home.PAY.HERDS; if (!H) return;
+    const px = foot.on ? foot.x : drv.x, pz = foot.on ? foot.z : drv.z, seen = new Set();
+    for (const q of H.values()) {
+      if (q.type !== 'garden' || Math.hypot(q.x - px, q.z - pz) > 220) continue; seen.add(q.id);
+      const G = crS(q.id), sig = JSON.stringify(G.rows) + S.day; let v = CRV.get(q.id);
+      if (v && v.sig === sig) continue;
+      if (v) { scene.remove(v.g); v.g.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); }
+      const g = crBuild(q); if (!g) continue; scene.add(g); CRV.set(q.id, { g, sig });
+    }
+    for (const [id, v] of [...CRV]) if (!seen.has(id)) { scene.remove(v.g); v.g.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); CRV.delete(id); }
+    crDirty = false;
+  }
+  let crT = 0;
+  const _crStepFoot = stepFoot; stepFoot = function (dt) { const r = _crStepFoot.apply(this, arguments); crT -= dt; if (crT <= 0 || crDirty) { crT = 1.5; try { crSync(); } catch (e) { console.warn('crops draw: ' + e.message); } } return r; };
+  const _crStepDrive = stepDrive; stepDrive = function (dt) { const r = _crStepDrive.apply(this, arguments); crT -= dt; if (crT <= 0) { crT = 2.5; try { crSync(); } catch (e) {} } return r; };
+  window.__crops = { CROP, crS, plant: crPlant, water: crWater, harvest: crHarvest, grow: crGrow, pantry, worth: crWorth, sync: crSync, CRV };
+  window.__fish = { FSH, FISH, start: fsStart, cast: fsCast, hook: fsHook, press: fsPress, stop: fsStop, worth: fsWorth, cooler };
   // ---- online: friends see you on your horse (coat, gait from your speed, you in the saddle) and hear it
   const hbNetK = () => HRS.on ? HRS.ci + 1 : 0;
   NET_HOOK.urgent.push(() => hbNetK() !== (HRS.sentK || 0));
@@ -49971,7 +50335,7 @@ body.phoning #lopill,body.creating #lopill{display:none}
     if (v.label) v.label.position.y = 3.1;
   });
   NET_HOOK.kill.push(v => hbPeerDrop(v));
-  window.__horse = { HRS, mount: hbMount, off: hbOff, step: hbStep, anim: hbAnim, seat: hbSeat, clop: hbClop, SND: HB_SND, ctx: () => audioCtx(), GAIT: HRS_GAIT, joy: typeof joy !== 'undefined' ? joy : null };
+  window.__horse = { HRS, mount: hbMount, off: hbOff, step: hbStep, anim: hbAnim, seat: hbSeat, clop: hbClop, SND: HB_SND, BR, barrels: brStart, best: brBest, times: brTimes, brEnd, ctx: () => audioCtx(), GAIT: HRS_GAIT, joy: typeof joy !== 'undefined' ? joy : null };
   { const _hbEnter = enterInterior; enterInterior = function () { hbOff(true); return _hbEnter.apply(this, arguments); }; }
   { const _hbGetIn = getIn; getIn = function () { hbOff(true); return _hbGetIn.apply(this, arguments); }; }
   boot();
