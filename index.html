@@ -1346,6 +1346,7 @@ body.indoors.has-garage:not(.creating):not(.phoning) #garbtn { display: block; }
     landmark: ['Landmark', 'A Fort Worth landmark.'],
     pstrip: ['Drag strip', 'A player-built strip. Race the tree.'],
     herd: ['Pasture', 'Your animals. Feed them or hire a hand.'],
+    arena: ['Rodeo arena', 'Saddle up and run the barrels.'],
   };
   const typeLabel = t => (TYPE_INFO[t] || [t])[0];
   const placeGrid = new Grid(60);
@@ -4305,7 +4306,7 @@ uniform mat3 normalMatrix;
   const STYLE = { repair: 'shop', perf: 'shop', visual: 'shop', rims: 'shop', chop: 'shop', gas: 'store', corner: 'store', food: 'diner', clothing: 'boutique', mall: 'mall', pawn: 'pawn', dispensary: 'pawn', plug: 'trap', trap: 'trap',
     bank: 'bank', dealer: 'showroom', usedlot: 'showroom', trailers: 'office', marina: 'office', realty: 'office', police: 'office', court: 'court', hospital: 'clinic', work: 'office', studio: 'studio', airport: 'airport',
     salebarn: 'office', kennel: 'office', growfarm: 'office', home: 'house', property: 'house' };
-  const OUTDOOR = { land: 'buyProp', meet: 'meet', carshow: 'meet', expo: 'meet', sprint: 'race', roll: 'race', drag: 'strip', pstrip: 'pstrip', herd: 'herd', hoghunt: 'dogs', baypen: 'dogs', rig: 'jobs' };
+  const OUTDOOR = { land: 'buyProp', meet: 'meet', carshow: 'meet', expo: 'meet', sprint: 'race', roll: 'race', drag: 'strip', pstrip: 'pstrip', herd: 'herd', arena: 'arena', hoghunt: 'dogs', baypen: 'dogs', rig: 'jobs' };
   const IN = { scene: null, cam: null, place: null, avatar: null, stations: [], solids: [], W: 0, D: 0, pos: new THREE.Vector3(), target: null, yaw: 0, walk: 0, near: null, camPos: new THREE.Vector3() };
   let inside = false;
   const FLOORS = {};
@@ -8503,6 +8504,7 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
       { k: 'paddock', name: 'Paddock', ico: '🚧', w: 40, d: 30, price: 6000, s: 'Three-rail fence with a gate' },
       { k: 'cattle', name: 'Cattle (8 head)', ico: '🐄', w: 30, d: 24, pay: 650, payWhy: 'calves sold at the sale barn', price: 16000, s: 'Fenced pasture, trough and eight head' },
       { k: 'horses', name: 'Horses (4)', ico: '🐎', w: 24, d: 18, pay: 400, payWhy: 'boarding and trail rides', price: 28000, s: 'Fenced pen with four horses' },
+      { k: 'arena', name: 'Rodeo arena', ico: '🤠', w: 44, d: 34, pay: 300, payWhy: 'jackpot barrel races', price: 60000, max: 2, s: 'Pipe-fenced dirt arena with three barrels, bleachers and a clock. Saddle up and run the cloverleaf' },
       { k: 'hay', name: 'Hay bales', ico: '🟫', w: 8, d: 6, pay: 60, payWhy: 'bales sold', price: 1500, s: 'Six round bales' },
       { k: 'coop', name: 'Chicken coop', ico: '🐔', w: 5, d: 4, pay: 25, payWhy: 'eggs', price: 3500, solid: [3, 2.4], s: 'Coop and wire run' },
       { k: 'garden', name: 'Garden', ico: '🥬', w: 12, d: 10, pay: 40, payWhy: 'farmers market', price: 2000, s: 'Raised rows' },
@@ -8516,6 +8518,7 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
     ];
     const RK_BY = Object.fromEntries(RK.map(r => [r.k, r]));
     const RMAX = 140;
+    const ARENA_BAR = [[-9, 4], [9, 4], [0, -9]];   // barrels in the arena's own frame (first, second, third at the top)
     const PLOTS = new Map();   // plot place id -> place (yours and the ones on other players' land)
     const RL = new Map();      // land id -> { p, lot, g, rs, spin, at, sig }
     const lotsSave = () => (S.lots && typeof S.lots === 'object' ? S.lots : (S.lots = {}));
@@ -8607,6 +8610,25 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
     const STRIPS = new Map();   // track id -> { t, p, land, on }
     let stripGone = [];
     const NOGRASS = new Map(); let grassDue = false;
+    // ---- no trees growing through what you build: the plants under every item on your land are taken down (scaled
+    // to nothing, same as a tree you knock flat), and put back if you take the item away
+    const NOTREE = new Map(); let treeDue = false; const TREE_WAS = new Map();   // key -> [[plant, sx, sy, sz]]
+    function treePush() {
+      treeDue = true; const D = window.__scn && window.__scn.debug; if (!D || !D.PL || !D.PL.cells.size) return;
+      const PL = D.PL, cs = PL.CS; let ch = false;
+      for (const [key, was] of TREE_WAS) { if (NOTREE.has(key)) continue; for (const [i, a, b, c] of was) { PL.SX[i] = a; PL.SY[i] = b; PL.SZ[i] = c; } TREE_WAS.delete(key); ch = true; }
+      for (const [key, rects] of NOTREE) {
+        const old = TREE_WAS.get(key); if (old) { for (const [i, a, b, c] of old) { PL.SX[i] = a; PL.SY[i] = b; PL.SZ[i] = c; } ch = true; }
+        const was = [];
+        for (const [x0, z0, x1, z1] of rects) for (let ci = Math.floor((x0 - 4) / cs); ci <= Math.floor((x1 + 4) / cs); ci++) for (let cj = Math.floor((z0 - 4) / cs); cj <= Math.floor((z1 + 4) / cs); cj++) {
+          const cell = PL.cells.get(ci * 100003 + cj); if (!cell) continue;
+          for (const i of cell) { const x = PL.X[i], z = PL.Z[i]; if (x < x0 - 2 || x > x1 + 2 || z < z0 - 2 || z > z1 + 2 || PL.SX[i] < 0.01) continue; was.push([i, PL.SX[i], PL.SY[i], PL.SZ[i]]); PL.SX[i] = PL.SY[i] = PL.SZ[i] = 0.001; }
+        }
+        if (was.length) { TREE_WAS.set(key, was); ch = true; } else TREE_WAS.delete(key);
+      }
+      if (ch && window.__scn.relayout) try { window.__scn.relayout(); } catch (e) {}
+      treeDue = false;
+    }
     function grassPush() { grassDue = true; if (!window.__egNoGrass) return; try { for (const [k, r] of NOGRASS) window.__egNoGrass(k, r); grassDue = false; } catch (e) {} }
     const hsh = str => { let h = 7; for (const ch of String(str)) h = (h * 31 + ch.charCodeAt(0)) % 999983; return h; };
     const stripId = (land, it) => `ps${hsh(land.id)}_${it.x}_${it.z}_${it.r}`;
@@ -8634,8 +8656,10 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
       }
       for (const [id, v] of [...STRIPS]) if (v.land === land.id && !want.has(id)) { placeGrid.del(v.p); STRIPS.delete(id); stripGone.push(id); }
       // no grass growing through the asphalt
-      { const L = lotOfLand(land), rects = plan ? plan.items.filter(it => RK_BY[it.k].len).map(it => { const b = itBox(it); return [L.cx + b.x0, L.cz + b.z0, L.cx + b.x1, L.cz + b.z1]; }) : [];
-        NOGRASS.set('strip:' + land.id, rects); grassPush(); }
+      { const L = lotOfLand(land), rects = plan ? plan.items.filter(it => RK_BY[it.k].len || it.k === 'arena' || it.k === 'court' || it.k === 'helipad').map(it => { const b = itBox(it); return [L.cx + b.x0, L.cz + b.z0, L.cx + b.x1, L.cz + b.z1]; }) : [];
+        NOGRASS.set('strip:' + land.id, rects); grassPush();
+        const all = plan ? plan.items.map(it => { const b = itBox(it, 1); return [L.cx + b.x0, L.cz + b.z0, L.cx + b.x1, L.cz + b.z1]; }) : [];
+        if (all.length) NOTREE.set('land:' + land.id, all); else NOTREE.delete('land:' + land.id); treePush(); }
       stripPush();
     }
     const HERDS = new Map();   // place id -> place, the pens on your own land
@@ -8644,12 +8668,24 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
       if (!plan || !owns(land)) return;
       const L = lotOfLand(land);
       for (const it of plan.items) {
+        if (it.k === 'arena') {
+          const b = itBox(it, 2), W = (lx, lz) => { const [ax, az] = rotXZ(it, lx, lz); return [L.cx + ax, L.cz + az]; };
+          const q = { id: `arena:${land.id}:${it.x}:${it.z}`, type: 'arena', name: `Rodeo arena · ${land.name}`, land: land.id, k: it.k, x: L.cx + it.x, z: L.cz + it.z, blurb: 'Saddle up and run the barrels.',
+            x0: L.cx + b.x0, z0: L.cz + b.z0, x1: L.cx + b.x1, z1: L.cz + b.z1, bar: ARENA_BAR.map(([a, c]) => W(a, c)), start: W(0, RK_BY.arena.d / 2 - 3.6), out: W(0, RK_BY.arena.d / 2 + 6) };
+          placeGrid.add(q, q.x0, q.z0, q.x1, q.z1); HERDS.set(q.id, q); continue;
+        }
         if (it.k !== 'cattle' && it.k !== 'horses') continue;
         const b = itBox(it, 3), x = L.cx + it.x, z = L.cz + it.z;
         const q = { id: `herd:${land.id}:${it.x}:${it.z}`, type: 'herd', name: `${RK_BY[it.k].name} · ${land.name}`, land: land.id, k: it.k, x, z, blurb: 'Feed them for 25% more tonight, or hire a hand.', x0: L.cx + b.x0, z0: L.cz + b.z0, x1: L.cx + b.x1, z1: L.cz + b.z1 };
         placeGrid.add(q, q.x0, q.z0, q.x1, q.z1); HERDS.set(q.id, q);
       }
     }
+    MENUS.arena = q => {
+      const land = (DATA.P || []).find(x => x.id === q.land), Hs = window.__horse, best = Hs && Hs.best(q.land);
+      return { title: `🤠 ${q.name}`, sub: best ? `Your best: ${best.toFixed(2)} s` : 'Run the cloverleaf: round all three barrels, then race home.', rows: [
+        { t: '🛢️ Run the barrels', s: 'Through the gate, all the way round barrel one, two and three (the arrow shows which), then flat out home through the gate. Knock one over and it\'s 5 seconds.' + (Hs && Hs.HRS.on ? '' : ' We\'ll saddle a horse for you.'), btn: 'Run', act: () => { closeMenu(); if (Hs) Hs.barrels(q); } },
+        { t: '🏆 Your times', s: Hs ? Hs.times(q.land) : '', btn: 'OK', act: () => closeMenu() }] };
+    };
     MENUS.herd = q => {
       const land = (DATA.P || []).find(x => x.id === q.land);
       if (!land || !owns(land)) return { title: q.name, sub: '', rows: [{ t: 'Not yours', s: '', btn: 'OK', act: () => closeMenu() }] };
@@ -8918,6 +8954,21 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
           g.box(-1.5, 0, d - 2.2, 1.5, 0.6, d - 1.6, '#7a5a3a');
           break;
         }
+        case 'arena': {   // the barrel pattern: barrels at ARENA_BAR, the timer line across the gate at +z
+          g.box(-w + 0.5, 0, -d + 0.5, w - 0.5, 0.07, d - 0.5, '#a8865a');
+          for (let i = 0; i < 40; i++) { const x = (rnd() - 0.5) * (R.w - 4), z = (rnd() - 0.5) * (R.d - 4); g.box(x - 1.4, 0.07, z - 0.3, x + 1.4, 0.075, z + 0.3, '#9a7a50'); }   // drag marks
+          const PIPE = '#e8e4dc', x0 = -w + 0.5, x1 = w - 0.5, z0 = -d + 0.5, z1 = d - 0.5;
+          for (const y of [0.55, 1.05, 1.55]) { g.box(x0, y, z0 - 0.05, x1, y + 0.08, z0 + 0.05, PIPE); g.box(x0 - 0.05, y, z0, x0 + 0.05, y + 0.08, z1, PIPE); g.box(x1 - 0.05, y, z0, x1 + 0.05, y + 0.08, z1, PIPE);
+            g.box(x0, y, z1 - 0.05, -3, y + 0.08, z1 + 0.05, PIPE); g.box(3, y, z1 - 0.05, x1, y + 0.08, z1 + 0.05, PIPE); }
+          for (let x = x0; x <= x1 + 0.01; x += 3) { g.cyl(x, z0, 0.07, 0, 1.75, PIPE, 6); if (Math.abs(x) > 3) g.cyl(x, z1, 0.07, 0, 1.75, PIPE, 6); }
+          for (let z = z0; z <= z1 + 0.01; z += 3) { g.cyl(x0, z, 0.07, 0, 1.75, PIPE, 6); g.cyl(x1, z, 0.07, 0, 1.75, PIPE, 6); }
+          g.box(-3.2, 0, z1 - 0.1, -3, 3.4, z1 + 0.1, '#5a4632'); g.box(3, 0, z1 - 0.1, 3.2, 3.4, z1 + 0.1, '#5a4632'); g.box(-3.2, 3.2, z1 - 0.1, 3.2, 3.4, z1 + 0.1, '#5a4632');   // the alley gate
+          g.box(-3, 0.071, z1 - 3.1, 3, 0.08, z1 - 2.9, '#f2efe8');   // timer line
+          for (const [bx, bz] of ARENA_BAR) { g.cyl(bx, bz, 0.3, 0, 0.9, '#2a5aa8', 12); for (const y of [0.15, 0.45, 0.75]) g.cyl(bx, bz, 0.31, y, y + 0.05, '#c8ccd0', 12); g.cyl(bx, bz, 0.31, 0.88, 0.92, '#1a3a78', 12); }
+          for (let r = 0; r < 4; r++) g.box(-14, r * 0.45, -d - 1.2 - r * 0.8, 14, r * 0.45 + 0.45, -d - 0.4 - r * 0.8, r % 2 ? '#8a8e92' : '#9aa0a6');   // bleachers behind
+          g.box(w - 6, 0, z1 + 0.6, w - 5.8, 3.6, z1 + 0.8, '#3a3a3a'); g.box(w - 8, 2.6, z1 + 0.5, w - 3.8, 3.8, z1 + 0.62, '#141414'); g.box(w - 7.7, 2.85, z1 + 0.63, w - 4.1, 3.55, z1 + 0.64, '#c83a1a');   // the clock
+          break;
+        }
         case 'hay': for (let i = 0; i < 6; i++) { const x = -2.6 + (i % 3) * 2.6, z = i < 3 ? -1.4 : 1.4; g.cylX(x, 0.75, z, 0.75, 1.2, '#c8a85a', 12); g.cylX(x, 0.75, z, 0.5, 1.22, '#a88a42', 10); } break;
         case 'coop': {
           g.box(-1.5, 0.5, -1.2, 1.5, 2.0, 1.2, '#c8b48a'); g.endHex = '#c8b48a'; g.gable(-1.5, 1.5, -1.2, 1.2, 2.0, 0.8, '#7a2a22', 0.2);
@@ -9058,6 +9109,7 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
     function ranchStep() {
       if (stripGone.length || [...STRIPS.values()].some(v => !v.on)) stripPush();
       if (grassDue) grassPush();
+      if (treeDue) treePush();
       const cx = camera.position.x, cz = camera.position.z;
       for (const r of RL.values()) {
         if (!r.lot || !r.lot.items.length) { if (r.g) ranchDrop(r); continue; }
@@ -49596,6 +49648,62 @@ body.phoning #lopill,body.creating #lopill{display:none}
   }
   const _hbStepFoot = stepFoot;
   stepFoot = function (dt) { const r = _hbStepFoot.apply(this, arguments); try { hbStep(dt); } catch (e) { console.warn('horse: ' + e.message); hbOff(true); } return r; };
+  // ---- barrel racing (Kimari 2026-11-30 "keep doin the same process"): the cloverleaf in your rodeo arena. You start in
+  // the alley, the clock starts when you cross the timer line, you go round barrel one, two and three (all the way round
+  // each: about 300 degrees counts), then back across the line. A barrel you hit costs 5 s. Best times saved per arena.
+  const BR = { on: false, q: null, t: 0, i: 0, ang: 0, prev: null, pen: 0, hit: [], phase: '', hud: null, mark: null, cd: 0 };
+  const brS = () => (S.barrels && typeof S.barrels === 'object' ? S.barrels : (S.barrels = {}));
+  const brBest = land => { const b = brS()[land]; return b && b.best ? b.best : 0; };
+  function brTimes(land) { const b = brS()[land]; if (!b || !b.runs || !b.runs.length) return 'No runs yet.'; return b.runs.slice(-5).reverse().map(r => `${r.t.toFixed(2)} s${r.pen ? ` (+${r.pen})` : ''}`).join(' · ') + ` · best ${b.best.toFixed(2)} s`; }
+  function brHud(txt) {
+    if (!BR.hud) { const d = BR.hud = document.createElement('div'); d.id = 'brhud'; d.style.cssText = 'position:fixed;left:50%;top:calc(64px + env(safe-area-inset-top));transform:translateX(-50%);z-index:30;padding:6px 14px;border-radius:12px;background:rgba(12,10,8,.78);color:#fff;font:800 20px/1.2 system-ui,sans-serif;text-align:center;pointer-events:none;white-space:nowrap'; document.body.appendChild(d); }
+    BR.hud.style.display = txt ? '' : 'none'; if (txt) BR.hud.innerHTML = txt;
+  }
+  function brMark(x, z) {
+    if (!BR.mark) { const m = BR.mark = new THREE.Mesh(new THREE.ConeGeometry(0.45, 0.9, 12), new THREE.MeshBasicMaterial({ color: 0xffd23f })); m.rotation.x = Math.PI; scene.add(m); }
+    BR.mark.visible = x != null; if (x != null) BR.mark.position.set(x, 2.3 + Math.sin(performance.now() / 250) * 0.2, z);
+  }
+  function brStart(q) {
+    if (BR.on) return false;
+    if (!HRS.on && !hbMount(1)) return false;
+    // into the alley, facing in
+    const [sx, sz] = q.out, [tx, tz] = q.start, yaw = Math.atan2(-(tx - sx), -(tz - sz));
+    foot.x = sx; foot.z = sz; foot.vx = foot.vz = 0; foot.target = null; foot.yaw = foot.camYaw = yaw; foot.holder.position.set(sx, foot.holder.position.y, sz); foot.holder.rotation.y = yaw;
+    Object.assign(BR, { on: true, q, t: 0, i: 0, ang: 0, prev: null, pen: 0, hit: [false, false, false], phase: 'wait', cd: 0 });
+    brHud('Cross the line to start the clock'); toast('🛢️ Barrels: through the gate and follow the arrow. Go all the way round each one.', 'good');
+    return true;
+  }
+  function brEnd(msg, kind) { BR.on = false; brHud(''); brMark(null); if (msg) toast(msg, kind || ''); }
+  function brStep(dt) {
+    if (!BR.on) return;
+    if (!HRS.on || !foot.on) { brEnd('Barrel run off: you got down.', 'bad'); return; }
+    const q = BR.q, [sx, sz] = q.start, [ox, oz] = q.out, x = foot.x, z = foot.z;
+    // which side of the timer line you're on: + is inside the arena
+    const nx = sx - ox, nz = sz - oz, nl = Math.hypot(nx, nz) || 1, side = ((x - sx) * nx + (z - sz) * nz) / nl;
+    if (BR.phase === 'wait') { brMark(q.bar[0][0], q.bar[0][1]); if (side > 0) { BR.phase = 'run'; BR.t = 0; } return; }
+    BR.t += dt;
+    if (BR.t > 60) { brEnd('No time: 60 seconds is a no-time. Try it again.', 'bad'); return; }
+    for (let k = 0; k < 3; k++) { const [bx, bz] = q.bar[k]; if (!BR.hit[k] && Math.hypot(x - bx, z - bz) < 0.85) { BR.hit[k] = true; BR.pen += 5; toast(`💥 Knocked barrel ${k + 1}. +5 seconds.`, 'bad'); } }
+    if (BR.i < 3) {
+      const [bx, bz] = q.bar[BR.i], a = Math.atan2(z - bz, x - bx), d = Math.hypot(x - bx, z - bz);
+      if (BR.prev != null && d < 10) { let da = a - BR.prev; while (da > Math.PI) da -= Math.PI * 2; while (da < -Math.PI) da += Math.PI * 2; BR.ang += da; }
+      BR.prev = a;
+      if (Math.abs(BR.ang) > Math.PI * 1.65) { BR.i++; BR.ang = 0; BR.prev = null; if (BR.i < 3) toast(`Barrel ${BR.i} ✓`); }
+      brMark(...(BR.i < 3 ? q.bar[BR.i] : [sx, sz]));
+      brHud(`⏱ ${BR.t.toFixed(2)}${BR.pen ? ` <small>+${BR.pen}</small>` : ''} · barrel ${Math.min(3, BR.i + 1)}`);
+    } else {
+      brMark(sx, sz); brHud(`⏱ ${BR.t.toFixed(2)}${BR.pen ? ` <small>+${BR.pen}</small>` : ''} · home!`);
+      if (side < 0) {   // back across the line
+        const tot = BR.t + BR.pen, b = brS()[q.land] || (brS()[q.land] = { best: 0, runs: [] }), pb = !b.best || tot < b.best;
+        b.runs.push({ t: +tot.toFixed(2), pen: BR.pen, day: S.day }); if (b.runs.length > 20) b.runs.splice(0, b.runs.length - 20); if (pb) b.best = +tot.toFixed(2);
+        BR.last = tot; save();
+        brEnd(`🏁 ${tot.toFixed(2)} s${BR.pen ? ` (${BR.pen} s in penalties)` : ''}${pb ? ' · new best!' : ` · best ${b.best.toFixed(2)} s`}`, pb ? 'good' : '');
+        if (pb && typeof netSay === 'function' && typeof netOn === 'function' && netOn()) try { netSay(`🛢️ ran the barrels in ${tot.toFixed(2)} s at ${(DATA.P || []).find(p => p.id === q.land)?.name || 'my arena'}`); } catch (e) {}
+      }
+    }
+  }
+  const _brStepFoot = stepFoot;
+  stepFoot = function (dt) { const r = _brStepFoot.apply(this, arguments); try { brStep(dt); } catch (e) { console.warn('barrels: ' + e.message); brEnd(); } return r; };
   // ---- online: friends see you on your horse (coat, gait from your speed, you in the saddle) and hear it
   const hbNetK = () => HRS.on ? HRS.ci + 1 : 0;
   NET_HOOK.urgent.push(() => hbNetK() !== (HRS.sentK || 0));
@@ -49615,7 +49723,7 @@ body.phoning #lopill,body.creating #lopill{display:none}
     if (v.label) v.label.position.y = 3.1;
   });
   NET_HOOK.kill.push(v => hbPeerDrop(v));
-  window.__horse = { HRS, mount: hbMount, off: hbOff, step: hbStep, anim: hbAnim, seat: hbSeat, clop: hbClop, SND: HB_SND, ctx: () => audioCtx(), GAIT: HRS_GAIT, joy: typeof joy !== 'undefined' ? joy : null };
+  window.__horse = { HRS, mount: hbMount, off: hbOff, step: hbStep, anim: hbAnim, seat: hbSeat, clop: hbClop, SND: HB_SND, BR, barrels: brStart, best: brBest, times: brTimes, brEnd, ctx: () => audioCtx(), GAIT: HRS_GAIT, joy: typeof joy !== 'undefined' ? joy : null };
   { const _hbEnter = enterInterior; enterInterior = function () { hbOff(true); return _hbEnter.apply(this, arguments); }; }
   { const _hbGetIn = getIn; getIn = function () { hbOff(true); return _hbGetIn.apply(this, arguments); }; }
   boot();
