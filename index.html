@@ -13564,13 +13564,25 @@ c11|Sauber-Mercedes 5.0 twin turbo V8 (Group C)|v8f|96.5x85|8.5|tt15|720@7000|60
     dinj: { label: 'DI injectors', opts: { stock: { name: 'Factory DI injectors', price: 0 },
       up: { name: 'Upgraded DI injectors (+30% flow)', price: 1600, diK: 1.3, fit: d => d.fuel === 'di' || d.fuel === 'pfdi', why: 'Direct-injected engines only' },
       race: { name: 'Race DI injectors (+55% flow)', price: 2600, diK: 1.55, fit: d => d.fuel === 'di' || d.fuel === 'pfdi', why: 'Direct-injected engines only' } } },
+    // oiling (2026-12-01): what's in the pan and the pan itself. Thinner oil frees up a little power and protects less when
+    // it's hot; a wet sump's oil sloshes away from the pickup in a long hard corner or a big stop (starvation: bearings)
+    oilg: { label: 'Engine oil', opts: { stock: { name: 'Factory-spec oil (5W-30 blend)', price: 0 },
+      syn: { name: 'Full synthetic 5W-30', price: 90, oilK: 0.85 },
+      thin: { name: 'Thin racing oil 0W-20 (less drag)', price: 110, frK: 0.04, oilK: 1.18 },
+      thick: { name: 'Heavy 20W-50 (old-school, more drag)', price: 70, frK: -0.03, oilK: 0.82 },
+      race: { name: 'Racing synthetic 10W-40 with ZDDP', price: 160, frK: 0.015, oilK: 0.7 } } },
+    sump: { label: 'Oil pan / sump', opts: { stock: { name: 'Factory wet sump', price: 0 },
+      tray: { name: 'Windage tray + crank scraper', price: 380, frK: 0.04 },
+      baffle: { name: 'Baffled road-race pan + trap doors', price: 650, starv: 0.4 },
+      accu: { name: 'Baffled pan + Accusump oil accumulator', price: 1100, starv: 0.2 },
+      dry: { name: 'Dry-sump system (external pump, tank)', price: 4800, frK: 0.12, starv: 0, oilK: 0.85 } } },
     pinj: { label: 'Port injection kit (DI motors)', opts: { stock: { name: 'None (DI only)', price: 0 },
       kit: { name: 'Port injection kit: spacer + rails, 80 lb/hr injectors, 340 lph lift pump, controller', price: 2400, pinj: 80, ppump: 340, fit: d => d.fuel === 'di', why: 'Only for DI-only motors (port + DI motors already have port injectors: upgrade those)' } } },
   };
-  const ENG_CATS = ['cam', 'rockers', 'lifters', 'springs', 'timing', 'intake', 'tb', 'heads', 'gasket', 'studs', 'hdr', 'cats', 'exh', 'inj', 'pump', 'fpr', 'fuelk', 'hpfp', 'dinj', 'pinj', 'ign', 'plugs', 'tuner', 'pistons', 'rods', 'crank', 'bal', 'fly', 'power', 'icool', 'wgate', 'meth', 'cool', 'oil', 'tcool', 'conv', 'clutch', 'block', 'valves', 'coat', 'safe', 'tprot', 'tbuild'];
+  const ENG_CATS = ['cam', 'rockers', 'lifters', 'springs', 'timing', 'intake', 'tb', 'heads', 'gasket', 'studs', 'hdr', 'cats', 'exh', 'inj', 'pump', 'fpr', 'fuelk', 'hpfp', 'dinj', 'pinj', 'ign', 'plugs', 'tuner', 'pistons', 'rods', 'crank', 'bal', 'fly', 'power', 'icool', 'wgate', 'meth', 'cool', 'oil', 'oilg', 'sump', 'tcool', 'conv', 'clutch', 'block', 'valves', 'coat', 'safe', 'tprot', 'tbuild'];
   // the Engine Lab groups them like a build sheet
   const ENG_GROUPS = [['Valvetrain', ['cam', 'rockers', 'lifters', 'springs', 'timing']], ['Heads & intake', ['heads', 'gasket', 'studs', 'intake', 'tb']], ['Exhaust', ['hdr', 'cats', 'exh']],
-    ['Fuel & tune', ['hpfp', 'dinj', 'pinj', 'inj', 'pump', 'fpr', 'fuelk', 'tuner', 'ign', 'plugs']], ['Bottom end', ['pistons', 'rods', 'crank', 'bal', 'fly']], ['Boost', ['power', 'icool', 'wgate', 'meth']], ['Cooling & drivetrain', ['cool', 'oil', 'tcool', 'conv', 'clutch']], ['Bulletproofing', ['block', 'valves', 'coat', 'safe', 'tprot', 'tbuild']]];
+    ['Fuel & tune', ['hpfp', 'dinj', 'pinj', 'inj', 'pump', 'fpr', 'fuelk', 'tuner', 'ign', 'plugs']], ['Bottom end', ['pistons', 'rods', 'crank', 'bal', 'fly']], ['Boost', ['power', 'icool', 'wgate', 'meth']], ['Cooling & drivetrain', ['cool', 'oil', 'oilg', 'sump', 'tcool', 'conv', 'clutch']], ['Bulletproofing', ['block', 'valves', 'coat', 'safe', 'tprot', 'tbuild']]];
   // the build on this car (saved with it): part id per category, a custom cam, the valved exhaust state
   // PartsHub parts (stages from the 2D game) and the old one-tap mods become real parts here, so they change the physics
   // instead of multiplying horsepower. Anything set in the Engine Lab (c.eb) wins.
@@ -13858,6 +13870,15 @@ c11|Sauber-Mercedes 5.0 twin turbo V8 (Group C)|v8f|96.5x85|8.5|tt15|720@7000|60
     B('hpfp', 's2', [['Xtreme-DI', 'stage 2 high-pressure pump', 1, 1], ['Nostrum', 'Stage 2 high-pressure pump', 1.1, 1.1], ['Katech', 'race high-pressure pump', 1.25, 1.15]]);
     B('dinj', 'up', [['Xtreme-DI', 'DI injectors, +30%', 1, 1], ['Nostrum', 'DI injectors, +35%', 1.1, 1.15], ['Bosch Motorsport', 'DI injectors, +25%', 0.9, 0.85]]);
     B('dinj', 'race', [['Xtreme-DI', 'race DI injectors, +55%', 1, 1], ['Nostrum', 'race DI injectors, +60%', 1.12, 1.1]]);
+    const O = (cat, base, rows) => { const o0 = ENG_PARTS[cat].opts[base]; for (const [br, tn, pk, q] of rows) { const o = {}; for (const f of ['frK', 'oilK', 'starv']) if (o0[f] != null) o[f] = f === 'frK' ? Math.round(o0[f] * q * 10000) / 10000 : Math.round((o0[f] / q) * 100) / 100; pcAdd(cat, base, br, `${br} ${tn}`, Math.round(o0.price * pk / 5) * 5, o, cat); } };
+    O('oilg', 'syn', [['Mobil 1', 'Extended Performance 5W-30', 1, 1], ['Pennzoil', 'Ultra Platinum 5W-30', 0.9, 0.97], ['Castrol', 'EDGE 5W-30', 0.95, 1], ['Valvoline', 'Extended Protection 5W-30', 0.85, 0.96]]);
+    O('oilg', 'thin', [['Red Line', '0W-20 racing', 1.1, 1.05], ['Motul', '300V 0W-20', 1.2, 1.1], ['Amsoil', 'Dominator 0W-20', 1, 1]]);
+    O('oilg', 'thick', [['Valvoline', 'VR1 20W-50', 1, 1], ['Kendall', 'GT-1 20W-50', 1.05, 1.03], ['Castrol', 'GTX 20W-50', 0.9, 0.97]]);
+    O('oilg', 'race', [['Driven', 'XP9 10W-40 racing', 1, 1], ['Royal Purple', 'XPR 10W-40', 1.05, 1.03], ['Amsoil', 'Dominator 10W-40', 1, 1.02], ['Joe Gibbs', 'XP9 10W-40', 0.95, 1], ['Motul', '300V 10W-40', 1.15, 1.06]]);
+    O('sump', 'tray', [['Moroso', 'windage tray + crank scraper', 1, 1], ['Canton', 'windage tray', 0.85, 0.9], ['Melling', 'windage tray + scraper', 0.9, 0.95]]);
+    O('sump', 'baffle', [['Moroso', 'road-race baffled pan', 1, 1], ['Canton', 'road-race pan, trap doors', 1.05, 1.08], ['Holley', 'baffled pan', 0.9, 0.92]]);
+    O('sump', 'accu', [['Canton', 'Accusump 3 qt + baffled pan', 1, 1], ['Moroso', 'accumulator kit + baffled pan', 0.95, 0.95]]);
+    O('sump', 'dry', [['Dailey Engineering', 'dry-sump system', 1.15, 1.05], ['Armstrong Race Engineering', 'dry-sump system', 1, 1], ['Peterson', 'dry-sump kit', 0.9, 0.95], ['ARE', 'dry-sump pan + 4-stage pump', 1.05, 1.02]]);
     B('pinj', 'kit', [['Holley', 'Terminator X port injection add-on, 80 lb/hr', 1, 1], ['Fore Innovations', 'port injection kit, 95 lb/hr, 410 lph', 1.25, 1.2], ['Nostrum', 'port injection plate kit, 65 lb/hr', 0.85, 0.82], ['Xtreme-DI', 'PI kit, 80 lb/hr', 0.95, 1]]);
   })();
   // what the car's suspension parts add up to (all 1 / 0 on a factory car)
@@ -13951,7 +13972,7 @@ c11|Sauber-Mercedes 5.0 twin turbo V8 (Group C)|v8f|96.5x85|8.5|tt15|720@7000|60
     if (o.st != null && o.st > 0.25) o.red -= Math.round(D.red * (1 - (D.stroke + 0.25) / (D.stroke + o.st)) * 0.8 / 50) * 50;
     o.q = 0.040 - o.dk; o.oct = clamp(o.dk * 15, 0, 0.3);   // tighter quench squishes the end gas: a little more knock margin ~
     o.flow = 1 + o.ob * 0.15 + (o.f.pm ? 0.015 : 0);   // a bigger bore unshrouds the valves a touch
-    if (o.f.bal) { o.red += 150; o.frK += 0.006; } if (o.f.line) o.frK += 0.003; if (o.f.hone) o.rs = 1.012;
+    if (o.f.bal) { o.red += 150; o.frK += 0.03; } if (o.f.line) o.frK += 0.015; if (o.f.hone) o.rs = 1.012;
     return o;
   }
   // static compression from volumes: the chamber (everything above the piston at TDC) against the swept volume
@@ -13993,7 +14014,7 @@ c11|Sauber-Mercedes 5.0 twin turbo V8 (Group C)|v8f|96.5x85|8.5|tt15|720@7000|60
       wcK: (1 + (cs.lsa - cs0.lsa) * 0.022) * (1 - (dur - dur0) * 0.0018), wlK: 1 - Math.max(-10, dur - dur0) * 0.0025,
       nchK: (q / q0) * Math.pow(disp0 / disp, 0.8) * (1 + (dur - dur0) * 0.0075),
       nrK: (I.runner || 1) * it.nr, kin: it.kin + (I.kin || 0) - (b.intake === 'hirpm' ? 0.006 : 0), kex: (exB ? ex0.kex + exB.kex : ex0.kex) + hd.kex + pipeK,
-      hb: hd.hb, nh: hd.nh || 1, hdrK, red: D.red + (Cr.red || 0) + Math.max(D.vt === 'ohv' ? (H.springs || 0) * 200 : 0, Sp.red ? Sp.red * (D.vt === 'ohv' ? 1 : 0.6) : 0) + (Ro.red || 0) + (Lf.red || 0) + (Tm.red || 0) + (Bl.red || 0) + MX.red, forged: !!(D.forged || Pi.forged), oct: (FUEL_OCT[fuel] || 0) + (Pl.knA || 0) * 0.4 + (Me.oct || 0) + MX.oct, frK: (Bl.frK || 0) + MX.frK, rs: MX.rs * (b.bs || 1), bore, stroke, ign: !!Ig.ign, rodK: Ro.rodK || 0, billet: !!Cr.billet,
+      hb: hd.hb, nh: hd.nh || 1, hdrK, red: D.red + (Cr.red || 0) + Math.max(D.vt === 'ohv' ? (H.springs || 0) * 200 : 0, Sp.red ? Sp.red * (D.vt === 'ohv' ? 1 : 0.6) : 0) + (Ro.red || 0) + (Lf.red || 0) + (Tm.red || 0) + (Bl.red || 0) + MX.red, forged: !!(D.forged || Pi.forged), oct: (FUEL_OCT[fuel] || 0) + (Pl.knA || 0) * 0.4 + (Me.oct || 0) + MX.oct, frK: (Bl.frK || 0) + MX.frK + (partOpt(b, 'sump').frK || 0) + (partOpt(b, 'oilg').frK || 0), rs: MX.rs * (b.bs || 1), bore, stroke, ign: !!Ig.ign, rodK: Ro.rodK || 0, billet: !!Cr.billet,
       fuelHp: engFuelHp(D, b, fuel) };
     X.hw = null; X.bq = b.bq || null; X.ecu = b.ecu || null; X.lam0 = power ? 0.8 : 0.87; X.vvt = ecuHasVvt(D) && !!(X.ecu && X.ecu.vvt);   // factory WOT mixture: boosted engines run richer
     return X;
@@ -36141,6 +36162,37 @@ ${Rd.warn.concat(mxWarn(D, Rd, Sd), Rd.fiH && Rd.fiH.kind !== 'turbo' && Sd.disp
   };
   window.__sb = { SB, sbSave, sbApply, sbCode, sbParse, sbPack };
   // ==== saved engine builds (end) ====
+  // ==== oiling (begin) ====
+  // Stage 5 of the engine upgrades (2026-12-01): the oil and the pan as parts (oilg, sump). The engine model takes their
+  // friction (frK). The wear model takes their protection (oilK), and here, oil starvation: in a long hard corner, a big
+  // stop or a launch a wet sump's oil runs away from the pickup and the bearings run dry for a moment. A baffled pan, an
+  // Accusump or a dry sump keeps them fed.
+  const OS = { ax: 0, vx: 0, vz: 0, t: 0, warnT: 0 };
+  const OS_DRY = new Set(['lt2', 'lt6', 'ls7', 'lt4', 'lt4s2']), OS_BAFF = new Set(['amg', 's68', 'coyote', 'hemi', 'lt', 'ls']);
+  const _osCtx = dmgCtx;
+  dmgCtx = function (c, P) {
+    const fresh = !(DMG.ctx && DMG.ctxF === frame && DMG.ctx.c === c), X = _osCtx.apply(this, arguments);
+    if (fresh && X && X.R) { const b = X.R.b || {}, g = partOpt(b, 'oilg'), sp = partOpt(b, 'sump'), D = X.R.D; X.oilK *= (g.oilK || 1) * (sp.oilK || 1);
+      X.starv = sp.starv != null ? sp.starv : OS_DRY.has(String(D.id).split('@')[0]) || /dry.?sump/i.test(D.name) ? 0 : OS_BAFF.has(D.fam) ? 0.4 : 1; }   // (factory dry sumps and track-car pans)
+    return X;
+  };
+  function osStep(h) {
+    const c = S && S.car; if (!c || isEV(c) || DMG.mute || !dmgOn() || !(h > 0)) return;
+    const vx = TIRE.vx || 0, vz = TIRE.vz || 0, dvx = vx - OS.vx, dvz = vz - OS.vz; OS.vx = vx; OS.vz = vz;
+    // sideways (cornering) and braking load only: under acceleration the oil piles up at the back, over the pickup
+    const sp = Math.hypot(vx, vz), lat = sp > 3 ? Math.abs(vx * dvz - vz * dvx) / sp / h : 0, lon = sp > 3 ? (vx * dvx + vz * dvz) / sp / h : 0;
+    const a = Math.min(40, Math.hypot(lat, Math.min(0, lon))); OS.ax += (a - OS.ax) * Math.min(1, h / 0.25);
+    const X = DMG.ctx; if (!X || X.c !== c || !X.R || X.starv === 0) { OS.t = 0; return; }
+    const g = OS.ax / 9.81; if (g < 0.95) { OS.t = Math.max(0, OS.t - h); return; }
+    OS.t += h; if (OS.t < 0.6) return;   // the pan holds for a moment, then the pickup sucks air
+    const st = TIRE.vd, rr = st ? Math.max(0, st.we * RPM) / (X.float || 6500) : 0.5;
+    wrHit(c, 'brg', h * 0.9 * (g - 0.9) * (0.4 + rr) * X.starv, 'oil');
+    if (performance.now() - OS.warnT > 15000) { OS.warnT = performance.now(); c.osN = (c.osN || 0) + 1; toast(X.starv < 1 ? 'Oil pressure dipped in that one: the baffles helped, but not all the way.' : 'Oil pressure light flickered: the oil ran away from the pickup. A baffled pan, an Accusump or a dry sump fixes it.', 'bad'); }
+  }
+  const _osDmgStep = dmgStep;
+  dmgStep = function (I, P, h) { const r = _osDmgStep.apply(this, arguments); try { osStep(h); } catch (e) {} return r; };
+  window.__os = { OS, osStep };
+  // ==== oiling (end) ====
   // ==== motorcycles (_moto.js): real two-wheel physics for every bike, the 2025 Suzuki Hayabusa hero build (moving
   // chassis, rider on the bars and pegs, S.I.R.S. electronics, TFT), and the Moto Shop. Bikes used to ride on the car
   // simulation with the body leaned for looks; now a bike is its own vehicle: two tires, a lean you countersteer into,
