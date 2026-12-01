@@ -32,6 +32,13 @@ const log = o => console.log(JSON.stringify(o));
     out['st without a stroker crank (ignored)'] = R({ mx: { st: 0.375 } });
     return out; }, SCAT));
 
+  // 2b. head work on a 392: porting, valve job, oversize valves (and on CNC heads a hand port finds less)
+  log(await ev(SCAT => { const M = window.__map, X = window.__mx, out = { test: '392 head work' };
+    const R = eb => { const c = window.__car(SCAT, eb), r = M.engOf(c); return `${Math.round(r.hp)} hp ${Math.round(r.tq / 1.3558)} lb-ft @ ${r.nT}, ${Math.round(X.mxCfm(r, 0.6))} cfm @ .600`; };
+    out.stock = R({}); out.bowl = R({ mx: { pt: 'bowl' } }); out.full = R({ mx: { pt: 'full' } }); out['5-angle'] = R({ mx: { vj: 'a5' } }); out['+.060 valves'] = R({ mx: { vs: 0.06 } });
+    out['all + s2 cam + cnc'] = R({ heads: 'cnc', cam: 's2', mx: { pt: 'full', vj: 'a5', vs: 0.06 } }); out['cnc + s2 only'] = R({ heads: 'cnc', cam: 's2' });
+    return out; }, SCAT));
+
   // 3. block limits: aluminum Coyote vs iron 392, sleeves
   log(await ev(([MUS, SCAT]) => { const M = window.__map, X = window.__mx, out = { test: 'block limits' };
     const D1 = M.engDefOf(window.__car(MUS)), D2 = M.engDefOf(window.__car(SCAT));
@@ -62,14 +69,16 @@ const log = o => console.log(JSON.stringify(o));
     return out; }, HELL));
 
   if (process.env.SHOTS) {
-    await ev(SCAT => { const M = window.__map, c = window.__car(SCAT); M.ELAB.elOpen('mach'); }, SCAT); await pg.waitForTimeout(400); await pg.screenshot({ path: `${OUT}/mach-01-stock.png` });
+    await ev(SCAT => { const M = window.__map, c = window.__car(SCAT); M.ELAB.elOpen('mach'); }, SCAT); await pg.waitForTimeout(400); await pg.screenshot({ path: `${OUT}/mach-01-stock.png`, timeout: 120000 });
     await ev(() => { const el = document.getElementById('englab'); el.querySelector('[data-mx="ob"][data-v="0.03"]').click(); el.querySelector('[data-mxpist]').click(); el.querySelector('[data-mx="st"][data-v="0.375"]').click(); el.querySelector('[data-mx="dk"][data-v="0.01"]').click(); el.querySelector('[data-mx="hm"][data-v="0.02"]').click(); el.querySelector('[data-mxf="bal"]').click(); el.scrollTop = 0; });
-    await pg.waitForTimeout(300); await pg.screenshot({ path: `${OUT}/mach-02-426-draft.png` });
-    await ev(() => { const el = document.getElementById('englab'); el.scrollTop = el.querySelector('#labdyno').offsetTop - 60; }); await pg.waitForTimeout(200); await pg.screenshot({ path: `${OUT}/mach-03-dyno.png` });
-    await ev(() => { const el = document.getElementById('englab'); el.scrollTop = [...el.querySelectorAll('.cat')][0].offsetTop - 60; }); await pg.waitForTimeout(200); await pg.screenshot({ path: `${OUT}/mach-04-bore-stroke.png` });
-    await ev(() => { const el = document.getElementById('englab'); el.scrollTop = [...el.querySelectorAll('.cat')][2].offsetTop - 60; }); await pg.waitForTimeout(200); await pg.screenshot({ path: `${OUT}/mach-05-deck-finish.png` });
-    await ev(() => { const el = document.getElementById('englab'); el.scrollTop = el.querySelector('.bpbox').offsetTop - 60; }); await pg.waitForTimeout(200); await pg.screenshot({ path: `${OUT}/mach-06-strength.png` });
-    await ev(MUS => { const M = window.__map; window.__car(MUS); M.ELAB.elOpen('mach'); const el = document.getElementById('englab'); el.scrollTop = [...el.querySelectorAll('.cat')][0].offsetTop - 60; }, MUS); await pg.waitForTimeout(300); await pg.screenshot({ path: `${OUT}/mach-07-coyote-aluminum.png` });
+    await pg.waitForTimeout(300); await pg.screenshot({ path: `${OUT}/mach-02-426-draft.png`, timeout: 120000 });
+    await ev(() => { const el = document.getElementById('englab'); el.scrollTop = el.querySelector('#labdyno').offsetTop - 60; }); await pg.waitForTimeout(200); await pg.screenshot({ path: `${OUT}/mach-03-dyno.png`, timeout: 120000 });
+    await ev(() => { const el = document.getElementById('englab'); el.scrollTop = [...el.querySelectorAll('.cat')][0].offsetTop - 60; }); await pg.waitForTimeout(200); await pg.screenshot({ path: `${OUT}/mach-04-bore-stroke.png`, timeout: 120000 });
+    await ev(() => { const el = document.getElementById('englab'); el.scrollTop = [...el.querySelectorAll('.cat')][2].offsetTop - 60; }); await pg.waitForTimeout(200); await pg.screenshot({ path: `${OUT}/mach-05-deck-finish.png`, timeout: 120000 });
+    await ev(() => { const el = document.getElementById('englab'); el.scrollTop = el.querySelector('.bpbox').offsetTop - 60; }); await pg.waitForTimeout(200); await pg.screenshot({ path: `${OUT}/mach-06-strength.png`, timeout: 120000 });
+    await ev(() => { const el = document.getElementById('englab'); el.querySelector('[data-mx="pt"][data-v="full"]').click(); el.querySelector('[data-mx="vj"][data-v="a5"]').click(); el.querySelector('[data-mx="vs"][data-v="0.06"]').click(); el.scrollTop = el.querySelector('#mxflow').offsetTop - 160; }); await pg.waitForTimeout(300); await pg.screenshot({ path: `${OUT}/mach-08-flow-bench.png`, timeout: 120000 });
+    await ev(() => { const el = document.getElementById('englab'); el.scrollTop = el.querySelector('#mxflow').offsetTop + 120; }); await pg.waitForTimeout(200); await pg.screenshot({ path: `${OUT}/mach-09-head-work.png`, timeout: 120000 });
+    await ev(MUS => { const M = window.__map; window.__car(MUS); M.ELAB.elOpen('mach'); const el = document.getElementById('englab'); el.scrollTop = [...el.querySelectorAll('.cat')][0].offsetTop - 60; }, MUS); await pg.waitForTimeout(300); await pg.screenshot({ path: `${OUT}/mach-07-coyote-aluminum.png`, timeout: 120000 });
   }
   log({ ERR: errs });
   await b.close();
