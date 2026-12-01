@@ -10539,6 +10539,8 @@ const ITEM_COL = { axe: '#8a6a42', roping: '#a8885a', tramp: '#2a2a2e', ropeswin
           const tA = c.tick * (0.55 + 0.45 * this.rnd()) * Math.max(0.25, 1.1 - rpm / 4500), turn = 60 / Math.max(300, rpm);
           this.tk.push(this.pulse(tA, 1e-4, 0.0007, 0, { f: c.tickF * (0.92 + 0.16 * this.rnd()), ph: 0 }), this.pulse(tA * 0.8, 1e-4, 0.0006, turn * 0.95, { f: c.tickF * 1.12, ph: 0 }));
         }
+        // detonation: the end gas lights off on its own and rings the block (the ping), a few degrees after the spark
+        if (p.knk > 0 && fuelOn && b > 0.5 && this.tk.length < 18 && this.rnd() < p.knk) { this.tk.push(this.pulse(c.amp * (0.07 + 0.12 * p.knk) * (0.6 + 0.4 * this.rnd()), 1e-4, 0.0022, (8 + this.rnd() * 12) / (6 * Math.max(300, rpm)), { f: 6000 + 1400 * this.rnd(), ph: 0 })); this.stat.knk = (this.stat.knk || 0) + 1; }
         if (c.di > 0 && fuelOn && this.tk.length < 16) this.tk.push(this.pulse(c.di * (0.7 + 0.3 * this.rnd()) * Math.max(0.2, 1 - rpm / 4000), 1e-4, 0.0004, 60 / Math.max(300, rpm) * 0.6, { f: 5200 + 600 * this.rnd(), ph: 0 }));
         // a misfire on a hot overrun: the fuel lights in the header (pops). Fuel-injected cars cut fuel on decel, so it's the
         // last few cycles before the cut (and carbs keep feeding)
@@ -36642,7 +36644,7 @@ ${Rd.warn.concat(mxWarn(D, Rd, Sd), Rd.fiH && Rd.fiH.kind !== 'turbo' && Sd.disp
     } catch (e) { return null; }
   }
   function pgNeedTxt(c) { const N = pgNeed(c); if (!N) return ''; const cur = String(engFuel(c)).replace('+', ''), lose = PG.includes(cur) && N.hp[cur] ? N.hp[N.g] - N.hp[cur] : 0;
-    return `<span class="note">Wants ${N.g}+ (${PG.map(g => g + ': ' + N.hp[g]).join(' · ')} hp)${lose > 2 ? ` · on ${cur} it's losing ${lose} hp to knock` : ''}</span>`; }
+    return `<span class="note">Wants ${N.g}+ (${PG.map(g => g + ': ' + N.hp[g]).join(' · ')} hp)${lose > 2 ? ` · on ${cur} it's losing ${lose} hp to knock, and you can hear it ping` : ''}</span>`; }
   const pgPrice = g => { const r = G.gas.regular || 3.1, pr = G.gas.premium || 3.9; return g === '87' ? r : g === '91' ? (r + pr) / 2 : g === '93' ? pr : g === '100' ? pr * 2.3 : g === 'e85' ? r * 0.92 : pr; };
   const _pgFuel = MENUS.fuel;
   MENUS.fuel = function (p) {
@@ -36994,6 +36996,28 @@ ${Rd.warn.concat(mxWarn(D, Rd, Sd), Rd.fiH && Rd.fiH.kind !== 'turbo' && Sd.disp
   };
   window.__sv = { svOf, svStep, svRate, svFresh, svHtml, svCost };
   // ==== tune-up (end) ====
+  // ==== knock you can hear (begin) ====
+  // Stage 19 of the engine upgrades (2026-12-01): detonation makes a sound. When the end gas lights off on its own, the
+  // pressure spike rings the block like a bell: the "ping" or marbles-in-a-can rattle under load. It comes from the same
+  // knock model the power uses: low octane, too much boost or timing, a hot charge. Knock sensors hear it and pull timing,
+  // so a factory car only pings lightly before the ECU catches it. A tune with the sensors off rattles hard. On the
+  // street, you can hear the 87 in the tank.
+  function knTab(R) {
+    if (R._knT) return R._knT; const T = [], o = {}, ks = R.ecuKs == null ? 1 : R.ecuKs;
+    for (let i = 0; i < R.tab.length; i++) { const n = i * R.step; if (n < 900) { T.push(0); continue; }
+      let k = 0; try { engTq(R.X, R.cal, n, o); k = o.kn || 0; } catch (e) { k = 0; }
+      const e = R.ecuT && R.ecuT[i]; if (e && e.ke != null) k = e.ke;
+      T.push(ks ? Math.min(0.35, k * 0.3) : clamp(k * 1.1, 0, 1)); }   // sensors on: the ECU pulls it back after the first few pings, so it's a light ping
+    return (R._knT = T);
+  }
+  const _knEa = eaParams;
+  eaParams = function (dt, cfg, st, S_) {
+    const P = _knEa.apply(this, arguments);
+    try { const R = cfg.R; if (P && P.p) { let k = 0; if (R && R.tab && P.p.thr > 0.45 && P.p.map > 0.75) { const T = knTab(R), i = Math.round(Math.max(0, st.rpm) / R.step); k = (T[Math.min(T.length - 1, i)] || 0) * clamp((P.p.map - 0.75) / 0.3, 0, 1); } P.p.knk = k; } } catch (e) { }
+    return P;
+  };
+  window.__kn = { knTab, ea: (a, b, c, d) => eaParams(a, b, c, d) };
+  // ==== knock you can hear (end) ====
   // ==== motorcycles (_moto.js): real two-wheel physics for every bike, the 2025 Suzuki Hayabusa hero build (moving
   // chassis, rider on the bars and pegs, S.I.R.S. electronics, TFT), and the Moto Shop. Bikes used to ride on the car
   // simulation with the body leaned for looks; now a bike is its own vehicle: two tires, a lean you countersteer into,
