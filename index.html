@@ -13974,7 +13974,7 @@ c11|Sauber-Mercedes 5.0 twin turbo V8 (Group C)|v8f|96.5x85|8.5|tt15|720@7000|60
       wcK: (1 + (cs.lsa - cs0.lsa) * 0.022) * (1 - (dur - dur0) * 0.0018), wlK: 1 - Math.max(-10, dur - dur0) * 0.0025,
       nchK: (q / q0) * Math.pow(disp0 / disp, 0.8) * (1 + (dur - dur0) * 0.0075),
       nrK: (I.runner || 1) * it.nr, kin: it.kin + (I.kin || 0) - (b.intake === 'hirpm' ? 0.006 : 0), kex: (exB ? ex0.kex + exB.kex : ex0.kex) + hd.kex + pipeK,
-      hb: hd.hb, nh: hd.nh || 1, hdrK, red: D.red + (Cr.red || 0) + Math.max(D.vt === 'ohv' ? (H.springs || 0) * 200 : 0, Sp.red ? Sp.red * (D.vt === 'ohv' ? 1 : 0.6) : 0) + (Ro.red || 0) + (Lf.red || 0) + (Tm.red || 0) + (Bl.red || 0) + MX.red, forged: !!(D.forged || Pi.forged), oct: (FUEL_OCT[fuel] || 0) + (Pl.knA || 0) * 0.4 + (Me.oct || 0) + MX.oct, frK: (Bl.frK || 0) + MX.frK, rs: MX.rs, bore, stroke, ign: !!Ig.ign, rodK: Ro.rodK || 0, billet: !!Cr.billet,
+      hb: hd.hb, nh: hd.nh || 1, hdrK, red: D.red + (Cr.red || 0) + Math.max(D.vt === 'ohv' ? (H.springs || 0) * 200 : 0, Sp.red ? Sp.red * (D.vt === 'ohv' ? 1 : 0.6) : 0) + (Ro.red || 0) + (Lf.red || 0) + (Tm.red || 0) + (Bl.red || 0) + MX.red, forged: !!(D.forged || Pi.forged), oct: (FUEL_OCT[fuel] || 0) + (Pl.knA || 0) * 0.4 + (Me.oct || 0) + MX.oct, frK: (Bl.frK || 0) + MX.frK, rs: MX.rs * (b.bs || 1), bore, stroke, ign: !!Ig.ign, rodK: Ro.rodK || 0, billet: !!Cr.billet,
       fuelHp: engFuelHp(D, b, fuel) };
     X.hw = null; X.bq = b.bq || null; X.ecu = b.ecu || null; X.lam0 = power ? 0.8 : 0.87; X.vvt = ecuHasVvt(D) && !!(X.ecu && X.ecu.vvt);   // factory WOT mixture: boosted engines run richer
     return X;
@@ -35958,6 +35958,94 @@ ${Rd.warn.concat(mxWarn(D, Rd, Sd), Rd.fiH && Rd.fiH.kind !== 'turbo' && Sd.disp
   }
   window.__mx = { MXL, MX_BORE, MX_STROKE, MX_DECK, MX_HEAD, MX_FIN, mxOf, mxCr, mxSpec, mxDiff, mxPrice, mxOpen, mxRender, mxMaxOb, mxIron, mxWarn };
   // ==== machine shop (end) ====
+  // ==== break-in + compression test (begin) ====
+  // Stage 2 of the engine upgrades (2026-12-01): a freshly machined or swapped motor has to be broken in. Until the rings
+  // seat it runs about 1.5% soft (c.eb.bs 0.985). How you drive the first miles decides how well they seat: varied rpm
+  // and real load seat them best; long full-throttle pulls at the top, or long idling (glazed bores), seat them badly.
+  // c.bi = { m0 odometer at start, need miles, q seat quality so far, good / hard / idle seconds }. When it's done, c.eb.bs
+  // is the seat for good (0.96 to 1.01), and it rides through the engine model (X.rs). A dyno shop can break it in for you.
+  // The Health tab gets the break-in card and a compression + leak-down test (per cylinder, from the wear model).
+  const BI_NEED = 15;   // game miles
+  const biOn = c => !!(c && c.bi && !isEV(c));
+  function biStart(c, why) {
+    if (!c || isEV(c) || !engDefOf(c)) return; c.eb = Object.assign({}, c.eb || {}, { bs: 0.985 });
+    c.bi = { m0: c.odo == null ? odoOf(c) : c.odo, need: BI_NEED, q: 1, good: 0, hard: 0, idle: 0, why: why || '' }; VEH_CACHE.clear(); save();
+  }
+  function biDone(c, q, how) {
+    c.eb = Object.assign({}, c.eb || {}, { bs: Math.round(clamp(q, 0.96, 1.01) * 10000) / 10000 }); delete c.bi; VEH_CACHE.clear(); save();
+    const pc = (c.eb.bs - 1) * 100;
+    toast(`${how || 'Broken in'}: the rings ${pc >= 0.5 ? 'seated perfectly' : pc >= -0.5 ? 'seated fine' : pc >= -2 ? 'seated so-so' : 'never really seated (glazed)'}, ${pc >= 0 ? '+' : ''}${pc.toFixed(1)}% power for good.`, pc >= -0.5 ? 'good' : 'bad');
+  }
+  const biMiles = c => Math.max(0, (c.odo == null ? odoOf(c) : c.odo) - c.bi.m0);
+  function biStep(h) {
+    const c = S && S.car; if (!biOn(c) || !(h > 0)) return; const st = TIRE.vd; if (!st) return; const R = engOf(c); if (!R) return;
+    const B = c.bi, rr = Math.max(0, st.we * RPM) / R.red, thr = TIRE.thr || 0, spd = Math.hypot(TIRE.vx || 0, TIRE.vz || 0);
+    if (thr > 0.9 && rr > 0.85) { B.hard += h; B.q -= h * 0.0004; }   // a long hard pull at the top before the rings have seated: scuffed
+    else if (spd < 0.5 && thr < 0.05) { B.idle += h; if (B.idle > 90) B.q -= h * 0.00004; }   // idling forever: the bores glaze
+    else if (thr > 0.25 && thr < 0.85 && rr > 0.3 && rr < 0.78) { B.good += h; B.q += h * 0.000012; B.idle = Math.max(0, B.idle - h * 2); }   // real load, varied rpm: the rings bed in
+    B.q = clamp(B.q, 0.96, 1.01);
+    if (biMiles(c) >= B.need) biDone(c, B.q);
+  }
+  const _biDmgStep = dmgStep;
+  dmgStep = function (I, P, h) { const r = _biDmgStep.apply(this, arguments); try { biStep(h); } catch (e) {} return r; };
+  // (biStep runs after dmgStep's own early returns, so it counts with damage off too)
+  // what starts one: machine work that touches the rings or the bottom end, and a swap
+  const _biInstall = elInstall;
+  elInstall = function () {
+    const c = S.car, before = c && JSON.parse(JSON.stringify((c.eb || {}).mx || null)), bs = c && c.eb && c.eb.bs, r = _biInstall.apply(this, arguments);
+    try { if (c && c.eb) { if (bs != null && c.eb.bs == null) c.eb.bs = bs; const d = mxDiff(before, c.eb.mx); if (d.some(k => k === 'ob' || k === 'st' || k === 'f.hone' || k === 'f.bal')) { biStart(c, 'machine work'); toast(`New rings: drive it easy and varied for ${BI_NEED} miles to break it in (Health tab).`, 'good'); } } } catch (e) { console.warn('break-in', e); }
+    return r;
+  };
+  const _biSwFresh = swFresh;
+  swFresh = function (c, what) { const r = _biSwFresh.apply(this, arguments); try { biStart(c, 'swap'); } catch (e) {} return r; };
+  // a pro shop build comes back broken in on their dyno
+  const _biPro = proFinish;
+  proFinish = function (j) { const r = _biPro.apply(this, arguments); try { if (j && j.car) delete j.car.bi; } catch (e) {} return r; };
+  // the compression + leak-down test: cranking psi and % leakage per cylinder, from the compression, the cam, the ring seat and the wear
+  const biHash = (s, i) => { let x = 2166136261; for (const ch of s + '|' + i) { x ^= ch.charCodeAt(0); x = Math.imul(x, 16777619); } x ^= x >>> 13; x = Math.imul(x, 0x5bd1e995); x ^= x >>> 15; return ((x >>> 0) % 10000) / 10000; };
+  function ctRun(c) {
+    const R = engOf(c); if (!R) return null; const D = R.D, n = D.rot ? D.rot * 3 : D.cyl, wr = wrOf(c), p = wr.pist, v = wr.valv, g = wr.gask, bs = (c.eb && c.eb.bs) || 1;
+    const seed = c.id + (c.engX || '') + Math.floor((c.odo || 0) / 40), base = 14.7 * Math.pow(R.cr, 1.1) * 0.92 * (1 - Math.max(0, R.ov + 14) * 0.004) * Math.pow(Math.min(1, bs), 4);
+    const cyl = []; for (let i = 0; i < n; i++) { const hh = biHash(seed, i); cyl.push({ psi: base * (0.82 + 0.18 * p / 100) * (1 + (hh - 0.5) * 0.05), ld: 2.5 + (100 - p) * 0.15 + hh * 2 + Math.max(0, 1 - bs) * 60, where: p < 85 ? 'crankcase (rings)' : '' }); }
+    const pick = k => Math.floor(biHash(seed, 'x' + k) * n);
+    if (v < 85) { const i = pick('v'); cyl[i].ld += (85 - v) * 0.9; cyl[i].psi *= 1 - (85 - v) / 110; cyl[i].where = 'exhaust (burnt or bent valve)'; if (v < 50) { const j = (i + 3) % n; cyl[j].ld += (50 - v) * 0.7; cyl[j].psi *= 1 - (50 - v) / 120; cyl[j].where = 'intake (valve not sealing)'; } }
+    if (g < 70 && n > 1) { const i = pick('g'), j = i % 2 ? i - 1 : Math.min(n - 1, i + 1); for (const k of [i, j]) { cyl[k].ld += (70 - g) * 0.8; cyl[k].psi *= 1 - (70 - g) / 120; cyl[k].where = 'next cylinder / coolant (head gasket)'; } }
+    for (const q of cyl) { q.psi = Math.round(q.psi); q.ld = Math.round(q.ld * 10) / 10; }
+    const ps = cyl.map(q => q.psi), spread = (Math.max(...ps) - Math.min(...ps)) / Math.max(...ps), worst = Math.max(...cyl.map(q => q.ld));
+    const bad = cyl.map((q, i) => q.ld >= 12 && /valve|gasket/.test(q.where) ? i + 1 : 0).filter(Boolean);
+    const rings = cyl.filter(q => !/valve|gasket/.test(q.where)).reduce((a, q) => Math.max(a, q.ld), 0);
+    const gk = bad.filter(i => /gasket/.test(cyl[i - 1].where)), vl = bad.filter(i => /valve/.test(cyl[i - 1].where)), iss = [];
+    if (gk.length) iss.push(`head gasket leaking between cylinders ${gk.join(' and ')}`); if (vl.length) iss.push(`valve job on cylinder ${vl.join(', ')}`);
+    if (rings >= 20) iss.push('the rings are done (rebuild)'); else if (rings >= 10 && iss.length) iss.push('tired rings');
+    const verdict = worst < 5 && spread < 0.06 ? 'Healthy: tight and even' : worst < 10 && spread < 0.1 ? 'Good: normal wear' : iss.length ? 'Needs: ' + iss.join(', ') : worst < 20 ? 'Tired rings: it\'s losing some power' : 'Rings are done: it needs a rebuild';
+    return (c.ct = { day: S.day, odo: Math.round(c.odo || 0), cyl, spread, worst, verdict, rot: !!D.rot });
+  }
+  function biHtml(c) {
+    let h = '';
+    if (biOn(c)) { const B = c.bi, m = biMiles(c), pc = clamp(m / B.need, 0, 1), q = (B.q - 1) * 100;
+      h += `<h3>Break-in</h3><div class="dmp"><div class="dmt"><b>Seating the rings${B.why ? ' (after the ' + esc(B.why) + ')' : ''}</b><span>${m.toFixed(1)} / ${B.need} mi</span></div><div class="dmb"><i style="width:${Math.max(3, pc * 100)}%;background:${q >= 0 ? '#3ddc84' : q > -1.5 ? '#f5c542' : '#ff7a45'}"></i></div>`
+        + `<small>Until it's broken in it runs about 1.5% soft. So far: ${q >= 0.3 ? 'seating well' : q >= -0.3 ? 'on track' : q > -1.5 ? 'a few too many hard pulls' : 'scuffed or glazed: it won\'t seat right'} (${q >= 0 ? '+' : ''}${q.toFixed(1)}%). Drive it at part throttle through the gears with the rpm varied. Don't do long full-throttle pulls at the top, and don't let it idle forever.</small></div>`;
+      if (window.__dy && window.__dy.dyHere && window.__dy.dyHere()) h += `<div class="row"><button data-bidyno>Break it in on the dyno · ${money(350)}</button><span class="note">The shop loads it through controlled pulls: a perfect seat.</span></div>`;
+      else h += `<div class="note">A performance shop with a dyno cell can break it in for you.</div>`;
+    } else if (c.eb && c.eb.bs != null) { const pc = (c.eb.bs - 1) * 100; h += `<div class="note" style="margin-top:6px">Break-in: done. Ring seat ${pc >= 0 ? '+' : ''}${pc.toFixed(1)}% power.</div>`; }
+    h += `<h3>Compression + leak-down</h3><div class="note">A gauge in each spark plug hole while it cranks, then shop air at top dead center to see how much each cylinder leaks, and where to.</div><div class="row"><button data-ctrun>Run the test · ${money(60)}</button>${c.ct ? `<span class="note">Last: day ${c.ct.day}, ${c.ct.odo.toLocaleString()} mi</span>` : ''}</div>`;
+    const T = c.ct; if (T) { const mx = Math.max(...T.cyl.map(q => q.psi));
+      h += `<div class="dmp"><div class="dmt"><b>${esc(T.verdict)}</b><span>spread ${(T.spread * 100).toFixed(0)}% · worst leak ${T.worst.toFixed(1)}%</span></div><small>Even within 10% is healthy. Under 5% leakage is fresh, under 10% normal, past 20% it needs a rebuild.</small></div><div class="dmparts">`;
+      T.cyl.forEach((q, i) => { const t = q.ld < 6 ? '#3ddc84' : q.ld < 12 ? '#f5c542' : q.ld < 20 ? '#ff7a45' : '#ff4040';
+        h += `<div class="dmp"><div class="dmt"><b>${T.rot ? 'Face' : 'Cyl'} ${i + 1}</b><span style="color:${t}">${q.psi} psi · ${q.ld.toFixed(1)}% leak</span></div><div class="dmb"><i style="width:${Math.round(100 * q.psi / mx)}%;background:${t}"></i></div>${q.where && q.ld >= 6 ? `<small>Leaks to the ${esc(q.where)}</small>` : ''}</div>`; });
+      h += `</div>`; }
+    return h;
+  }
+  const _biDmgRender = dmgRender;
+  dmgRender = function () {
+    const r = _biDmgRender.apply(this, arguments), el = $('englab'), c = S.car;
+    try { if (el && c && !isEV(c) && !c.swap && engDefOf(c)) { const h3 = [...el.querySelectorAll('h3')].find(x => x.textContent === 'Parts'); if (h3) { const keep = el.scrollTop, box = document.createElement('div'); box.className = 'bibox'; box.innerHTML = biHtml(c); h3.parentNode.insertBefore(box, h3); el.scrollTop = keep;
+      const t = box.querySelector('[data-ctrun]'); if (t) t.onclick = () => { if (!spend(60, 'Compression + leak-down test')) return; ctRun(c); save(); dmgRender(); };
+      const d = box.querySelector('[data-bidyno]'); if (d) d.onclick = () => { if (!spend(350, 'Dyno break-in')) return; biDone(c, 1.008, 'Broken in on the dyno'); dmgRender(); }; } } } catch (e) { console.warn('break-in', e); }
+    return r;
+  };
+  window.__bi = { TIRE, BI_NEED, biStart, biDone, biStep, biMiles, ctRun, biHtml };
+  // ==== break-in + compression test (end) ====
   // ==== motorcycles (_moto.js): real two-wheel physics for every bike, the 2025 Suzuki Hayabusa hero build (moving
   // chassis, rider on the bars and pegs, S.I.R.S. electronics, TFT), and the Moto Shop. Bikes used to ride on the car
   // simulation with the body leaned for looks; now a bike is its own vehicle: two tires, a lean you countersteer into,
