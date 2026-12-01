@@ -14767,7 +14767,7 @@ c11|Sauber-Mercedes 5.0 twin turbo V8 (Group C)|v8f|96.5x85|8.5|tt15|720@7000|60
     if (V.ev) { const w = Math.max(30, Math.abs(st.we)), Tm = crankW / (0.3 * 1500); Te = alive ? (a > 0.01 ? a * Math.min(Tm, crankW / w) : -0.12 * Tm * Math.min(1, Math.abs(st.we) / 60)) : 0; }
     else {
       const tqm = !gb && st.g === 1 && P.tqm < 1 ? P.tqm + (1 - P.tqm) * clamp(ne / (0.6 * V.red), 0, 1) : 1;
-      Te = (a * tqAt(E, ne) * ks * boostK * tqm * nbk * (DMG.mute ? 1 : ENGT.pk || 1) * (st.shT > 0 && !gb && mode === 'tc' ? 0.5 : 1) + Tn) * (st.tcE == null ? 1 : st.tcE) - (1 - a) * Tf;
+      Te = (a * tqAt(E, ne) * ks * boostK * tqm * nbk * (DMG.mute ? 1 : (ENGT.pk || 1) * (ENGT.ak || 1)) * (st.shT > 0 && !gb && mode === 'tc' ? 0.5 : 1) + Tn) * (st.tcE == null ? 1 : st.tcE) - (1 - a) * Tf;
     }
     st.Te = Te;
     // traction control (cars that came with it, unless you switch it off): it watches the driven wheels against the
@@ -34933,7 +34933,7 @@ body.ks-on > *:not(#stage):not(#ks):not(#toast):not(#menu):not(#englab):not(#par
     if (sp.P.turbo) { const up = sp.P.spT ? 1 / sp.P.spT[i] : 1.2; r.b += (a - r.b) * Math.min(1, h * (a > r.b ? up : 4)); }
     const sh = sp.P.turbo ? (sp.P.shT ? sp.P.shT[i] : sp.P.turbo) : 0, boostK = sp.P.turbo ? 1 - sh * (1 - r.b) : 1;
     // the air: thinner on a hot day (what correction undoes), hotter charge after back-to-back pulls (it doesn't)
-    const dens = 1 / dyCF('sae', DY.amb, DY.Pd), heat = Math.pow((DY.amb + 273.15) / (DY.iat + 273.15), sp.R && sp.R.boostKind ? 1.15 : 0.75);
+    const dens = airEffOf(sp.R, 1 / dyCF('sae', DY.amb, DY.Pd)), heat = Math.pow((DY.amb + 273.15) / (DY.iat + 273.15), sp.R && sp.R.boostKind ? 1.15 : 0.75);
     let Tb = a * tqAt(E, ne) * sp.ks * boostK, Tn = 0, bk = 1;
     if (r.X && r.S0 && ph === 'pull') { Tn = nxPhys(r.X, r.S0, { nos: true, purge: false }, ne, a, r.g + 1, G, false, DY.cut, Tb, E.tq * sp.ks, true, h) || 0; bk = r.S0.bk == null ? 1 : r.S0.bk; r.nosHp = Math.max(r.nosHp, r.S0.hp || 0); }
     const Tf = E.tq * (0.04 + 0.1 * (ne / sp.red) ** 2);
@@ -36747,6 +36747,64 @@ ${Rd.warn.concat(mxWarn(D, Rd, Sd), Rd.fiH && Rd.fiH.kind !== 'turbo' && Sd.disp
   };
   window.__sg = { SG_CAL, sgDem, sgFall, sgSpec, sgHtml, sgApply, dlNotes: l => dlNotes(l), ea: (a, b, c, d) => eaParams(a, b, c, d) };
   // ==== spark blowout (end) ====
+  // ==== air & altitude (begin) ====
+  // Stage 16 of the engine upgrades (2026-12-01): the air the motor breathes. Power is rated in Fort Worth air at 86 °F;
+  // out on the street it changes with the place (Denver sits a mile up), the time of day, and the rain. Thin, hot air has
+  // less oxygen in it. A naturally aspirated motor loses all of that. A turbo's wastegate holds its boost and gets most of
+  // it back. A blower turns at a fixed ratio, so it loses almost as much. The dyno cell uses the same air, so a Denver
+  // sheet reads low uncorrected (that's what SAE / STD correction is for).
+  const AIR_LOC = {
+    tx: { city: 'Fort Worth, TX', ft: 650, T: { day: 31, sunset: 28, night: 24 }, pv: 1.6 },
+    co: { city: 'Denver, CO', ft: 5280, T: { day: 24, sunset: 19, night: 11 }, pv: 0.8 },
+    ga: { city: 'Atlanta, GA', ft: 1050, T: { day: 29, sunset: 26, night: 22 }, pv: 1.9 },
+    ca: { city: 'Los Angeles, CA', ft: 300, T: { day: 26, sunset: 22, night: 17 }, pv: 1.3 },
+    fl: { city: 'Miami, FL', ft: 10, T: { day: 31, sunset: 29, night: 26 }, pv: 2.6 },
+  };
+  const AIR = { id: 'tx', force: null, t: 9, cur: null };
+  const airPat = ft => 101.325 * Math.pow(1 - 2.25577e-5 * ft * 0.3048, 5.25588);   // standard atmosphere, kPa
+  function airCalc(id, tn, rain) {
+    const L = AIR_LOC[id] || AIR_LOC.tx, T = (L.T[tn] != null ? L.T[tn] : L.T.day) - 4 * rain, pv = L.pv + 1.2 * rain, P = airPat(L.ft), Pd = P - pv;
+    const rh = Math.round(Math.min(98, pv / (0.6108 * Math.exp(17.27 * T / (T + 237.3))) * 100)), TK = T + 273.15;
+    const rho = (Pd * 1000) / (287.05 * TK) + (pv * 1000) / (461.5 * TK), da = Math.round(145442.16 * (1 - Math.pow(rho / 1.225, 0.234969)) / 50) * 50;
+    return { id, city: L.city, ft: L.ft, T, F: Math.round(T * 9 / 5 + 32), rh, P, Pd, da, k: (Pd / AIR_REF.Pd) * Math.sqrt(AIR_REF.TK / TK) };
+  }
+  const AIR_REF = (() => { const Pd = airPat(650) - 1.6; return { Pd, TK: 303.15 }; })();   // the rating air: Fort Worth at 86 °F
+  function airWhere() {
+    if (AIR.force) return AIR.force;
+    try { const p = car ? car.position : null; if (p) { const r = regionAt(p.x, p.z); const s = DATA && DATA.states.find(s => r === s.city + ', ' + s.abbr); AIR.id = s ? s.id : 'tx'; } } catch (e) {}
+    return AIR.id;
+  }
+  function airNow() { const wx = window.__wx; return airCalc(airWhere(), typeof timeName !== 'undefined' ? timeName : 'day', wx ? wx.rain || 0 : 0); }
+  // how much of the thin-air loss this motor feels
+  function airShare(R) { const k = R && R.boostKind; return k === 'turbo' ? 0.35 : k === 'centri' ? 0.8 : k ? 0.92 : 1; }
+  function airEffOf(R, k) { return 1 - (1 - k) * airShare(R); }
+  // live: once a second, where you are and what the sky is doing -> ENGT.ak (vdStep multiplies it in)
+  const _airTemp = stepEngTemp;
+  stepEngTemp = function (dt, c) {
+    const r = _airTemp.apply(this, arguments);
+    try { AIR.t += dt || 0; if (AIR.t >= 1 || !AIR.cur) { AIR.t = 0; AIR.cur = airNow(); } ENGT.ak = c && !isEV(c) && engDefOf(c) ? airEffOf(engOf(c), AIR.cur.k) : 1; } catch (e) { ENGT.ak = 1; }
+    return r;
+  };
+  // the dyno cell breathes the same air as the street outside it
+  const _airDy = dyAir;
+  dyAir = function () { try { const a = airNow(); return { T: a.T, Pd: Math.round(a.Pd * 10) / 10, rh: a.rh }; } catch (e) { return _airDy(); } };
+  // the Build tab: the air right now, and what this motor makes in it (and in every city)
+  function airHtml(c) {
+    const D = engDefOf(c); if (!D) return ''; const R = engModel(D, engBuild(labCar(LAB.draft), D), engFuel(c)), a = airNow(), e = airEffOf(R, a.k), hp = Math.round(R.hp * (carHp(c) / Math.max(1, engOf(c).hp)));
+    const pc = (e - 1) * 100, kind = R.boostKind === 'turbo' ? 'Turbo: the wastegate holds the boost, so it gets most of it back.' : R.boostKind ? 'Blower: it turns at a fixed ratio, so it feels most of it.' : 'Naturally aspirated: it feels all of it.';
+    let h = `<h3>Air right now</h3><div class="dmp"><div class="dmt"><b>${esc(a.city)} · ${a.F}°F · ${a.rh}% humidity</b><span>${a.ft.toLocaleString()} ft</span></div><small>Density altitude ${a.da.toLocaleString()} ft. The draft is rated ${hp} hp in Fort Worth air at 86°F. Here, now: about <b>${Math.round(hp * e)} hp</b> (${pc >= 0 ? '+' : ''}${pc.toFixed(1)}%). ${kind}</small></div>`;
+    const tn = typeof timeName !== 'undefined' ? timeName : 'day', wx = window.__wx, rain = wx ? wx.rain || 0 : 0;
+    h += `<div class="note">The same build in other air (${tn === 'night' ? 'tonight' : tn === 'sunset' ? 'this evening' : 'today'}): ${Object.keys(AIR_LOC).map(id => { const b = airCalc(id, tn, rain); return `${esc(b.city.split(',')[0])} ${Math.round(hp * airEffOf(R, b.k))} hp`; }).join(' · ')}. Cool, dry nights make the most.</div>`;
+    return h;
+  }
+  const _airLabRender = labRender;
+  labRender = function () {
+    const r = _airLabRender.apply(this, arguments), el = $('englab'), c = S.car;
+    try { if (el && c && LAB.draft && engDefOf(c) && !c.swap) { const h3 = [...el.querySelectorAll('h3')].find(x => x.textContent === 'Parts'); if (h3) { const keep = el.scrollTop, box = document.createElement('div'); box.className = 'airbox'; box.innerHTML = airHtml(c); h3.parentNode.insertBefore(box, h3); el.scrollTop = keep; } } } catch (e) { console.warn('air', e); }
+    return r;
+  };
+  window.__air = { AIR, AIR_LOC, AIR_REF, airCalc, airNow, airEffOf, airShare, airHtml };
+  // ==== air & altitude (end) ====
   // ==== motorcycles (_moto.js): real two-wheel physics for every bike, the 2025 Suzuki Hayabusa hero build (moving
   // chassis, rider on the bars and pegs, S.I.R.S. electronics, TFT), and the Moto Shop. Bikes used to ride on the car
   // simulation with the body leaned for looks; now a bike is its own vehicle: two tires, a lean you countersteer into,
