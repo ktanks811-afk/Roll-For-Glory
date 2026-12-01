@@ -36495,6 +36495,68 @@ ${Rd.warn.concat(mxWarn(D, Rd, Sd), Rd.fiH && Rd.fiH.kind !== 'turbo' && Sd.disp
   physStep = function (I, P, h) { const r = _dlPhys.apply(this, arguments); if (!DMG.mute) try { dlStep(h); } catch (e) {} return r; };
   window.__dl = { DL, DLU, DL_CH, dlFix, dlFixPlan, dlStep, dlFinish, dlNotes, dlSum, dlSample, dlTab };
   // ==== datalogs (end) ====
+  // ==== build history (begin) ====
+  // Stage 12 of the engine upgrades (2026-12-01): every change to the motor goes in the car's build book (c.ebH, last 40):
+  // Engine Lab installs (what changed, what it cost, hp before and after), pro shop builds and swaps. The Build tab shows
+  // the hp it made over time, what's been spent, and dollars per horsepower over factory.
+  const EH = { all: false };
+  function ehRec(c, k, w, cost, a, b) { if (!c) return; c.ebH = [{ d: S.day || 1, k, w: String(w).slice(0, 160), $: cost == null ? null : Math.max(0, Math.round(cost)), a: Math.round(a || 0), b: Math.round(b || 0) }].concat(c.ebH || []).slice(0, 40); }
+  function ehPartName(b, k) { const sku = b.sku && b.sku[k], p = sku && PC_BY.get(sku); if (p) return p.name; const o = ENG_PARTS[k] && ENG_PARTS[k].opts[b[k]]; return o ? o.name : String(b[k]); }
+  function ehDiff(e0, e1) {
+    const out = []; for (const k of ENG_CATS) { const a = e0[k] || 'stock', b = e1[k] || 'stock', sa = e0.sku && e0.sku[k], sb = e1.sku && e1.sku[k]; if (a !== b || sa !== sb) out.push(b === 'stock' ? `${(ENG_PARTS[k] || {}).label || k} back to factory` : ehPartName(e1, k)); }
+    if (JSON.stringify(e0.camC || null) !== JSON.stringify(e1.camC || null) && e1.cam === 'custom') out.push('Custom cam grind');
+    if (JSON.stringify(e0.mx || {}) !== JSON.stringify(e1.mx || {})) out.push('Machine work');
+    if ((e0.valve || 1) !== (e1.valve || 1)) out.push('Exhaust valves');
+    return out;
+  }
+  function ehFactory(c) { try { const D = engDefOf(c); return D ? Math.round(engModel(D, Object.assign({}, ENG_STOCK_BUILD), '93').hp) : 0; } catch (e) { return 0; } }
+  const _ehInstall = elInstall;
+  elInstall = function () {
+    const c = S.car, e0 = c ? JSON.parse(JSON.stringify(c.eb || {})) : null, hp0 = c ? carHp(c) : 0, cash0 = S.cash;
+    const r = _ehInstall.apply(this, arguments);
+    try { if (c && e0 && JSON.stringify(c.eb || {}) !== JSON.stringify(e0)) { const w = ehDiff(e0, c.eb || {}); ehRec(c, 'lab', w.length ? w.join(', ') : 'Engine Lab install', cash0 - S.cash, hp0, carHp(c)); save(); } } catch (e) { console.warn('build history', e); }
+    return r;
+  };
+  const _ehPro = proFinish;
+  proFinish = function (j) {
+    const r = _ehPro.apply(this, arguments);
+    try { if (j && j.car) { const q = DATA.P.find(x => x.id === j.shop); ehRec(j.car, 'pro', `Pro shop build at ${q ? q.name : 'a tuner'}${j.pk && PRO_PKG[j.pk] ? ' (' + (PRO_PKG[j.pk].name || j.pk) + ')' : ''}`, j.paid, j.hp0, carHp(j.car)); } } catch (e) { console.warn('build history', e); }
+    return r;
+  };
+  const _ehSw = swFresh;
+  swFresh = function (c, what) {
+    const hp0 = c ? carHp(c) : 0, r = _ehSw.apply(this, arguments);
+    try { const D = engDefOf(c); ehRec(c, 'swap', `Engine swap: ${D ? D.name : what || 'new motor'} (fresh build, parts reset)`, null, hp0, carHp(c)); save(); } catch (e) { console.warn('build history', e); }
+    return r;
+  };
+  function ehHtml(c) {
+    const H = c.ebH || [], f = ehFactory(c), now = carHp(c), spent = H.reduce((s, x) => s + (x.$ || 0), 0), gain = now - f;
+    let h = `<h3>Build history</h3>`;
+    if (!H.length) return h + `<div class="note">Nothing installed yet. Every part, machine job, pro build and swap goes in here with what it cost and what it made.</div>`;
+    h += `<div class="g"><div class="s"><span>Factory</span><b>${f} hp</b></div><div class="s"><span>Now</span><b>${now} hp</b></div><div class="s"><span>Spent</span><b>${money(spent)}</b></div><div class="s"><span>Per hp gained</span><b>${gain > 5 && spent > 0 ? money(spent / gain) : '-'}</b></div></div>`;
+    h += `<canvas id="ehcv" width="720" height="150" style="width:100%;border-radius:10px;margin-top:8px"></canvas>`;
+    h += `<div class="dmparts">${(EH.all ? H : H.slice(0, 6)).map(x => { const d = x.b - x.a; return `<div class="dmp"><div class="dmt"><b>${x.k === 'pro' ? '🔧 ' : x.k === 'swap' ? '🔁 ' : ''}${esc(x.w)}</b><span style="color:${d > 0 ? '#3ddc84' : d < 0 ? '#ff7a45' : 'inherit'}">${d > 0 ? '+' : ''}${d} hp</span></div><small>Day ${x.d} · ${x.a} → ${x.b} hp${x.$ != null ? ' · ' + money(x.$) + (d > 0 && x.$ > 0 ? ' (' + money(x.$ / d) + '/hp)' : '') : ''}</small></div>`; }).join('')}</div>`;
+    if (H.length > 6) h += `<div class="row"><button data-ehall>${EH.all ? 'Show less' : 'Show all ' + H.length}</button></div>`;
+    return h;
+  }
+  function ehChart(cv, c) {
+    const H = (c.ebH || []).slice().reverse(), f = ehFactory(c), pts = [f].concat(H.map(x => x.b)), g = cv.getContext('2d'), W = cv.width, Ht = cv.height, l = 50, r = W - 16, t = 14, b = Ht - 22;
+    g.fillStyle = '#15111b'; g.fillRect(0, 0, W, Ht); const lo = Math.min(...pts) * 0.95, hi = Math.max(...pts) * 1.03, x = i => l + (r - l) * i / Math.max(1, pts.length - 1), y = v => b - (b - t) * (v - lo) / Math.max(1, hi - lo);
+    g.font = '13px sans-serif'; g.fillStyle = '#9a90a8'; g.strokeStyle = 'rgba(255,255,255,.08)';
+    for (let k = 0; k <= 3; k++) { const v = lo + (hi - lo) * k / 3; g.beginPath(); g.moveTo(l, y(v)); g.lineTo(r, y(v)); g.stroke(); g.fillText(Math.round(v) + '', 6, y(v) + 4); }
+    g.fillText('factory', l - 4, Ht - 6); g.fillText('now', r - 24, Ht - 6);
+    g.strokeStyle = '#ffb020'; g.lineWidth = 2.5; g.beginPath(); pts.forEach((v, i) => i ? g.lineTo(x(i), y(v)) : g.moveTo(x(i), y(v))); g.stroke();
+    pts.forEach((v, i) => { const k = i ? H[i - 1].k : 'f'; g.fillStyle = k === 'pro' ? '#5aa0ff' : k === 'swap' ? '#c77dff' : k === 'f' ? '#888' : '#ffb020'; g.beginPath(); g.arc(x(i), y(v), 5, 0, 7); g.fill(); });
+  }
+  const _ehLabRender = labRender;
+  labRender = function () {
+    const r = _ehLabRender.apply(this, arguments), el = $('englab'), c = S.car;
+    try { if (el && c && LAB.draft && engDefOf(c)) { const keep = el.scrollTop, h3 = [...el.querySelectorAll('h3')].find(x => x.textContent === 'Parts'); if (h3) { const box = document.createElement('div'); box.className = 'ehbox'; box.innerHTML = ehHtml(c); h3.parentNode.insertBefore(box, h3); el.scrollTop = keep;
+      const cv = box.querySelector('#ehcv'); if (cv) ehChart(cv, c); const a = box.querySelector('[data-ehall]'); if (a) a.onclick = () => { EH.all = !EH.all; labRender(); }; } } } catch (e) { console.warn('build history', e); }
+    return r;
+  };
+  window.__eh = { EH, ehRec, ehDiff, ehHtml, ehFactory };
+  // ==== build history (end) ====
   // ==== motorcycles (_moto.js): real two-wheel physics for every bike, the 2025 Suzuki Hayabusa hero build (moving
   // chassis, rider on the bars and pegs, S.I.R.S. electronics, TFT), and the Moto Shop. Bikes used to ride on the car
   // simulation with the body leaned for looks; now a bike is its own vehicle: two tires, a lean you countersteer into,
