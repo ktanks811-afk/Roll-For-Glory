@@ -2625,9 +2625,9 @@ const GAME = {"SKIN_TONES":["#f6dcc6","#f1d1b5","#e8c19d","#e0b590","#d0a077","#
   const neckTex = new THREE.CanvasTexture(neckCanvas); neckTex.encoding = THREE.sRGBEncoding;
 
   // fade(d, p) -> 0..1 how much hair shadow the scalp gets; stubble too
-  // LAG FIX (2026-12-01): people in the crowd (lod builds) paint their skin at half size and scale it up: 4x fewer pixels
+  // LAG FIX (2026-12-01): people in the crowd (lod builds) paint their skin at about a third size and scale it up: ~8x fewer pixels
   // through the per-pixel skin shader below, which was most of the ~0.4 s it took to make one new person
-  const headSmall = document.createElement('canvas'); headSmall.width = 256; headSmall.height = 192;
+  const headSmall = document.createElement('canvas'); headSmall.width = 176; headSmall.height = 132;
   function paintHead(look, fade, stubble) {
     const W = headCanvas.width, H = headCanvas.height, x = headCanvas.getContext('2d');
     const lo = HN < 100, PW = lo ? headSmall.width : W, PH = lo ? headSmall.height : H, sx = lo ? headSmall.getContext('2d') : x;
