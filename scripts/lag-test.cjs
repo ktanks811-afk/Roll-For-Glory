@@ -17,7 +17,7 @@ const TYPES = { '.html': 'text/html', '.js': 'application/javascript', '.json': 
   const sent = [];
   await pg.route(/cdn\.jsdelivr\.net\/npm\/three@0\.128\.0\/(.*)$/, (r, req) => { const p = req.url().split('three@0.128.0/')[1]; r.fulfill({ path: S + '/npm/node_modules/three/' + p, contentType: 'application/javascript' }); });
   await pg.route(/supabase/, (r, req) => {
-    if (req.method() === 'POST' && /rest\/v1\/rfg_lag/.test(req.url())) { sent.push(req.postData()); return r.fulfill({ status: 201, body: '' }); }
+    if (req.method() === 'POST' && /rfg_lag_report/.test(req.url())) { sent.push(req.postData()); return r.fulfill({ status: 201, body: '' }); }
     if (/supabase-js|esm|jsdelivr/.test(req.url())) return r.fulfill({ body: 'export const createClient=()=>({channel:()=>({on(){return this},subscribe(){return this},send(){},track(){} }),from:()=>({select(){return this},eq(){return this},upsert:async()=>({}),insert:async()=>({}),then(f){f({data:[]})}}),auth:{getSession:async()=>({data:{}}),onAuthStateChange(){} } });', contentType: 'application/javascript' });
     r.fulfill({ status: 200, body: '[]', contentType: 'application/json' });
   });
@@ -75,8 +75,10 @@ const TYPES = { '.html': 'text/html', '.js': 'application/javascript', '.json': 
   if (SCENES.includes('fast')) await sample('Downtown by day, driving fast (streaming new blocks)', async () => { await drive(0, 400, Math.PI, 'day'); await hold(1); });
   if (SCENES.includes('foot')) await sample('On foot in Stop Six by day', async () => { await ev(() => { window.__drvIn = null; }); await drive(1505, -700, 0, 'day'); await ev(() => { const M = window.__map; M.getOut(); }); });
   await ev(() => { window.__drvIn = null; });
+  // the reporter: with ?lagsend=1 it posts a minute (and the device row) to the server like a real phone would
+  if (/lagsend=1/.test(process.env.Q || '')) { await ev(() => { window.__lag.roll(true); window.__lag.report('test note from lag-test'); }); await wait(3000); }
   const lag = await ev(() => window.__lag ? { stats: window.__lag.stats(), queue: window.__lag.queue.length, sample: window.__lag.queue.slice(0, 2) } : null);
-  console.log(JSON.stringify({ bootMs: boot, lagReporter: lag && { queue: lag.queue, sql: lag.stats.sql }, postedReports: sent.length, ERR: errs.slice(0, 8) }));
+  console.log(JSON.stringify({ bootMs: boot, lagReporter: lag && { queue: lag.queue, sql: lag.stats.sql }, postedReports: sent.length, posted: sent.map(x => { try { return JSON.parse(x).p_rows.map(r => r.kind + ':' + JSON.stringify(r.data).length + 'B'); } catch (e) { return x.slice(0, 80); } }), ERR: errs.slice(0, 8) }));
   if (process.env.OUT) fs.writeFileSync(process.env.OUT, JSON.stringify({ boot, results, lag, errs }, null, 1));
   await b.close();
 })().catch(e => { console.error(e); process.exit(1); });
