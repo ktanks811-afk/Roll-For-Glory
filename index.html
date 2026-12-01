@@ -10508,6 +10508,7 @@ const ITEM_COL = { axe: '#8a6a42', roping: '#a8885a', tramp: '#2a2a2e', ropeswin
           const F = (this.mode === 'catch' ? 1.25 : 1 + 0.15 * p.cold) + this.carry[i] * 0.85;
           const eff = r / Math.sqrt(F) + this.gauss() * c.cov * 0.25 * (1 + 0.8 * p.cold);
           b = 1 / (1 + Math.exp((eff - c.rc) / 0.025)); if (b < 0.02) b = 0;
+          if (p.mis > 0 && this.rnd() < p.mis) b = 0;   // spark blowout: the coil can't jump the gap, this cylinder doesn't fire (the stutter)
           this.carry[i] = (1 - b) * F * 0.45; E = b * F * (1 - 0.5 * r) * (1 + this.gauss() * c.cov * (1 + 0.8 * p.cold));   // plus the ordinary cycle-to-cycle spread (COV)
         } else { this.carry[i] *= 0.5; b = 0; }
         this.burn[i] = b;
@@ -11203,7 +11204,7 @@ ${exhSnd(D, b).valved ? `<div class="row"><span class="note">Exhaust valves:</sp
   const PCL = { open: false, cat: 'hdr', q: '', brand: '', sort: 'price', n: 40, sel: null };
   const PC_TIP = { hdr: 'Long tubes pull hardest; primaries sized for the motor make the most power (bigger moves it up the rpm). Thin stainless rings raspier, coatings run cooler and a touch quieter.', exh: 'Each brand has its own sound: muffler tone, drone, how loud. A bigger pipe flows a little more and sounds deeper.', cats: 'High-flow cats and off-road pipes free up flow and get louder.',
     cam: 'More duration and lift move the power up and add lope; a tighter LSA chops the idle. Big cams need springs (and forged pistons for the biggest).', intake: 'Cold air intakes free a little flow and sound off; manifolds trade low end for top end.', tb: 'More throttle area for engines that can use it (carbs on carbureted motors).', heads: 'More flow is more power everywhere; smaller chambers add compression.',
-    inj: 'Injector size sets how much fuel the motor (and the spray) can get: the fuel limit.', pump: 'Pump flow is the other half of the fuel limit.', fpr: 'More fuel pressure pushes more through the same injectors (port injection).', ign: 'A stronger spark holds on at high rpm and boost.', plugs: 'Colder plugs hold off detonation: a little more timing or boost before it knocks.',
+    inj: 'Injector size sets how much fuel the motor (and the spray) can get: the fuel limit.', pump: 'Pump flow is the other half of the fuel limit.', fpr: 'More fuel pressure pushes more through the same injectors (port injection).', ign: 'A stronger spark holds on at high rpm and boost. A CD box keeps full spark to redline.', gap: 'A tighter plug gap is easier to jump under boost and compression, so it stops blowing out the spark. Too tight costs a little burn.', plugs: 'Colder plugs hold off detonation: a little more timing or boost before it knocks.',
     springs: 'Stiffer springs raise where the valves float: a higher safe rev limit.', pistons: 'Forged pistons take boost and spray; compression trades knock margin for power.', rods: 'Forged rods let the bottom end take far more torque before it spins a bearing.', crank: 'Forged and billet cranks rev higher; strokers add displacement (torque).',
     power: 'Real hardware: blower size, impeller, turbo inducer and housing. Boost is what it makes on this engine.', cool: 'More radiator and fan: it runs cooler on the line and in burnouts.', oil: 'Cooler, steadier oil: the bearings live longer when it\'s hot or worked.', tcool: 'The transmission fluid stays cooler holding it on the brakes.',
     conv: 'A higher stall lets the motor flash into its power before the car moves.', clutch: 'More clamp holds more torque without slipping, and lasts longer.' };
@@ -13505,7 +13506,8 @@ c11|Sauber-Mercedes 5.0 twin turbo V8 (Group C)|v8f|96.5x85|8.5|tt15|720@7000|60
     // Phase 5A: more of the engine and drivetrain (the catalog fills each with brands and sizes)
     cats: { label: 'Catalytic converters', opts: { stock: { name: 'Factory cats', price: 0 }, hfc: { name: 'High-flow cats', price: 650, kexA: -0.006, snd: { g: 1.08, o: 0.05 } }, off: { name: 'Off-road pipes (no cats)', price: 260, kexA: -0.011, snd: { g: 1.22, o: 0.15 } } } },
     fpr: { label: 'Fuel pressure regulator', opts: { stock: { name: 'Factory regulator (43.5 psi)', price: 0 }, adj: { name: 'Adjustable regulator (58 psi)', price: 190, fp: 58, fit: d => d.fuel === 'port', why: 'Port-injected engines only' } } },
-    ign: { label: 'Ignition coils', opts: { stock: { name: 'Factory coils', price: 0 }, coils: { name: 'High-output coil packs', price: 420, ign: 1 } } },
+    ign: { label: 'Ignition coils', opts: { stock: { name: 'Factory coils', price: 0 }, coils: { name: 'High-output coil packs', price: 420, ign: 1, sg: 1.15 }, cdi: { name: 'CD ignition box', price: 480, ign: 1, sg: 1.3, cdi: 1 }, race: { name: 'Race coils + CD box', price: 1150, ign: 1, sg: 1.45, cdi: 1 } } },
+    gap: { label: 'Plug gap', opts: { stock: { name: 'Factory gap', price: 0 }, g032: { name: 'Gapped .032 in.', price: 40, gap: 0.032, fit: D => !D.diesel }, g028: { name: 'Gapped .028 in.', price: 40, gap: 0.028, fit: D => !D.diesel }, g025: { name: 'Gapped .025 in.', price: 40, gap: 0.025, fit: D => !D.diesel }, g022: { name: 'Gapped .022 in.', price: 40, gap: 0.022, fit: D => !D.diesel } } },
     plugs: { label: 'Spark plugs', opts: { stock: { name: 'Factory plugs', price: 0 }, cold: { name: 'Iridium plugs, one step colder', price: 100, knA: 0.5, coldPlug: 1 } } },
     springs: { label: 'Valve springs', opts: { stock: { name: 'Factory springs', price: 0 }, up: { name: 'Dual valve springs + retainers', price: 520, red: 450 } } },
     rods: { label: 'Connecting rods', opts: { stock: { name: 'Factory rods', price: 0 }, forged: { name: 'Forged H-beam rods', price: 900, rodK: 0.35, red: 100 } } },
@@ -13594,10 +13596,10 @@ c11|Sauber-Mercedes 5.0 twin turbo V8 (Group C)|v8f|96.5x85|8.5|tt15|720@7000|60
     pinj: { label: 'Port injection kit (DI motors)', opts: { stock: { name: 'None (DI only)', price: 0 },
       kit: { name: 'Port injection kit: spacer + rails, 80 lb/hr injectors, 340 lph lift pump, controller', price: 2400, pinj: 80, ppump: 340, fit: d => d.fuel === 'di', why: 'Only for DI-only motors (port + DI motors already have port injectors: upgrade those)' } } },
   };
-  const ENG_CATS = ['cam', 'rockers', 'lifters', 'springs', 'timing', 'intake', 'tb', 'heads', 'gasket', 'studs', 'hdr', 'cats', 'exh', 'inj', 'pump', 'fpr', 'fuelk', 'hpfp', 'dinj', 'pinj', 'ign', 'plugs', 'tuner', 'pistons', 'rods', 'crank', 'bal', 'fly', 'power', 'icool', 'wgate', 'meth', 'cool', 'tstat', 'clnt', 'wpump', 'capr', 'oil', 'oilg', 'sump', 'tcool', 'conv', 'clutch', 'block', 'valves', 'coat', 'safe', 'tprot', 'tbuild'];
+  const ENG_CATS = ['cam', 'rockers', 'lifters', 'springs', 'timing', 'intake', 'tb', 'heads', 'gasket', 'studs', 'hdr', 'cats', 'exh', 'inj', 'pump', 'fpr', 'fuelk', 'hpfp', 'dinj', 'pinj', 'ign', 'plugs', 'gap', 'tuner', 'pistons', 'rods', 'crank', 'bal', 'fly', 'power', 'icool', 'wgate', 'meth', 'cool', 'tstat', 'clnt', 'wpump', 'capr', 'oil', 'oilg', 'sump', 'tcool', 'conv', 'clutch', 'block', 'valves', 'coat', 'safe', 'tprot', 'tbuild'];
   // the Engine Lab groups them like a build sheet
   const ENG_GROUPS = [['Valvetrain', ['cam', 'rockers', 'lifters', 'springs', 'timing']], ['Heads & intake', ['heads', 'gasket', 'studs', 'intake', 'tb']], ['Exhaust', ['hdr', 'cats', 'exh']],
-    ['Fuel & tune', ['hpfp', 'dinj', 'pinj', 'inj', 'pump', 'fpr', 'fuelk', 'tuner', 'ign', 'plugs']], ['Bottom end', ['pistons', 'rods', 'crank', 'bal', 'fly']], ['Boost', ['power', 'icool', 'wgate', 'meth']], ['Cooling & drivetrain', ['cool', 'tstat', 'clnt', 'wpump', 'capr', 'oil', 'oilg', 'sump', 'tcool', 'conv', 'clutch']], ['Bulletproofing', ['block', 'valves', 'coat', 'safe', 'tprot', 'tbuild']]];
+    ['Fuel & tune', ['hpfp', 'dinj', 'pinj', 'inj', 'pump', 'fpr', 'fuelk', 'tuner', 'ign', 'plugs', 'gap']], ['Bottom end', ['pistons', 'rods', 'crank', 'bal', 'fly']], ['Boost', ['power', 'icool', 'wgate', 'meth']], ['Cooling & drivetrain', ['cool', 'tstat', 'clnt', 'wpump', 'capr', 'oil', 'oilg', 'sump', 'tcool', 'conv', 'clutch']], ['Bulletproofing', ['block', 'valves', 'coat', 'safe', 'tprot', 'tbuild']]];
   // the build on this car (saved with it): part id per category, a custom cam, the valved exhaust state
   // PartsHub parts (stages from the 2D game) and the old one-tap mods become real parts here, so they change the physics
   // instead of multiplying horsepower. Anything set in the Engine Lab (c.eb) wins.
@@ -13737,7 +13739,10 @@ c11|Sauber-Mercedes 5.0 twin turbo V8 (Group C)|v8f|96.5x85|8.5|tt15|720@7000|60
     for (const [br, pk] of [['PAC Racing', 1.1], ['Comp Cams', 1.0], ['Brian Tooley Racing', 1.0], ['Manley', 1.05], ['Crower', 1.0], ['Isky', 0.9], ['Texas Speed', 1.0], ['Supertech', 1.2]])
       for (const [ty, tn, r, p] of [['bee', 'beehive springs', 250, 350], ['dual', 'dual valve springs + chromoly retainers', 450, 520], ['ti', 'dual springs + titanium retainers', 650, 780]]) pcAdd('springs', 'up', br, `${br} ${tn}`, p * pk, { red: r });
     // ignition: coils (a stronger spark under boost) and plugs (colder ones hold off knock)
-    for (const [br, pk] of [['MSD', 1.0], ['Granatelli', 0.9], ['ICM', 0.6], ['Holley', 0.9], ['AEM', 1.0], ['Accel', 0.8], ['IGN-1A', 1.5]]) pcAdd('ign', 'coils', br, `${br} high-output coil packs`, 420 * pk, { ign: 1 });
+    for (const [br, pk] of [['MSD', 1.0], ['Granatelli', 0.9], ['ICM', 0.6], ['Holley', 0.9], ['AEM', 1.0], ['Accel', 0.8], ['IGN-1A', 1.5]]) pcAdd('ign', 'coils', br, `${br} high-output coil packs`, 420 * pk, { ign: 1, sg: 1.15 });
+    for (const [br, n, pk, sg] of [['MSD', '6AL-2 ignition box', 1.0, 1.3], ['MSD', '7AL-2 Plus ignition box', 1.35, 1.36], ['Crane', 'HI-6 ignition box', 0.9, 1.28], ['Holley', 'Dual Sync CD box', 1.1, 1.3]]) pcAdd('ign', 'cdi', br, `${br} ${n}`, 480 * pk, { ign: 1, sg, cdi: 1 });
+    for (const [br, n, pk, sg] of [['MSD', 'Blaster SS coils + 7AL box', 1.0, 1.45], ['IGN-1A', 'race coils + CDI-1A box', 1.1, 1.5], ['Holley', 'EFI smart coils + CD box', 0.9, 1.42], ['AEM', 'race coils + CD box', 0.95, 1.44]]) pcAdd('ign', 'race', br, `${br} ${n}`, 1150 * pk, { ign: 1, sg, cdi: 1 });
+    for (const [br, pk] of [['NGK', 1], ['Brisk', 1.1], ['Denso', 0.9]]) for (const [g, id] of [['.032', 'g032'], ['.028', 'g028'], ['.025', 'g025'], ['.022', 'g022']]) pcAdd('gap', id, br, `${br} plugs gapped to ${g} in.`, 40 * pk, { gap: +('0' + g) });
     for (const [br, pk] of [['NGK', 1], ['Brisk', 1.1], ['Autolite', 0.7], ['Denso', 0.9], ['Bosch', 0.85]]) for (const [h, hn, k] of [[1, 'one step colder', 0.5], [2, 'two steps colder', 0.9], [3, 'three steps colder', 1.2]])
       pcAdd('plugs', 'cold', br, `${br} iridium plugs, ${hn}`, 90 * pk + h * 10, { knA: k, coldPlug: h });
     // cats, cooling, oiling, converter, clutch
@@ -18260,8 +18265,9 @@ ${set.s2by === 'gear' ? nxSlider('s2g', 'from gear', 2, 6, 1, set.s2g, '') : set
     if (lv >= 1) put('exh', lv >= 3 && (P.style === 'drag' || P.style === 'wild') ? 'straight' : 'xpipe');
     if (lv >= 2) put('cats', lv >= 3 && P.style !== 'safe' ? 'off' : 'hfc');
     if (lv >= 1) { put('inj', ['', 'i60', 'i80', 'i120'][lv]); put('pump', ['', 'p340', 'p450', 'dual'][lv]); }
-    if (lv >= 2) { put('ign', 'coils'); put('plugs', 'cold'); put('cool', 'up'); put('tstat', 't180'); put('oil', 'up'); put(man ? 'clutch' : 'conv', man ? 'up' : 'stall'); }
+    if (lv >= 2) { put('ign', lv >= 3 && (boost || (b.power && b.power !== 'stock')) ? 'cdi' : 'coils'); put('plugs', 'cold'); put('cool', 'up'); put('tstat', 't180'); put('oil', 'up'); put(man ? 'clutch' : 'conv', man ? 'up' : 'stall'); }
     if (lv >= 3) put('tcool', 'up');
+    if (lv >= 1 && (boost || (b.power && b.power !== 'stock'))) put('gap', lv >= 3 || D.power ? 'g025' : 'g028');   // boost wants a tighter plug gap (stage 15: spark blowout)
     // (engine upgrade stages, 2026-12-01) DI fuel, oil and the pan, and the machine shop's work on a build that comes apart anyway
     if (D.fuel === 'di' || D.fuel === 'pfdi') { if (lv >= 2) { put('hpfp', lv >= 3 ? 's2' : 's1'); put('dinj', lv >= 3 ? 'race' : 'up'); } if (lv >= 3 && D.fuel === 'di' && (boost || P.style === 'e85')) put('pinj', 'kit'); }
     if (lv >= 2) put('oilg', 'race'); if (lv >= 3 && P.style !== 'drag') put('sump', 'baffle');
@@ -36660,6 +36666,87 @@ ${Rd.warn.concat(mxWarn(D, Rd, Sd), Rd.fiH && Rd.fiH.kind !== 'turbo' && Sd.disp
   };
   window.__pl = { PL, plRun, plHtml };
   // ==== build planner (end) ====
+  // ==== spark blowout (begin) ====
+  // Stage 15 of the engine upgrades (2026-12-01): ignition as a real limit. The spark has to jump the plug gap against the
+  // pressure in the cylinder, so more boost, more compression and a wider gap all need more voltage. The coils only make
+  // so much, and an inductive coil makes less as the rpm climbs (less time to charge). A factory boosted motor leaves itself
+  // about 20% headroom at its own boost and redline, a factory NA one about 50% (room for a mild build, not for a boost kit on the factory gap). Past that it misfires: power falls off up top and it stutters.
+  // The fixes are a tighter plug gap, stronger coils, or a CD box that keeps full spark to redline.
+  const SG_CAL = {}, SG_KV = 20;
+  const sgGap0 = D => D.power ? 0.028 : D.rot ? 0.032 : 0.035;
+  const sgDem = (cr, pr, gap) => (gap / 0.035) * Math.pow(Math.max(1, pr), 0.9) * Math.pow(Math.max(6, cr) / 10, 0.8);   // the voltage it takes, in factory-NA units
+  const sgFall = (cdi, n) => cdi ? 1 - 0.03 * clamp((n - 6000) / 4000, 0, 1) : 1 - 0.2 * clamp((n - 4500) / 4500, 0, 1);
+  function sgSpec(b) { const I = partOpt(b, 'ign'), G = partOpt(b, 'gap'); return { k: I.sg || (I.ign ? 1.15 : 1), cdi: !!I.cdi, gap: G.gap || 0 }; }
+  const _sgEngModel = engModel;
+  function sgApply(R) {
+    const D = R.D; if (!D || D.diesel) { R.sg = null; return R; }
+    if (!SG_CAL[D.id]) { const R0 = _sgEngModel(D, ENG_STOCK_BUILD, '93'); let m = 0; for (let i = 10; i < R0.tab.length; i++) { const n = i * R0.step; if (n > R0.red) break; m = Math.max(m, sgDem(R0.cr, 1 + (R0.psiTab[i] || 0) / 14.7, sgGap0(D)) / sgFall(false, n)); } SG_CAL[D.id] = (D.power ? 1.2 : 1.5) * Math.max(0.5, m); }
+    const sp = sgSpec(R.b), gap0 = sgGap0(D), gap = sp.gap || gap0, S0 = SG_CAL[D.id] * sp.k, gk = 1 - Math.max(0, gap0 - gap) * 0.8;
+    let mMin = 9, n1 = 0, lost = 0, nMin = 0, pk = 0, nT = 0, pw = 0, nP = 0; const hp0 = R.hp, mTab = [];
+    for (let i = 0; i < R.tab.length; i++) { const n = i * R.step; if (n < 400) { mTab.push(null); continue; }
+      const need = sgDem(R.cr, 1 + (R.psiTab[i] || 0) / 14.7, gap), have = S0 * sgFall(sp.cdi, n), m = have / need; mTab.push([need, have]);
+      const f = m >= 1 ? 0 : clamp((1 - m) * 1.6, 0, 0.4); R.tab[i] *= (1 - f) * gk;
+      if (n >= 800 && n <= R.red) { if (m < mMin) { mMin = m; nMin = n; } if (f > 0.01 && !n1) n1 = n; const t = R.tab[i]; if (t > pk) { pk = t; nT = n; } if (t * _rpm(n) > pw) { pw = t * _rpm(n); nP = n; } } }
+    R.tq = pk; R.nT = nT; R.hp = pw / 745.7; R.nP = nP; lost = Math.max(0, hp0 - R.hp);
+    R.sg = { m: mMin, nMin, n1, lost, gap, gap0, k: sp.k, cdi: sp.cdi, tab: mTab, gk };
+    if (n1) R.warn.push(`Spark blowout from ${n1.toLocaleString()} rpm${R.psi > 1 ? ` at ${R.psi.toFixed(0)} psi` : ''}: the coils can't jump a ${String(gap.toFixed(3)).slice(1)} in. gap against that much cylinder pressure, so it misfires (about ${Math.round(lost)} hp gone). Close the plug gap, or step up the coils / a CD box.`);
+    return R;
+  }
+  engModel = function (D, b, fuel) { const R = _sgEngModel(D, b, fuel); if (R && !R._sg) { R._sg = 1; try { sgApply(R); } catch (e) { console.warn('spark', e); } } return R; };
+  const _sgFits = engFits;
+  engFits = function (D, b, cat, id) { if (D && D.diesel && (cat === 'gap' || cat === 'ign' || cat === 'plugs') && id !== 'stock') return 'Diesel: no spark plugs'; return _sgFits.apply(this, arguments); };
+  // the datalog sees it: the hp channel stumbles, and the notes call it out
+  const _sgDlNotes = dlNotes;
+  dlNotes = function (log) {
+    const out = _sgDlNotes(log); try { const c = S.car, R = c && engDefOf(c) ? engOf(c) : null, G = R && R.sg;
+      if (G && G.n1 && log.s.some(s => s[3] >= 85 && s[0] >= G.n1)) { const i = log.s.findIndex(s => s[3] >= 85 && s[0] >= G.n1);
+        const o = out.filter(x => x.k !== 'ok'); o.unshift({ k: 'mis', lv: G.lost > 25 ? 2 : 1, i, t: `Misfire: the spark blows out from ${G.n1.toLocaleString()} rpm (it stutters and loses about ${Math.round(G.lost)} hp up top).`, fix: `Close the plug gap (${String(G.gap.toFixed(3)).slice(1)} in. now), or stronger coils / a CD box.`, go: 'p:ign' }); return o; } } catch (e) { console.warn('spark', e); }
+    return out;
+  };
+  // the Build tab: what the spark has vs what it needs, across the revs
+  function sgHtml(c) {
+    const D = engDefOf(c); if (!D || D.diesel) return ''; const R = engModel(D, engBuild(labCar(LAB.draft), D), engFuel(c)), G = R.sg; if (!G) return '';
+    const I = partOpt(R.b, 'ign'), gs = String(G.gap.toFixed(3)).slice(1), res = Math.round((G.m - 1) * 100);
+    let h = `<h3>Ignition</h3><div class="note">The spark has to jump the plug gap against the pressure in the cylinder. Boost, compression and a wider gap take more voltage. The coils make less as the revs climb, unless it's a CD box.</div>`;
+    h += `<div class="dmp"><div class="dmt"><b>${esc(I.name || 'Factory coils')} · ${gs} in. gap</b><span style="color:${G.n1 ? '#ff7a45' : res < 6 ? '#f5c542' : '#3ddc84'}">${G.n1 ? 'Blows out' : res + '% to spare'}</span></div><small>${G.n1 ? `Misfires from ${G.n1.toLocaleString()} rpm: about ${Math.round(G.lost)} hp lost.` : `Tightest at ${G.nMin.toLocaleString()} rpm.`} Needs ${Math.round(G.tab[Math.round(G.nMin / R.step)][0] * SG_KV)} kV there, the coils make ${Math.round(G.tab[Math.round(G.nMin / R.step)][1] * SG_KV)} kV.${G.gk < 1 ? ` Gapped under factory (${String(G.gap0.toFixed(3)).slice(1)}): a ${((1 - G.gk) * 100).toFixed(1)}% weaker burn.` : ''}</small></div>`;
+    h += `<canvas id="sgcv" width="640" height="200" style="width:100%;max-width:420px;height:auto;display:block;margin:6px 0"></canvas><div class="note"><span style="color:#3ddc84">━</span> spark the coils make · <span style="color:#ff7a45">━</span> spark it needs</div>`;
+    h += `<div class="row"><span class="note" style="width:70px">Gap</span>${Object.entries(ENG_PARTS.gap.opts).map(([id, o]) => `<button data-sggap="${id}" class="${(LAB.draft.gap || 'stock') === id ? 'on' : ''}">${id === 'stock' ? 'Factory ' + String(G.gap0.toFixed(3)).slice(1) : String(o.gap.toFixed(3)).slice(1)}</button>`).join('')}</div>`;
+    h += `<div class="row"><span class="note" style="width:70px">Coils</span>${Object.entries(ENG_PARTS.ign.opts).map(([id, o]) => `<button data-sgign="${id}" class="${(LAB.draft.ign || 'stock') === id ? 'on' : ''}">${esc(o.name)}${o.price ? ' · ' + money(o.price) : ''}</button>`).join('')}<button data-sgbr>Brands ›</button></div>`;
+    return h;
+  }
+  function sgDraw(cv, R) {
+    const G = R.sg, x = cv.getContext('2d'), W = cv.width, H = cv.height, n0 = 1000, n1 = R.red, pts = [];
+    for (let i = 0; i < G.tab.length; i++) { const n = i * R.step; if (n < n0 || n > n1 || !G.tab[i]) continue; pts.push([n, G.tab[i][0] * SG_KV, G.tab[i][1] * SG_KV]); }
+    if (!pts.length) return; let mx = 0; for (const p of pts) mx = Math.max(mx, p[1], p[2]); mx = Math.ceil(mx / 10) * 10 + 5;
+    const X = n => 36 + (n - n0) / (n1 - n0) * (W - 46), Y = v => H - 22 - v / mx * (H - 32);
+    x.fillStyle = '#121318'; x.fillRect(0, 0, W, H); x.strokeStyle = 'rgba(255,255,255,.08)'; x.fillStyle = '#8a8f98'; x.font = '18px sans-serif';
+    for (let v = 0; v <= mx; v += 10) { x.beginPath(); x.moveTo(36, Y(v)); x.lineTo(W - 10, Y(v)); x.stroke(); x.fillText(v, 4, Y(v) + 6); }
+    for (let n = Math.ceil(n0 / 1000) * 1000; n <= n1; n += 1000) x.fillText((n / 1000) + 'k', X(n) - 10, H - 2);
+    if (G.n1) { x.fillStyle = 'rgba(255,122,69,.14)'; x.fillRect(X(G.n1), 10, W - 10 - X(G.n1), H - 32); }
+    for (const [k, col] of [[2, '#3ddc84'], [1, '#ff7a45']]) { x.strokeStyle = col; x.lineWidth = 3; x.beginPath(); pts.forEach((p, i) => i ? x.lineTo(X(p[0]), Y(p[k])) : x.moveTo(X(p[0]), Y(p[k]))); x.stroke(); }
+  }
+  const _sgLabRender = labRender;
+  labRender = function () {
+    const r = _sgLabRender.apply(this, arguments), el = $('englab'), c = S.car;
+    try { if (el && c && LAB.draft && engDefOf(c) && !c.swap && !engDefOf(c).diesel) { const h3 = [...el.querySelectorAll('h3')].find(x => x.textContent === 'Parts'); if (h3) { const keep = el.scrollTop, box = document.createElement('div'); box.className = 'sgbox'; box.innerHTML = sgHtml(c); h3.parentNode.insertBefore(box, h3); el.scrollTop = keep;
+      const D = engDefOf(c), R = engModel(D, engBuild(labCar(LAB.draft), D), engFuel(c)), cv = box.querySelector('#sgcv'); if (cv && R.sg) sgDraw(cv, R);
+      const set = (k, id) => { LAB.draft[k] = id; if (LAB.draft.sku && LAB.draft.sku[k]) { LAB.draft.sku = Object.assign({}, LAB.draft.sku); delete LAB.draft.sku[k]; } LAB.run = null; labRender(); };
+      box.querySelectorAll('[data-sggap]').forEach(x => x.onclick = () => set('gap', x.dataset.sggap));
+      box.querySelectorAll('[data-sgign]').forEach(x => x.onclick = () => set('ign', x.dataset.sgign));
+      const br = box.querySelector('[data-sgbr]'); if (br) br.onclick = () => { PCL.cat = 'ign'; PCL.brand = ''; PCL.q = ''; PCL.n = 40; PCL.sel = null; elGo('parts'); };
+    } } } catch (e) { console.warn('spark', e); }
+    return r;
+  };
+  // the sound: at full throttle past where it blows out, cylinders drop out at random (the stutter you hear on a dyno)
+  const _sgEa = eaParams;
+  eaParams = function (dt, cfg, st, S) {
+    const P = _sgEa.apply(this, arguments);
+    try { const R = cfg.R, G = R && R.sg; if (G && P && P.p && P.p.thr > 0.3) { const i = Math.round(Math.max(0, st.rpm) / R.step), T = G.tab[i];
+      if (T) { const pr = Math.max(0.3, P.p.map), m = T[1] / sgDem(R.cr, pr, G.gap); P.p.mis = m >= 1 ? 0 : clamp((1 - m) * 1.6, 0, 0.4); } else P.p.mis = 0; } else if (P && P.p) P.p.mis = 0; } catch (e) { }
+    return P;
+  };
+  window.__sg = { SG_CAL, sgDem, sgFall, sgSpec, sgHtml, sgApply, dlNotes: l => dlNotes(l), ea: (a, b, c, d) => eaParams(a, b, c, d) };
+  // ==== spark blowout (end) ====
   // ==== motorcycles (_moto.js): real two-wheel physics for every bike, the 2025 Suzuki Hayabusa hero build (moving
   // chassis, rider on the bars and pegs, S.I.R.S. electronics, TFT), and the Moto Shop. Bikes used to ride on the car
   // simulation with the body leaned for looks; now a bike is its own vehicle: two tires, a lean you countersteer into,
