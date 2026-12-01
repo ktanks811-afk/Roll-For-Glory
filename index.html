@@ -38969,7 +38969,7 @@ ${Rd.warn.concat(mxWarn(D, Rd, Sd), Rd.fiH && Rd.fiH.kind !== 'turbo' && Sd.disp
   }
   // ---- on the model: bolt the parts to the body, the hood or the lid (they open with it) ----
   function pxApply(m, c) {
-    const U = m.userData, id = (m.parent && m.parent.userData && m.parent.userData.carId) || (c && c.id), ex = id && PX_CARS[id] ? pxExOf(c, m === KS.model) : '', eq = id && PX_CARS[id] ? pxEngOf(c) : '', dq = id && PX_CARS[id] ? pxDrvOf(c, m === KS.model) : '', aq = id ? pxAudOf(c, id) : '', key = (c && c.px && id ? pxKey(c) : '') + (ex ? '#' + ex : '') + (eq ? '@' + eq : '') + (dq ? '%' + dq : '') + (aq ? '&' + aq : '');
+    const U = m.userData, id = (m.parent && m.parent.userData && m.parent.userData.carId) || (c && c.id), ex = id && PX_CARS[id] ? pxExOf(c, m === KS.model) : '', eq = id && PX_CARS[id] && !U.rbOn ? pxEngOf(c) : '', dq = id && PX_CARS[id] ? pxDrvOf(c, m === KS.model) : '', aq = id ? pxAudOf(c, id) : '', key = (c && c.px && id ? pxKey(c) : '') + (ex ? '#' + ex : '') + (eq ? '@' + eq : '') + (dq ? '%' + dq : '') + (aq ? '&' + aq : '');
     if (U.audio && c && c.audio) { const b = audioBuild(c); setCarAudio(m, b.subs.id, b.doors.id); }   // the bay's preview and other players' cars show the box they have
     if (key && U.kits && c.px) for (const slot of Object.keys(c.px)) for (const k of PX_CLASH[slot] || []) for (const g of U.kits[k] || []) g.visible = false;
     if ((U.pxKey || '') === key) return;
@@ -39731,6 +39731,498 @@ ${Rd.warn.concat(mxWarn(D, Rd, Sd), Rd.fiH && Rd.fiH.kind !== 'turbo' && Sd.disp
   const pxHasEx = c => !!c && !!pxExOf(c, true);
   const pxHas = c => !!c && pxCatalog(c.id).length > 0;
   PX_ON = true;
+  // ==== real engine bays (2026-12-01) ====
+  // Pop the hood and the motor is the real one: the car's own engine family drawn from its real parts (block, heads, valve
+  // covers, coil packs or plug wires, intake or blower or beauty cover, accessory drive with belt and pulleys, manifolds or
+  // headers, thermostat and hoses, throttle body and intake tube), plus a radiator with its fans in front of it. Nothing is built
+  // until a hood first opens on that model; then it replaces the car's simple baked motor for good (that model only). Swapped
+  // and crate motors keep their own models; the radiator and fans stay. Engine Lab bolt-ons (headers, cold air intake, blower and
+  // turbo kits, intercooler, oil cooler, meth) are plumbed to this motor instead of the old one.
+  const RB_GEO = new Map(), RB_MATS = {}, RB_TEX = {};
+  // engine families. lay: cylinders per bank / bank angle; vt: pushrod or overhead cam; cov: valve cover look; coil: how the
+  // sparks get there; top: what sits in the valley; blk: block finish; txt: the words on the top of the motor
+  const RB_FAM = {
+    hemi: { cyl: 4, bank: 90, vt: 'ohv', len: 0.58, blk: 'hemiOr', cov: 'hemi', coil: 'hemi', top: 'hemi', txt: ['392 HEMI', '#d23a1a'], air: -1 },
+    hellcat: { cyl: 4, bank: 90, vt: 'ohv', len: 0.58, blk: 'hemiOr', cov: 'hemi', coil: 'hemi', top: 'hcsc', txt: ['SUPERCHARGED', '#c9ccd1'], air: -1, sc: 1 },
+    lt1: { cyl: 4, bank: 90, vt: 'ohv', len: 0.56, blk: 'alCast', cov: 'gm', coil: 'gm', top: 'lt1', txt: ['V8', '#c9ccd1'], air: -1, di: 1 },
+    lt4: { cyl: 4, bank: 90, vt: 'ohv', len: 0.56, blk: 'alCast', cov: 'gm', coil: 'gm', top: 'tvs', txt: ['SUPERCHARGED', '#d8dadf'], air: -1, sc: 1, di: 1 },
+    l84: { cyl: 4, bank: 90, vt: 'ohv', len: 0.56, blk: 'alCast', cov: 'gm', coil: 'gm', top: 'truck', txt: ['V8', '#c9ccd1'], air: 1, di: 1 },
+    ls: { cyl: 4, bank: 90, vt: 'ohv', len: 0.56, blk: 'chevOr', cov: 'gm', coil: 'gm', top: 'ls', txt: ['LS3', '#d23a1a'], air: -1 },
+    lssc: { cyl: 4, bank: 90, vt: 'ohv', len: 0.56, blk: 'chevOr', cov: 'gm', coil: 'gm', top: 'tvs', txt: ['SUPERCHARGED', '#d8dadf'], air: -1, sc: 1 },
+    sbc: { cyl: 4, bank: 90, vt: 'ohv', len: 0.52, blk: 'chevOr', cov: 'chrome', coil: 'dist', top: 'carb', air: 0, ps: 1, mech: 1 },
+    bbc: { cyl: 4, bank: 90, vt: 'ohv', len: 0.6, blk: 'chevOr', cov: 'chrome', coil: 'dist', top: 'carb', air: 0, ps: 1, mech: 1, big: 1 },
+    tunnel: { cyl: 4, bank: 90, vt: 'ohv', len: 0.6, blk: 'chevOr', cov: 'chrome', coil: 'dist', top: 'tunnel', air: 0, ps: 1, mech: 1, big: 1 },
+    blown: { cyl: 4, bank: 90, vt: 'ohv', len: 0.6, blk: 'chevOr', cov: 'chrome', coil: 'dist', top: 'roots', air: 0, ps: 1, mech: 1, big: 1, sc: 1 },
+    coyote: { cyl: 4, bank: 90, vt: 'dohc', len: 0.56, blk: 'alCast', cov: 'ford', coil: 'cop', top: 'coyote', txt: ['5.0', '#c9ccd1'], air: -1 },
+    coyotesc: { cyl: 4, bank: 90, vt: 'dohc', len: 0.56, blk: 'alCast', cov: 'ford', coil: 'cop', top: 'tvs', txt: ['SUPERCHARGED', '#d8dadf'], air: -1, sc: 1, tvsAl: 1 },
+    coyoteT: { cyl: 4, bank: 90, vt: 'dohc', len: 0.56, blk: 'alCast', cov: 'ford', coil: 'cop', top: 'cover', txt: ['5.0 V8', '#c9ccd1'], air: 1 },
+    eco: { cyl: 3, bank: 60, vt: 'dohc', len: 0.44, blk: 'alCast', cov: 'ford', coil: 'cop', top: 'cover', txt: ['ECOBOOST', '#c9ccd1'], air: 1, tt: 'low', di: 1 },
+    s68: { cyl: 4, bank: 90, vt: 'dohc', len: 0.56, blk: 'alCast', cov: 'dohc', coil: 'cop', top: 'cover', txt: ['M POWER', '#d9dce1'], air: 0, tt: 'hotv', di: 1, stripe: 1 },
+    m177: { cyl: 4, bank: 90, vt: 'dohc', len: 0.54, blk: 'alCast', cov: 'dohc', coil: 'cop', top: 'cover', txt: ['AMG', '#d9dce1'], air: 0, tt: 'hotv', di: 1, carbon: 1 },
+    g6dp: { cyl: 3, bank: 60, vt: 'dohc', len: 0.44, blk: 'alCast', cov: 'dohc', coil: 'cop', top: 'cover', txt: ['V6 T-GDi', '#d9dce1'], air: 0, tt: 'low', di: 1 },
+    lh27: { cyl: 3, bank: 60, vt: 'dohc', len: 0.44, blk: 'alCast', cov: 'dohc', coil: 'cop', top: 'lh', txt: ['2.7 DOHC', '#c9ccd1'], air: -1 },
+    lh27sc: { cyl: 3, bank: 60, vt: 'dohc', len: 0.44, blk: 'alCast', cov: 'dohc', coil: 'cop', top: 'tvs', txt: ['VENOM', '#d23a1a'], air: -1, sc: 1 },
+  };
+  // each car's own motors (car id -> motor kind -> family, plus what's different about that car's)
+  const RB_CARS = {
+    dodge_challenger_rt_scat_pack_widebody_2019: { n392: ['hemi'], hc: ['hellcat'] },
+    dodge_charger_scat_pack_2015: { n392: ['hemi'], hc: ['hellcat'] },
+    dodge_charger_srt_hellcat_widebody_2020: { n392: ['hemi'], hc: ['hellcat'] },
+    ram_1500_trx_2021: { n392: ['hemi'], hc: ['hellcat'] },
+    jeep_grand_cherokee_trackhawk_2018: { hc: ['hellcat'], rd: ['hellcat', { txt: ['REDEYE', '#d23a1a'] }] },
+    chevrolet_camaro_ss_2016: { n392: ['lt1', { txt: ['LT1', '#c9ccd1'] }], hc: ['lt4'] },
+    chevrolet_tahoe_2021: { n392: ['l84', { txt: ['5.3L V8', '#c9ccd1'] }], hc: ['lt4', { air: 1 }] },
+    chevrolet_corvette_z06_c7_2019: { lt4: ['lt4', { stripe: 1 }], lt4s2: ['lt4', { stripe: 1, cai: 1 }] },
+    chevrolet_nova_1972: { sbc350: ['sbc'], sbc383: ['sbc'], bbc454: ['bbc'], bbc496: ['tunnel'], ls3: ['ls'], lssc: ['lssc'] },
+    chevrolet_caprice_classic_box_chevy_1986: { s350: ['sbc'], b454: ['blown'] },
+    ford_mustang_gt_2019: { coyote: ['coyote'], coyote_sc: ['coyotesc'] },
+    ford_f_150_regular_cab_2021: { v8: ['coyoteT'], eb: ['eco'] },
+    bmw_m5_g90_2025: { s68: ['s68'], s68s2: ['s68', { cai: 1 }] },
+    mercedes_amg_g63_2019: { m177: ['m177'], b800: ['m177', { txt: ['BRABUS', '#d9dce1'] }] },
+    mercedes_maybach_gls600_2021: { m177: ['m177', { txt: ['V8 BITURBO', '#d9dce1'], carbon: 0 }], b800: ['m177', { txt: ['BRABUS', '#d9dce1'] }] },
+    kia_stinger_gt2_2022: { g6dp: ['g6dp'], g6dps2: ['g6dp', { cai: 1 }] },
+    dodge_copperhead_1997: { v6: ['lh27'], vn: ['lh27sc'] },
+  };
+  function rbSpec(id, kind) { const c = RB_CARS[id], e = c && c[kind]; if (!e) return null; return Object.assign({ fam: e[0] }, RB_FAM[e[0]], e[1] || {}); }
+
+  function rbMat(key) {
+    let m = RB_MATS[key]; if (m) return m;
+    const S = o => new THREE.MeshStandardMaterial(o), P = o => { const x = new THREE.MeshPhysicalMaterial(o); x.clearcoat = 0.6; x.clearcoatRoughness = 0.2; return x; };
+    m = key === 'hemiOr' ? P({ color: lin('#c8461b'), metalness: 0.2, roughness: 0.45 })
+      : key === 'chevOr' ? P({ color: lin('#d0511c'), metalness: 0.2, roughness: 0.4 })
+      : key === 'alCast' ? S({ color: lin('#8f9296'), metalness: 0.85, roughness: 0.55 })
+      : key === 'iron' ? S({ color: lin('#4b4846'), metalness: 0.7, roughness: 0.78 })
+      : key === 'rust' ? S({ color: lin('#6b5a4c'), metalness: 0.55, roughness: 0.85 })
+      : key === 'plas' ? S({ color: lin('#141416'), metalness: 0.05, roughness: 0.62 })
+      : key === 'plasG' ? S({ color: lin('#2a2b2e'), metalness: 0.1, roughness: 0.5 })
+      : key === 'cover' ? P({ color: lin('#0c0c0e'), metalness: 0.25, roughness: 0.38 })
+      : key === 'scBlk' ? P({ color: lin('#121214'), metalness: 0.35, roughness: 0.52 })
+      : key === 'paintB' ? P({ color: lin('#0a0a0b'), metalness: 0.3, roughness: 0.3 })
+      : key === 'chrome' ? S({ color: lin('#f2f4f6'), metalness: 1, roughness: 0.05 })
+      : key === 'alPol' ? S({ color: lin('#d6d9dd'), metalness: 1, roughness: 0.16 })
+      : key === 'alBr' ? S({ color: lin('#a7abb0'), metalness: 0.95, roughness: 0.32 })
+      : key === 'steel' ? S({ color: lin('#7c7f83'), metalness: 0.9, roughness: 0.42 })
+      : key === 'rub' ? S({ color: lin('#0d0d0d'), metalness: 0, roughness: 0.9 })
+      : key === 'belt' ? S({ color: lin('#111111'), metalness: 0, roughness: 0.75 })
+      : key === 'core' ? S({ color: lin('#3c3f43'), metalness: 0.7, roughness: 0.6 })
+      : key === 'fin' ? S({ color: lin('#6b6f74'), metalness: 0.85, roughness: 0.45 })
+      : key === 'wireR' ? S({ color: lin('#b0141a'), metalness: 0, roughness: 0.5 })
+      : key === 'wireB' ? S({ color: lin('#121212'), metalness: 0, roughness: 0.55 })
+      : key === 'yel' ? S({ color: lin('#f2c21a'), metalness: 0, roughness: 0.45 })
+      : key === 'ora' ? S({ color: lin('#e8701a'), metalness: 0, roughness: 0.45 })
+      : key === 'blu' ? S({ color: lin('#1d5fd0'), metalness: 0.1, roughness: 0.4 })
+      : key === 'red' ? P({ color: lin('#b5121b'), metalness: 0.4, roughness: 0.3 })
+      : key === 'tank' ? S({ color: lin('#e6e3d6'), metalness: 0, roughness: 0.4, transparent: true, opacity: 0.85 })
+      : key === 'carbon' ? pxMat('cg')
+      : S({ color: lin('#333'), roughness: 0.6 });
+    m.userData.px = true; return RB_MATS[key] = m;
+  }
+  // words cast or printed on the top of a motor (one small canvas each)
+  function rbTex(txt, col) {
+    const k = txt + col; if (RB_TEX[k]) return RB_TEX[k];
+    const cv = document.createElement('canvas'); cv.width = 512; cv.height = 128; const x = cv.getContext('2d');
+    x.clearRect(0, 0, 512, 128); let fs = 92; x.font = `italic 900 ${fs}px Arial Black, Arial, sans-serif`; const tw = x.measureText(txt).width; if (tw > 480) { fs = Math.floor(fs * 480 / tw); x.font = `italic 900 ${fs}px Arial Black, Arial, sans-serif`; } x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillStyle = 'rgba(0,0,0,0.55)'; x.fillText(txt, 259, 69); x.fillStyle = col; x.fillText(txt, 256, 64);
+    const t = new THREE.CanvasTexture(cv); t.encoding = THREE.sRGBEncoding; t.anisotropy = 4;
+    const m = new THREE.MeshStandardMaterial({ map: t, transparent: true, metalness: 0.6, roughness: 0.35, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }); m.userData.px = true;
+    return RB_TEX[k] = m;
+  }
+
+  // ---- the engine, in its own frame: x forward from the bellhousing face, y up from the crank, z to the right ----
+  // K.b(mat) -> buffer; all the shapes are closed solids (pxSweep / pxTube), so nothing shows a back face
+  function rbEngine(K, S, o) {
+    const n = S.cyl, th = S.bank / 2 * Math.PI / 180, ohv = S.vt === 'ohv', L = S.len * (S.big ? 1.04 : 1), bore = (L - 0.1) / n, big = S.big ? 1.08 : 1;
+    const B = k => K.b(k), blk = B(S.blk), cov = B(S.cov === 'chrome' ? 'chrome' : S.cov === 'hemi' ? 'paintB' : 'plas'), iron = B('iron'), al = B('alCast'), rub = B('rub'), st = B('steel');
+    const ring = (c, ax, r, nn = 14, r2) => { const R = [], u = (ax + 1) % 3, v = (ax + 2) % 3; for (let i = 0; i < nn; i++) { const a = i / nn * Math.PI * 2, p = c.slice(); p[u] += Math.cos(a) * r; p[v] += Math.sin(a) * (r2 || r); R.push(p); } return R; };
+    const turn = (Bf, c, ax, prof, nn = 14) => pxSweep(Bf, prof.map(([d, r]) => { const p = c.slice(); p[ax] += d; return ring(p, ax, Math.max(0.0015, r), nn); }));
+    const tube = (Bf, pts, r, seg = 8, nn = 4) => pxTube(Bf, pxCurve(pts, nn), r, seg);
+    // a point in a bank's frame: u out along the bank from the crank, v across it (+ away from the valley), side s (-1 left, +1 right)
+    const bp = (s, x, u, v) => [x, u * Math.cos(th) - v * Math.sin(th), s * (u * Math.sin(th) + v * Math.cos(th))];
+    const deck = (ohv ? 0.235 : 0.215) * big, hH = (ohv ? 0.105 : 0.15) * big, x0 = 0.02, x1 = L - 0.02;
+    // block: the crankcase and the two banks in one cast piece, pan rails, oil pan
+    const sect = (x, k) => { const w = 0.205 * big, pr = -0.09; return [[x, pr, -w], [x, pr, w], bp(1, x, 0.05, 0.13 * big), bp(1, x, deck, 0.11 * k * big), bp(1, x, deck, -0.08 * big), [x, 0.12, 0], bp(-1, x, deck, -0.08 * big), bp(-1, x, deck, 0.11 * k * big), bp(-1, x, 0.05, 0.13 * big)]; };
+    pxSweep(blk, [sect(0, 0.92), sect(0.01, 1), sect(L - 0.01, 1), sect(L, 0.92)]);
+    pxSweep(blk, [[[-0.005, -0.1, -0.2], [-0.005, -0.1, 0.2], [-0.005, 0.12, 0.27], [-0.005, 0.22, 0], [-0.005, 0.12, -0.27]], [[0.012, -0.1, -0.2], [0.012, -0.1, 0.2], [0.012, 0.12, 0.27], [0.012, 0.22, 0], [0.012, 0.12, -0.27]]].map(R => R.map(p => [p[0], p[1] * big, p[2] * big])));   // bellhousing flange
+    for (const s of [-1, 1]) for (let i = 0; i < n; i++) { const x = 0.06 + bore * (i + 0.5); pxSweep(blk, [[bp(s, x - 0.03, 0.06, 0.135 * big), bp(s, x + 0.03, 0.06, 0.135 * big), bp(s, x + 0.03, deck - 0.03, 0.118 * big), bp(s, x - 0.03, deck - 0.03, 0.118 * big)], [bp(s, x - 0.025, 0.06, 0.145 * big), bp(s, x + 0.025, 0.06, 0.145 * big), bp(s, x + 0.025, deck - 0.03, 0.128 * big), bp(s, x - 0.025, deck - 0.03, 0.128 * big)]]); }   // the cylinder bulges down the sides
+    const pan = S.cov === 'chrome' ? B('chrome') : S.blk === 'alCast' ? al : B('paintB');
+    pxSweep(pan, [0.04, 0.12, L - 0.12, L - 0.02].map((x, i) => { const d = i === 0 || i === 3 ? 0.06 : 0.2, w = 0.17 * big; return [[x, -0.09, -w], [x, -0.09, w], [x, -0.09 - d, w * 0.85], [x, -0.09 - d, -w * 0.85]]; }));
+    // heads, then valve / cam covers on them
+    for (const s of [-1, 1]) {
+      const hv0 = -0.085 * big, hv1 = (ohv ? 0.115 : 0.135) * big;
+      pxSweep(ohv && S.blk !== 'alCast' ? blk : al, [x0, x0 + 0.01, x1 - 0.01, x1].map((x, i) => { const k = i === 0 || i === 3 ? 0.006 : 0; return [bp(s, x, deck, hv0 + k), bp(s, x, deck, hv1 - k), bp(s, x, deck + hH, hv1 - 0.01 - k), bp(s, x, deck + hH, hv0 + 0.01 + k)]; }));
+      for (let i = 0; i <= n; i++) { const x = 0.06 + bore * i; pxBox(ohv && S.blk !== 'alCast' ? blk : al, ...bp(s, x, deck + hH * 0.45, hv1 + 0.004), 0.018, 0.018, 0.018); }   // head bolt bosses
+      // the cover: a rounded lid along the head
+      const cu0 = deck + hH, ch = (S.cov === 'chrome' ? 0.075 : ohv ? 0.06 : 0.07) * big, cv0 = hv0 + 0.012, cv1 = hv1 - 0.012, cw = cv1 - cv0;
+      const lid = (x, k) => { const R = [], m = 12; for (let j = 0; j <= m; j++) { const a = Math.PI * j / m, v = cv0 + cw / 2 - Math.cos(a) * cw / 2 * k, u = cu0 + Math.sin(a) * ch * (S.cov === 'gm' ? 0.85 : 1) * k + (1 - k) * 0.004; R.push(bp(s, x, u, v)); } return R; };
+      const xa = x0 + 0.02, xb = x1 - 0.02, lidX = [xa, xa + 0.012, xa + 0.04, xb - 0.04, xb - 0.012, xb], lidK = [0.55, 0.85, 1, 1, 0.85, 0.55];
+      pxSweep(cov, lidX.map((x, i) => lid(x, lidK[i])));
+      pxSweep(S.cov === 'chrome' ? B('chrome') : cov, [0, 1].map(k => [[xa - 0.006, 0, 0], [xb + 0.006, 0, 0]].flatMap(([x]) => [bp(s, x, cu0 - 0.002 + k * 0.012, cv0 - 0.008), bp(s, x, cu0 - 0.002 + k * 0.012, cv1 + 0.008)])).map(R => [R[0], R[2], R[3], R[1]]));   // the gasket rail
+      if (S.cov === 'chrome') for (let r = 0; r < 4; r++) { const v = cv0 + cw * (0.2 + r * 0.2); pxTube(B('chrome'), [bp(s, xa + 0.05, cu0 + ch * 0.99, v), bp(s, xb - 0.05, cu0 + ch * 0.99, v)], 0.004, 6); }   // ribs
+      if (S.cov === 'hemi' || S.cov === 'ford' || S.cov === 'dohc') for (let r = 0; r < 2; r++) { const v = cv0 + cw * (r ? 0.82 : 0.18); pxTube(cov, [bp(s, xa + 0.03, cu0 + ch * 0.62, v), bp(s, xb - 0.03, cu0 + ch * 0.62, v)], 0.006, 6); }   // cast stiffening ribs
+      if (S.cov === 'ford' || S.cov === 'dohc') { const v = cv0 + cw * 0.5; pxBox(cov, ...bp(s, (xa + xb) / 2, cu0 + ch + 0.004, v), xb - xa - 0.1, 0.012, 0.05); }   // the plug valley between the cams
+      // bolts round the edge
+      for (let i = 0; i < 6; i++) { const x = xa + 0.03 + (xb - xa - 0.06) * i / 5; for (const v of [cv0 - 0.002, cv1 + 0.002]) turn(st, bp(s, x, cu0 + 0.014, v), 1, [[0, 0.006], [0.008, 0.006]], 6); }
+      // oil fill cap on the left cover
+      if (s < 0) turn(B(S.cov === 'chrome' ? 'chrome' : 'yel'), bp(s, xb - 0.08, cu0 + ch * 0.95, cv0 + cw * 0.3), 1, [[0, 0.022], [0.012, 0.024], [0.02, 0.018]], 12);
+      // spark: coil packs (HEMI: one on the cover over each cylinder; GM: a row hung off the outer edge; overhead cam: pencil coils in the plug valley)
+      for (let i = 0; i < n; i++) { const x = 0.06 + bore * (i + 0.5);
+        if (S.coil === 'hemi') { const c = bp(s, x, cu0 + ch + 0.012, cv0 + cw * 0.55); pxBox(B('plas'), c[0], c[1] + 0.012, c[2], 0.052, 0.04, 0.05); pxBox(B('plasG'), c[0] + 0.03, c[1] + 0.018, c[2], 0.014, 0.018, 0.022); pxTube(B('wireB'), [[c[0] + 0.035, c[1] + 0.02, c[2]], [c[0] + 0.05, c[1] + 0.035, c[2] - s * 0.04], [x + bore * 0.5, c[1] + 0.03, c[2] - s * 0.07]], 0.004, 5); }
+        else if (S.coil === 'gm') { const c = bp(s, x, cu0 + ch * 0.55, cv1 + 0.03); pxBox(B('plas'), c[0], c[1], c[2], 0.045, 0.055, 0.045); pxBox(B('plasG'), c[0] + 0.026, c[1] + 0.012, c[2], 0.008, 0.02, 0.025);
+          const p = bp(s, x, deck + hH * 0.55, hv1 + 0.01); tube(B('wireB'), [[c[0], c[1] - 0.025, c[2]], [x, (c[1] + p[1]) / 2, c[2] + s * 0.01], p], 0.0055, 6, 3); turn(B('plas'), p, 2, [[0, 0.009], [s * 0.015, 0.009]].sort((a, b) => a[0] - b[0]), 8); }
+        else if (S.coil === 'cop') { const c = bp(s, x, cu0 + ch + 0.012, cv0 + cw * 0.5); turn(B('plas'), c, 1, [[0, 0.016], [0.022, 0.016], [0.026, 0.012]], 10); pxBox(B('plasG'), c[0] + 0.018, c[1] + 0.016, c[2], 0.018, 0.012, 0.016); } }
+      // exhaust: cast iron log manifold low on the outside of the head, or a set of headers (S.hdr)
+      if (S.tt !== 'hotv') rbExhaust(K, S, o, s, bp, deck, hv1, n, bore, ohv);
+    }
+    if (S.tt === 'hotv') rbHotV(K, S, bp, deck, hH, L);
+    // the front of the motor: timing cover, water pump, damper and the accessory drive
+    rbFront(K, S, o, L, bp, deck, big);
+    // the top of the motor
+    rbTop(K, S, o, L, bp, deck, hH, big);
+    // dipstick: a bright loop by the left bank
+    { const p = bp(-1, L - 0.14, 0.12, 0.16); tube(st, [[p[0], p[1] - 0.04, p[2]], p, [p[0], p[1] + 0.12, p[2] + 0.02]], 0.0045, 6, 3); turn(B('ora'), [p[0], p[1] + 0.13, p[2] + 0.02], 1, [[0, 0.012], [0.03, 0.014], [0.035, 0.008]], 8); }
+    // wiring loom across the back of the motor
+    tube(B('wireB'), [bp(-1, 0.04, deck + hH + 0.03, 0.06), [0.03, 0.18 + hH * 0.6, 0], bp(1, 0.04, deck + hH + 0.03, 0.06), bp(1, 0.12, deck + hH + 0.05, 0.14)], 0.011, 8, 5);
+    return true;
+  }
+  function rbExhaust(K, S, o, s, bp, deck, hv1, n, bore, ohv) {
+    const hdr = o.hdr || 'stock', B = k => K.b(k), port = i => bp(s, 0.06 + bore * (i + 0.5), deck + (ohv ? 0.035 : 0.05), hv1 + 0.005);
+    if (hdr === 'shorty' || hdr === 'longtube') {   // equal-length primaries, polished or ceramic
+      const mat = B(hdr === 'longtube' ? 'alPol' : 'steel'), col = bp(s, 0.02, -0.02, 0.24), len = hdr === 'longtube' ? 0.3 : 0.12;
+      for (let i = 0; i < n; i++) { const p = port(i), q = [p[0], p[1] - 0.01, p[2] + s * 0.035], m = [p[0] - 0.02, p[1] - 0.09 - i * 0.012, p[2] + s * 0.07], e = [col[0], col[1] - i * 0.006, col[2] + s * (i - n / 2) * 0.012];
+        pxTube(mat, pxCurve([p, q, m, e], 5), 0.0175, 10); }
+      pxTube(mat, pxCurve([[col[0] + 0.02, col[1], col[2]], [col[0] - 0.04, col[1] - 0.06, col[2] - s * 0.04], [col[0] - len, col[1] - 0.12, col[2] - s * 0.1]], 4), 0.034, 12);
+      for (let i = 0; i < n; i++) pxBox(mat, ...port(i), 0.05, 0.05, 0.012);
+      return;
+    }
+    // a cast log manifold: a runner off every port into a log that runs back to the outlet at the rear
+    const mat = B(S.cov === 'chrome' ? 'rust' : 'iron'), lg = []; for (let i = 0; i < n; i++) { const p = port(i), q = [p[0], p[1] - 0.045, p[2] + s * 0.03]; pxTube(mat, [p, q], 0.019, 9); lg.push(q); }
+    pxTube(mat, pxCurve([[lg[n - 1][0] + 0.03, lg[n - 1][1], lg[n - 1][2]], ...lg, [lg[0][0] - 0.04, lg[0][1] - 0.01, lg[0][2]], [lg[0][0] - 0.06, lg[0][1] - 0.12, lg[0][2] - s * 0.02]], 3), 0.024, 10);
+    // the heat shield over it
+    const a = port(0), b = port(n - 1); pxSweep(B('alBr'), [0, 1].map(k => [[a[0] - 0.04, a[1] - 0.02 - k * 0.002, a[2] + s * 0.06], [b[0] + 0.04, b[1] - 0.02 - k * 0.002, b[2] + s * 0.06], [b[0] + 0.04, b[1] - 0.075, b[2] + s * (0.075 + k * 0.004)], [a[0] - 0.04, a[1] - 0.075, a[2] + s * (0.075 + k * 0.004)]]));
+  }
+  // hot-V (the turbos in the valley, as AMG and BMW M build them): hidden under the cover, but the hot pipes show at the back
+  function rbHotV(K, S, bp, deck, hH, L) {
+    const B = k => K.b(k);
+    for (const s of [-1, 1]) { const c = [L * 0.5, deck + hH * 0.6, s * 0.075]; pxTube(B('iron'), pxCurve([[0.12, c[1] - 0.03, c[2]], [0.06, c[1] - 0.05, c[2]], [0.02, c[1] - 0.1, c[2] * 1.2]], 4), 0.03, 10);
+      pxTube(B('alBr'), [[0.11, c[1] + 0.02, c[2]], [L - 0.06, c[1] + 0.02, c[2]]], 0.022, 8); }   // charge pipes along the valley to the front
+  }
+  function rbFront(K, S, o, L, bp, deck, big) {
+    const B = k => K.b(k), al = B('alCast'), st = B('steel'), rub = B('rub'), xf = L + 0.02, xb = xf + 0.075;
+    const turn = (Bf, c, prof, nn = 16) => pxSweep(Bf, prof.map(([d, r]) => { const p = c.slice(); p[0] += d; const R = []; for (let i = 0; i < nn; i++) { const a = i / nn * Math.PI * 2; R.push([p[0], p[1] + Math.cos(a) * r, p[2] + Math.sin(a) * r]); } return R; }));
+    // timing cover: a plate following the front of the block
+    pxSweep(S.blk === 'chevOr' ? B(S.blk) : al, [L, xf].map(x => [[x, -0.07, -0.13], [x, -0.07, 0.13], [x, 0.14, 0.2 * big], [x, deck * 0.95, 0.12], [x, deck * 0.95, -0.12], [x, 0.14, -0.2 * big]]));
+    // pulleys: [y, z, r, name]
+    const P = [[0, 0, 0.088 * big, 'crank'], [0.16, 0, 0.062, 'pump'], [0.2, 0.19, 0.034, 'alt'], [0.03, -0.2, 0.052, 'ac'], [0.1, 0.12, 0.032, 'tens'], [0.08, -0.1, 0.03, 'idle']];
+    if (S.ps) P.push([0.19, -0.19, 0.058, 'ps']);
+    if (S.mech) P[4] = [0.06, 0.15, 0.03, 'tens'];
+    // water pump body and the outlet the lower hose fits
+    turn(S.blk === 'chevOr' ? B(S.blk) : al, [xf, 0.16, 0], [[0, 0.075], [0.03, 0.07], [0.05, 0.035]]);
+    for (const [y, z, r, nm] of P) {
+      const pl = nm === 'crank' ? B('iron') : nm === 'tens' || nm === 'idle' ? B('plasG') : st;
+      turn(pl, [xb - 0.012, y, z], [[0, r * 0.94], [0.004, r], [0.02, r], [0.024, r * 0.94]], nm === 'crank' ? 22 : 16);
+      turn(B('steel'), [xb + 0.012, y, z], [[0, r * 0.3], [0.006, r * 0.25]], 10);
+      if (nm === 'crank') turn(rub, [xb - 0.03, y, z], [[0, r * 0.9], [0.016, r * 0.9]], 22);   // the damper's rubber ring
+      if (nm === 'alt') { turn(al, [xb - 0.1, y + 0.04, z + 0.035], [[-0.07, 0.07], [-0.065, 0.075], [0.06, 0.075], [0.065, 0.07]], 18); for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; pxBox(B('core'), xb - 0.04, y + 0.04 + Math.cos(a) * 0.05, z + 0.035 + Math.sin(a) * 0.05, 0.012, 0.012, 0.012); } turn(st, [xb - 0.03, y, z], [[0, 0.012], [0.03, 0.012]], 8); }
+      if (nm === 'ac') { turn(B('alBr'), [xb - 0.11, y - 0.01, z - 0.02], [[-0.08, 0.06], [0.08, 0.06]], 16); turn(st, [xb - 0.03, y, z], [[0, 0.015], [0.03, 0.015]], 8); pxTube(B('alBr'), pxCurve([[xb - 0.15, y + 0.06, z - 0.04], [xb - 0.12, y + 0.16, z - 0.08], [xb + 0.04, y + 0.24, z - 0.1]], 4), 0.009, 8); }
+      if (nm === 'ps') { turn(B('plas'), [xb - 0.08, y, z], [[-0.05, 0.045], [0.05, 0.045]], 14); turn(B('plas'), [xb - 0.1, y + 0.07, z], [[0, 0.03], [0.04, 0.03], [0.05, 0.02]], 12); }
+    }
+    // the belt: snug round the outside of every pulley (convex hull of the circles), a flat ribbed band
+    const pts = []; for (const [y, z, r] of P) for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2; pts.push([y + Math.cos(a) * (r + 0.003), z + Math.sin(a) * (r + 0.003)]); }
+    pts.sort((a, b) => a[0] - b[0] || a[1] - b[1]); const cr = (o2, a, b) => (a[0] - o2[0]) * (b[1] - o2[1]) - (a[1] - o2[1]) * (b[0] - o2[0]); const lo = [], hi = [];
+    for (const p of pts) { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); }
+    for (let i = pts.length - 1; i >= 0; i--) { const p = pts[i]; while (hi.length >= 2 && cr(hi[hi.length - 2], hi[hi.length - 1], p) <= 0) hi.pop(); hi.push(p); }
+    const hull = lo.slice(0, -1).concat(hi.slice(0, -1)); hull.push(hull[0]);
+    pxTube(B('belt'), hull.map(([y, z]) => [xb + 0.003, y, z]), 0.0035, 6, 3.2);
+    // thermostat housing up top, where the upper radiator hose leaves
+    const tY = Math.min(deck * 1.05, 0.3), tZ = 0.05; turn(al, [xf - 0.02, tY, tZ], [[0, 0.03], [0.04, 0.028], [0.06, 0.022]], 12);
+    if (S.mech) { turn(B('steel'), [xb + 0.03, 0.16, 0], [[0, 0.04], [0.05, 0.04]], 14); }   // the fan clutch on the water pump
+    K.pts = { up: [xf + 0.04, tY, tZ], low: [xf + 0.04, 0.09, -0.07], xb };
+  }
+  // what sits on top: the intake, the blower, a carburettor, or the beauty cover
+  function rbTop(K, S, o, L, bp, deck, hH, big) {
+    const B = k => K.b(k), top = S.top, ohv = S.vt === 'ohv', yv = deck * Math.cos(S.bank / 2 * Math.PI / 180), n = S.cyl, bore = (L - 0.1) / n;
+    const turnY = (Bf, c, prof, nn = 16) => pxSweep(Bf, prof.map(([d, r, r2]) => { const R = []; for (let i = 0; i < nn; i++) { const a = i / nn * Math.PI * 2; R.push([c[0] + Math.cos(a) * (r2 || r), c[1] + d, c[2] + Math.sin(a) * r]); } return R; }));
+    const turnX = (Bf, c, prof, nn = 16) => pxSweep(Bf, prof.map(([d, r]) => { const R = []; for (let i = 0; i < nn; i++) { const a = i / nn * Math.PI * 2; R.push([c[0] + d, c[1] + Math.cos(a) * r, c[2] + Math.sin(a) * r]); } return R; }));
+    // a rounded loaf from x0 to x1 (width w, from y0 up h), tapered noses; k: corner roundness
+    const loaf = (Bf, x0, x1, y0, h, w, nose = 0.05, wTop = 0.8) => { const sec = (x, k) => { const R = [], m = 14; for (let j = 0; j <= m; j++) { const a = Math.PI * j / m, zz = -Math.cos(a) * w / 2 * k * (j > 0 && j < m ? (0.5 + 0.5 * wTop + (1 - wTop) * 0.5 * Math.abs(Math.cos(a))) : 1); R.push([x, y0 + Math.sin(a) * h * (0.4 + 0.6 * k), zz]); } return R; };
+      pxSweep(Bf, [sec(x0, 0.6), sec(x0 + nose * 0.4, 0.88), sec(x0 + nose, 1), sec(x1 - nose, 1), sec(x1 - nose * 0.4, 0.88), sec(x1, 0.6)]); };
+    let tb = null, yTop = yv + hH;   // the throttle body (where the intake tube goes) and the highest point
+    const runners = (mat, yP, zP, r) => { for (const s of [-1, 1]) for (let i = 0; i < n; i++) { const x = 0.06 + bore * (i + 0.5), p = bp(s, x, deck + hH * 0.55, -0.075 * big), xo = x + s * bore * 0.12;
+      pxTube(mat, pxCurve([[xo, yP + 0.03, s * zP * 0.4], [xo, yP + 0.035, s * zP * 0.95], [x, (yP + p[1]) / 2 + 0.01, (s * zP + p[2]) / 2 + s * 0.012], [x, p[1] + 0.01, p[2] - s * 0.004], p], 4), r, 10); } };
+    if (top === 'hemi' || top === 'lt1' || top === 'ls' || top === 'coyote' || top === 'lh') {
+      const pm = B(top === 'lh' ? 'alBr' : top === 'ls' && S.blk === 'chevOr' ? 'plas' : 'plas'), yP = yv + hH * (ohv ? 0.95 : 1.05), w = ohv ? 0.25 : 0.2, h = top === 'hemi' ? 0.11 : 0.09;
+      runners(pm, yP, w * 0.42, 0.021);
+      loaf(pm, 0.07, L - 0.08, yP, h, w, 0.08, 0.7);
+      for (let i = 0; i < 5; i++) { const x = 0.12 + (L - 0.26) * i / 4; pxTube(pm, [[x, yP + h * 0.96, -w * 0.32], [x, yP + h + 0.008, 0], [x, yP + h * 0.96, w * 0.32]], 0.006, 6); }   // ribs over the plenum
+      tb = [L - 0.02, yP + h * 0.5, 0]; turnX(B('alBr'), [L - 0.09, tb[1], 0], [[0, 0.05], [0.06, 0.048], [0.075, 0.05], [0.09, 0.05]], 16); turnX(B('plas'), [L - 0.04, tb[1] + 0.05, 0.04], [[0, 0.02], [0.04, 0.02]], 10);   // throttle body + its motor
+      tb[0] = L + 0.0; yTop = yP + h + 0.016; pxBox(pm, L * 0.42, yP + h + 0.002, 0, w * 0.2 + 0.016, 0.02, w * 0.6 + 0.016); K.dec = [[L * 0.42, yP + h + 0.0125, 0, w * 0.6, w * 0.16]];
+      if (S.di) { for (const s of [-1, 1]) pxTube(B('steel'), [[0.06, yP + 0.01, s * w * 0.55], [L - 0.12, yP + 0.01, s * w * 0.55]], 0.006, 6); turnY(B('alBr'), [0.04, yP - 0.02, 0], [[0, 0.03], [0.07, 0.028], [0.08, 0.02]], 12); }   // direct-injection rails and the cam-driven pump
+    } else if (top === 'truck' || top === 'cover') {
+      // the beauty cover over the whole top, with the intake under it: a broad moulded shell
+      const yP = yv + hH * (ohv ? 0.85 : 1.0), w = ohv ? 0.36 : 0.44, h = ohv ? 0.12 : 0.1, cm = B(S.carbon ? 'carbon' : 'cover');
+      if (top === 'truck') runners(B('plas'), yP, 0.11, 0.024);
+      { const sec = (x, k, lift = 0) => [[-w / 2, 0], [-w / 2 + 0.015, h * 0.55], [-w * 0.36, h * 0.88], [-w * 0.2, h], [w * 0.2, h], [w * 0.36, h * 0.88], [w / 2 - 0.015, h * 0.55], [w / 2, 0]].map(([z, y]) => [x, yP + (y * (0.55 + 0.45 * k)) + lift, z * (0.8 + 0.2 * k)]);
+        pxSweep(cm, [sec(0.05, 0.2), sec(0.08, 0.75), sec(0.13, 1), sec(L - 0.12, 1), sec(L - 0.07, 0.75), sec(L - 0.04, 0.25)]);
+        // a raised spine down the middle and a lip round the edge
+        pxSweep(cm, [0.2, L - 0.2].map(x => [[x, yP + h - 0.004, -w * 0.12], [x, yP + h - 0.004, w * 0.12], [x, yP + h + 0.012, w * 0.1], [x, yP + h + 0.012, -w * 0.1]])); }
+      if (S.carbon || S.stripe) { for (const s of [-1, 1]) pxSweep(B(S.carbon ? 'cover' : 'alBr'), [0.14, L - 0.16].map(x => [[x, yP + h * 0.62, s * 0.06], [x, yP + h * 0.98, s * 0.06], [x, yP + h * 0.98, s * 0.075], [x, yP + h * 0.62, s * 0.075]])); }
+      // the oil filler poking through and the cover's rubber-mounted bolts
+      for (const [x, z] of [[0.12, -0.15], [0.12, 0.15], [L - 0.12, -0.15], [L - 0.12, 0.15]]) turnY(B('steel'), [x, yP + h * 0.55, z], [[0, 0.012], [0.01, 0.012]], 8);
+      tb = [L, yP + h * 0.35, 0]; turnX(B('alBr'), [L - 0.06, tb[1], 0], [[0, 0.045], [0.06, 0.045]], 14);
+      yTop = yP + h + 0.02; pxBox(B('plasG'), L * 0.5, yP + h + 0.012, 0, w * 0.11 + 0.016, 0.012, w * 0.44 + 0.016); K.dec = [[L * 0.5, yP + h + 0.0185, 0, w * 0.44, w * 0.11]];
+      if (S.tt === 'low') rbLowTurbos(K, S, bp, deck, L);
+    } else if (top === 'hcsc' || top === 'tvs') {
+      // a positive-displacement blower in the valley: rotor case, intercooler lid, snout and pulley out front, throttle body on the nose
+      const hc = top === 'hcsc', mat = B(hc ? 'scBlk' : S.tvsAl ? 'alBr' : 'plasG'), yb = yv + hH * 0.75, w = hc ? 0.3 : 0.27, h = hc ? 0.17 : 0.14;
+      runners(B(hc ? 'paintB' : 'alCast'), yb, w * 0.4, 0.024);
+      loaf(mat, 0.05, L - 0.06, yb, h, w, 0.06, 0.9);
+      // the lid with its cast ribs
+      const yl = yb + h * 0.96; pxBox(mat, L * 0.47, yl + 0.012, 0, L - 0.22, 0.024, w * 0.82);
+      for (let i = 0; i < 7; i++) { const x = 0.14 + (L - 0.34) * i / 6; pxBox(mat, x, yl + 0.03, 0, 0.012, 0.014, w * 0.7); }
+      if (hc) for (const s of [-1, 1]) pxBox(B('red'), L * 0.47, yl + 0.026, s * w * 0.36, L - 0.3, 0.008, 0.014);
+      // snout and pulley; the blower's own belt
+      turnX(mat, [L - 0.06, yb + h * 0.55, 0], [[0, 0.07], [0.06, 0.05], [0.1, 0.04]], 14); const pr = (o.pulley ? 0.04 : 0.05); turnX(B('steel'), [L + 0.06, yb + h * 0.55, 0], [[0, pr * 0.95], [0.004, pr], [0.03, pr], [0.034, pr * 0.95]], 18);
+      pxTube(B('belt'), pxCurve([[L + 0.077, yb + h * 0.55 + pr, 0], [L + 0.077, yb + h * 0.55, pr + 0.003], [L + 0.077, 0.17, 0.08], [L + 0.077, 0.05, 0.09], [L + 0.077, 0.05, -0.09], [L + 0.077, 0.17, -0.08], [L + 0.077, yb + h * 0.55, -pr - 0.003], [L + 0.077, yb + h * 0.55 + pr, 0]], 3), 0.0035, 6, 3.2);
+      // throttle body (Hellcat: a big oval one on the left of the nose)
+      tb = [L - 0.02, yb + h * 0.3, hc ? -0.09 : -0.07]; turnX(B('alBr'), [tb[0] - 0.05, tb[1], tb[2]], [[0, 0.055], [0.07, 0.055], [0.08, 0.058]], 16);
+      yTop = yl + 0.04; pxBox(mat, L * 0.47, yl + 0.03, 0, w * 0.155 + 0.016, 0.016, w * 0.62 + 0.016); K.dec = [[L * 0.47, yl + 0.0385, 0, w * 0.62, w * 0.155]];
+    } else if (top === 'carb' || top === 'tunnel' || top === 'roots') {
+      // a cast aluminium manifold in the valley, then one or two four-barrel carbs, or a 6-71 blower with two on top
+      const yM = yv + hH * 0.65, mm = B('alCast'), xm = L * 0.5;
+      pxSweep(mm, [0.06, 0.1, L - 0.1, L - 0.06].map((x, i) => { const k = i === 0 || i === 3 ? 0.7 : 1; return [[x, yM - 0.02, -0.15 * k], [x, yM - 0.02, 0.15 * k], [x, yM + 0.05 * k, 0.12 * k], [x, yM + 0.05 * k, -0.12 * k]]; }));
+      runners(mm, yM + 0.02, 0.07, 0.022);
+      let yc = yM + 0.05; const carb = (x, y, z) => { pxBox(B('alBr'), x, y + 0.045, z, 0.15, 0.09, 0.14); for (const dx of [-0.035, 0.035]) for (const dz of [-0.035, 0.035]) turnY(B('steel'), [x + dx, y + 0.09, z + dz], [[0, 0.02], [0.006, 0.02]], 10); pxBox(B('alBr'), x + 0.085, y + 0.05, z - 0.06, 0.02, 0.05, 0.02); return y + 0.095; };
+      if (top === 'carb') {
+        const y = carb(xm, yc, 0);
+        turnY(B('chrome'), [xm, y + 0.005, 0], [[0, 0.07], [0.006, 0.165], [0.012, 0.168], [0.016, 0.165], [0.016, 0.152]], 28); turnY(B('chrome'), [xm, y + 0.062, 0], [[0, 0.152], [0.003, 0.166], [0.008, 0.168], [0.014, 0.15], [0.018, 0.04]], 28);   // the round air cleaner: base, filter, lid
+        turnY(B('core'), [xm, y + 0.02, 0], [[0, 0.158], [0.044, 0.158]], 28); for (let i = 0; i < 40; i++) { const a = i / 40 * Math.PI * 2; pxBox(B('fin'), xm + Math.cos(a) * 0.159, y + 0.042, Math.sin(a) * 0.159, 0.006, 0.042, 0.006); }
+        pxBox(B('chrome'), xm, y + 0.088, 0, 0.012, 0.012, 0.06); turnY(B('chrome'), [xm, y + 0.078, 0], [[0, 0.012], [0.014, 0.01]], 8); yTop = y + 0.1;
+      } else if (top === 'tunnel') {
+        pxSweep(mm, [[0.13, yc, -0.1], [L - 0.13, yc, -0.1], [L - 0.13, yc, 0.1], [0.13, yc, 0.1]].map(p => p).length ? [0, 1].map(k => [[0.13 + k * 0.02, yc + k * 0.2, -0.1 + k * 0.02], [L - 0.13 - k * 0.02, yc + k * 0.2, -0.1 + k * 0.02], [L - 0.13 - k * 0.02, yc + k * 0.2, 0.1 - k * 0.02], [0.13 + k * 0.02, yc + k * 0.2, 0.1 - k * 0.02]]) : []);
+        yc += 0.2; for (const dx of [-0.1, 0.1]) { const y = carb(xm + dx, yc, 0); turnY(B('chrome'), [xm + dx, y + 0.005, 0], [[0, 0.065], [0.006, 0.1], [0.045, 0.1], [0.05, 0.05]], 22); yTop = y + 0.05; }
+      } else {
+        const yb = yc + 0.03, x0 = 0.1, x1 = L - 0.06, w = 0.12, h = 0.2;   // a 6-71: polished case with lobed sides, belt drive out front, two carbs and a scoop
+        pxSweep(mm, [0, 1].map(k => [[x0, yc + k * 0.03, -0.14], [x1, yc + k * 0.03, -0.14], [x1, yc + k * 0.03, 0.14], [x0, yc + k * 0.03, 0.14]]));
+        const sec = (x, k) => { const R = []; for (let i = 0; i < 18; i++) { const a = i / 18 * Math.PI * 2; R.push([x, yb + h / 2 + Math.sin(a) * h / 2 * k, Math.cos(a) * w * k * (1 + 0.14 * Math.cos(a * 2))]); } return R; };
+        pxSweep(B('chrome'), [sec(x0, 0.85), sec(x0 + 0.015, 1), sec(x1 - 0.015, 1), sec(x1, 0.85)]);
+        for (let i = 0; i < 8; i++) { const x = x0 + 0.03 + (x1 - x0 - 0.06) * i / 7; pxSweep(B('chrome'), [sec(x - 0.004, 1), sec(x - 0.002, 1.04), sec(x + 0.002, 1.04), sec(x + 0.004, 1)]); }
+        turnX(B('alCast'), [x1, yb + h * 0.5, 0], [[0, 0.06], [0.05, 0.05], [0.08, 0.04]], 14); turnX(B('chrome'), [x1 + 0.1, yb + h * 0.5, 0], [[0, 0.062], [0.005, 0.068], [0.05, 0.068], [0.055, 0.062]], 22);
+        pxTube(B('belt'), pxCurve([[L + 0.12, yb + h * 0.5 + 0.07, 0], [L + 0.12, 0.1, 0.1], [L + 0.12, -0.05, 0], [L + 0.12, 0.1, -0.1], [L + 0.12, yb + h * 0.5 + 0.07, 0]], 4), 0.004, 6, 6);
+        const yt = yb + h; for (const dx of [-0.08, 0.08]) carb(xm + dx, yt, 0);
+        pxSweep(B('chrome'), [[[xm - 0.2, yt + 0.11, -0.13], [xm + 0.2, yt + 0.11, -0.13], [xm + 0.2, yt + 0.11, 0.13], [xm - 0.2, yt + 0.11, 0.13]], [[xm - 0.21, yt + 0.17, -0.14], [xm + 0.22, yt + 0.22, -0.14], [xm + 0.22, yt + 0.22, 0.14], [xm - 0.21, yt + 0.17, 0.14]], [[xm - 0.17, yt + 0.21, -0.12], [xm + 0.21, yt + 0.235, -0.12], [xm + 0.21, yt + 0.235, 0.12], [xm - 0.17, yt + 0.21, 0.12]]]);
+        pxBox(B('rub'), xm + 0.222, yt + 0.18, 0, 0.004, 0.05, 0.22); yTop = yt + 0.24; K.through = 1;
+      }
+      if (S.coil === 'dist') {
+        // HEI distributor at the back of the intake, eight plug wires fanned out to the plugs low on the heads
+        const dc = [0.03, yM + 0.07, 0]; turnY(B('plas'), dc, [[-0.1, 0.03], [0, 0.03], [0.004, 0.05], [0.06, 0.05], [0.075, 0.04], [0.085, 0.015]], 16); pxBox(B('red'), dc[0] - 0.045, dc[1] + 0.04, 0, 0.02, 0.03, 0.04);
+        for (const s of [-1, 1]) for (let i = 0; i < n; i++) { const a = (i + (s > 0 ? 0 : n)) / (2 * n) * Math.PI * 2, t = [dc[0] + Math.cos(a) * 0.045, dc[1] + 0.07, dc[2] + Math.sin(a) * 0.045], x = 0.06 + bore * (i + 0.5), p = bp(s, x, deck + 0.04, 0.12 * big);
+          pxTube(B('wireR'), pxCurve([t, [t[0] + 0.02, t[1] + 0.04, t[2] + Math.sin(a) * 0.04], [x, yv + hH + 0.1, s * 0.16], [x + 0.01, p[1] + 0.05, p[2] + s * 0.04], p], 5), 0.0045, 6); turnX(B('plas'), [p[0] - 0.012, p[1], p[2]], [[0, 0.009], [0.024, 0.009]], 8); }
+      }
+      tb = null;
+    }
+    K.tb = tb; K.yTop = yTop;
+  }
+  // the EcoBoost / Stinger layout: a turbo low on each side, hot side on the manifold, cold side up to the intercooler pipes
+  function rbLowTurbos(K, S, bp, deck, L) {
+    const B = k => K.b(k);
+    for (const s of [-1, 1]) { const c = [L * 0.45, 0.02, s * 0.33], r = 0.055;
+      pxSweep(B('alCast'), [0, 1, 2, 3].map(i => { const R = []; for (let j = 0; j < 14; j++) { const a = j / 14 * Math.PI * 2; R.push([c[0] + 0.02 + i * 0.02, c[1] + Math.cos(a) * r * (i === 0 || i === 3 ? 0.7 : 1), c[2] + Math.sin(a) * r * (i === 0 || i === 3 ? 0.7 : 1)]); } return R; }));
+      pxSweep(B('iron'), [0, 1, 2, 3].map(i => { const R = []; for (let j = 0; j < 14; j++) { const a = j / 14 * Math.PI * 2; R.push([c[0] - 0.08 + i * 0.02, c[1] + Math.cos(a) * r * (i === 0 || i === 3 ? 0.65 : 0.95), c[2] + Math.sin(a) * r * (i === 0 || i === 3 ? 0.65 : 0.95)]); } return R; }));
+      pxTube(B('alBr'), pxCurve([[c[0] + 0.08, c[1], c[2]], [c[0] + 0.16, c[1] + 0.04, c[2] - s * 0.02], [L - 0.02, 0.2, s * 0.26], [L + 0.06, 0.28, s * 0.16]], 4), 0.028, 10); }
+  }
+
+  // ---- the bay: radiator, shroud and fans, hoses to the motor, the air box and its tube ----
+  function rbBay(K, F, S, o, M, put) {
+    const B = k => K.b(k), turnX = (Bf, c, prof, nn = 16) => pxSweep(Bf, prof.map(([d, r]) => { const R = []; for (let i = 0; i < nn; i++) { const a = i / nn * Math.PI * 2; R.push([c[0] + d, c[1] + Math.cos(a) * r, c[2] + Math.sin(a) * r]); } return R; }));
+    const R = M.rad; if (!R) return;
+    const { x, y0, y1, w } = R, h = y1 - y0, yc = (y0 + y1) / 2;
+    // core with its tanks
+    pxBox(B('core'), x, yc, 0, 0.032, h, w); for (let i = 0; i < 14; i++) pxBox(B('fin'), x - 0.017, y0 + h * (i + 0.5) / 14, 0, 0.003, 0.004, w - 0.01);
+    for (const s of [-1, 1]) pxBox(B(o.rad ? 'alPol' : 'plas'), x, yc, s * (w / 2 + 0.03), 0.05, h + 0.02, 0.06);
+    pxBox(B('plas'), x + 0.005, y1 + 0.02, 0, 0.07, 0.03, w + 0.12);   // the upper radiator support / core support cover
+    turnX(B(o.rad ? 'alPol' : 'plas'), [x, y1 + 0.035, w * 0.3], [[0, 0.02], [0.01, 0.02]], 10);   // cap
+    // shroud and fans, behind the core
+    const fx = x - 0.07, fr = Math.min(h * 0.46, w * 0.25, 0.2), nf = w > fr * 4.4 ? 2 : 1;
+    pxSweep(B('plas'), [[[x - 0.02, y0, -w / 2], [x - 0.02, y0, w / 2], [x - 0.02, y1, w / 2], [x - 0.02, y1, -w / 2]], [[fx + 0.005, y0 + 0.01, -w / 2 + 0.02], [fx + 0.005, y0 + 0.01, w / 2 - 0.02], [fx + 0.005, y1 - 0.01, w / 2 - 0.02], [fx + 0.005, y1 - 0.01, -w / 2 + 0.02]]]);
+    for (let k = 0; k < nf; k++) { const z = nf === 1 ? 0 : (k ? 1 : -1) * w * 0.24, c = [fx, yc, z];
+      turnX(B('plas'), c, [[-0.012, fr + 0.012], [0.012, fr + 0.012], [0.012, fr], [-0.012, fr]].map(q => q), 24);
+      turnX(B('plasG'), [fx - 0.03, yc, z], [[0, 0.05], [0.05, 0.05], [0.06, 0.03]], 14);   // motor
+      for (let b = 0; b < 7; b++) { const a = b / 7 * Math.PI * 2; pxSweep(B('plas'), [0.3, 1].map(t => { const r = fr * t, aa = a + t * 0.5, r0 = [fx - 0.004, yc + Math.cos(aa) * r, z + Math.sin(aa) * r], d = 0.06 + 0.05 * t; return [[r0[0] - 0.008, r0[1] - Math.sin(aa) * d * 0.5, r0[2] + Math.cos(aa) * d * 0.5], [r0[0] + 0.008, r0[1] + Math.sin(aa) * d * 0.5, r0[2] - Math.cos(aa) * d * 0.5], [r0[0] + 0.006, r0[1] + Math.sin(aa) * d * 0.5 + 0.003, r0[2] - Math.cos(aa) * d * 0.5]]; })); }
+      for (const a of [0.3, 2.4, 4.5]) pxBox(B('plas'), fx - 0.015, yc + Math.cos(a) * fr * 0.55, z + Math.sin(a) * fr * 0.55, 0.008, 0.012, fr * 0.9);   // struts
+    }
+    if (!M.eng) return;
+    // hoses: upper from the thermostat to the top tank (passenger side), lower from the pump to the bottom tank (driver side)
+    const up = put(M.eng.up), lo = put(M.eng.low);
+    pxTube(B('rub'), pxCurve([up, [up[0] + 0.06, up[1] + 0.01, up[2]], [x - 0.12, y1 - 0.04, w * 0.33], [x - 0.02, y1 - 0.04, w * 0.42]], 6), 0.02, 10);
+    pxTube(B('rub'), pxCurve([lo, [lo[0] + 0.05, lo[1] - 0.02, lo[2]], [x - 0.12, y0 + 0.05, -w * 0.35], [x - 0.02, y0 + 0.05, -w * 0.42]], 6), 0.021, 10);
+    // the air box and its tube to the throttle body
+    if (M.tb && !o.cai && !o.kit && !M.air) {   // no room for a box: the tube runs forward to a duct on the radiator support, fed from the grille
+      const t = put(M.tb), sd = S.air || -1, d = [x - 0.03, Math.min(y1 + 0.0, t[1] + 0.02), sd * Math.min(w * 0.3, 0.2)];
+      pxTube(B('rub'), pxCurve([[t[0] + 0.02, t[1], t[2]], [t[0] + 0.1, t[1] + 0.01, t[2] + sd * 0.02], [(t[0] + d[0]) / 2 + 0.04, (t[1] + d[1]) / 2 + 0.02, (t[2] + d[2]) / 2], [d[0] - 0.08, d[1], d[2]], [d[0] - 0.01, d[1], d[2]]], 6), 0.038, 12);
+      pxSweep(B('plas'), [[d[0] - 0.02, 0.05, 0.05], [d[0] + 0.04, 0.06, 0.08], [d[0] + 0.07, 0.065, 0.09]].map(([xx, hh, ww]) => [[xx, d[1] - hh, d[2] - ww], [xx, d[1] - hh, d[2] + ww], [xx, d[1] + hh * 0.7, d[2] + ww], [xx, d[1] + hh * 0.7, d[2] - ww]]));
+    }
+    if (M.tb && !o.cai && !o.kit && M.air) { const a = M.air, t = put(M.tb), ab = [a.x, a.y, a.z];
+      const bm = B('plas'); pxSweep(bm, [0, 1, 2].map(i => { const yy = a.y - a.h / 2 + a.h * [0, 0.55, 1][i], kk = [1, 1, 0.92][i]; return [[a.x - a.l / 2 * kk, yy, a.z - a.w / 2 * kk], [a.x + a.l / 2 * kk, yy, a.z - a.w / 2 * kk], [a.x + a.l / 2 * kk, yy, a.z + a.w / 2 * kk], [a.x - a.l / 2 * kk, yy, a.z + a.w / 2 * kk]]; }));
+      pxBox(B('plasG'), a.x, a.y + a.h * 0.05, a.z, a.l + 0.008, 0.012, a.w + 0.008);   // lid seam
+      for (const dx of [-0.35, 0.35]) pxBox(B('steel'), a.x + a.l * dx, a.y + a.h * 0.05, a.z + Math.sign(a.z || -1) * (a.w / 2 + 0.006), 0.016, 0.03, 0.006);   // clips
+      const outP = [a.x - a.l / 2 + 0.02, a.y + a.h * 0.25, a.z - Math.sign(a.z || -1) * a.w * 0.2], r = 0.04, mid = [(outP[0] + t[0]) / 2 + 0.05, Math.max(outP[1], t[1]) + 0.03, (outP[2] + t[2]) / 2];
+      const path = pxCurve([outP, [outP[0] - 0.03, outP[1] + 0.02, outP[2]], mid, [t[0] + 0.12, t[1], t[2]], [t[0] + 0.02, t[1], t[2]]], 6);
+      pxTube(B('rub'), path, 0.0385, 12); for (let i = 3; i < path.length - 3; i += 2) { const p = path[i], q = path[i + 1]; pxTube(B('rub'), [p, [p[0] + (q[0] - p[0]) * 0.3, p[1] + (q[1] - p[1]) * 0.3, p[2] + (q[2] - p[2]) * 0.3]], r + 0.0035, 12); }   // the ribbed (bellows) section
+    }
+  }
+
+  // ---- measure this car's bay once: the hood ceiling, the floor and what the body already has in it, on a 3 cm grid ----
+  function rbMeasure(F) {
+    if (F.rb) return F.rb; const L = pxLand(F), g = F.g; if (!F.hasHood || !(L.hx1 > L.hx0)) return F.rb = null;
+    const T = CARS3D.done[F.id], x0 = L.hx0 - 0.06, x1 = L.hx1 + 0.04, nx = Math.ceil((x1 - x0) / g), zw = L.hoodW((L.hx0 + L.hx1) / 2) + 0.06, nz = Math.ceil(zw / g) * 2;
+    const ceil = new Float32Array(nx * nz).fill(9), stuff = new Float32Array(nx * nz).fill(-9), occ = new Uint32Array(nx * nz), bin = y => clamp(Math.floor(y / 0.05), 0, 31), ix = x => Math.floor((x - x0) / g), iz = z => Math.floor((z + zw) / g);
+    for (let i = 0; i < nx; i++) for (let k = 0; k < nz; k++) { const x = x0 + (i + 0.5) * g, z = -zw + (k + 0.5) * g, c = F.at(F.hood, clamp(x, L.hx0, L.hx1), z); ceil[i * nz + k] = c > 0.2 ? c : 9; }
+    const A = new THREE.Vector3(), Bv = new THREE.Vector3(), C = new THREE.Vector3();
+    for (const q of T.body) { const mt = T.mats[q.mat]; if (mt && mt.transparent && mt.opacity < 0.5) continue; const P = q.geo.attributes.position.array;
+      for (let i = 0; i + 8 < P.length; i += 9) { const xa = Math.min(P[i], P[i + 3], P[i + 6]), xb = Math.max(P[i], P[i + 3], P[i + 6]); if (xb < x0 || xa > x1) continue;
+        A.set(P[i], P[i + 1], P[i + 2]); Bv.set(P[i + 3], P[i + 4], P[i + 5]); C.set(P[i + 6], P[i + 7], P[i + 8]);
+        const Ln = Math.max(A.distanceTo(Bv), A.distanceTo(C), Bv.distanceTo(C)), m = Math.min(50, Math.ceil(Ln / (g * 0.6)));
+        for (let a = 0; a <= m; a++) for (let b = 0; a + b <= m; b++) { const u = a / m, w = b / m, t = 1 - u - w, x = A.x * t + Bv.x * u + C.x * w, y = A.y * t + Bv.y * u + C.y * w, z = A.z * t + Bv.z * u + C.z * w, I = ix(x), Kk = iz(z);
+          if (I < 0 || I >= nx || Kk < 0 || Kk >= nz) continue; const j = I * nz + Kk; if (y < ceil[j] - 0.03) { if (y > stuff[j]) stuff[j] = y; occ[j] |= 1 << bin(y); } } } }
+    // the floor: the low ground in the middle of the bay
+    const mid = []; for (let i = 0; i < nx; i++) for (let k = 0; k < nz; k++) { const z = -zw + (k + 0.5) * g; if (Math.abs(z) < zw * 0.5 && stuff[i * nz + k] > -8) mid.push(stuff[i * nz + k]); }
+    mid.sort((a, b) => a - b); const floor = mid.length ? mid[Math.floor(mid.length * 0.3)] : F.r;
+    const R = F.rb = { x0, x1, nx, nz, zw, g, ceil, stuff, occ, floor, L };
+    // nothing of the body inside this box (x a..b, z c..d, y e..f)?
+    R.free = (xa, xb, za, zb, ya, yb) => { let mk = 0; for (let b = bin(ya); b <= bin(yb); b++) mk |= 1 << b; for (let I = clamp(ix(xa), 0, nx - 1); I <= clamp(ix(xb), 0, nx - 1); I++) for (let Kk = clamp(iz(za), 0, nz - 1); Kk <= clamp(iz(zb), 0, nz - 1); Kk++) if (occ[I * nz + Kk] & mk) return false; return true; };
+    R.cAt = (x, z) => { const I = clamp(ix(x), 0, nx - 1), Kk = clamp(iz(z), 0, nz - 1); return ceil[I * nz + Kk]; };
+    R.sAt = (x, z) => { const I = clamp(ix(x), 0, nx - 1), Kk = clamp(iz(z), 0, nz - 1); return stuff[I * nz + Kk]; };
+    // the lowest ceiling and highest stuff over a box (x a..b, z c..d)
+    R.box = (xa, xb, za, zb) => { let c = 9, s = -9; for (let I = clamp(ix(xa), 0, nx - 1); I <= clamp(ix(xb), 0, nx - 1); I++) for (let Kk = clamp(iz(za), 0, nz - 1); Kk <= clamp(iz(zb), 0, nz - 1); Kk++) { c = Math.min(c, ceil[I * nz + Kk]); s = Math.max(s, stuff[I * nz + Kk]); } return { c, s }; };
+    // the open room fore and aft along the middle, at a height
+    R.front = y => { let xf = x0; for (let I = 0; I < nx; I++) { const j = I * nz + (nz >> 1); if (stuff[j] < y && stuff[j - 1] < y) xf = x0 + (I + 1) * g; else if (xf > x0 + 0.3) break; } return xf; };
+    return R;
+  }
+
+  // ---- put it together for one car + motor + build: { eng: [{geo, mat}], bay: [...], dec: [...] } in the car's frame ----
+  function rbBuild(id, kind, o) {
+    const key = id + '|' + kind + '|' + JSON.stringify(o || {}); if (RB_GEO.has(key)) return RB_GEO.get(key);
+    const S0 = rbSpec(id, kind), F = S0 && pxFit(id); if (!F) return null;
+    const M = rbMeasure(F); let out = null;
+    const S1 = Object.assign({}, S0, { hdr: o.hdr || 'stock' }), o1 = Object.assign({}, o);
+    if ((o.kit === 'twinscrew' || o.kit === 'roots') && !S0.sc && !S0.tt) { S1.top = o.kit === 'roots' && S0.vt === 'ohv' ? 'roots' : 'tvs'; S1.tvsAl = 0; S1.sc = 1; S1.txt = ['SUPERCHARGED', '#d8dadf']; if (S1.top === 'roots') S1.coil = S0.coil === 'dist' ? 'dist' : S0.coil; }
+    if (o.kit) o1.cai = 1; if (S0.cai) o1.cai = 1;
+    try { out = rbMake(id, kind, F, M, S1, o1); } catch (e) { console.warn('real bay ' + id + ': ' + (e && e.stack || e)); }
+    RB_GEO.set(key, out); if (RB_GEO.size > 6) { const k0 = RB_GEO.keys().next().value, old = RB_GEO.get(k0); RB_GEO.delete(k0); if (old) for (const q of [...old.eng, ...old.bay, ...old.dec]) q.geo.dispose(); }
+    return out;
+  }
+  function rbMake(id, kind, F, M, S, o) {
+    if (!M) return null; const T = CARS3D.done[id], E = (T.engines || []).find(e => e.kind === kind) || T.engines[0], L = M.L, g = M.g;
+    // the motor's size in its own frame, then how big it can be in this bay
+    const KE = { m: new Map(), b(mat) { let Bf = this.m.get(mat); if (!Bf) this.m.set(mat, Bf = { t: [], mat }); return Bf; } };
+    if (!rbEngine(KE, S, o)) return null;
+    let mn = [9, 9, 9], mx = [-9, -9, -9]; for (const Bf of KE.m.values()) { const t = Bf.t; for (let i = 0; i < t.length; i += 3) for (let a = 0; a < 3; a++) { if (t[i + a] < mn[a]) mn[a] = t[i + a]; if (t[i + a] > mx[a]) mx[a] = t[i + a]; } }
+    const yTopL = KE.through ? KE.yTop - 0.12 : mx[1];   // a blower through the hood may stand proud of it
+    // the radiator: just behind the front wall of the bay
+    // the radiator: the frontmost slice of the bay that is open at least half a metre across
+    const yMid = M.floor + 0.15, rY0 = Math.max(M.floor + 0.06, F.r * 0.6), rY1 = M.floor + 0.34, free = (xa, xb, z0, z1) => M.free(xa, xb, z0, z1, rY0, rY1);
+    const half = (x, sd) => { let w = 0; for (let z = 0; z < M.zw; z += g) { if (!free(x - 0.015, x + 0.015, sd > 0 ? z : -z - g, sd > 0 ? z + g : -z)) break; w = z + g; } return w; };
+    let xFront = L.hx0 + 0.4, rw = 0; for (let x = L.hx1 - 0.02; x > L.hx0 + 0.5; x -= g) { const w = Math.min(half(x, 1), half(x, -1)); if (w >= 0.25) { xFront = x; rw = w; break; } }
+    const radX = xFront - 0.03, zr = M.box(radX - 0.02, radX + 0.02, -0.02, 0.02);
+    const rad = rw >= 0.25 ? { x: radX, y0: Math.max(M.floor + 0.02, F.r * 0.55), y1: Math.min(zr.c - 0.05, M.floor + 0.42), w: Math.min(rw * 2 - 0.06, 0.78) } : null;
+    if (rad) { let y1 = rad.y1; while (y1 > rY1 && !M.free(radX - 0.04, radX + 0.02, -rad.w / 2, rad.w / 2, rY1, y1)) y1 -= 0.03; rad.y1 = y1; }
+    if (rad && rad.y1 - rad.y0 < 0.18) rad.y1 = rad.y0 + 0.18;
+    // the motor: its front pulleys clear of the fans, its back at the firewall, the top under the hood, centred where the old one sat
+    let xRear = L.hx0 - 0.1; while (xRear < L.hx0 + 0.4 && !M.free(xRear, xRear + 0.03, -0.1, 0.1, M.floor + 0.1, M.floor + 0.4)) xRear += g; xRear -= 0.03;
+    const xFan = rad ? rad.x - 0.125 : xFront - 0.08, lenL = mx[0] - mn[0], widL = mx[2] - mn[2], zc = 0;
+    let s = Math.min(1, (xFan - xRear) / lenL); const xE = xFan - mx[0] * s;
+    // the lowest the hood comes down over the motor's footprint
+    const cOver = M.box(xE + mn[0] * s, xE + mx[0] * s, -widL * s / 2, widL * s / 2).c, room = cOver - 0.025 - (M.floor + 0.02);
+    // crank height: as low as the bay floor allows (the pan may go through the floor, like it hangs under a real car)
+    s = Math.min(s, (cOver - 0.03 - (M.floor - 0.05)) / (yTopL)); const yE = clamp(cOver - 0.07 - yTopL * s, Math.max(M.floor + 0.05, F.r + 0.02), Math.max(M.floor + 0.3, F.r + 0.12));
+    const put = p => [xE + p[0] * s, yE + p[1] * s, zc + p[2] * s];
+    const tr = Bf => { const t = Bf.t; for (let i = 0; i < t.length; i += 3) { t[i] = xE + t[i] * s; t[i + 1] = yE + t[i + 1] * s; t[i + 2] = zc + t[i + 2] * s; } };
+    for (const Bf of KE.m.values()) tr(Bf);
+    // press anything poking through the hood back under it (only a through-the-hood blower may show)
+    if (!KE.through) for (const Bf of KE.m.values()) { const t = Bf.t; for (let i = 0; i < t.length; i += 3) { const c = M.cAt(t[i], t[i + 2]) - 0.015; if (t[i + 1] > c) t[i + 1] = c; } }
+    // the air box: the front corner on the intake side, wherever the body has nothing there already
+    let air = null; const tb = KE.tb ? put(KE.tb) : null;
+    if (tb && S.air !== undefined) { const sides = S.air ? [S.air, -S.air] : [-1, 1], ab = { l: 0.22, w: 0.19, h: 0.15 };
+      for (const sd of sides) { for (let xa = (rad ? rad.x + 0.05 : xFront - 0.02) - ab.l / 2; xa > xE + mx[0] * s - 0.32 && !air; xa -= 0.03) { const zin = Math.abs(zc + sd * (widL * s / 2 + 0.03)); let zf = zin;
+          while (zf + ab.w < M.zw - 0.02) { const za = sd < 0 ? -(zf + ab.w) : zf, zb = sd < 0 ? -zf : zf + ab.w, b = M.box(xa - ab.l / 2, xa + ab.l / 2, za, zb); let y0 = M.floor + 0.01; while (y0 + ab.h < b.c - 0.02 && !M.free(xa - ab.l / 2, xa + ab.l / 2, za, zb, y0, y0 + ab.h)) y0 += 0.05;
+            if (b.c - y0 > ab.h + 0.02 && M.free(xa - ab.l / 2, xa + ab.l / 2, za, zb, y0, y0 + ab.h)) { air = { x: xa, z: sd * (zf + ab.w / 2), y: y0 + ab.h / 2, ...ab }; break; } zf += 0.03; } } if (air) break; } }
+    const KB = { m: new Map(), b(mat) { let Bf = this.m.get(mat); if (!Bf) this.m.set(mat, Bf = { t: [], mat }); return Bf; } };
+    const Mk = { rad, tb: KE.tb ? KE.tb : null, eng: KE.pts, air };
+    rbBay(KB, F, S, o, Mk, put);
+    // Engine Lab bolt-ons, plumbed to this motor (the bay generator from the parts system, told where the motor really is)
+    if (o.eq) { const q = o.eq.split('|'), box = [[xE + mn[0] * s, yE + mn[1] * s, -widL * s / 2], [xE + mx[0] * s, yE + Math.min(mx[1], KE.yTop) * s, widL * s / 2]], F2 = Object.create(F); F2.eng = box;
+      const KX = { m: new Map(), b(mat, host = 'inner') { let Bf = this.m.get(mat); if (!Bf) this.m.set(mat, Bf = { t: [], mat }); return Bf; } };
+      try { if (PXG.engbay(F2, KX, { cai: q[0] === 'cai' || S.cai, kit: S.sc || S.tt ? '' : q[1], ic: q[2] === 'ic' && !S.sc && !S.tt, rad: false, oil: q[4] === 'oil', meth: q[5] === 'meth' })) for (const Bf of KX.m.values()) { const D = KB.b(Bf.mat); for (const v of Bf.t) D.t.push(v); } } catch (e) {} }
+    // the words on top
+    const dec = [];
+    if (KE.dec && S.txt) for (const [dx, dy, dz, w, h] of KE.dec) { const p = put([dx, dy, dz]), W = w * s, H = h * s, y = Math.min(p[1], M.cAt(p[0], p[2]) - 0.014);
+      const gq = new THREE.BufferGeometry(), V = (a, b) => [p[0] - b * H, y, p[2] - a * W];   // text runs to -z (the right hand of someone at the bumper), its top toward the windshield
+      gq.setAttribute('position', new THREE.Float32BufferAttribute([...V(-0.5, -0.5), ...V(0.5, -0.5), ...V(0.5, 0.5), ...V(-0.5, 0.5)], 3));
+      gq.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2)); gq.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3)); gq.setIndex([0, 1, 2, 0, 2, 3]); gq.computeBoundingSphere();
+      dec.push({ geo: gq, mat: rbTex(S.txt[0], S.txt[1]) }); }
+    const fin = Km => [...Km.m.values()].filter(Bf => Bf.t.length && Bf.t.every(v => v === v)).map(Bf => ({ geo: pxGeo(Bf), mat: Bf.mat }));
+    return { xCut: L.hx0 - 0.03, dbg: { floor: +M.floor.toFixed(3), hx0: +L.hx0.toFixed(2), hx1: +L.hx1.toFixed(2), zw: +M.zw.toFixed(2), xFront: +xFront.toFixed(2), rw: +rw.toFixed(2), zrc: +zr.c.toFixed(2), xE: +xE.toFixed(2), yE: +yE.toFixed(2), xRear: +xRear.toFixed(2), cOver: +cOver.toFixed(2), tb, dec: dec.length }, eng: fin(KE), bay: fin(KB), dec, s, cx: xE + (mn[0] + mx[0]) / 2 * s, cy: yE + mx[1] * s * 0.5, top: yE + mx[1] * s, rad: !!rad, air: !!air };
+  }
+  const rbMesh = q => { const m = new THREE.Mesh(q.geo, typeof q.mat === 'string' ? (RB_FAM_MAT(q.mat)) : q.mat); m.castShadow = false; m.userData.px = 'rb'; return m; };
+  const RB_FAM_MAT = k => k in RB_MATS || /^(scBlk|hemiOr|chevOr|alCast|iron|rust|plas|plasG|cover|paintB|chrome|alPol|alBr|steel|rub|belt|core|fin|wire[RB]|yel|ora|blu|red|tank|carbon)$/.test(k) ? rbMat(k) : pxMat(k);
+
+  // ---- on the model: the first time a hood opens, its motor becomes the real one ----
+  const RB = { on: true, built: 0, ms: 0, busy: 0 };
+  // the build bits a bay shows: headers, the Engine Lab bolt-ons (as the parts system reads them), a smaller blower pulley
+  function rbOpts(c) {
+    const o = {}; if (!c) return o; const b = c.eb || {};
+    let eq = ''; try { eq = typeof c.ebq === 'string' ? c.ebq : (c.swap || c.engX ? '' : (c.eb ? pxEngOf(Object.assign({}, c, { swap: null, engX: null })) : '')); } catch (e) {}
+    if (eq) { const q = eq.split('|'); o.eq = eq; if (q[0] === 'cai') o.cai = 1; if (q[1]) o.kit = q[1]; if (q[3] === 'rad') o.rad = 1; }
+    const hd = Array.isArray(c.exq) ? c.exq[0] : b.hdr; if (hd === 'shorty' || hd === 'longtube') o.hdr = hd;
+    if (b.power === 'pulley') o.pulley = 1;
+    return o;
+  }
+  function rbClear(U, all) {
+    for (const o of U.rbM || []) if (o.parent) o.parent.remove(o); U.rbM = [];
+    if (all) { for (const o of U.rbE || []) if (o.parent) o.parent.remove(o); U.rbE = []; for (const o of U.rbHid || []) o.visible = true; U.rbHid = []; }
+  }
+  // the old motor's pieces behind the firewall (a transmission, a driveshaft) stay; the rest of it goes
+  function rbCut(T, kind, xCut) {
+    const k = kind + '@' + xCut.toFixed(2); T.rbCut = T.rbCut || {}; if (T.rbCut[k]) return T.rbCut[k];
+    const E = T.engines.find(e => e.kind === kind), out = [];
+    if (E && E.box && E.box[0][0] < xCut - 0.05) for (const q of E.parts) { const P = q.geo.attributes.position.array, N = q.geo.attributes.normal && q.geo.attributes.normal.array, kp = [], kn = [];
+      for (let i = 0; i + 8 < P.length; i += 9) if (P[i] < xCut && P[i + 3] < xCut && P[i + 6] < xCut) { for (let j = 0; j < 9; j++) { kp.push(P[i + j]); if (N) kn.push(N[i + j]); } }
+      if (kp.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(kp, 3)); if (N) g.setAttribute('normal', new THREE.Float32BufferAttribute(kn, 3)); else g.computeVertexNormals(); g.computeBoundingSphere(); g.userData.shared = true; out.push({ geo: g, mat: q.mat }); } }
+    return T.rbCut[k] = out;
+  }
+  function rbOn(m, force) {
+    const U = m.userData, E = U.eng; if (!E || !U.inner || !U.panels || !U.panels.hood) return;
+    const id = m.parent && m.parent.userData && m.parent.userData.carId; if (!id || !RB_CARS[id] || !CARS3D.done[id]) return;
+    if (E.kind === 'swap' || !E.motors[E.kind]) return;   // a crate or swap motor brings its own model
+    const t = performance.now(); if (!force && U.rbChk && t - U.rbChk < 1000) return; U.rbChk = t;
+    const c = U.rbCar || (S.car && S.car.id === id ? S.car : null), o = rbOpts(c), key = E.kind + '|' + JSON.stringify(o);
+    if (U.rbKey === key) return;
+    const t0 = performance.now(), out = rbBuild(id, E.kind, o); U.rbKey = key; if (!out) return;
+    const kind = E.kind, w = E.motors[kind], g = w.children[0], T = CARS3D.done[id];
+    rbClear(U, true);
+    for (const ch of g.children) if (ch.visible && !(ch.userData && ch.userData.px)) { ch.visible = false; U.rbHid.push(ch); }
+    for (const q of rbCut(T, kind, out.xCut)) { const mm = new THREE.Mesh(q.geo, T.mats[q.mat]); mm.userData.px = 'rb'; g.add(mm); U.rbE.push(mm); }
+    for (const q of [...out.eng, ...out.dec]) { const mm = rbMesh(q); g.add(mm); U.rbE.push(mm); }
+    for (const q of out.bay) { const mm = rbMesh(q); U.inner.add(mm); U.rbM.push(mm); }
+    U.rbOn = kind; RB.built++; RB.ms = performance.now() - t0;
+    // the parts system's bolt-ons now come with this motor (rbMake plumbed them in); redo the rest of its parts without them
+    if (c) { U.pxKey = null; try { pxApply(m, c); } catch (e) {} }
+    if (U.clod) { const lv = U.clod.lvl; U.clod = null; if (lv) clodSet(m, lv); }
+  }
+  // a real bay counts as "inside" for the far-away detail levels (it stops drawing with the motor it replaced)
+  const _rbClodPrep = clodPrep;
+  clodPrep = function (m) { const L = _rbClodPrep(m); for (const q of L.list) if (q.o.userData.px === 'rb' && !q.glow) q.in = true; return L; };
+  const _rbStepPanels = stepPanels;
+  stepPanels = function (m, dt) {
+    _rbStepPanels(m, dt);
+    if (!RB.on || !m || !m.userData || !m.userData.panels) return; const p = m.userData.panels.hood;
+    if (p && (p.want || (m.userData.rbOn && p.t > 0))) try { rbOn(m); } catch (e) { console.warn('real bay', e); m.userData.rbKey = 'x'; }
+  };
+  // remember which car (and build) each model wears, for its bay
+  const _rbLook = applyLook;
+  applyLook = function (m, c) { if (m && m.userData) m.userData.rbCar = c; const r = _rbLook.apply(this, arguments); try { if (m && m.userData && m.userData.rbOn && m.userData.panels && m.userData.panels.hood && m.userData.panels.hood.t > 0) rbOn(m, true); } catch (e) {} return r; };
+  window.__rb = { RB, RB_CARS, RB_FAM, rbSpec, rbBuild, rbOn, rbOpts, rbMeasure, RB_GEO };
+  // ==== real engine bays (end) ====
   window.__px = { pxGarage, pxgItems, PX_CARS, T: id => CARS3D.done[id], PX_FITS, PX_GEO, PXG, PX_SLOTS, PX_FIN, pxCatalog, pxFit, pxBuild, pxInstall, pxRemove, pxSum, pxKey, pxList, pxHome, pxSlot, pxSheet, pxUnder, pxExOf, pxApply, pxBrakes, pxbApply, PXB_SPEC, PXB_G, pxEngOf, pxEngPage, pxDrvOf, pxDrvPage, pxAudio, pxAudOf, pxAudBox, audioBuild: c => audioBuild(c), pxInterior, pxHasInt, pxSteer, pxCabin, pxBelly, pxdCat, pxLand, pxDeck, carData, rowsOf: cat => PARTS.rows.filter(p => p.cat === cat && partFits(p, carOf(S.car.id))), veh: c => vehOf(c, partsKg(c)), kg: c => partsKg(c), myBuild: () => myBuild(), cleanBuild: b => cleanBuild(b) };
   // ==== aftermarket parts (end) ====
   // ==== unique buildings (begin) ====
