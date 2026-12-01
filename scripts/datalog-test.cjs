@@ -30,11 +30,22 @@ const log = o => console.log(JSON.stringify(o));
     out.short = (() => { const c = window.__car(SCAT, {}); c.tparts = ['ecu']; c.dlog = []; window.__pull(c, 1.2); return (c.dlog || []).length + ' logs (too short)'; })();
     out.saved = (() => { const c = window.__car(SCAT, {}); c.tparts = ['ecu']; c.dlog = []; window.__pull(c, 6); window.__pull(c, 6); window.__pull(c, 6); window.__pull(c, 6); return c.dlog.length + ' kept, ' + JSON.stringify(c.dlog).length + ' bytes'; })();
     return out; }, [SCAT, HELL]));
+  // fix it from the log, pull again, repeat: it should converge on a clean map
+  log(await ev(([SCAT, HELL]) => { const M = window.__map, DL = window.__dl, out = { test: 'fix from log, 3 rounds' };
+    const go = (id, eb) => { const c = window.__car(id, eb); c.tparts = ['ecu']; c.dlog = []; const r = [];
+      for (let k = 0; k < 4; k++) { const L = window.__pull(c, 7), sm = DL.dlSum(L), n = DL.dlNotes(L).filter(x => (x.k === 'kn' || x.k === 'afr')).map(x => x.lv + ':' + x.t.split(':')[0]).join('+') || 'clean';
+        r.push(`${M.carHp(c)} hp knock ${sm.kn} AFR ${sm.afr} [${n}]`); if (k < 3) { const F = DL.dlFix(c, L); if (!F) break; } }
+      return r.join(' => '); };
+    out.scatHot = go(SCAT, { ecu: { tm: [6, 6, 6, 6, 6, 6, 6], lam: [0.95, 0.95, 0.95, 0.95, 0.95, 0.95, 0.95], ks: 1 } });
+    out.hellPulley = go(HELL, { power: 'pulley', ecu: { tm: [0, 0, 0, 0, 0, 0, 0], lam: [0.86, 0.86, 0.86, 0.86, 0.86, 0.86, 0.86], ks: 1 } });
+    out.scatRich = go(SCAT, { ecu: { tm: [0, 0, 0, 0, 0, 0, 0], lam: [0.74, 0.74, 0.74, 0.74, 0.74, 0.74, 0.74], ks: 1 } });
+    return out; }, [SCAT, HELL]));
   // the ECU tab
   log(await ev(([SCAT]) => { const M = window.__map, c = window.__car(SCAT, { ecu: { tm: [6, 6, 6, 6, 6, 6, 6], lam: [0.95, 0.95, 0.95, 0.95, 0.95, 0.95, 0.95], ks: 1 } }); c.tparts = ['ecu']; c.dlog = []; window.__pull(c, 7);
     window.__dl.DLU.ch = 'kn'; M.ELAB.elOpen('ecu'); document.querySelector('#englab [data-tab="log"]').click(); const t = document.querySelector('#dltab');
     return { test: 'ECU Datalogs tab', tab: !!t, canvas: !!document.querySelector('#dlcv'), text: t ? t.innerText.replace(/\s+/g, ' ').slice(0, 500) : '' }; }, [SCAT]));
   if (process.env.SHOTS) { await pg.evaluate(() => document.querySelector('#dltab').scrollIntoView()); await pg.waitForTimeout(400); await pg.screenshot({ path: OUT + '/dl-01-knock.png', timeout: 120000 });
-    await pg.evaluate(() => document.querySelector('#englab [data-dlch="afr"]').click()); await pg.waitForTimeout(300); await pg.evaluate(() => document.querySelector('#dltab').scrollIntoView()); await pg.screenshot({ path: OUT + '/dl-02-afr.png', timeout: 120000 }); }
+    await pg.evaluate(() => document.querySelector('#englab [data-dlch="afr"]').click()); await pg.waitForTimeout(300); await pg.evaluate(() => document.querySelector('#dltab').scrollIntoView()); await pg.screenshot({ path: OUT + '/dl-02-afr.png', timeout: 120000 });
+    await pg.evaluate(() => document.querySelector('#englab [data-dlfix]').scrollIntoView({ block: 'center' })); await pg.waitForTimeout(300); await pg.screenshot({ path: OUT + '/dl-03-fix.png', timeout: 120000 }); }
   log({ ERR: errs }); await b.close();
 })();
