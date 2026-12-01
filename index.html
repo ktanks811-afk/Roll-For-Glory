@@ -36805,6 +36805,69 @@ ${Rd.warn.concat(mxWarn(D, Rd, Sd), Rd.fiH && Rd.fiH.kind !== 'turbo' && Sd.disp
   };
   window.__air = { AIR, AIR_LOC, AIR_REF, airCalc, airNow, airEffOf, airShare, airHtml };
   // ==== air & altitude (end) ====
+  // ==== fuel burn (begin) ====
+  // Stage 17 of the engine upgrades (2026-12-01): the tank drains by what the motor does, not a flat 22 mpg. Fuel flow
+  // is the power it makes divided by how efficiently it makes it, plus what it takes just to spin over (idle, pumping,
+  // friction). A big motor at full throttle drinks, a light cruise in top gear sips, and lifting at speed cuts fuel (DFCO).
+  // E85 carries about 30% less energy per gallon, so it takes more of it. A diesel turns more of its fuel into work.
+  // The Build tab estimates city / highway mpg for the draft, and a trip computer keeps the real numbers.
+  const FE_FUEL = { gas: [43.4, 0.745], e85: [29.2, 0.781], c16: [43.2, 0.72], diesel: [43.0, 0.835] };   // MJ/kg, kg/L
+  const FE = { id: null, mi: 0, gal: 0, inst: 0, t: 9, live: 0 };
+  const feKind = (D, fuel) => D && D.diesel ? 'diesel' : String(fuel).replace('+', '') === 'e85' ? 'e85' : String(fuel).replace('+', '') === 'c16' ? 'c16' : 'gas';
+  // fuel burned, gallons per second, making P watts at rpm n (Pmax = what it could make there, wide open)
+  function feRate(R, P, n, Pmax, fuel) {
+    const D = R.D, kind = feKind(D, fuel), F = FE_FUEL[kind], load = clamp(P / Math.max(1, Pmax), 0, 1);
+    let eta = D.diesel ? 0.4 : (R.boostKind ? 0.3 : 0.32) + (D.fuel === 'di' || D.fuel === 'pfdi' ? 0.015 : 0);
+    eta *= (0.75 + 0.25 * Math.sqrt(load)) * (1 - 0.25 * Math.max(0, n / R.red - 0.5)) * (load > 0.9 ? 0.88 : 1) * (1 - 0.004 * Math.max(0, (R.ov || 0) - 10));   // light load, revs, rich at WOT, big overlap
+    const idleW = R.disp * 3600 * Math.max(0.4, n / Math.max(600, R.idle)) ** 0.4 * (1 - 0.5 * load), fuelW = P / eta + idleW;   // the cost of turning over at this speed
+    return fuelW / (F[0] * 1e6) / F[1] / 3.785;   // W -> kg/s -> L/s -> gal/s
+  }
+  // live: the player's car, every physics frame
+  const _fePhys = physStep;
+  physStep = function (I, P, h) {
+    const r = _fePhys.apply(this, arguments);
+    if (!DMG.mute) try { const c = S.car, st = TIRE.vd; if (c && st && !isEV(c) && !c.swap && engDefOf(c)) {
+      const R = engOf(c), n = Math.max(0, st.we * RPM), Pe = Math.max(0, (st.Te || 0) * st.we), Pm = Math.max(1, engTqAt(R, Math.max(n, R.idle)) * Math.max(st.we, 1));
+      const dfco = (I.gas || 0) < 0.03 && n > R.idle * 1.5;
+      const g = dfco ? 0 : feRate(R, Pe, Math.max(n, R.idle), Pm, engFuel(c)) * h;
+      if (FE.id !== c.id) { FE.id = c.id; FE.mi = 0; FE.gal = 0; }
+      const mi = Math.abs(drv ? drv.v || 0 : 0) * h / 1609.34;
+      c.fuel = Math.max(0, c.fuel - g / tankGal(c)); FE.gal += g; FE.mi += mi; FE.live = 0.5;
+      const ins = g > 0 ? mi / g : 99; FE.inst += (Math.min(99, ins) - FE.inst) * Math.min(1, h * 2);
+    } } catch (e) { }
+    return r;
+  };
+  // the old flat 22 mpg stays for anything the physics didn't burn for (fast travel and such)
+  const _feWear = wearDrive;
+  wearDrive = function (dist, dt, crash) { const c = S.car, f = c ? c.fuel : 0, r = _feWear.apply(this, arguments); if (c && FE.live > 0 && FE.id === c.id) c.fuel = f; if (FE.live > 0) FE.live -= dt || 0; return r; };
+  // the estimate: steady 60 mph in top gear (highway), and a city loop (30 mph cruise, stops, idling, pulling away)
+  function feEst(c, draft) {
+    const D = engDefOf(c); if (!D || isEV(c)) return null; const V = vehOf(c, partsKg(c)), R = draft ? engModel(D, engBuild(labCar(draft), D), engFuel(c)) : engOf(c), fuel = engFuel(c);
+    const gears = (V.auto || V.gr || V.gears || []).filter(x => x > 0), rr = (V.R && V.R[2]) || 0.35, eta = V.eta || 0.88; if (!gears.length) return null;
+    const cruise = (v, gi) => { const G = gears[Math.min(gears.length - 1, gi)] * (V.fd || 3.5), w = v / rr * G, n = w * RPM, Pw = (0.5 * RHO * (V.cdA || 0.9) * v * v + (V.crr || 0.012) * V.m * G9) * v / eta; return feRate(R, Pw, Math.max(n, R.idle), engTqAt(R, Math.max(n, R.idle)) * Math.max(w, 1), fuel); };
+    // top gear that keeps it over ~1,300 rpm
+    const pick = v => { let gi = 0; for (let i = 0; i < gears.length; i++) if (v / rr * gears[i] * (V.fd || 3.5) * RPM >= 1300) gi = i; return gi; };
+    const vH = 26.82, hwy = (vH / 1609.34) / cruise(vH, pick(vH));
+    const vC = 13.41, gC = cruise(vC, pick(vC)), idle = feRate(R, 0, R.idle, engTqAt(R, R.idle) * R.idle / RPM, fuel), Pacc = 0.3 * V.m * G9 * 8, nA = 2500, wA = nA / RPM;
+    const acc = feRate(R, Pacc / eta, nA, engTqAt(R, nA) * wA, fuel);   // pulling away from a light at ~0.3 g
+    const cityGal = gC * 70 + idle * 15 + acc * 12, cityMi = vC * 70 / 1609.34 + (8 * 12 / 2) / 1609.34 * 1.6;
+    return { hwy: Math.round(hwy), city: Math.round(cityMi / cityGal), wot: Math.round(feRate(R, R.hp * 745.7, R.nP, R.hp * 745.7, fuel) * 3600 * 10) / 10, kind: feKind(D, fuel) };
+  }
+  function feHtml(c) {
+    const now = feEst(c, null), dr = feEst(c, LAB.draft); if (!dr) return ''; const ch = now && (now.hwy !== dr.hwy || now.city !== dr.city);
+    let h = `<h3>Fuel economy</h3><div class="dmp"><div class="dmt"><b>${dr.city} city · ${dr.hwy} highway mpg${dr.kind === 'e85' ? ' (E85)' : ''}</b><span>${ch ? `now ${now.city} / ${now.hwy}` : 'estimate'}</span></div><small>Wide open it burns about ${dr.wot} gallons an hour. ${tankGal(c)} gal tank: about ${Math.round(dr.hwy * tankGal(c))} highway miles.${dr.kind === 'e85' ? ' E85 has about 30% less energy per gallon, so it takes more of it.' : ''}</small></div>`;
+    if (FE.id === c.id && FE.gal > 0.01) h += `<div class="note">Trip: ${FE.mi.toFixed(1)} mi on ${FE.gal.toFixed(2)} gal · ${(FE.mi / FE.gal).toFixed(1)} mpg average · ${Math.round(FE.inst)} mpg right now. <button data-fereset>Reset trip</button></div>`;
+    return h;
+  }
+  const _feLabRender = labRender;
+  labRender = function () {
+    const r = _feLabRender.apply(this, arguments), el = $('englab'), c = S.car;
+    try { if (el && c && LAB.draft && engDefOf(c) && !c.swap && !isEV(c)) { const h3 = [...el.querySelectorAll('h3')].find(x => x.textContent === 'Parts'); if (h3) { const keep = el.scrollTop, box = document.createElement('div'); box.className = 'febox'; box.innerHTML = feHtml(c); h3.parentNode.insertBefore(box, h3); el.scrollTop = keep;
+      const rs = box.querySelector('[data-fereset]'); if (rs) rs.onclick = () => { FE.mi = 0; FE.gal = 0; labRender(); }; } } } catch (e) { console.warn('fuel burn', e); }
+    return r;
+  };
+  window.__fe = { FE, feRate, feEst, feHtml };
+  // ==== fuel burn (end) ====
   // ==== motorcycles (_moto.js): real two-wheel physics for every bike, the 2025 Suzuki Hayabusa hero build (moving
   // chassis, rider on the bars and pegs, S.I.R.S. electronics, TFT), and the Moto Shop. Bikes used to ride on the car
   // simulation with the body leaned for looks; now a bike is its own vehicle: two tires, a lean you countersteer into,
