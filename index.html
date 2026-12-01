@@ -13555,11 +13555,22 @@ c11|Sauber-Mercedes 5.0 twin turbo V8 (Group C)|v8f|96.5x85|8.5|tt15|720@7000|60
       s2: { name: 'Built, stage 2: clutch packs / hardened gears', price: 2400, sTr: 1.35, tHeat: 0.75 },
       s3: { name: 'Stage 3: billet input + output shafts', price: 4200, sTr: 1.8, tHeat: 0.6 },
       s4: { name: 'Full race build: billet everything', price: 7800, sTr: 2.6, tHeat: 0.45 } } },
+    // direct-injection fuel (2026-12-01): a DI motor's fuel comes through a cam-driven high-pressure pump and its own
+    // injectors in the chamber. Past what they flow it runs out of fuel (worst on E85). Upgrade both, or add a port
+    // injection kit: a second set of injectors in the intake, fed by their own lift pump (the 'inj' and 'pump' parts then fit)
+    hpfp: { label: 'High-pressure fuel pump (DI)', opts: { stock: { name: 'Factory high-pressure pump', price: 0 },
+      s1: { name: 'Upgraded high-pressure pump (+25% flow)', price: 1100, hpK: 1.25, fit: d => d.fuel === 'di' || d.fuel === 'pfdi', why: 'Direct-injected engines only' },
+      s2: { name: 'Stage 2 high-pressure pump (bigger plunger, +45%)', price: 1900, hpK: 1.45, fit: d => d.fuel === 'di' || d.fuel === 'pfdi', why: 'Direct-injected engines only' } } },
+    dinj: { label: 'DI injectors', opts: { stock: { name: 'Factory DI injectors', price: 0 },
+      up: { name: 'Upgraded DI injectors (+30% flow)', price: 1600, diK: 1.3, fit: d => d.fuel === 'di' || d.fuel === 'pfdi', why: 'Direct-injected engines only' },
+      race: { name: 'Race DI injectors (+55% flow)', price: 2600, diK: 1.55, fit: d => d.fuel === 'di' || d.fuel === 'pfdi', why: 'Direct-injected engines only' } } },
+    pinj: { label: 'Port injection kit (DI motors)', opts: { stock: { name: 'None (DI only)', price: 0 },
+      kit: { name: 'Port injection kit: spacer + rails, 80 lb/hr injectors, 340 lph lift pump, controller', price: 2400, pinj: 80, ppump: 340, fit: d => d.fuel === 'di', why: 'Only for DI-only motors (port + DI motors already have port injectors: upgrade those)' } } },
   };
-  const ENG_CATS = ['cam', 'rockers', 'lifters', 'springs', 'timing', 'intake', 'tb', 'heads', 'gasket', 'studs', 'hdr', 'cats', 'exh', 'inj', 'pump', 'fpr', 'fuelk', 'ign', 'plugs', 'tuner', 'pistons', 'rods', 'crank', 'bal', 'fly', 'power', 'icool', 'wgate', 'meth', 'cool', 'oil', 'tcool', 'conv', 'clutch', 'block', 'valves', 'coat', 'safe', 'tprot', 'tbuild'];
+  const ENG_CATS = ['cam', 'rockers', 'lifters', 'springs', 'timing', 'intake', 'tb', 'heads', 'gasket', 'studs', 'hdr', 'cats', 'exh', 'inj', 'pump', 'fpr', 'fuelk', 'hpfp', 'dinj', 'pinj', 'ign', 'plugs', 'tuner', 'pistons', 'rods', 'crank', 'bal', 'fly', 'power', 'icool', 'wgate', 'meth', 'cool', 'oil', 'tcool', 'conv', 'clutch', 'block', 'valves', 'coat', 'safe', 'tprot', 'tbuild'];
   // the Engine Lab groups them like a build sheet
   const ENG_GROUPS = [['Valvetrain', ['cam', 'rockers', 'lifters', 'springs', 'timing']], ['Heads & intake', ['heads', 'gasket', 'studs', 'intake', 'tb']], ['Exhaust', ['hdr', 'cats', 'exh']],
-    ['Fuel & tune', ['inj', 'pump', 'fpr', 'fuelk', 'tuner', 'ign', 'plugs']], ['Bottom end', ['pistons', 'rods', 'crank', 'bal', 'fly']], ['Boost', ['power', 'icool', 'wgate', 'meth']], ['Cooling & drivetrain', ['cool', 'oil', 'tcool', 'conv', 'clutch']], ['Bulletproofing', ['block', 'valves', 'coat', 'safe', 'tprot', 'tbuild']]];
+    ['Fuel & tune', ['hpfp', 'dinj', 'pinj', 'inj', 'pump', 'fpr', 'fuelk', 'tuner', 'ign', 'plugs']], ['Bottom end', ['pistons', 'rods', 'crank', 'bal', 'fly']], ['Boost', ['power', 'icool', 'wgate', 'meth']], ['Cooling & drivetrain', ['cool', 'oil', 'tcool', 'conv', 'clutch']], ['Bulletproofing', ['block', 'valves', 'coat', 'safe', 'tprot', 'tbuild']]];
   // the build on this car (saved with it): part id per category, a custom cam, the valved exhaust state
   // PartsHub parts (stages from the 2D game) and the old one-tap mods become real parts here, so they change the physics
   // instead of multiplying horsepower. Anything set in the Engine Lab (c.eb) wins.
@@ -13617,7 +13628,7 @@ c11|Sauber-Mercedes 5.0 twin turbo V8 (Group C)|v8f|96.5x85|8.5|tt15|720@7000|60
     const boosted = !!(D.power || (b.power && b.power !== 'stock')), pk = (ENG_PARTS.power.opts[b.power] || {}), kitK = ((pcOf(b, 'power') || {}).o || pk).kit, turbo = kitK ? kitK.kind === 'turbo' : !!(D.power && D.power.kind === 'turbo');
     if ((cat === 'meth' || cat === 'icool') && !boosted) return cat === 'meth' ? 'Boosted engines only: it cools the charge so it takes more boost and timing' : 'Needs a turbo or supercharger first';
     if (cat === 'wgate' && !turbo) return 'Turbo engines only';
-    if ((cat === 'inj' || cat === 'pump') && /^di$/.test(D.fuel)) return 'Direct injection: the factory high-pressure pump and injectors stay (add port injection in a later phase)';
+    if ((cat === 'inj' || cat === 'pump') && /^di$/.test(D.fuel) && !(b.pinj && b.pinj !== 'stock')) return 'Direct injection only: add a port injection kit first (then port injectors and a bigger lift pump fit)';
     if (cat === 'inj' && D.fuel === 'carb') return 'Carbureted: fuel comes through the carb (see throttle body / carb)';
     if (cat === 'power' && o.kit && b.pistons === 'stock' && !D.forged && o.kit.psi > 8) return 'This much boost on cast pistons cracks ring lands: install forged low-compression pistons first';
     if (cat === 'pistons' && (o.cr || 0) > 0 && (D.power || b.power !== 'stock') && D.cr + (o.cr || 0) > 10) return 'High-compression pistons and boost: knock city. Use the low-compression forged set';
@@ -13841,6 +13852,14 @@ c11|Sauber-Mercedes 5.0 twin turbo V8 (Group C)|v8f|96.5x85|8.5|tt15|720@7000|60
     B('tbuild', 's3', [['Rossler', 'stage 3, billet shafts', 1.1, 1.06], ['RPM Transmissions', 'stage 3, billet input/output', 1, 1], ['Dodson', 'stage 3 shafts + clutch packs', 1.05, 1.04]]);
     B('tbuild', 's4', [['Rossler', 'full race transmission', 1.1, 1.08], ['RPM Transmissions', 'Level 5 race build', 1, 1], ['Andrews', 'billet race gearbox', 1.25, 1.12]]);
   })();
+  (function diCatalog() {   // direct-injection fuel parts by brand (2026-12-01)
+    const B = (cat, base, rows) => { const o0 = ENG_PARTS[cat].opts[base]; for (const [br, tn, pk, q] of rows) { const o = {}; for (const f of ['hpK', 'diK']) if (o0[f]) o[f] = Math.round((1 + (o0[f] - 1) * q) * 100) / 100; if (o0.pinj) { o.pinj = Math.round(o0.pinj * q / 5) * 5; o.ppump = Math.round(o0.ppump * q / 5) * 5; } pcAdd(cat, base, br, `${br} ${tn}`, Math.round(o0.price * pk / 10) * 10, o, cat); } };
+    B('hpfp', 's1', [['Xtreme-DI', 'upgraded high-pressure pump', 1, 1], ['Nostrum', 'Stage 1 high-pressure pump', 1.1, 1.08], ['Fuelab', 'DI pump upgrade', 0.9, 0.9], ['Holley', 'HPFP upgrade', 0.95, 0.96]]);
+    B('hpfp', 's2', [['Xtreme-DI', 'stage 2 high-pressure pump', 1, 1], ['Nostrum', 'Stage 2 high-pressure pump', 1.1, 1.1], ['Katech', 'race high-pressure pump', 1.25, 1.15]]);
+    B('dinj', 'up', [['Xtreme-DI', 'DI injectors, +30%', 1, 1], ['Nostrum', 'DI injectors, +35%', 1.1, 1.15], ['Bosch Motorsport', 'DI injectors, +25%', 0.9, 0.85]]);
+    B('dinj', 'race', [['Xtreme-DI', 'race DI injectors, +55%', 1, 1], ['Nostrum', 'race DI injectors, +60%', 1.12, 1.1]]);
+    B('pinj', 'kit', [['Holley', 'Terminator X port injection add-on, 80 lb/hr', 1, 1], ['Fore Innovations', 'port injection kit, 95 lb/hr, 410 lph', 1.25, 1.2], ['Nostrum', 'port injection plate kit, 65 lb/hr', 0.85, 0.82], ['Xtreme-DI', 'PI kit, 80 lb/hr', 0.95, 1]]);
+  })();
   // what the car's suspension parts add up to (all 1 / 0 on a factory car)
   function susOf(c) {
     const o = { kF: 1, kR: 1, zF: 1, zR: 1, ext: 1, comp: 1, as: 0, arbF: 1, arbR: 1, rh: 0, hop: 0 }, m = c && c.sus; if (!m) return o;
@@ -13982,7 +14001,14 @@ c11|Sauber-Mercedes 5.0 twin turbo V8 (Group C)|v8f|96.5x85|8.5|tt15|720@7000|60
   // what the fuel system can feed (crank hp): injectors at 80% duty, pump flow, on gas (E85 needs ~30% more fuel)
   function engFuelHp(D, b, fuel) {
     const ij = partOpt(b, 'inj').inj, pp = partOpt(b, 'pump').pump, fpK = D.fuel === 'port' ? Math.sqrt((partOpt(b, 'fpr').fp || 43.5) / 43.5) : 1, boosted = !!(D.power || b.power !== 'stock'), bsfc = boosted ? 0.6 : 0.5, fk = fuel === 'e85' ? 1.32 : 1;
-    if (D.fuel === 'di' || D.fuel === 'pfdi') return (D.fuelHp || D.hp * 1.25) / fk * (D.fuel === 'pfdi' && (ij || pp) ? 1 + ((ij || 0) > 0 ? 0.25 : 0) + ((pp || 0) > 0 ? 0.1 : 0) : 1);
+    if (D.fuel === 'di' || D.fuel === 'pfdi') {
+      // the DI side: the high-pressure pump and the injectors in series (the smaller one sets it; the factory pair is matched)
+      const hk = partOpt(b, 'hpfp').hpK || 1, dk = partOpt(b, 'dinj').diK || 1;
+      let di = (D.fuelHp || D.hp * 1.25) * Math.min(hk, dk * 1.12) * (D.fuel === 'pfdi' && (ij || pp) ? 1 + ((ij || 0) > 0 ? 0.25 : 0) + ((pp || 0) > 0 ? 0.1 : 0) : 1);
+      const K = partOpt(b, 'pinj'); let port = 0;   // a port injection kit adds its own injectors and lift pump
+      if (K.pinj) { const inj = Math.max(ij || 0, K.pinj), pump = pp || K.ppump; port = Math.min(inj * fpK * D.cyl * 0.8 / bsfc, pump * 0.264 * 6.0 / bsfc * 0.85); }
+      return (di + port) / fk;
+    }
     const kit = partOpt(b, 'power').kit, inj = Math.max(ij || D.inj, kit && D.fuel === 'port' ? 60 : 0), pump = pp || D.pump;   // blower and turbo kits come with injectors sized for them
     const fromInj = inj ? inj * fpK * D.cyl * 0.8 / bsfc : 1e9, fromPump = pump ? pump * 0.264 * 6.0 / bsfc * (D.fuel === 'carb' ? 1 : 0.85) : 1e9;   // lph -> gal/h -> lb/h
     return Math.min(fromInj, fromPump) / fk;
@@ -14275,7 +14301,7 @@ c11|Sauber-Mercedes 5.0 twin turbo V8 (Group C)|v8f|96.5x85|8.5|tt15|720@7000|60
     const vac = clamp(19.5 - 0.32 * Math.max(0, ov + 6) - (X.cs.lsa < 110 ? (110 - X.cs.lsa) * 0.4 : 0), 5, 21);
     const res = clamp(0.06 + 0.0055 * Math.max(0, ov + 8), 0.05, 0.4);   // residual gas fraction at idle
     const p = X.power, warn = [];
-    if (fuelCut) warn.push(`Fuel system maxed out at about ${Math.round(X.fuelHp)} hp: it runs lean up top, so the ECU holds it back. Bigger injectors / pump.`);
+    if (fuelCut) warn.push(`Fuel system maxed out at about ${Math.round(X.fuelHp)} hp: it runs lean up top, so the ECU holds it back. ${D.fuel === 'di' || D.fuel === 'pfdi' ? 'Upgrade the high-pressure pump and DI injectors (they work as a pair), or add port injection.' : 'Bigger injectors / pump.'}`);
     if (knock > 0.05) warn.push('Knock limited: the ECU is pulling timing. Lower compression, less boost, a cooler charge (intercooler), or better fuel (E85 / race gas).');
     const fiW = X.hw ? fiWarn(X) : null; if (fiW) warn.push(...fiW);
     let ecuKe = 0, ecuPull = 0, ecuLean = 0;

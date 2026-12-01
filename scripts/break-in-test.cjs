@@ -35,8 +35,8 @@ const log = o => console.log(JSON.stringify(o));
   // 3. Health tab renders the cards
   log(await ev(SCAT => { const M = window.__map, c = window.__car(SCAT, { pistons: 'forged0', mx: { ob: 0.03 } }); window.__bi.biStart(c, 'machine work'); c.odo += 6; c.wr = { pist: 70, valv: 60, gask: 100, brg: 90, fi: 100, clutch: 100 };
     M.ELAB.elOpen('health'); const el = document.getElementById('englab'); el.querySelector('[data-ctrun]').click(); const bx = el.querySelector('.bibox'); return { test: 'health tab', box: !!bx, txt: bx && bx.textContent.slice(0, 300), cyl: el.querySelectorAll('.bibox .dmparts .dmp').length }; }, SCAT));
-  if (process.env.SHOTS) { await ev(() => { const el = document.getElementById('englab'); el.scrollTop = el.querySelector('.bibox').offsetTop - 150; }); await pg.waitForTimeout(300); await pg.screenshot({ path: `${OUT}/bi-01-health.png` });
-    await ev(() => { const el = document.getElementById('englab'); el.scrollTop = el.querySelector('.bibox .dmparts').offsetTop - 200; }); await pg.waitForTimeout(200); await pg.screenshot({ path: `${OUT}/bi-02-leakdown.png` }); }
+  if (process.env.SHOTS) { await ev(() => { const el = document.getElementById('englab'); el.scrollTop = el.querySelector('.bibox').offsetTop - 150; }); await pg.waitForTimeout(300); await pg.screenshot({ path: `${OUT}/bi-01-health.png`, timeout: 120000 });
+    await ev(() => { const el = document.getElementById('englab'); el.scrollTop = el.querySelector('.bibox .dmparts').offsetTop - 200; }); await pg.waitForTimeout(200); await pg.screenshot({ path: `${OUT}/bi-02-leakdown.png`, timeout: 120000 }); }
   log({ ERR: errs });
   await b.close();
 })();
