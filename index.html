@@ -18218,6 +18218,12 @@ ${set.s2by === 'gear' ? nxSlider('s2g', 'from gear', 2, 6, 1, set.s2g, '') : set
     if (lv >= 1) { put('inj', ['', 'i60', 'i80', 'i120'][lv]); put('pump', ['', 'p340', 'p450', 'dual'][lv]); }
     if (lv >= 2) { put('ign', 'coils'); put('plugs', 'cold'); put('cool', 'up'); put('oil', 'up'); put(man ? 'clutch' : 'conv', man ? 'up' : 'stall'); }
     if (lv >= 3) put('tcool', 'up');
+    // (engine upgrade stages, 2026-12-01) DI fuel, oil and the pan, and the machine shop's work on a build that comes apart anyway
+    if (D.fuel === 'di' || D.fuel === 'pfdi') { if (lv >= 2) { put('hpfp', lv >= 3 ? 's2' : 's1'); put('dinj', lv >= 3 ? 'race' : 'up'); } if (lv >= 3 && D.fuel === 'di' && (boost || P.style === 'e85')) put('pinj', 'kit'); }
+    if (lv >= 2) put('oilg', 'race'); if (lv >= 3 && P.style !== 'drag') put('sump', 'baffle');
+    if (lv >= 2 && !D.rot) { const mx = JSON.parse(JSON.stringify(eb.mx || {})), f = Object.assign({}, mx.f || {}); f.bal = 1; f.hone = 1;
+      if (lv >= 3) { f.line = 1; f.pm = 1; const ob = Math.min(mxMaxOb(D, b), mxIron(D) ? 0.030 : 0.010); if (ob > (mx.ob || 0)) mx.ob = ob; }
+      mx.f = f; if (mxDiff(eb.mx, mx).length) { eb.mx = b.mx = mx; got.push('mx'); } }
     if (eb.power && eb.power !== cur.power) { delete eb.psi; delete eb.dpsi; delete eb.fi; }
     const e85 = lv >= 3 && P.style === 'e85' && !hasPart(c, 'e85');
     const parts = labPrice(D, cur, eb), labor = Math.round(PRO_PKG[pk].hrs * PLABOR * P.lab / 5) * 5, tparts = e85 ? TUNE_PARTS.e85.price : 0;
@@ -18226,7 +18232,7 @@ ${set.s2by === 'gear' ? nxSlider('s2g', 'from gear', 2, 6, 1, set.s2g, '') : set
     VEH_CACHE.clear(); const tt = proTuneMake(tmp, P, 'ideal'); tmp.eb.ecu = tt.ecu; if (tt.fiT) tmp.eb.fi = Object.assign({}, tmp.eb.fi || {}, { target: tt.fiT }); const est = carHp(tmp); VEH_CACHE.clear();
     // a power adder the motor can't use (a direct-injected motor runs out of fuel on boost): they build it without one
     if (!noPow && got.includes('power')) { const alt = proPlan(c, P, pk, true); if (alt.est >= est) return alt; }
-    return { pk, shopId: null, eb, got, e85, parts, labor, tparts, price: parts + labor + tparts, est, names: got.map(k => partOpt(b, k).name || (k === 'cam' ? (CAMS[b.cam] || {}).name : k)) };
+    return { pk, shopId: null, eb, got, e85, parts, labor, tparts, price: parts + labor + tparts, est, names: got.map(k => k === 'mx' ? `Machine work: ${b.mx.ob ? 'bored +' + b.mx.ob.toFixed(3).slice(1) + ', ' : ''}balanced, torque-plate honed${b.mx.f && b.mx.f.line ? ', line honed, ports matched' : ''}` : partOpt(b, k).name || (k === 'cam' ? (CAMS[b.cam] || {}).name : k)) };
   }
   // their machine work on this one: a good shop is tight and repeatable; a bad one varies, now and then a lemon or a gem.
   // k scales combustion work (ring seal, port match, deck and squish), fr the friction (bearing and piston clearances, how
@@ -36047,7 +36053,7 @@ ${Rd.warn.concat(mxWarn(D, Rd, Sd), Rd.fiH && Rd.fiH.kind !== 'turbo' && Sd.disp
   swFresh = function (c, what) { const r = _biSwFresh.apply(this, arguments); try { biStart(c, 'swap'); } catch (e) {} return r; };
   // a pro shop build comes back broken in on their dyno
   const _biPro = proFinish;
-  proFinish = function (j) { const r = _biPro.apply(this, arguments); try { if (j && j.car) delete j.car.bi; } catch (e) {} return r; };
+  proFinish = function (j) { try { if (j && j.plan && j.plan.eb) delete j.plan.eb.bs; } catch (e) {} const r = _biPro.apply(this, arguments); try { if (j && j.car) delete j.car.bi; } catch (e) {} return r; };
   // the compression + leak-down test: cranking psi and % leakage per cylinder, from the compression, the cam, the ring seat and the wear
   const biHash = (s, i) => { let x = 2166136261; for (const ch of s + '|' + i) { x ^= ch.charCodeAt(0); x = Math.imul(x, 16777619); } x ^= x >>> 13; x = Math.imul(x, 0x5bd1e995); x ^= x >>> 15; return ((x >>> 0) % 10000) / 10000; };
   function ctRun(c) {
