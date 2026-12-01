@@ -36424,7 +36424,7 @@ ${Rd.warn.concat(mxWarn(D, Rd, Sd), Rd.fiH && Rd.fiH.kind !== 'turbo' && Sd.disp
     const af = wot.map(s => s[DL_IX.afr]);
     return { dur: S_.length / 10, gears: gs.length ? gs[0] + (gs.length > 1 ? '-' + gs[gs.length - 1] : '') : '-', hp: mx('hp'), psi: mx('psi'), kn: mx('kn'), afr: af.length ? `${Math.min(...af).toFixed(1)}-${Math.max(...af).toFixed(1)}` : '-', mph: `${Math.round(S_[0][1])}-${Math.round(mx('mph'))}` };
   }
-  function dlChart(cv, log, ch, notes) {
+  function dlChart(cv, log, ch, notes, prev) {
     const g = cv.getContext('2d'), W = cv.width, H = cv.height, S_ = log.s, n = S_.length, l = 44, r = W - 50, t = 14, b = H - 26;
     g.fillStyle = '#15111b'; g.fillRect(0, 0, W, H); const x = i => l + (r - l) * i / Math.max(1, n - 1);
     g.strokeStyle = 'rgba(255,255,255,.08)'; g.lineWidth = 1; g.font = '13px sans-serif'; g.fillStyle = '#9a90a8';
@@ -36435,9 +36435,10 @@ ${Rd.warn.concat(mxWarn(D, Rd, Sd), Rd.fiH && Rd.fiH.kind !== 'turbo' && Sd.disp
     g.strokeStyle = 'rgba(255,255,255,.18)'; for (let i = 1; i < n; i++) if (S_[i][2] !== S_[i - 1][2]) { g.beginPath(); g.moveTo(x(i), t); g.lineTo(x(i), b); g.stroke(); g.fillText('G' + S_[i][2], x(i) + 3, t + 10); }
     const line = (ix, y, col, w) => { g.strokeStyle = col; g.lineWidth = w; g.beginPath(); S_.forEach((s, i) => { const yy = y(s[ix]); i ? g.lineTo(x(i), yy) : g.moveTo(x(i), yy); }); g.stroke(); };
     line(0, yR, '#e8e2f0', 2);
-    if (ch !== 'rpm') { const ix = DL_IX[ch], v = S_.map(s => s[ix]); let lo = Math.min(...v), hi = Math.max(...v); if (ch === 'afr') { lo = Math.min(lo, 10.5); hi = Math.max(hi, 14.5); } if (hi - lo < 1) { hi = lo + 1; } const pad = (hi - lo) * 0.1; lo -= pad; hi += pad; const y = q => b - (b - t) * (q - lo) / (hi - lo);
+    if (ch !== 'rpm') { const ix = DL_IX[ch], v = S_.map(s => s[ix]).concat(prev ? prev.s.slice(0, n).map(s => s[ix]) : []); let lo = Math.min(...v), hi = Math.max(...v); if (ch === 'afr') { lo = Math.min(lo, 10.5); hi = Math.max(hi, 14.5); } if (hi - lo < 1) { hi = lo + 1; } const pad = (hi - lo) * 0.1; lo -= pad; hi += pad; const y = q => b - (b - t) * (q - lo) / (hi - lo);
       g.fillStyle = '#ffb020'; for (let k = 0; k <= 4; k++) { const q = lo + (hi - lo) * k / 4; g.fillText(ch === 'afr' || ch === 'psi' || ch === 'kn' ? q.toFixed(1) : Math.round(q) + '', r + 6, y(q) + 4); }
       if (ch === 'afr') { g.strokeStyle = 'rgba(61,220,132,.35)'; g.setLineDash([5, 4]); const tg = log.boost ? 11.8 : 12.8; g.beginPath(); g.moveTo(l, y(tg)); g.lineTo(r, y(tg)); g.stroke(); g.setLineDash([]); }
+      if (prev && prev.s.length > 1) { g.setLineDash([6, 5]); g.strokeStyle = 'rgba(255,176,32,.45)'; g.lineWidth = 2; g.beginPath(); prev.s.forEach((s, i) => { if (i >= n) return; const yy = y(clamp(s[ix], lo, hi)); i ? g.lineTo(x(i), yy) : g.moveTo(x(i), yy); }); g.stroke(); g.setLineDash([]); }
       line(ix, y, '#ffb020', 2.5); }
     for (const N of notes) if (N.i >= 0 && N.lv > 0) { g.fillStyle = N.lv > 1 ? '#ff4040' : '#f5c542'; g.beginPath(); g.arc(x(N.i), yR(S_[N.i][0]), 6, 0, 7); g.fill(); }
   }
@@ -36449,19 +36450,20 @@ ${Rd.warn.concat(mxWarn(D, Rd, Sd), Rd.fiH && Rd.fiH.kind !== 'turbo' && Sd.disp
     else { const sm = dlSum(L), notes = dlNotes(L), st = (k, v) => `<div class="s"><span>${k}</span><b>${v}</b></div>`;
       h += `<div class="row">${logs.map((q, i) => `<button data-dli="${i}" class="${q === L ? 'on' : ''}">${i ? 'Pull ' + (i + 1) : 'Latest'} · ${(q.s.length / 10).toFixed(1)} s</button>`).join('')}</div>`;
       h += `<div class="g">${st('Pull', `${sm.dur.toFixed(1)} s · gears ${sm.gears} · ${sm.mph} mph`)}${st('Peak', `${sm.hp} hp${L.boost ? ' · ' + sm.psi.toFixed(1) + ' psi' : ''}`)}${st('Air/fuel', sm.afr + ':1')}${st('Knock', sm.kn >= 0.5 ? sm.kn.toFixed(1) + '° pulled' : 'none')}</div>`;
-      h += `<canvas id="dlcv" width="720" height="260" style="width:100%;border-radius:10px;margin-top:8px"></canvas><div class="row">${DL_CH.filter(([k]) => k !== 'rpm' && (k !== 'psi' || L.boost) && (k !== 'iat' || L.boost)).map(([k, v]) => `<button data-dlch="${k}" class="${DLU.ch === k ? 'on' : ''}">${v}</button>`).join('')}</div><div class="note">White: rpm. Orange: ${esc((DL_CH.find(q => q[0] === DLU.ch) || DL_CH[4])[1])}. Dots: what the tuner flagged.</div>`;
+      h += `<canvas id="dlcv" width="720" height="260" style="width:100%;border-radius:10px;margin-top:8px"></canvas><div class="row">${DL_CH.filter(([k]) => k !== 'rpm' && (k !== 'psi' || L.boost) && (k !== 'iat' || L.boost)).map(([k, v]) => `<button data-dlch="${k}" class="${DLU.ch === k ? 'on' : ''}">${v}</button>`).join('')}</div><div class="note">White: rpm. Orange: ${esc((DL_CH.find(q => q[0] === DLU.ch) || DL_CH[4])[1])}. Dots: what the tuner flagged.${DLU.cmp && logs[logs.indexOf(L) + 1] ? ' Dashed: the pull before it.' : ''}</div>${logs[logs.indexOf(L) + 1] ? (() => { const a = dlSum(L), p = dlSum(logs[logs.indexOf(L) + 1]), d = a.hp - p.hp; return `<div class="row"><button data-dlcmp class="${DLU.cmp ? 'on' : ''}">Compare with the pull before</button><span class="note">Peak ${d >= 0 ? '+' : ''}${d} hp, knock ${p.kn.toFixed(1)}° → ${a.kn.toFixed(1)}°</span></div>`; })() : ''}`;
       h += `<h3>Tuner's read</h3><div class="dmparts">${notes.map(N => `<div class="dmp"><div class="dmt"><b style="color:${N.lv > 1 ? '#ff6060' : N.lv ? '#f5c542' : '#3ddc84'}">${esc(N.t)}</b></div>${N.fix ? `<small>${esc(N.fix)}</small>` : ''}${N.go ? `<div class="row"><button data-dlgo="${N.go}">${N.go === 'health' ? 'Cooling' : N.go.startsWith('p:') ? 'Parts: ' + esc((ENG_PARTS[N.go.slice(2)] || {}).label || N.go.slice(2)) : esc(ECU_TABS[N.go] || N.go)}</button></div>` : ''}</div>`).join('')}</div>`;
       const F = dlFixPlan(c, L); if (F.ch.length) h += `<div class="dmp" style="margin-top:8px"><div class="dmt"><b>${L.fx ? 'Fixes applied from this pull' : 'Fix it from this log'}</b></div><small>${L.fx ? 'Make another full-throttle pull to see if it\'s clean now.' : 'The tuner changes your map where this pull had trouble: ' + esc(dlFixTxt(F.ch)) + '.'}</small>${L.fx ? '' : '<div class="row"><button data-dlfix>Apply the fixes</button></div>'}</div>`;
       h += `<div class="row"><button data-dlx>Clear logs</button></div>`; }
     h += `</div>`;
     const box = document.createElement('div'); box.innerHTML = h; const row = tabs.parentElement; row.parentElement.insertBefore(box, row.nextSibling);
     if (L && !L.boost && (DLU.ch === 'psi' || DLU.ch === 'iat')) DLU.ch = 'afr';
-    const cv = box.querySelector('#dlcv'); if (cv && L) dlChart(cv, L, DLU.ch, dlNotes(L));
+    const cv = box.querySelector('#dlcv'), P0 = DLU.cmp ? logs[logs.indexOf(L) + 1] : null; if (cv && L) dlChart(cv, L, DLU.ch, dlNotes(L), P0);
     const q = s => box.querySelectorAll(s);
     q('[data-dli]').forEach(x => x.onclick = () => { DLU.i = +x.dataset.dli; ecuRender(); });
     q('[data-dlch]').forEach(x => x.onclick = () => { DLU.ch = x.dataset.dlch; ecuRender(); });
     q('[data-dlgo]').forEach(x => x.onclick = () => { const go = x.dataset.dlgo; if (go === 'health') elGo('health'); else if (go.startsWith('p:')) { PCL.cat = go.slice(2); PCL.brand = ''; PCL.q = ''; PCL.n = 40; PCL.sel = null; elGo('parts'); } else { ECL.tab = go; ecuRender(); } });
     q('[data-dlx]').forEach(x => x.onclick = () => { c.dlog = []; DLU.i = 0; save(); ecuRender(); });
+    q('[data-dlcmp]').forEach(x => x.onclick = () => { DLU.cmp = !DLU.cmp; ecuRender(); });
     q('[data-dlfix]').forEach(x => x.onclick = () => { if (L) dlFix(c, L); });
   }
   // Stage 11 (2026-12-01): fix it from the log. For each column of the spark/fuel map, what the pull saw within 500 rpm of

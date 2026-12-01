@@ -42,9 +42,10 @@ const log = o => console.log(JSON.stringify(o));
     return out; }, [SCAT, HELL]));
   // the ECU tab
   log(await ev(([SCAT]) => { const M = window.__map, c = window.__car(SCAT, { ecu: { tm: [6, 6, 6, 6, 6, 6, 6], lam: [0.95, 0.95, 0.95, 0.95, 0.95, 0.95, 0.95], ks: 1 } }); c.tparts = ['ecu']; c.dlog = []; window.__pull(c, 7);
+    const F = window.__dl.dlFix(c, c.dlog[0]); window.__pull(c, 7); window.__dl.DLU.cmp = true;
     window.__dl.DLU.ch = 'kn'; M.ELAB.elOpen('ecu'); document.querySelector('#englab [data-tab="log"]').click(); const t = document.querySelector('#dltab');
     return { test: 'ECU Datalogs tab', tab: !!t, canvas: !!document.querySelector('#dlcv'), text: t ? t.innerText.replace(/\s+/g, ' ').slice(0, 500) : '' }; }, [SCAT]));
-  if (process.env.SHOTS) { await pg.evaluate(() => document.querySelector('#dltab').scrollIntoView()); await pg.waitForTimeout(400); await pg.screenshot({ path: OUT + '/dl-01-knock.png', timeout: 120000 });
+  if (process.env.SHOTS) { await pg.evaluate(() => document.querySelector('#dltab').scrollIntoView()); await pg.waitForTimeout(400); await pg.screenshot({ path: OUT + '/dl-01-knock.png', timeout: 120000 }); const cmp = await pg.evaluate(() => { const b = document.querySelector('#englab [data-dlcmp]'); return b ? b.parentElement.innerText : 'none'; }); log({ cmp });
     await pg.evaluate(() => document.querySelector('#englab [data-dlch="afr"]').click()); await pg.waitForTimeout(300); await pg.evaluate(() => document.querySelector('#dltab').scrollIntoView()); await pg.screenshot({ path: OUT + '/dl-02-afr.png', timeout: 120000 });
     await pg.evaluate(() => document.querySelector('#englab [data-dlfix]').scrollIntoView({ block: 'center' })); await pg.waitForTimeout(300); await pg.screenshot({ path: OUT + '/dl-03-fix.png', timeout: 120000 }); }
   log({ ERR: errs }); await b.close();
