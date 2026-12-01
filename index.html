@@ -12366,7 +12366,10 @@ body.lc-ok #lcbtn,body.lay-edit #lcbtn{display:block}body.roll-on #lcbtn,body.st
     // the no-prep radial: the softest street-legal drag compound there is, built to hook on a plain street with no glue
     // and no burnout box. It grips from cold, wants only a short spin to come in, and lets go gently past its peak (a low
     // cx), so a lit tire hooks back up instead of going up in smoke. On a prepped strip it's only about a drag radial
-    noprep: { mu: 1.5, lx: 0.32, kp: 0.15, ap: 0.14, cx: 1.4, cy: 1.38, prep: 1.4, tT: 50, tW: 60, tLo: 0.93, label: 'No-prep drag radial' },
+    // 2026-11-30, Kimari: "in real life with the right tire no prep drag builds wheelie". A real no-prep radial on a big
+    // tire pulls about 2 g straight off a plain surface (No Prep Kings cars 60-foot 1.1 to 1.2 and carry the front), so mu
+    // is 1.9 forward; ly keeps its sideways grip where it was (about 1.4), since the soft carcass is made to go straight
+    noprep: { mu: 2.05, ly: 0.69, lx: 0.32, kp: 0.15, ap: 0.14, cx: 1.4, cy: 1.38, prep: 1.22, tT: 50, tW: 60, tLo: 0.93, label: 'No-prep drag radial' },
     skinny: { mu: 0.86, lx: 0.1, kp: 0.1, ap: 0.13, cx: 1.4, cy: 1.32, prep: 1.0, label: 'Front runner skinny' },
     moto: { mu: 1.0, lx: 0.2, kp: 0.1, ap: 0.12, cx: 1.45, cy: 1.38, prep: 1.05, label: 'Sport bike tire' },
   };
@@ -14520,7 +14523,7 @@ c11|Sauber-Mercedes 5.0 twin turbo V8 (Group C)|v8f|96.5x85|8.5|tt15|720@7000|60
       // cornering grip is degressive with load: the loaded outside tire gives back more than the light inside one gains,
       // so the end of the car that carries more of the roll (and the weight) lets go first, a little at a time (ky0 puts
       // the lateral grip back where the published skidpad numbers are once that transfer loss is in)
-      const ky = _ky[i] = GRIP.ky0 * clamp(1 - GRIP.lsy * (st.Fz[i] / Fn - 1), 0.7, 1.12);
+      const ky = _ky[i] = GRIP.ky0 * (V.T[i].ly || 1) * clamp(1 - GRIP.lsy * (st.Fz[i] / Fn - 1), 0.7, 1.12);
       tireF(V.T[i], mu, st.Fz[i], kap, tA, _tf, vs, ky, Math.abs(lng)); _F0x[i] = _tf.x * fl; _F0y[i] = _tf.y * fg; _mu[i] = mu; _fl[i] = fl; _fg[i] = fg;
       tireF(V.T[i], mu, st.Fz[i], kap + 0.004, tA, _tf, vs, ky, Math.abs(lng)); _kx[i] = Math.max(0, (_tf.x * fl - _F0x[i]) / 0.004) * V.R[i] / den;
       st.kap[i] = kap; st.al[i] = Math.atan(tA);

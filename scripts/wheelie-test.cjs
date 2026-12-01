@@ -23,6 +23,14 @@ const TESTS = {
     { ...B, n: 'Nova 2,070 hp, loose, high AS, no bars', car: NOVA, engK: 6, ext: 0, comp: 0, ast: 2 },
     { ...B, n: 'Nova 2,070 hp, loose, high AS, wheelie bars', car: NOVA, engK: 6, ext: 0, comp: 0, ast: 2, wbar: 1 },
     { ...B, n: 'Nova 2,070 hp on the street (no prep)', car: NOVA, engK: 6, ext: 0, comp: 0, ast: 2, noprep: 1 }],
+  // 2026-11-30, Kimari: "in real life with the right tire no prep drag builds wheelie": no-prep radials on the plain street
+  np: [{ ...B, n: 'Nova 1,380 hp, no-prep radials, street', car: NOVA, engK: 4, ext: 0, comp: 0, ast: 2, pack: 'np', psi: 12, tt: 40, noprep: 1 },
+    { ...B, n: 'Nova 2,070 hp, no-prep radials, street', car: NOVA, engK: 6, ext: 0, comp: 0, ast: 2, pack: 'np', psi: 12, tt: 40, noprep: 1 },
+    { ...B, n: 'Nova 2,070 hp, no-prep radials, street, wheelie bars', car: NOVA, engK: 6, ext: 0, comp: 0, ast: 2, pack: 'np', psi: 12, tt: 40, noprep: 1, wbar: 1 },
+    { ...B, n: 'Nova 2,070 hp, no-prep radials, street, low 2-step + soft converter', car: NOVA, engK: 6, ext: 0, comp: 0, ast: 2, pack: 'np', psi: 12, tt: 40, noprep: 1, lcr: 1, conv: 1 },
+    { ...B, n: 'Nova 2,070 hp, slicks, street', car: NOVA, engK: 6, ext: 0, comp: 0, ast: 2, psi: 12, tt: 40, noprep: 1 },
+    { ...B, n: 'Hellcat 1,430 hp, no-prep radials, street', car: HELL, engK: 2, ext: 0, comp: 0, ast: 2, pack: 'np', psi: 12, tt: 40, noprep: 1 },
+    { n: 'Hellcat stock, no-prep radials, street', car: HELL, lc: 1, pack: 'np', psi: 14, tt: 40, noprep: 1 }],
   trace: [{ ...B, n: 'trace: Nova 2,070 hp no bars', car: NOVA, engK: 6, ext: 0, comp: 0, ast: 2, trace: 1 }],
 };
 (async () => {
