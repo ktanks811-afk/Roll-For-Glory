@@ -40057,16 +40057,16 @@ ${Rd.warn.concat(mxWarn(D, Rd, Sd), Rd.fiH && Rd.fiH.kind !== 'turbo' && Sd.disp
     pxTube(B('rub'), pxCurve([lo, [lo[0] + 0.05, lo[1] - 0.02, lo[2]], [x - 0.12, y0 + 0.05, -w * 0.35], [x - 0.02, y0 + 0.05, -w * 0.42]], 6), 0.021, 10);
     // the air box and its tube to the throttle body
     if (M.tb && !o.cai && !o.kit && !M.air) {   // no room for a box: the tube runs forward to a duct on the radiator support, fed from the grille
-      const t = put(M.tb), sd = S.air || -1, d = [x - 0.03, Math.min(y1 + 0.0, t[1] + 0.02), sd * Math.min(w * 0.3, 0.2)];
-      pxTube(B('rub'), pxCurve([[t[0] + 0.02, t[1], t[2]], [t[0] + 0.1, t[1] + 0.01, t[2] + sd * 0.02], [(t[0] + d[0]) / 2 + 0.04, (t[1] + d[1]) / 2 + 0.02, (t[2] + d[2]) / 2], [d[0] - 0.08, d[1], d[2]], [d[0] - 0.01, d[1], d[2]]], 6), 0.038, 12);
+      const t = put(M.tb), sd = S.air || -1, d = [x - 0.03, Math.max(t[1] + 0.03, y1 - 0.04), sd * Math.min(w * 0.3, 0.2)], hy = Math.max(t[1], d[1]) + 0.03;   // up over the belt, then forward
+      pxTube(B('rub'), pxCurve([[t[0] + 0.02, t[1], t[2]], [t[0] + 0.07, t[1] + 0.02, t[2]], [t[0] + 0.12, hy, t[2] + sd * 0.03], [(t[0] + d[0]) / 2 + 0.06, hy, (t[2] + d[2]) / 2], [d[0] - 0.08, d[1], d[2]], [d[0] - 0.01, d[1], d[2]]], 6), 0.038, 12);
       pxSweep(B('plas'), [[d[0] - 0.02, 0.05, 0.05], [d[0] + 0.04, 0.06, 0.08], [d[0] + 0.07, 0.065, 0.09]].map(([xx, hh, ww]) => [[xx, d[1] - hh, d[2] - ww], [xx, d[1] - hh, d[2] + ww], [xx, d[1] + hh * 0.7, d[2] + ww], [xx, d[1] + hh * 0.7, d[2] - ww]]));
     }
     if (M.tb && !o.cai && !o.kit && M.air) { const a = M.air, t = put(M.tb), ab = [a.x, a.y, a.z];
       const bm = B('plas'); pxSweep(bm, [0, 1, 2].map(i => { const yy = a.y - a.h / 2 + a.h * [0, 0.55, 1][i], kk = [1, 1, 0.92][i]; return [[a.x - a.l / 2 * kk, yy, a.z - a.w / 2 * kk], [a.x + a.l / 2 * kk, yy, a.z - a.w / 2 * kk], [a.x + a.l / 2 * kk, yy, a.z + a.w / 2 * kk], [a.x - a.l / 2 * kk, yy, a.z + a.w / 2 * kk]]; }));
       pxBox(B('plasG'), a.x, a.y + a.h * 0.05, a.z, a.l + 0.008, 0.012, a.w + 0.008);   // lid seam
       for (const dx of [-0.35, 0.35]) pxBox(B('steel'), a.x + a.l * dx, a.y + a.h * 0.05, a.z + Math.sign(a.z || -1) * (a.w / 2 + 0.006), 0.016, 0.03, 0.006);   // clips
-      const outP = [a.x - a.l / 2 + 0.02, a.y + a.h * 0.25, a.z - Math.sign(a.z || -1) * a.w * 0.2], r = 0.04, mid = [(outP[0] + t[0]) / 2 + 0.05, Math.max(outP[1], t[1]) + 0.03, (outP[2] + t[2]) / 2];
-      const path = pxCurve([outP, [outP[0] - 0.03, outP[1] + 0.02, outP[2]], mid, [t[0] + 0.12, t[1], t[2]], [t[0] + 0.02, t[1], t[2]]], 6);
+      const outP = [a.x - a.l / 2 + 0.02, a.y + a.h * 0.25, a.z - Math.sign(a.z || -1) * a.w * 0.2], r = 0.04, mid = [(outP[0] + t[0]) / 2 + 0.05, Math.max(outP[1], t[1]) + 0.05, (outP[2] + t[2]) / 2];
+      const path = pxCurve([outP, [outP[0] - 0.03, outP[1] + 0.02, outP[2]], mid, [t[0] + 0.12, t[1] + 0.03, t[2]], [t[0] + 0.06, t[1] + 0.01, t[2]], [t[0] + 0.02, t[1], t[2]]], 6);
       pxTube(B('rub'), path, 0.0385, 12); for (let i = 3; i < path.length - 3; i += 2) { const p = path[i], q = path[i + 1]; pxTube(B('rub'), [p, [p[0] + (q[0] - p[0]) * 0.3, p[1] + (q[1] - p[1]) * 0.3, p[2] + (q[2] - p[2]) * 0.3]], r + 0.0035, 12); }   // the ribbed (bellows) section
     }
   }
@@ -40142,13 +40142,14 @@ ${Rd.warn.concat(mxWarn(D, Rd, Sd), Rd.fiH && Rd.fiH.kind !== 'turbo' && Sd.disp
     if (!KE.through) for (const Bf of KE.m.values()) { const t = Bf.t; for (let i = 0; i < t.length; i += 3) { const c = M.cAt(t[i], t[i + 2]) - 0.015; if (t[i + 1] > c) t[i + 1] = c; } }
     // the air box: the front corner on the intake side, wherever the body has nothing there already
     let air = null; const tb = KE.tb ? put(KE.tb) : null;
-    if (tb && S.air !== undefined) { const sides = S.air ? [S.air, -S.air] : [-1, 1], ab = { l: 0.22, w: 0.19, h: 0.15 };
+    if (tb && S.air !== undefined) { const sides = [S.air || -1], ab = { l: 0.22, w: 0.19, h: 0.15 };
       for (const sd of sides) { for (let xa = (rad ? rad.x + 0.05 : xFront - 0.02) - ab.l / 2; xa > xE + mx[0] * s - 0.32 && !air; xa -= 0.03) { const zin = Math.abs(zc + sd * (widL * s / 2 + 0.03)); let zf = zin;
           while (zf + ab.w < M.zw - 0.02) { const za = sd < 0 ? -(zf + ab.w) : zf, zb = sd < 0 ? -zf : zf + ab.w, b = M.box(xa - ab.l / 2, xa + ab.l / 2, za, zb); let y0 = M.floor + 0.01; while (y0 + ab.h < b.c - 0.02 && !M.free(xa - ab.l / 2, xa + ab.l / 2, za, zb, y0, y0 + ab.h)) y0 += 0.05;
             if (b.c - y0 > ab.h + 0.02 && M.free(xa - ab.l / 2, xa + ab.l / 2, za, zb, y0, y0 + ab.h)) { air = { x: xa, z: sd * (zf + ab.w / 2), y: y0 + ab.h / 2, ...ab }; break; } zf += 0.03; } } if (air) break; } }
     const KB = { m: new Map(), b(mat) { let Bf = this.m.get(mat); if (!Bf) this.m.set(mat, Bf = { t: [], mat }); return Bf; } };
     const Mk = { rad, tb: KE.tb ? KE.tb : null, eng: KE.pts, air };
     rbBay(KB, F, S, o, Mk, put);
+    for (const Bf of KB.m.values()) { const t = Bf.t; for (let i = 0; i < t.length; i += 3) { const c = M.cAt(t[i], t[i + 2]) - 0.012; if (t[i + 1] > c) t[i + 1] = c; } }   // nothing in the bay stands through the shut hood
     // Engine Lab bolt-ons, plumbed to this motor (the bay generator from the parts system, told where the motor really is)
     if (o.eq) { const q = o.eq.split('|'), box = [[xE + mn[0] * s, yE + mn[1] * s, -widL * s / 2], [xE + mx[0] * s, yE + Math.min(mx[1], KE.yTop) * s, widL * s / 2]], F2 = Object.create(F); F2.eng = box;
       const KX = { m: new Map(), b(mat, host = 'inner') { let Bf = this.m.get(mat); if (!Bf) this.m.set(mat, Bf = { t: [], mat }); return Bf; } };
@@ -40221,7 +40222,7 @@ ${Rd.warn.concat(mxWarn(D, Rd, Sd), Rd.fiH && Rd.fiH.kind !== 'turbo' && Sd.disp
   // remember which car (and build) each model wears, for its bay
   const _rbLook = applyLook;
   applyLook = function (m, c) { if (m && m.userData) m.userData.rbCar = c; const r = _rbLook.apply(this, arguments); try { if (m && m.userData && m.userData.rbOn && m.userData.panels && m.userData.panels.hood && m.userData.panels.hood.t > 0) rbOn(m, true); } catch (e) {} return r; };
-  window.__rb = { RB, RB_CARS, RB_FAM, rbSpec, rbBuild, rbOn, rbOpts, rbMeasure, RB_GEO };
+  window.__rb = { RB, RB_CARS, RB_FAM, rbSpec, rbBuild, rbOn, rbOpts, rbMeasure, RB_GEO, setPanels: (m, k, o) => setPanels(m, k, o), applyLook: (m, c) => applyLook(m, c) };
   // ==== real engine bays (end) ====
   window.__px = { pxGarage, pxgItems, PX_CARS, T: id => CARS3D.done[id], PX_FITS, PX_GEO, PXG, PX_SLOTS, PX_FIN, pxCatalog, pxFit, pxBuild, pxInstall, pxRemove, pxSum, pxKey, pxList, pxHome, pxSlot, pxSheet, pxUnder, pxExOf, pxApply, pxBrakes, pxbApply, PXB_SPEC, PXB_G, pxEngOf, pxEngPage, pxDrvOf, pxDrvPage, pxAudio, pxAudOf, pxAudBox, audioBuild: c => audioBuild(c), pxInterior, pxHasInt, pxSteer, pxCabin, pxBelly, pxdCat, pxLand, pxDeck, carData, rowsOf: cat => PARTS.rows.filter(p => p.cat === cat && partFits(p, carOf(S.car.id))), veh: c => vehOf(c, partsKg(c)), kg: c => partsKg(c), myBuild: () => myBuild(), cleanBuild: b => cleanBuild(b) };
   // ==== aftermarket parts (end) ====
