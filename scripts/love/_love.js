@@ -147,7 +147,7 @@
   function loStepWalker(W, tx, tz, dt, close) {
     const dx = tx - W.x, dz = tz - W.z, d = Math.hypot(dx, dz);
     if (d > 45) { W.x = tx; W.z = tz; }
-    else if (d > close) { const run = d > 7, sp = run ? 5.6 : d > 3.2 ? 2.4 : 1.6, k = Math.min(1, sp * dt / d); W.x += dx * k; W.z += dz * k; W.yaw = Math.atan2(-dx, -dz); W.ph += dt * sp * Math.PI * 2 / (run ? 3.4 : 1.5); animPerson(W.P, W.ph, 1, run ? 1 : 0); return true; }
+    else if (d > close) { const run = d > 7, sp = run ? 5.6 : d > 3.2 ? 2.4 : 1.6, k = Math.min(1, sp * dt / d); W.x += dx * k; W.z += dz * k; W.yaw = Math.atan2(-dx, -dz); W.ph += dt * sp * Math.PI * 2 / (run ? 3.41 : 1.12) /*REAL11 k1d*/; animPerson(W.P, W.ph, 1, run ? 1 : 0); return true; }
     idlePerson(W.P, W.t); return false;
   }
   function loStepC(dt) {
@@ -307,11 +307,13 @@
     const L = loS(); p.st = 'divorced'; p.kidsOk = 0; if (LO.C && LO.C.key === loKey(p)) loUnlink();
     let msg = `${p.name} filed for divorce.`;
     if (!p.uid) {
-      const half = Math.round(S.bank / 2), fee = 2500; S.bank -= half; S.bank = Math.max(0, S.bank - fee);
+      const fee = 2500, pre = p.pre, total = Math.round(S.bank + S.cash), half = pre ? Math.min(total, pre.pay * (pre.cheat && why === 'caught' ? 2 : 1)) : Math.round(S.bank / 2);
+      if (pre) { const fromBank = Math.min(S.bank, half); S.bank -= fromBank; S.cash = Math.max(0, S.cash - (half - fromBank)); } else S.bank -= half;
+      S.bank = Math.max(0, S.bank - fee);
       const kids = L.kids.filter(k => k.par && k.par.includes(loKey(p)) && loStage(k) !== 'grown');
       for (const k of kids) k.cust = 'them';
       L.support = kids.length * 120;
-      msg += ` ${p.fem ? 'She' : 'He'} took ${money(half)} (half the bank) plus ${money(fee)} in lawyer fees.${kids.length ? ` ${kids.length === 1 ? 'Your kid lives' : 'The kids live'} with ${loHer(p)} now. Child support ${money(L.support)} a day, you get them on weekends.` : ''}`;
+      msg += pre ? ` The prenup held: ${p.fem ? 'she' : 'he'} only gets ${money(half)}${pre.cheat && why === 'caught' ? ' (doubled, the cheating clause)' : ''} plus ${money(fee)} in lawyer fees. The rest of your money is yours.` : ` No prenup, so ${p.fem ? 'she' : 'he'} took ${money(half)} (half the bank) plus ${money(fee)} in lawyer fees.${kids.length ? ` ${kids.length === 1 ? 'Your kid lives' : 'The kids live'} with ${loHer(p)} now. Child support ${money(L.support)} a day, you get them on weekends.` : ''}`;
       addGossip({ kind: 'gossip', icon: '⚖️', text: `It's official: ${p.name} and ${S.name || 'their husband'} are getting divorced.${why === 'caught' ? ' Cheating, word is.' : ''}` });
     }
     loLog(p, 'them', why === 'caught' ? 'My lawyer will call you.' : 'It\'s over.'); goPop('⚖️', 'Divorce', msg, 'love'); toast(msg, 'bad'); save(); refreshStats();
@@ -388,7 +390,7 @@ body.phoning #lopill,body.creating #lopill{display:none}
     await loBlack([['💍', `${v.name} at ${goShort(q.name)}`, 2600], ['"I do."', `${S.name || 'You'} and ${p.name}`, 2600]], () => {
       p.st = 'married'; p.wed = S.day; loAff(p, v.aff); delete loS().wedPlan;
     });
-    loSay(C, 'i love you 💍'); toast(`You married ${p.name}! ${p.fem ? 'She' : 'He'} lives at your house now.`, 'good');
+    loSay(C, 'i love you 💍'); toast(`You married ${p.name}! ${p.fem ? 'She' : 'He'} lives at your house now.${p.pre ? ' Prenup on file.' : ''}`, 'good');
     addGossip({ kind: 'gossip', icon: '💍', text: `${S.name || 'Somebody'} and ${p.name} just got MARRIED at ${goShort(q.name)}. Congrats to the newlyweds!` });
     save(); refreshStats();
   }
@@ -478,7 +480,7 @@ body.phoning #lopill,body.creating #lopill{display:none}
       const plan = L.wedPlan, vq = plan != null && p.st === 'engaged' ? loNearPlace([LO_VENUE[plan].type], 40) : null;
       const dq = loNearPlace(Object.keys(LO_DATE), 32);
       if (p.preg && p.preg.labor && h && Math.hypot(h.x - mx, h.z - mz) < 45) { html = `<span>🏥 <b>${esc2(p.name)}</b> is in labor</span><button data-a="go">GO IN</button>`; act.go = () => loDeliver(p); }
-      else if (vq) { const v = LO_VENUE[plan]; html = `<span>💍 Marry <b>${esc2(p.name)}</b> here · ${money(v.cost)}</span><button data-a="wed">I DO</button>`; act.wed = () => loWed(vq, v); }
+      else if (vq) { const v = LO_VENUE[plan]; html = `<span>💍 Marry <b>${esc2(p.name)}</b> here · ${money(v.cost)}${p.pre ? ' · 📜 prenup' : ' · no prenup'}</span><button data-a="wed">I DO</button>`; act.wed = () => loWed(vq, v); }
       else if (dq && !(p.dateAt && p.dateAt[dq.id] === S.day)) { const D = LO_DATE[dq.type]; html = `<span>${D.icon} Date: ${esc2(D.what)} at ${esc2(goShort(dq.name))} · ${money(D.cost)}</span><button data-a="date">START</button>`; act.date = () => loDoDate(dq); }
       else if (loAtHome(30) && LO_ST.indexOf(p.st) >= 1) { html = `<span>🏠 <b>${esc2(p.name)}</b> came home with you</span><button data-a="night">🌙 STAY THE NIGHT</button>`; act.night = () => loAskNight(p); }
     }
@@ -513,8 +515,27 @@ body.phoning #lopill,body.creating #lopill{display:none}
     rows.push({ t: `Take ${loHer(p)} out`, s: 'Comes with you', btn: 'Let\'s go', act: () => { closeMenu(); const x = W.x, z = W.z; loWifeOff(); loLink(p, x, z); } });
     rows.push({ t: 'Stay in tonight', s: '🌙 Fade to black, next morning', btn: 'Go inside', off: p.mad > S.day, act: () => loNight(p) });
     rows.push({ t: 'Talk about kids', s: p.kidsOk ? 'You both want kids. It can happen when you stay in.' : 'See if you both want kids', btn: p.kidsOk ? 'Stop trying' : 'Talk', act: () => loKidsTalk(p, W) });
-    rows.push({ t: 'Divorce', s: 'Half the bank and lawyer fees', btn: 'File', act: () => { if (!loSure('div' + p.id)) { toast('Tap File again to divorce.'); return; } closeMenu(); loDivorce(p, 'you'); } });
+    rows.push({ t: 'Divorce', s: p.pre ? `Prenup: ${money(p.pre.pay)} + lawyer fees` : 'No prenup: half the bank + lawyer fees', btn: 'File', act: () => { if (!loSure('div' + p.id)) { toast('Tap File again to divorce.'); return; } closeMenu(); loDivorce(p, 'you'); } });
     return { title: p.name, sub: `${loWord(p)} · ${p.aff}%${p.preg ? ` · 🍼 ${Math.min(9, S.day - p.preg.d0)}/9 months` : ''}`, rows };
+  }
+  // ---------- prenup: before the wedding, both sign or it doesn't happen ----------
+  const LO_PRE = [{ k: 'plain', n: 'Standard prenup', s: 'Divorce = a flat payout, not half', pay: 25000, b: 0 }, { k: 'sweet', n: 'Sweetened prenup', s: 'Bigger payout, easier to sign', pay: 100000, b: 0.25 }, { k: 'cheat', n: 'With a cheating clause', s: 'Payout doubles if you get caught cheating', pay: 50000, b: 0.15, cheat: 1 }];
+  function loPrenup(p, i) {
+    const o = LO_PRE[i]; if (!o || p.st !== 'engaged' || p.pre) return;
+    if (!spend(2500, 'Lawyer: prenup')) return;
+    loLog(p, 'me', `I want us to sign a prenup (${o.n.toLowerCase()}).`);
+    const odds = Math.min(0.95, 0.25 + Math.max(0, p.aff - 60) / 60 + o.b - (p.preNo || 0) * 0.1);
+    if (Math.random() < odds) {
+      p.pre = { pay: o.pay, cheat: o.cheat ? 1 : 0, kind: o.k, day: S.day }; loAff(p, -2);
+      loLog(p, 'them', loPick(['I don\'t need your money anyway. Where do I sign', 'Fine. I\'m marrying you, not your bank account', 'Ok... my lawyer read it. Signed.']));
+      toast(`${p.name} signed the prenup. If you ever divorce, ${loHe(p)} gets ${money(o.pay)}${o.cheat ? ' (double if you cheat)' : ''} instead of half.`, 'good');
+    } else {
+      p.preNo = (p.preNo || 0) + 1; loAff(p, -10); p.mad = S.day + 1;
+      loLog(p, 'them', loPick(['A PRENUP?? So you already planning to leave me?', 'Wow. You really don\'t trust me', 'I\'m not signing that. Talk to me when you serious']));
+      toast(`${p.name} won't sign. Try a sweetened one, give it time, or marry without one.`, 'bad');
+      if (p.preNo === 1) addGossip({ kind: 'gossip', icon: '📜', text: `Word is ${S.name || 'somebody'} asked ${p.name} to sign a prenup and it did NOT go well 👀` });
+    }
+    save();
   }
   function loSure(k) { const now = Date.now(); if (LO.sure === k && now - LO.sureT < 4000) { LO.sure = null; return true; } LO.sure = k; LO.sureT = now; return false; }
   function loKidsTalk(p, W) {
@@ -548,7 +569,7 @@ body.phoning #lopill,body.creating #lopill{display:none}
   // ---------- online: two players both say yes ----------
   const LO_ASK = {
     date: ['Ask out', 'wants to date you', 'dating'], gf: ['Make it official', 'wants to make it official', 'gf'], propose: ['Propose', 'is proposing to you 💍', 'engaged'],
-    wed: ['Get married', 'wants to get married right now 💍', 'married'], kids: ['Have kids together', 'wants to have kids with you', null], night: ['Spend the night', 'wants you to spend the night 🌙', null], adopt: ['Adopt a baby', 'wants to adopt a baby with you', null],
+    wed: ['Get married', 'wants to get married right now 💍', 'married'], prenup: ['Sign a prenup', 'wants you both to sign a prenup 📜', null], kids: ['Have kids together', 'wants to have kids with you', null], night: ['Spend the night', 'wants you to spend the night 🌙', null], adopt: ['Adopt a baby', 'wants to adopt a baby with you', null],
   };
   function loNetSend(to, t, extra) { netSend({ k: 'lv', t, to, u: S.uid, n: netMe().name, ...(extra || {}) }); }
   function loPeerByUid(uid) { for (const v of NET.peers.values()) if (v.uid === uid) return v; return null; }
@@ -568,6 +589,7 @@ body.phoning #lopill,body.creating #lopill{display:none}
     const r = loPlRec(uid, name, look);
     if (LO_ASK[t] && LO_ASK[t][2]) { r.st = LO_ASK[t][2]; if (t === 'wed') r.wed = S.day; }
     if (t === 'kids') r.kidsOk = 1;
+    if (t === 'prenup') { r.pre = { day: S.day }; toast(`You and ${r.name} both signed a prenup. What's yours stays yours.`, 'good'); }
     if (t === 'adopt') { const k = x && x.kid ? loKidIn(x.kid, uid) : null; if (k) goPop('👶', 'Adoption', `${k.name} is home with you and ${r.name}.`, 'love'); }
     const msg = { date: `You and ${r.name} are dating.`, gf: `You and ${r.name} are official.`, propose: `You and ${r.name} are engaged! 💍`, wed: `You and ${r.name} are married! 💍`, kids: `You and ${r.name} both want kids.` }[t];
     if (msg) { toast(msg, 'good'); loLog(r, 'them', msg); }
@@ -682,10 +704,12 @@ body.phoning #lopill,body.creating #lopill{display:none}
             if (r >= 1) add('date', '📍 Date spots', 'GPS to the closest');
             if (st === 'dating') add('gf', 'Make it official', P.aff < 55 || (P.dates || 0) < 2 ? 'Needs 55% + 2 dates' : 'Ask them', P.aff < 55 || (P.dates || 0) < 2);
             if (st === 'gf') add('ring', '💍 Buy a ring + propose', P.aff < 70 ? 'Needs 70%' : 'Ask them', P.aff < 70);
+            if (st === 'engaged') add('pre', P.pre ? '📜 Prenup signed' : '📜 Ask for a prenup', P.pre ? `${money(P.pre.pay)}${P.pre.cheat ? ' · cheating clause' : ''} if you divorce` : 'Optional · lawyer ' + money(2500), !!P.pre || P.mad > S.day);
+            if (st === 'married' && P.pre) add('prex', '📜 Prenup', `${money(P.pre.pay)}${P.pre.cheat ? ' (x2 if caught cheating)' : ''} if you divorce`, true);
             if (st === 'engaged') add('plan', '💒 Plan the wedding', L.wedPlan != null ? LO_VENUE[L.wedPlan].name : 'Pick a venue');
             if (r >= 2) add('kids', P.kidsOk ? '🍼 Stop trying for kids' : '🍼 Talk about kids', P.kidsOk ? 'You both want kids' : 'You both have to agree');
             if (r >= 2 && P.fem === loMeFem()) add('adopt', '👶 Adopt a baby', money(5000));
-            add('break', st === 'married' ? '⚖️ Divorce' : '💔 Break up', st === 'married' ? 'Half the bank' : 'It\'s over');
+            add('break', st === 'married' ? '⚖️ Divorce' : '💔 Break up', st === 'married' ? (P.pre ? 'Prenup: ' + money(P.pre.pay) : 'Half the bank') : 'It\'s over');
           }
           if (with_) body += `<div class="lo-note">${esc2(P.name)} is with you. Walk into a food spot, mall, marina or landmark for a date${r >= 1 ? ', or take them home to stay the night' : ''}.</div>`;
         } else {
@@ -694,6 +718,7 @@ body.phoning #lopill,body.creating #lopill{display:none}
           if (!st || st === 'ex' || st === 'divorced') add('ask:date', '💕 Ask out', 'They have to say yes', !near);
           if (st === 'dating' || st === 'talking') add('ask:gf', 'Make it official', 'They have to say yes', !near);
           if (st === 'gf') add('ask:propose', '💍 Propose', 'They have to say yes', !near);
+          if (st === 'engaged') add('ask:prenup', P.pre ? '📜 Prenup signed' : '📜 Prenup', P.pre ? 'Both signed' : 'Optional · they have to sign too', !near || !!P.pre);
           if (st === 'engaged') add('ask:wed', '💒 Get married', 'Both say I do', !near);
           if (r >= 2) add('ask:kids', P.kidsOk ? '🍼 You both want kids' : '🍼 Have kids together', 'They have to say yes', !near || P.kidsOk);
           if (r >= 1) add('ask:night', '🌙 Spend the night', 'Stand together · fades to black', !near);
@@ -704,6 +729,7 @@ body.phoning #lopill,body.creating #lopill{display:none}
         if (LO.sub === 'text' && !online) body += `<div class="lo-btns">${['Wyd 👀', 'Good morning beautiful ☀️', 'I miss you', 'Send you $100 for nails 💅', 'Come outside'].map((t, i) => `<button class="btn" data-say="${i}">${esc2(t.replace('beautiful', P.fem ? 'beautiful' : 'handsome'))}</button>`).join('')}</div>`;
         if (LO.sub === 'gift') body += `<div class="lo-btns">${LO_GIFTS.map((g, i) => `<button class="btn" data-gift="${i}">${esc2(g.n)}<small>${money(g.c)}</small></button>`).join('')}</div>`;
         if (LO.sub === 'ring') body += `<div class="lo-btns">${LO_RINGS.map((g, i) => `<button class="btn" data-ring="${i}">${esc2(g.name)}<small>${money(g.cost)}</small></button>`).join('')}</div>`;
+        if (LO.sub === 'pre') body += `<div class="lo-btns">${LO_PRE.map((g, i) => `<button class="btn" data-pre="${i}">${esc2(g.n)}<small>${money(g.pay)} · ${esc2(g.s)}</small></button>`).join('')}</div><div class="lo-note">Optional. Without a prenup a divorce takes half your bank. With one, ${esc2(P.name)} gets the flat payout instead. Child support still applies. The lawyer costs ${money(2500)} each time you ask.</div>`;
         if (LO.sub === 'plan') body += `<div class="lo-btns">${LO_VENUE.map((g, i) => `<button class="btn${L.wedPlan === i ? ' go' : ''}" data-venue="${i}">${esc2(g.name)}<small>${money(g.cost)}</small></button>`).join('')}</div><div class="lo-note">Then link up with ${esc2(P.name)} and go to the venue together.</div>`;
         if (P.chat && P.chat.length) body += `<div class="lo-chat">${P.chat.slice(-14).map(c => `<i class="${c[0] === 'me' ? 'me' : ''}">${esc2(c[1])}</i>`).join('')}</div>`;
         body += `</div>`;
@@ -729,6 +755,7 @@ body.phoning #lopill,body.creating #lopill{display:none}
     });
     sc.querySelectorAll('[data-gift]').forEach(el => el.onclick = () => { const g = LO_GIFTS[+el.dataset.gift]; if (!P || !spend(g.c, `Gift for ${P.name}: ${g.n}`)) return; loAff(P, g.a); if (P.mad > S.day && g.c >= 180) P.mad = 0; loLog(P, 'me', `Sent you ${g.n.toLowerCase()} 🎁`); loLog(P, 'them', loPick(['omg 😍', 'you didnt have to do that', 'this why i fw you', 'ok you forgiven 😒'])); save(); re(); });
     sc.querySelectorAll('[data-ring]').forEach(el => el.onclick = () => { const g = LO_RINGS[+el.dataset.ring]; if (!P || !spend(g.cost, `Ring: ${g.name}`)) return; const yes = Math.random() < Math.min(0.97, 0.35 + (P.aff - 70) / 50 + g.k + (P.dates || 0) * 0.02); loLog(P, 'me', `Will you marry me? 💍 (${g.name})`); if (yes) { P.st = 'engaged'; P.ring = g.id; loAff(P, 10); loLog(P, 'them', 'YES!!! YES 😭💍'); toast(`${P.name} said YES! You're engaged.`, 'good'); addGossip({ kind: 'gossip', icon: '💍', text: `${S.name || 'Somebody'} put a ring on ${P.name}'s finger! Engaged!` }); } else { loAff(P, -8); loLog(P, 'them', 'I... I\'m not ready. I\'m sorry.'); toast(`${P.name} said not yet. Keep the ring and try again later. (Ring sold back for half.)`, 'bad'); earn(Math.round(g.cost / 2), 'Ring sold back'); } LO.sub = null; save(); re(); });
+    sc.querySelectorAll('[data-pre]').forEach(el => el.onclick = () => { if (!P) return; loPrenup(P, +el.dataset.pre); LO.sub = null; re(); });
     sc.querySelectorAll('[data-venue]').forEach(el => el.onclick = () => { L.wedPlan = +el.dataset.venue; const vv = LO_VENUE[L.wedPlan], [mx, mz] = loMe(); let best = null, bd = 1e12; for (const q of DATA.P) if (q.type === vv.type) { const d = Math.hypot(q.x - mx, q.z - mz); if (d < bd) { bd = d; best = q; } } if (best) setPin(`Wedding: ${goShort(best.name)}`, best.x, best.z); toast(`${vv.name}. GPS set${best ? ': ' + goShort(best.name) : ''}. Bring ${P ? P.name : 'them'}.`, 'good'); save(); re(); });
     sc.querySelectorAll('[data-a]').forEach(el => el.onclick = () => {
       const a = el.dataset.a;
@@ -738,7 +765,7 @@ body.phoning #lopill,body.creating #lopill{display:none}
       if (a === 'gohome') { const h = loHome(); if (h) { setPin('Home', h.x, h.z); closePhone(); toast('GPS set: home', 'good'); } return; }
       if (a === 'kidgift' && k) { if (spend(150, 'Gift for ' + k.name)) { k.bond = Math.min(100, (k.bond || 50) + 6); save(); toast(`${k.name} loved it.`, 'good'); } re(); return; }
       if (!P) return;
-      if (a === 'text' || a === 'gift' || a === 'ring' || a === 'plan') { LO.sub = LO.sub === a ? null : a; re(); return; }
+      if (a === 'text' || a === 'gift' || a === 'ring' || a === 'plan' || a === 'pre') { LO.sub = LO.sub === a ? null : a; re(); return; }
       if (a === 'call') { if (LO.C && LO.C.key === v.on) { loUnlink(); loLog(P, 'me', 'I\'ll get with you later'); toast(`${P.name} went home.`); } else { loCheat('date', P); if (P.aff < 22 && P.st === 'talking') { loLog(P, 'them', 'idk you like that yet lol'); } else { loLink(P); loLog(P, 'me', 'Pull up?'); loLog(P, 'them', 'omw 😘'); closePhone(); toast(`${P.name} pulled up.`, 'good'); return; } } save(); re(); return; }
       if (a === 'date') { const q = (() => { const [mx, mz] = loMe(); let best = null, bd = 1e12; for (const x of DATA.P) if (LO_DATE[x.type]) { const d = Math.hypot(x.x - mx, x.z - mz); if (d < bd) { bd = d; best = x; } } return best; })(); if (q) { setPin(`Date: ${goShort(q.name)}`, q.x, q.z); closePhone(); toast(`GPS set: ${goShort(q.name)} (${LO_DATE[q.type].what}).${LO.C ? '' : ` Link up with ${P.name} first.`}`, 'good'); } return; }
       if (a === 'gf') { const yes = P.aff >= 55 && Math.random() < 0.55 + (P.aff - 55) / 60; loLog(P, 'me', 'So what are we? I want you to be mine'); loCheat('gf', P); if (yes) { P.st = 'gf'; loAff(P, 6); loLog(P, 'them', 'I thought you\'d never ask 🥰'); toast(`You and ${P.name} are official.`, 'good'); } else { loAff(P, -3); loLog(P, 'them', 'Let\'s keep getting to know each other first'); } save(); re(); return; }
@@ -749,7 +776,7 @@ body.phoning #lopill,body.creating #lopill{display:none}
       if (a === 'break') { if (!loSure('br' + P.id)) { toast(P.st === 'married' ? 'Tap again to file for divorce.' : 'Tap again to break up.'); return; } if (P.st === 'married') loDivorce(P, 'you'); else { P.st = 'ex'; P.kidsOk = 0; loAff(P, -30); if (LO.C && LO.C.key === v.on) loUnlink(); loLog(P, 'me', 'I think we should stop talking'); loLog(P, 'them', loPick(['wow ok', 'your loss', 'fine. lose my number'])); toast(`You broke up with ${P.name}.`, 'bad'); } save(); re(); return; }
     });
   }
-  window.__love = { talkMenu: e => hTalkMenu(e), LO, loS, loLink, loUnlink, loShot, loAskOutHere, loNight, loBorn, loDaily, loDivorce, loCaught, loCheat, loBelly, loKidLook, loKidModel, loStage, loAge, loApp, loAsk, loAnswer, loDoDate, loWed, loDeliver, loMyBorn, loPregK, loCanFlirt, loWifeMenu, loKidMenu, LO_VENUE, LO_DATE, loHomeSpot, kidsTalk: loKidsTalk,
+  window.__love = { loPrenup, LO_PRE, talkMenu: e => hTalkMenu(e), LO, loS, loLink, loUnlink, loShot, loAskOutHere, loNight, loBorn, loDaily, loDivorce, loCaught, loCheat, loBelly, loKidLook, loKidModel, loStage, loAge, loApp, loAsk, loAnswer, loDoDate, loWed, loDeliver, loMyBorn, loPregK, loCanFlirt, loWifeMenu, loKidMenu, LO_VENUE, LO_DATE, loHomeSpot, kidsTalk: loKidsTalk,
     tick: (dt = 0.05) => { loStepC(dt); loStepHome(dt); loStepMe(); LO.pillKey = '?'; loPillStep(); },
     places: t => { const [x, z] = loMe(); let best = null, bd = 1e12; for (const q of DATA.P) if (q.type === t) { const d = Math.hypot(q.x - x, q.z - z); if (d < bd) { bd = d; best = q; } } return best ? { x: best.x, z: best.z, name: best.name, id: best.id } : null; } };
   // ==== love + family (end) ====
