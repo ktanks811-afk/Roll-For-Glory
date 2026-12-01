@@ -10756,8 +10756,9 @@ const ITEM_COL = { axe: '#8a6a42', roping: '#a8885a', tramp: '#2a2a2e', ropeswin
   function stepEngTemp(dt, c, on, load) {
     if (!c) return; if (ENGT.id !== c.id) { ENGT.id = c.id; ENGT.T = c.engT != null ? c.engT : 25; }
     // (Phase 4D: the thermostat holds 90 °C; past it only the radiator brings it down, worked out in dmgStep while driving)
-    if (on && ENGT.T > 90 && dmgOn()) { if (DMG.heatF < frame - 2) ENGT.T = Math.max(90, ENGT.T - dt * 0.3); }
-    else if (on) ENGT.T = Math.min(90, ENGT.T + dt * (0.45 + 1.6 * load)); else ENGT.T = Math.max(25, ENGT.T - dt * 0.05);
+    const t0 = ENGT.t0 || 90;   // (2026-12-01: a low-temp thermostat opens sooner)
+    if (on && ENGT.T > t0 && dmgOn()) { if (DMG.heatF < frame - 2) ENGT.T = Math.max(t0, ENGT.T - dt * 0.3); }
+    else if (on) ENGT.T = ENGT.T > t0 ? Math.max(t0, ENGT.T - dt * 0.3) : Math.min(t0, ENGT.T + dt * (0.45 + 1.6 * load)); else ENGT.T = Math.max(25, ENGT.T - dt * 0.05);
     c.engT = ENGT.T; const cold = clamp((70 - ENGT.T) / 45, 0, 1), R = !c.swap && engOf(c); ENGT.cold = cold;
     ENGT.add = on && R && R.D.fuel !== 'carb' ? cold * 380 : on && R ? cold * 250 : 0;   // EFI fast idle; a carb's choke
   }
@@ -13576,13 +13577,27 @@ c11|Sauber-Mercedes 5.0 twin turbo V8 (Group C)|v8f|96.5x85|8.5|tt15|720@7000|60
       baffle: { name: 'Baffled road-race pan + trap doors', price: 650, starv: 0.4 },
       accu: { name: 'Baffled pan + Accusump oil accumulator', price: 1100, starv: 0.2 },
       dry: { name: 'Dry-sump system (external pump, tank)', price: 4800, frK: 0.12, starv: 0, oilK: 0.85 } } },
+    // cooling (2026-12-01): the thermostat sets where the motor runs (cooler = a little more power, more room before it boils),
+    // the coolant and the water pump how fast heat gets to the radiator, the cap how hot it can get before it boils over
+    tstat: { label: 'Thermostat', opts: { stock: { name: 'Factory thermostat (195°F / 90°C)', price: 0 },
+      t180: { name: '180°F (82°C) low-temp thermostat', price: 45, t0: 82 },
+      t160: { name: '160°F (71°C) race thermostat', price: 55, t0: 71 } } },
+    clnt: { label: 'Coolant', opts: { stock: { name: 'Factory 50/50 antifreeze', price: 0 },
+      wet: { name: '50/50 + Water Wetter (sheds heat faster)', price: 25, coolK: 1.06 },
+      race: { name: 'Distilled water + Water Wetter (track only: cools best, boils sooner)', price: 30, coolK: 1.14, tb: -4 },
+      wl: { name: 'Waterless coolant (boils at 375°F: never boils over, sheds heat slower)', price: 180, coolK: 0.94, tb: 12 } } },
+    wpump: { label: 'Water pump', opts: { stock: { name: 'Factory belt-driven water pump', price: 0 },
+      hf: { name: 'High-flow water pump', price: 260, coolK: 1.08 },
+      elec: { name: 'Electric water pump (no belt drag, keeps flowing at idle)', price: 520, coolK: 1.06, fanK: 1.25, frK: 0.012 } } },
+    capr: { label: 'Radiator cap', opts: { stock: { name: 'Factory 16 psi cap', price: 0 },
+      hp: { name: '22 psi high-pressure cap (raises the boiling point)', price: 40, tb: 4 } } },
     pinj: { label: 'Port injection kit (DI motors)', opts: { stock: { name: 'None (DI only)', price: 0 },
       kit: { name: 'Port injection kit: spacer + rails, 80 lb/hr injectors, 340 lph lift pump, controller', price: 2400, pinj: 80, ppump: 340, fit: d => d.fuel === 'di', why: 'Only for DI-only motors (port + DI motors already have port injectors: upgrade those)' } } },
   };
-  const ENG_CATS = ['cam', 'rockers', 'lifters', 'springs', 'timing', 'intake', 'tb', 'heads', 'gasket', 'studs', 'hdr', 'cats', 'exh', 'inj', 'pump', 'fpr', 'fuelk', 'hpfp', 'dinj', 'pinj', 'ign', 'plugs', 'tuner', 'pistons', 'rods', 'crank', 'bal', 'fly', 'power', 'icool', 'wgate', 'meth', 'cool', 'oil', 'oilg', 'sump', 'tcool', 'conv', 'clutch', 'block', 'valves', 'coat', 'safe', 'tprot', 'tbuild'];
+  const ENG_CATS = ['cam', 'rockers', 'lifters', 'springs', 'timing', 'intake', 'tb', 'heads', 'gasket', 'studs', 'hdr', 'cats', 'exh', 'inj', 'pump', 'fpr', 'fuelk', 'hpfp', 'dinj', 'pinj', 'ign', 'plugs', 'tuner', 'pistons', 'rods', 'crank', 'bal', 'fly', 'power', 'icool', 'wgate', 'meth', 'cool', 'tstat', 'clnt', 'wpump', 'capr', 'oil', 'oilg', 'sump', 'tcool', 'conv', 'clutch', 'block', 'valves', 'coat', 'safe', 'tprot', 'tbuild'];
   // the Engine Lab groups them like a build sheet
   const ENG_GROUPS = [['Valvetrain', ['cam', 'rockers', 'lifters', 'springs', 'timing']], ['Heads & intake', ['heads', 'gasket', 'studs', 'intake', 'tb']], ['Exhaust', ['hdr', 'cats', 'exh']],
-    ['Fuel & tune', ['hpfp', 'dinj', 'pinj', 'inj', 'pump', 'fpr', 'fuelk', 'tuner', 'ign', 'plugs']], ['Bottom end', ['pistons', 'rods', 'crank', 'bal', 'fly']], ['Boost', ['power', 'icool', 'wgate', 'meth']], ['Cooling & drivetrain', ['cool', 'oil', 'oilg', 'sump', 'tcool', 'conv', 'clutch']], ['Bulletproofing', ['block', 'valves', 'coat', 'safe', 'tprot', 'tbuild']]];
+    ['Fuel & tune', ['hpfp', 'dinj', 'pinj', 'inj', 'pump', 'fpr', 'fuelk', 'tuner', 'ign', 'plugs']], ['Bottom end', ['pistons', 'rods', 'crank', 'bal', 'fly']], ['Boost', ['power', 'icool', 'wgate', 'meth']], ['Cooling & drivetrain', ['cool', 'tstat', 'clnt', 'wpump', 'capr', 'oil', 'oilg', 'sump', 'tcool', 'conv', 'clutch']], ['Bulletproofing', ['block', 'valves', 'coat', 'safe', 'tprot', 'tbuild']]];
   // the build on this car (saved with it): part id per category, a custom cam, the valved exhaust state
   // PartsHub parts (stages from the 2D game) and the old one-tap mods become real parts here, so they change the physics
   // instead of multiplying horsepower. Anything set in the Engine Lab (c.eb) wins.
@@ -13875,6 +13890,15 @@ c11|Sauber-Mercedes 5.0 twin turbo V8 (Group C)|v8f|96.5x85|8.5|tt15|720@7000|60
     O('oilg', 'thin', [['Red Line', '0W-20 racing', 1.1, 1.05], ['Motul', '300V 0W-20', 1.2, 1.1], ['Amsoil', 'Dominator 0W-20', 1, 1]]);
     O('oilg', 'thick', [['Valvoline', 'VR1 20W-50', 1, 1], ['Kendall', 'GT-1 20W-50', 1.05, 1.03], ['Castrol', 'GTX 20W-50', 0.9, 0.97]]);
     O('oilg', 'race', [['Driven', 'XP9 10W-40 racing', 1, 1], ['Royal Purple', 'XPR 10W-40', 1.05, 1.03], ['Amsoil', 'Dominator 10W-40', 1, 1.02], ['Joe Gibbs', 'XP9 10W-40', 0.95, 1], ['Motul', '300V 10W-40', 1.15, 1.06]]);
+    const CL = (cat, base, rows) => { const o0 = ENG_PARTS[cat].opts[base]; for (const [br, tn, pk] of rows) { const o = {}; for (const f of ['coolK', 'fanK', 'frK', 't0', 'tb']) if (o0[f] != null) o[f] = o0[f]; pcAdd(cat, base, br, `${br} ${tn}`, Math.round(o0.price * pk / 5) * 5, o, cat); } };
+    CL('tstat', 't180', [['Mr. Gasket', '180°F thermostat', 0.8], ['Stant', 'SuperStat 180°F', 1], ['Mishimoto', 'racing thermostat 180°F', 1.3], ['Robertshaw', '180°F high-flow thermostat', 1.1]]);
+    CL('tstat', 't160', [['Mr. Gasket', '160°F thermostat', 0.8], ['Stant', 'SuperStat 160°F', 1], ['Mishimoto', 'racing thermostat 160°F', 1.3], ['Moroso', '160°F high-flow race thermostat', 1.2]]);
+    CL('clnt', 'wet', [['Red Line', 'Water Wetter + 50/50', 1], ['Royal Purple', 'Purple Ice + 50/50', 1.1], ['Motul', 'MoCool + 50/50', 1.2]]);
+    CL('clnt', 'race', [['Red Line', 'Water Wetter + distilled water', 1], ['Motul', 'MoCool + distilled water', 1.2]]);
+    CL('clnt', 'wl', [['Evans', 'High Performance waterless coolant', 1], ['Evans', 'Power Sports waterless coolant', 1.05]]);
+    CL('wpump', 'hf', [['Edelbrock', 'Victor high-flow water pump', 1], ['Stewart Components', 'Stage 2 water pump', 1.3], ['Flowkooler', 'high-flow water pump', 0.85], ['Weiand', 'Action Plus water pump', 0.75]]);
+    CL('wpump', 'elec', [['Meziere', '300 series electric water pump', 1], ['CVR Performance', 'electric water pump', 0.85], ['Davies Craig', 'EWP115 electric water pump + controller', 0.9], ['Stewart Components', 'E-series electric water pump', 1.15]]);
+    CL('capr', 'hp', [['Mishimoto', '1.6 bar radiator cap', 1], ['Stant', 'Lev-R-Vent 22 psi cap', 0.9], ['Moroso', 'racing 22 psi cap', 1.2]]);
     O('sump', 'tray', [['Moroso', 'windage tray + crank scraper', 1, 1], ['Canton', 'windage tray', 0.85, 0.9], ['Melling', 'windage tray + scraper', 0.9, 0.95]]);
     O('sump', 'baffle', [['Moroso', 'road-race baffled pan', 1, 1], ['Canton', 'road-race pan, trap doors', 1.05, 1.08], ['Holley', 'baffled pan', 0.9, 0.92]]);
     O('sump', 'accu', [['Canton', 'Accusump 3 qt + baffled pan', 1, 1], ['Moroso', 'accumulator kit + baffled pan', 0.95, 0.95]]);
@@ -14033,7 +14057,7 @@ c11|Sauber-Mercedes 5.0 twin turbo V8 (Group C)|v8f|96.5x85|8.5|tt15|720@7000|60
       wcK: (1 + (cs.lsa - cs0.lsa) * 0.022) * (1 - (dur - dur0) * 0.0018), wlK: 1 - Math.max(-10, dur - dur0) * 0.0025,
       nchK: (q / q0) * Math.pow(disp0 / disp, 0.8) * (1 + (dur - dur0) * 0.0075),
       nrK: (I.runner || 1) * it.nr, kin: it.kin + (I.kin || 0) - (b.intake === 'hirpm' ? 0.006 : 0), kex: (exB ? ex0.kex + exB.kex : ex0.kex) + hd.kex + pipeK,
-      hb: hd.hb, nh: hd.nh || 1, hdrK, red: D.red + (Cr.red || 0) + Math.max(D.vt === 'ohv' ? (H.springs || 0) * 200 : 0, Sp.red ? Sp.red * (D.vt === 'ohv' ? 1 : 0.6) : 0) + (Ro.red || 0) + (Lf.red || 0) + (Tm.red || 0) + (Bl.red || 0) + MX.red, forged: !!(D.forged || Pi.forged), oct: (FUEL_OCT[fuel] || 0) + (Pl.knA || 0) * 0.4 + (Me.oct || 0) + MX.oct, frK: (Bl.frK || 0) + MX.frK + (partOpt(b, 'sump').frK || 0) + (partOpt(b, 'oilg').frK || 0), rs: MX.rs * (b.bs || 1), bore, stroke, ign: !!Ig.ign, rodK: Ro.rodK || 0, billet: !!Cr.billet,
+      hb: hd.hb, nh: hd.nh || 1, hdrK, red: D.red + (Cr.red || 0) + Math.max(D.vt === 'ohv' ? (H.springs || 0) * 200 : 0, Sp.red ? Sp.red * (D.vt === 'ohv' ? 1 : 0.6) : 0) + (Ro.red || 0) + (Lf.red || 0) + (Tm.red || 0) + (Bl.red || 0) + MX.red, forged: !!(D.forged || Pi.forged), oct: (FUEL_OCT[fuel] || 0) + (Pl.knA || 0) * 0.4 + (Me.oct || 0) + MX.oct, frK: (Bl.frK || 0) + MX.frK + (partOpt(b, 'sump').frK || 0) + (partOpt(b, 'oilg').frK || 0) + (partOpt(b, 'wpump').frK || 0), rs: MX.rs * (b.bs || 1), bore, stroke, ign: !!Ig.ign, rodK: Ro.rodK || 0, billet: !!Cr.billet,
       fuelHp: engFuelHp(D, b, fuel) };
     X.hw = null; X.bq = b.bq || null; X.ecu = b.ecu || null; X.lam0 = power ? 0.8 : 0.87; X.vvt = ecuHasVvt(D) && !!(X.ecu && X.ecu.vvt);   // factory WOT mixture: boosted engines run richer
     return X;
@@ -14738,7 +14762,7 @@ c11|Sauber-Mercedes 5.0 twin turbo V8 (Group C)|v8f|96.5x85|8.5|tt15|720@7000|60
     if (V.ev) { const w = Math.max(30, Math.abs(st.we)), Tm = crankW / (0.3 * 1500); Te = alive ? (a > 0.01 ? a * Math.min(Tm, crankW / w) : -0.12 * Tm * Math.min(1, Math.abs(st.we) / 60)) : 0; }
     else {
       const tqm = !gb && st.g === 1 && P.tqm < 1 ? P.tqm + (1 - P.tqm) * clamp(ne / (0.6 * V.red), 0, 1) : 1;
-      Te = (a * tqAt(E, ne) * ks * boostK * tqm * nbk * (st.shT > 0 && !gb && mode === 'tc' ? 0.5 : 1) + Tn) * (st.tcE == null ? 1 : st.tcE) - (1 - a) * Tf;
+      Te = (a * tqAt(E, ne) * ks * boostK * tqm * nbk * (DMG.mute ? 1 : ENGT.pk || 1) * (st.shT > 0 && !gb && mode === 'tc' ? 0.5 : 1) + Tn) * (st.tcE == null ? 1 : st.tcE) - (1 - a) * Tf;
     }
     st.Te = Te;
     // traction control (cars that came with it, unless you switch it off): it watches the driven wheels against the
@@ -16232,8 +16256,9 @@ c11|Sauber-Mercedes 5.0 twin turbo V8 (Group C)|v8f|96.5x85|8.5|tt15|720@7000|60
     // standstill, much more with air through it). A blown gasket pushes combustion gas into the coolant
     const Pw = Te * Math.max(0, st.we), gk = wrGet(c, 'gask'), Qin = Pw * 0.9 * (1 + Math.max(0, 50 - gk) / 50 * 0.8) + (I.als ? 0.08 * X.p0 : 0);
     const T = ENGT.id === c.id ? ENGT.T : (c.engT || 25), cap = X.p0 * 0.62 * X.coolK * (0.35 * X.fanK + 0.65 * Math.min(1, spd / 25)) * (1 + Math.max(0, T - 90) / 12);
-    if (T >= 89.5) { ENGT.T = Math.max(90, T + h * (Qin - cap) / 130000); c.engT = ENGT.T; DMG.heatF = frame; }
-    if (ENGT.T > 112) { wrHit(c, 'gask', h * (ENGT.T - 112) * 0.12, 'heat'); if (ENGT.T > 118) wrHit(c, 'pist', h * (ENGT.T - 118) * 0.08, 'heat'); }
+    const t0 = X.t0 || 90, tb = X.tb || 112;   // the thermostat and where it boils (cooling parts, 2026-12-01)
+    if (T >= t0 - 0.5) { ENGT.T = Math.max(t0, T + h * (Qin - cap) / 130000); c.engT = ENGT.T; DMG.heatF = frame; }
+    if (ENGT.T > tb) { wrHit(c, 'gask', h * (ENGT.T - tb) * 0.12, 'heat'); if (ENGT.T > tb + 6) wrHit(c, 'pist', h * (ENGT.T - tb - 6) * 0.08, 'heat'); }
     DMG.la += (Pw / X.p0 - DMG.la) * Math.min(1, h / 20);
     DMG.oilT = ENGT.T + 10 + 35 * clamp(DMG.la, 0, 1.5) + X.oilT;
     // the oil: tired oil and oil cooked past ~135 °C let the bearings (and the turbo's) touch; cold oil at high revs too
@@ -18235,7 +18260,7 @@ ${set.s2by === 'gear' ? nxSlider('s2g', 'from gear', 2, 6, 1, set.s2g, '') : set
     if (lv >= 1) put('exh', lv >= 3 && (P.style === 'drag' || P.style === 'wild') ? 'straight' : 'xpipe');
     if (lv >= 2) put('cats', lv >= 3 && P.style !== 'safe' ? 'off' : 'hfc');
     if (lv >= 1) { put('inj', ['', 'i60', 'i80', 'i120'][lv]); put('pump', ['', 'p340', 'p450', 'dual'][lv]); }
-    if (lv >= 2) { put('ign', 'coils'); put('plugs', 'cold'); put('cool', 'up'); put('oil', 'up'); put(man ? 'clutch' : 'conv', man ? 'up' : 'stall'); }
+    if (lv >= 2) { put('ign', 'coils'); put('plugs', 'cold'); put('cool', 'up'); put('tstat', 't180'); put('oil', 'up'); put(man ? 'clutch' : 'conv', man ? 'up' : 'stall'); }
     if (lv >= 3) put('tcool', 'up');
     // (engine upgrade stages, 2026-12-01) DI fuel, oil and the pan, and the machine shop's work on a build that comes apart anyway
     if (D.fuel === 'di' || D.fuel === 'pfdi') { if (lv >= 2) { put('hpfp', lv >= 3 ? 's2' : 's1'); put('dinj', lv >= 3 ? 'race' : 'up'); } if (lv >= 3 && D.fuel === 'di' && (boost || P.style === 'e85')) put('pinj', 'kit'); }
@@ -34906,7 +34931,7 @@ body.ks-on > *:not(#stage):not(#ks):not(#toast):not(#menu):not(#englab):not(#par
     let Tb = a * tqAt(E, ne) * sp.ks * boostK, Tn = 0, bk = 1;
     if (r.X && r.S0 && ph === 'pull') { Tn = nxPhys(r.X, r.S0, { nos: true, purge: false }, ne, a, r.g + 1, G, false, DY.cut, Tb, E.tq * sp.ks, true, h) || 0; bk = r.S0.bk == null ? 1 : r.S0.bk; r.nosHp = Math.max(r.nosHp, r.S0.hp || 0); }
     const Tf = E.tq * (0.04 + 0.1 * (ne / sp.red) ** 2);
-    const Te = (Tb * bk + Tn) * dens * heat - (1 - a) * Tf;
+    const Te = (Tb * bk + Tn) * dens * heat * (ENGT.pk || 1) - (1 - a) * Tf;
     // at the drums: the gearbox and driveline lose their share, the converter slips a little, the tires roll on the drums
     const Tw = Te * G * (Te > 0 ? sp.lossK * (1 - r.slip) : 1 / sp.lossK), Floss = sp.fnD * 0.008 + 20 + 0.5 * DY.u;
     const brake = ph === 'lift' ? 16000 : 0, Meff = DY_MDRUM + (sp.Iw + sp.V.Ie * G * G) / (rw * rw);
@@ -36266,6 +36291,68 @@ ${Rd.warn.concat(mxWarn(D, Rd, Sd), Rd.fiH && Rd.fiH.kind !== 'turbo' && Sd.disp
   dmgStep = function (I, P, h) { const r = _osDmgStep.apply(this, arguments); try { osStep(h); } catch (e) {} return r; };
   window.__os = { OS, osStep };
   // ==== oiling (end) ====
+  // ==== cooling (begin) ====
+  // Stage 9 of the engine upgrades (2026-12-01): the cooling system as parts (thermostat, coolant, water pump, radiator cap)
+  // on top of the radiator/fans. The wear model already heats the coolant with what the motor makes and lets the radiator
+  // shed what it can; now the thermostat sets where it runs, the cap and coolant where it boils, and the temperature costs
+  // (or, a little under 90 °C, gives) power live: hot coolant and cooked oil make the ECU pull timing (heat soak).
+  const CL_PARTS = ['cool', 'tstat', 'clnt', 'wpump', 'capr'];
+  function clOf(c) {
+    const R = c && !c.swap && !isEV(c) ? engOf(c) : null, b = R ? R.b || {} : {}, pk = k => R ? partOpt(b, k) : {};
+    return { R, t0: pk('tstat').t0 || 90, tb: 112 + (pk('clnt').tb || 0) + (pk('capr').tb || 0), coolK: (pk('cool').coolK || 1) * (pk('clnt').coolK || 1) * (pk('wpump').coolK || 1), fanK: (pk('cool').fanK || 1) * (pk('wpump').fanK || 1) };
+  }
+  const _clCtx = dmgCtx;
+  dmgCtx = function (c, P) {
+    const fresh = !(DMG.ctx && DMG.ctxF === frame && DMG.ctx.c === c), X = _clCtx.apply(this, arguments);
+    if (fresh && X && X.R) { const b = X.R.b || {}, cl = partOpt(b, 'clnt'), wp = partOpt(b, 'wpump'), cp = partOpt(b, 'capr');
+      X.coolK *= (cl.coolK || 1) * (wp.coolK || 1); X.fanK *= wp.fanK || 1; X.t0 = partOpt(b, 'tstat').t0 || 90; X.tb = 112 + (cl.tb || 0) + (cp.tb || 0); }
+    return X;
+  };
+  // live power from temperature: 1.0 at 90 °C, up to +2% on a cooler motor, less when it's hot or the oil is cooked
+  function clPk(T, oT) {
+    let k = 1; if (T >= 60) k += 0.001 * clamp(90 - T, 0, 20);
+    if (T > 90) k -= 0.001 * (T - 90) + 0.004 * Math.max(0, T - 100);
+    if (oT != null && oT > 130) k -= 0.002 * (oT - 130);
+    return clamp(k, 0.85, 1.02);
+  }
+  const _clTemp = stepEngTemp;
+  stepEngTemp = function (dt, c) {
+    if (c) { if (ENGT.cid !== c.id || !(ENGT.cF > frame - 60)) { ENGT.cid = c.id; ENGT.cF = frame; ENGT.t0 = clOf(c).t0; } }
+    const r = _clTemp.apply(this, arguments);
+    try { ENGT.pk = c && !isEV(c) && !c.swap ? clPk(ENGT.T, dmgOn() && DMG.oilT != null ? DMG.oilT : null) : 1; } catch (e) { ENGT.pk = 1; }
+    return r;
+  };
+  // what the cooling system can do: heat into the coolant at full power against what the radiator sheds, at highway speed
+  // and standing still (burnout box, dyno cell). Same numbers as dmgStep.
+  function clCalc(c) {
+    const L = clOf(c), R = L.R; if (!R) return null;
+    const p0 = R.D.hp * 745.7, Qin = carHp(c) * 745.7 * 0.9, base = v => p0 * 0.62 * L.coolK * (0.35 * L.fanK + 0.65 * Math.min(1, v / 25));
+    const run = v => { const B = base(v), Teq = Qin > B ? 90 + 12 * (Qin / B - 1) : L.t0; if (Teq <= L.tb) return { B, Teq: Math.max(L.t0, Teq), t: Infinity };
+      const t1 = L.t0 < 90 ? (90 - L.t0) / ((Qin - B) / 130000) : 0, tau = 130000 * 12 / B; return { B, Teq, t: t1 + tau * Math.log((Teq - 90) / (Teq - L.tb)) }; };
+    return Object.assign(L, { Qin, hwy: run(25), still: run(0) });
+  }
+  function clHtml(c) {
+    const K = clCalc(c); if (!K) return '';
+    const T = ENGT.id === c.id ? ENGT.T : c.engT || 25, oT = DMG.oilT != null && ENGT.id === c.id ? DMG.oilT : null, pk = clPk(T, oT), kW = w => Math.round(w / 1000) + ' kW';
+    const tc = t => t >= K.tb ? '#ff4040' : t > 100 ? '#ff7a45' : t > K.t0 + 3 ? '#f5c542' : '#3ddc84', F = t => Math.round(t) + '°C';
+    const say = r => r.t === Infinity ? `<b style="color:${tc(r.Teq)}">holds ${F(r.Teq)}</b>` : `<b style="color:#ff7a45">${Math.round(r.t)} s</b> to ${F(K.tb)}`;
+    let h = `<h3>Cooling</h3><div class="dmp"><div class="dmt"><b>Coolant <span style="color:${tc(T)}">${F(T)}</span>${oT != null ? ` · oil ${F(oT)}` : ''}</b><span>${pk >= 1.0005 ? '+' : ''}${((pk - 1) * 100).toFixed(1)}% power</span></div>`
+      + `<div class="dmb"><i style="width:${Math.max(3, clamp((T - 25) / (K.tb + 10 - 25), 0, 1) * 100)}%;background:${tc(T)}"></i></div>`
+      + `<small>Thermostat opens at ${F(K.t0)}. It boils over and starts eating head gaskets at ${F(K.tb)}. Under 90°C it makes a little more power; past it the ECU pulls timing (heat soak).</small></div>`;
+    h += `<div class="dmparts"><div class="dmp"><div class="dmt"><b>Full throttle, highway</b><span>${say(K.hwy)}</span></div><small>${kW(K.Qin)} into the coolant, the radiator sheds ${kW(K.hwy.B)} at 55 mph.</small></div>`
+      + `<div class="dmp"><div class="dmt"><b>Full throttle, standing still</b><span>${say(K.still)}</span></div><small>Burnouts and the dyno: only the fans move air (${kW(K.still.B)}).</small></div></div>`;
+    h += `<div class="row">${CL_PARTS.map(k => `<button data-clcat="${k}">${esc(ENG_PARTS[k].label)}</button>`).join('')}</div>`;
+    return h;
+  }
+  const _clDmgRender = dmgRender;
+  dmgRender = function () {
+    const r = _clDmgRender.apply(this, arguments), el = $('englab'), c = S.car;
+    try { if (el && c && !isEV(c) && !c.swap && engDefOf(c)) { const h3 = [...el.querySelectorAll('h3')].find(x => x.textContent === 'Parts'); if (h3) { const keep = el.scrollTop, box = document.createElement('div'); box.className = 'clbox'; box.innerHTML = clHtml(c); h3.parentNode.insertBefore(box, h3); el.scrollTop = keep;
+      box.querySelectorAll('[data-clcat]').forEach(x => x.onclick = () => { PCL.cat = x.dataset.clcat; PCL.brand = ''; PCL.q = ''; PCL.n = 40; PCL.sel = null; elGo('parts'); }); } } } catch (e) { console.warn('cooling', e); }
+    return r;
+  };
+  window.__cl = { CL_PARTS, clOf, clPk, clCalc, clHtml, ENGT, step: (h, c) => stepEngTemp(h, c, true, 1) };
+  // ==== cooling (end) ====
   // ==== motorcycles (_moto.js): real two-wheel physics for every bike, the 2025 Suzuki Hayabusa hero build (moving
   // chassis, rider on the bars and pegs, S.I.R.S. electronics, TFT), and the Moto Shop. Bikes used to ride on the car
   // simulation with the body leaned for looks; now a bike is its own vehicle: two tires, a lean you countersteer into,
