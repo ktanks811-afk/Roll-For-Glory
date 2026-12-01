@@ -10941,8 +10941,8 @@ registerProcessor('mw-engine', MWEngProc);`;
   // under one set of tabs. They all work on the same engine (c.eb, the engine model), and the Build and Parts tabs share
   // one draft: try parts anywhere, see them on the dyno, install the lot at once ----------
   const EL = { sess: false, tab: 'build' };
-  const EL_TABS = [['build', 'Build'], ['parts', 'Parts'], ['boost', 'Boost'], ['nitrous', 'Nitrous'], ['ecu', 'ECU'], ['swap', 'Swap'], ['health', 'Health'], ['dyno', 'Dyno sheets'], ['chassis', 'Chassis tune']];
-  const draftKeys = () => ENG_CATS.concat(['sku', 'camC', 'valve']);
+  const EL_TABS = [['build', 'Build'], ['parts', 'Parts'], ['boost', 'Boost'], ['nitrous', 'Nitrous'], ['ecu', 'ECU'], ['mach', 'Machine shop'], ['swap', 'Swap'], ['health', 'Health'], ['dyno', 'Dyno sheets'], ['chassis', 'Chassis tune']];
+  const draftKeys = () => ENG_CATS.concat(['sku', 'camC', 'valve', 'mx']);
   function elRoot() {
     let el = $('englab'); if (el) return el;
     el = document.createElement('div'); el.id = 'englab'; document.body.appendChild(el);
@@ -10957,7 +10957,7 @@ registerProcessor('mw-engine', MWEngProc);`;
   // why a tab can't open for this car ('' if it can)
   function elWhy(c, tab) {
     const D = engDefOf(c), ev = isEV(c);
-    if (tab === 'build' || tab === 'boost' || tab === 'ecu') return D ? '' : ev ? 'Electric: no engine to build.' : 'No engine model for this one.';
+    if (tab === 'build' || tab === 'boost' || tab === 'ecu' || tab === 'mach') return D ? '' : ev ? 'Electric: no engine to build.' : 'No engine model for this one.';
     if (tab === 'nitrous' || tab === 'swap') return ev ? 'Electric: no motor to swap or spray.' : '';
     return '';
   }
@@ -10979,6 +10979,7 @@ registerProcessor('mw-engine', MWEngProc);`;
     for (const k of ENG_CATS) if ((dr[k] || 'stock') !== (eb[k] || 'stock') || (sk(dr)[k] || '') !== (sk(eb)[k] || '')) n++;
     if (JSON.stringify(dr.camC || null) !== JSON.stringify(eb.camC || null) && (dr.cam === 'custom')) n++;
     if ((dr.valve == null ? 1 : dr.valve) !== (eb.valve == null ? 1 : eb.valve)) n++;
+    n += mxDiff(eb.mx, dr.mx).length;
     const cur = engBuild(c, D); return { n, price: n ? labPrice(D, cur, Object.assign({}, cur, dr)) : 0 };
   }
   // tuners and fuel kits unlock the ECU tab and the fuels
@@ -10993,7 +10994,7 @@ registerProcessor('mw-engine', MWEngProc);`;
     LAB.draft = JSON.parse(JSON.stringify(c.eb)); LAB.draftOf = c; LAB.run = null;
     toast(`Installed. ${carHp(c)} hp.`, 'good'); if (car && c.engX) applyMotor(car.userData.model); elRefresh();
   }
-  function elRefresh() { ({ build: labRender, parts: pcRender, boost: fiRender, nitrous: nxRender, ecu: ecuRender, swap: swRender, health: dmgRender, dyno: dySheetsRender })[EL.tab](); }
+  function elRefresh() { ({ build: labRender, mach: mxRender, parts: pcRender, boost: fiRender, nitrous: nxRender, ecu: ecuRender, swap: swRender, health: dmgRender, dyno: dySheetsRender })[EL.tab](); }
   function elHide() { LAB.open = false; ENGLAB.prev = false; ENGLAB.thr = 0; LAB.hold = false; PCL.open = NXL.open = FIL.open = ECL.open = DHL.open = SWL.open = DYS.open = false; EL.sess = false; const el = $('englab'); if (el) el.hidden = true; }
   // open it fresh (from the Car menu, a shop, the phone)
   function elOpen(tab) {
@@ -11008,7 +11009,7 @@ registerProcessor('mw-engine', MWEngProc);`;
     if (LAB.open && tab !== 'build') { LAB.open = false; ENGLAB.prev = false; ENGLAB.thr = 0; LAB.hold = false; }
     PCL.open = NXL.open = FIL.open = ECL.open = DHL.open = SWL.open = DYS.open = false; const tu = $('tune'); if (tu) tu.hidden = true;
     EL.sess = true; EL.tab = tab;
-    ({ build: labOpen, parts: () => pcOpen(), boost: fiOpen, nitrous: nxOpen, ecu: ecuOpen, swap: swOpen, health: dmgOpen, dyno: dySheetsOpen })[tab]();
+    ({ build: labOpen, mach: mxOpen, parts: () => pcOpen(), boost: fiOpen, nitrous: nxOpen, ecu: ecuOpen, swap: swOpen, health: dmgOpen, dyno: dySheetsOpen })[tab]();
     const r = $('englab'); if (r) r.scrollTop = 0; elAfter();
   }
   // the header every tab shares: the tabs, what the motor makes right now, and the draft waiting to go in
@@ -11036,12 +11037,12 @@ registerProcessor('mw-engine', MWEngProc);`;
   }
   function labPrice(D, cur, draft) {   // new parts in the draft that aren't on the car yet
     let p = 0; for (const k of ENG_CATS) { const id = draft[k], ds = (draft.sku || {})[k], cs = (cur.sku || {})[k]; if (!id || id === 'stock' || (id === cur[k] && ds === cs)) continue; const sk = ds && PC_BY.get(ds);
-      p += sk && sk.base === id ? sk.price : k === 'cam' ? CAMS[id].price : ENG_PARTS[k].opts[id].price; } return p;
+      p += sk && sk.base === id ? sk.price : k === 'cam' ? CAMS[id].price : ENG_PARTS[k].opts[id].price; } return p + mxPrice(D, cur.mx, draft.mx, draft);
   }
   function labRender() {
     const el = $('englab'), c = S.car; if (!el || !c) return;
     const D = engDefOf(c), dc = labCar(LAB.draft), Rd = engOf(dc), Ri = engOf(c), Rs = engModel(D, ENG_STOCK_BUILD, engFuel(c)), b = Rd.b, cur = engBuild(c, D), cs = Rd.cam;
-    const lbft = n => Math.round(n / 1.3558), L = (D.bore * 25.4).toFixed(1) + ' x ' + (((Rd.X.disp / D.cyl * 61.024) / (Math.PI / 4 * D.bore * D.bore)) * 25.4).toFixed(1) + ' mm';
+    const lbft = n => Math.round(n / 1.3558), L = (Rd.X.bore * 25.4).toFixed(1) + ' x ' + (Rd.X.stroke * 25.4).toFixed(1) + ' mm';
     const lay = { sbc: 'cross-plane V8, 1-8-4-3-6-5-7-2', ls: 'cross-plane V8, 1-8-7-2-6-5-4-3', coyote: 'cross-plane V8, 1-5-4-8-6-3-7-2', m177: 'hot-vee V8, 1-5-4-8-6-3-7-2', flat8: 'flat-plane V8 (banks alternate)', v6: 'V6, 1-4-2-5-3-6', i4: 'inline-4, 1-3-4-2', i6: 'inline-6, 1-5-3-6-2-4', i3: 'inline-3', f6: 'flat-6', f4: 'flat-4', v10: 'V10', v12: 'V12', vtwin45: '45° V-twin', vtwin90: '90° V-twin', twin: 'parallel twin', single: 'single', v4: 'V4', i5: 'inline-5, 1-2-4-5-3', c16: '16 cylinder' }[D.fo] || D.fo, layX = D.rot ? D.rot + '-rotor rotary' : lay;
     const dr = elDraft(c), price = dr.price, dirty = dr.n > 0, V = vehOf(c, partsKg(c)), tc = V.tt === 'tc';
     const ov = camOverlap(cs), stat = (k, v) => `<div class="s"><span>${k}</span><b>${v}</b></div>`;
@@ -13873,13 +13874,54 @@ c11|Sauber-Mercedes 5.0 twin turbo V8 (Group C)|v8f|96.5x85|8.5|tt15|720@7000|60
   const ecuVvtAt = (X, n) => { const v = X.ecu.vvt, x = clamp((n / X.red - 0.45) / 0.25, 0, 1); return v[0] + (v[1] - v[0]) * x; };
   // approximate absolute spark (° BTDC) for the screen: MBT climbs with rpm (slower burn per degree), boost needs less ~
   const ecuMbtDeg = (n, pr) => 17 + 12 * clamp((n - 1000) / 4500, 0, 1) - 6 * Math.max(0, pr - 1);
+  // ---------- Machine shop (2026-12-01): the block and the rotating assembly, machined. b.mx = { ob overbore (in),
+  // st stroke added by the crank (in, needs a stroker crank), dk block decked (in), hm heads milled (in), f finish work }.
+  // Every number goes through the same engine model: displacement, real static compression from the chamber volume,
+  // quench, rod ratio and piston speed ----------
+  const MX_BORE = [0, 0.010, 0.020, 0.030, 0.040, 0.060, 0.125];
+  const MX_STROKE = [0, 0.125, 0.25, 0.375, 0.5];
+  const MX_DECK = [0, 0.005, 0.010, 0.015, 0.020];
+  const MX_HEAD = [0, 0.010, 0.020, 0.030];
+  const MX_FIN = {
+    bal: { name: 'Balance + blueprint the rotating assembly', price: 1200, blurb: 'Every rod and piston weighed and matched, the crank spun and drilled: smoother, freer, +150 rpm, easier on bearings' },
+    hone: { name: 'Torque-plate hone', price: 380, blurb: 'Honed with a plate bolted on like the head, so the bores stay round under load: better ring seal, +1% torque' },
+    line: { name: 'Line hone the mains', price: 450, blurb: 'Main bores trued in one line: the crank turns free and the bearings carry more' },
+    pm: { name: 'Port-match intake + exhaust', price: 520, blurb: 'Ports opened to the gasket so nothing trips the air at the joints: +1.5% flow' },
+  };
+  const MX_IRON = new Set(['sbc', 'bbc', 'hemi', 'godzilla']);
+  const mxIron = D => MX_IRON.has(D.fam) || D.id === 'lm7' || !!D.diesel;
+  const mxSleeved = b => !!b && (b.block === 'sleeve' || b.block === 'billet');
+  // how far this block can be bored: iron takes .060, an aluminum block's thin liners .020; sleeves take anything
+  const mxMaxOb = (D, b) => mxSleeved(b) ? 0.125 : mxIron(D) ? 0.060 : 0.020;
+  const mxRod = D => D.rod || D.stroke * 1.68;   // factory rod length (center to center, in) ~
+  function mxOf(D, b) {
+    const m = (b && b.mx) || null, o = { on: false, ob: 0, st: null, dk: 0, hm: 0, red: 0, oct: 0, frK: 0, rs: 1, flow: 1, q: 0.040, f: {} };
+    if (!m || !D || D.rot) return o;
+    o.ob = +m.ob || 0; o.dk = +m.dk || 0; o.hm = +m.hm || 0; o.f = m.f || {};
+    if (m.st != null && b.crank && b.crank !== 'stock') o.st = +m.st;
+    o.on = !!(o.ob || o.dk || o.hm || o.st != null);
+    // a longer throw than the usual stroker: the pistons move faster, so it's safe to a lower rpm
+    if (o.st != null && o.st > 0.25) o.red -= Math.round(D.red * (1 - (D.stroke + 0.25) / (D.stroke + o.st)) * 0.8 / 50) * 50;
+    o.q = 0.040 - o.dk; o.oct = clamp(o.dk * 15, 0, 0.3);   // tighter quench squishes the end gas: a little more knock margin ~
+    o.flow = 1 + o.ob * 0.15 + (o.f.pm ? 0.015 : 0);   // a bigger bore unshrouds the valves a touch
+    if (o.f.bal) { o.red += 150; o.frK += 0.006; } if (o.f.line) o.frK += 0.003; if (o.f.hone) o.rs = 1.012;
+    return o;
+  }
+  // static compression from volumes: the chamber (everything above the piston at TDC) against the swept volume
+  function mxCr(D, cr, bore, stroke, MX) {
+    const a0 = Math.PI / 4 * D.bore * D.bore, a1 = Math.PI / 4 * bore * bore, vs0 = a0 * stroke;
+    const vc = vs0 / (cr - 1) - a0 * 0.45 * MX.hm - a1 * MX.dk + (a1 - a0) * 0.045;   // (milling a head takes about 45% of the bore's area off the chamber; the gasket's ring grows with the bore)
+    return 1 + a1 * stroke / Math.max(vc, vs0 * 0.04);
+  }
+  const mxCc = ci => ci * 16.387;
   // every input of the model for this engine + build (+ fuel)
   function engInputs(D, b, fuel) {
     const cs = camSpec(D, b), cs0 = D.cam, H = partOpt(b, 'heads'), I = partOpt(b, 'intake'), T = partOpt(b, 'tb'), Pi = partOpt(b, 'pistons'), Cr = partOpt(b, 'crank'), Pw = partOpt(b, 'power');
     const Ho = partOpt(b, 'hdr'), Xo = partOpt(b, 'exh'), Co = partOpt(b, 'cats'), Sp = partOpt(b, 'springs'), Ro = partOpt(b, 'rods'), Ig = partOpt(b, 'ign'), Pl = partOpt(b, 'plugs');
     const Rk = partOpt(b, 'rockers'), Lf = partOpt(b, 'lifters'), Tm = partOpt(b, 'timing'), Gk = partOpt(b, 'gasket'), Bl = partOpt(b, 'bal'), Me = partOpt(b, 'meth');
     const rr0 = D.fam === 'sbc' ? 1.5 : D.fam === 'hemi' ? 1.6 : 1.7, lkR = Rk.rr ? clamp(Rk.rr / rr0, 0.95, 1.25) : 1;   // a higher rocker ratio opens the same cam's valves further
-    const stroke = D.stroke + (Cr.stroke || 0), disp = D.cyl * Math.PI / 4 * D.bore * D.bore * stroke / 61.024, disp0 = D.cyl * Math.PI / 4 * D.bore * D.bore * D.stroke / 61.024;
+    // (Machine shop, b.mx: an overbore, a stroker crank's throw, decking, head milling and the finish work)
+    const MX = mxOf(D, b), bore = D.bore + MX.ob, stroke = D.stroke + (MX.st != null ? MX.st : (Cr.stroke || 0)), disp = D.cyl * Math.PI / 4 * bore * bore * stroke / 61.024, disp0 = D.cyl * Math.PI / 4 * D.bore * D.bore * D.stroke / 61.024;
     const hdrK = Ho.hdr || D.hdr, hd = Object.assign({}, HDR[hdrK] || HDR.manifold), ex0 = EXH[D.exh] || EXH.dual, exB = EXH[Xo.exh] || null;
     // header primaries sized for this engine pull hardest; a bigger tube moves the power up, a smaller one fills the low end ~
     if (Ho.prim) { const ideal = 1.35 + disp * 61.024 / D.cyl * 0.01 + (D.power || Pw.kit ? 0.12 : 0), r = Ho.prim - ideal; hd.nh = (hd.nh || 1) * (1 + r * 0.22); hd.hb *= Math.max(0.55, 1 - 2.2 * r * r); }
@@ -13889,12 +13931,13 @@ c11|Sauber-Mercedes 5.0 twin turbo V8 (Group C)|v8f|96.5x85|8.5|tt15|720@7000|60
     let power = D.power ? Object.assign({}, D.power) : null;
     if (Pw.kit) power = Object.assign({}, Pw.kit); if (b.psi && power) power.psi = b.psi; if (Pw.dpsi && power) power.psi += Pw.dpsi + (b.dpsi || 0); if (b.ic && power) power.ic = Math.min(0.92, (power.ic || 0) + b.ic); if (Pw.bigger && power) { power.on = (power.on || 2000) * Pw.bigger; power.full = (power.full || 3000) * Pw.bigger; }
     // compression: pistons, smaller combustion chambers in better heads, a longer stroke squeezes the same chamber harder
-    const cr = D.cr + (Pi.cr || 0) + (Gk.cr || 0) + (H.cc ? -H.cc * 0.12 : 0) + (stroke / D.stroke - 1) * (D.cr - 1);
+    let cr = D.cr + (Pi.cr || 0) + (Gk.cr || 0) + (H.cc ? -H.cc * 0.12 : 0) + (stroke / D.stroke - 1) * (D.cr - 1);
+    if (MX.on) cr = mxCr(D, cr, bore, stroke, MX);   // the bigger bore sweeps more over the same chamber; decking and milling shrink the chamber
     // valve lift vs where the head stops flowing more (about a quarter of the valve diameter)
     const lsat = 0.27 * D.valve * (H.valve || 1), lift = (cs.lI + cs.lE) / 2 * lkR, lift0 = (cs0.lI + cs0.lE) / 2;
     const liftK = Math.pow(Math.min(1, lift / lsat), 0.55) / Math.pow(Math.min(1, lift0 / lsat), 0.55) * (1 + (lkR - 1) * 0.12);   // (rockers: quicker opening, more time near full lift)
     // flow through the head, throttle and runner in series: like resistances, the weakest one dominates
-    const hf = D.head * (H.flow || 1) * liftK * (I.flow || 1), tbc = D.tb * (T.tb || 1) / D.cyl * 1.6, q = 1 / (1 / hf + 1 / tbc), q0 = 1 / (1 / D.head + 1 / (D.tb / D.cyl * 1.6));
+    const hf = D.head * (H.flow || 1) * liftK * (I.flow || 1) * MX.flow, tbc = D.tb * (T.tb || 1) / D.cyl * 1.6, q = 1 / (1 / hf + 1 / tbc), q0 = 1 / (1 / D.head + 1 / (D.tb / D.cyl * 1.6));
     const dur = (cs.dI + cs.dE) / 2 + (lkR - 1) * 30, dur0 = (cs0.dI + cs0.dE) / 2;   // a higher rocker ratio holds the valves open longer at any useful lift
     const ov = camOverlap(cs), ov0 = camOverlap(cs0);
     const strokeK = D.stroke / stroke;   // a longer stroke moves the same cam's sweet spot down a little (piston speed)
@@ -13903,7 +13946,7 @@ c11|Sauber-Mercedes 5.0 twin turbo V8 (Group C)|v8f|96.5x85|8.5|tt15|720@7000|60
       wcK: (1 + (cs.lsa - cs0.lsa) * 0.022) * (1 - (dur - dur0) * 0.0018), wlK: 1 - Math.max(-10, dur - dur0) * 0.0025,
       nchK: (q / q0) * Math.pow(disp0 / disp, 0.8) * (1 + (dur - dur0) * 0.0075),
       nrK: (I.runner || 1) * it.nr, kin: it.kin + (I.kin || 0) - (b.intake === 'hirpm' ? 0.006 : 0), kex: (exB ? ex0.kex + exB.kex : ex0.kex) + hd.kex + pipeK,
-      hb: hd.hb, nh: hd.nh || 1, hdrK, red: D.red + (Cr.red || 0) + Math.max(D.vt === 'ohv' ? (H.springs || 0) * 200 : 0, Sp.red ? Sp.red * (D.vt === 'ohv' ? 1 : 0.6) : 0) + (Ro.red || 0) + (Lf.red || 0) + (Tm.red || 0) + (Bl.red || 0), forged: !!(D.forged || Pi.forged), oct: (FUEL_OCT[fuel] || 0) + (Pl.knA || 0) * 0.4 + (Me.oct || 0), frK: Bl.frK || 0, ign: !!Ig.ign, rodK: Ro.rodK || 0, billet: !!Cr.billet,
+      hb: hd.hb, nh: hd.nh || 1, hdrK, red: D.red + (Cr.red || 0) + Math.max(D.vt === 'ohv' ? (H.springs || 0) * 200 : 0, Sp.red ? Sp.red * (D.vt === 'ohv' ? 1 : 0.6) : 0) + (Ro.red || 0) + (Lf.red || 0) + (Tm.red || 0) + (Bl.red || 0) + MX.red, forged: !!(D.forged || Pi.forged), oct: (FUEL_OCT[fuel] || 0) + (Pl.knA || 0) * 0.4 + (Me.oct || 0) + MX.oct, frK: (Bl.frK || 0) + MX.frK, rs: MX.rs, bore, stroke, ign: !!Ig.ign, rodK: Ro.rodK || 0, billet: !!Cr.billet,
       fuelHp: engFuelHp(D, b, fuel) };
     X.hw = null; X.bq = b.bq || null; X.ecu = b.ecu || null; X.lam0 = power ? 0.8 : 0.87; X.vvt = ecuHasVvt(D) && !!(X.ecu && X.ecu.vvt);   // factory WOT mixture: boosted engines run richer
     return X;
@@ -14127,7 +14170,7 @@ c11|Sauber-Mercedes 5.0 twin turbo V8 (Group C)|v8f|96.5x85|8.5|tt15|720@7000|60
     const eta = (1 - Math.pow(X.cr, -0.26)) * (1 - Math.min(0.35, kn * 0.045));
     // the ECU's spark and fuel maps (Phase 4C) against the factory map
     let ek = 1; if (X.ecu) { const sp = ecuSpark(X, n, crK, lim, kn); ek = sp.k; if (out) out.ecu = sp; } else if (out) out.ecu = null;
-    const ti = cal.C * X.disp * ve * dens * eta * ek * (X.bq ? X.bq.k : 1) * (X.ign && n > 4500 ? 1 + (X.power ? 0.012 : 0.005) * Math.min(1, (n - 4500) / 1500) : 1);
+    const ti = cal.C * X.disp * ve * dens * eta * ek * (X.bq ? X.bq.k : 1) * (X.rs || 1) * (X.ign && n > 4500 ? 1 + (X.power ? 0.012 : 0.005) * Math.min(1, (n - 4500) / 1500) : 1);
     const fr = X.disp * (0.62 + 0.09 * n / 1000 + 0.028 * (n / 1000) ** 2) * 100 / (4 * Math.PI) * 0.6 * (X.bq ? X.bq.fr : 1) * (1 - (X.frK || 0));   // (Phase 5 pro builds: how the shop's machine work came out)   // friction and pumping (FMEP, Heywood-style)
     if (out) { out.psi = fi ? fi.psi : 0; out.kn = kn; out.ve = ve; out.fi = fi; }
     return ti - fr - drive - pump;
@@ -35767,6 +35810,126 @@ body.pfcut-ok #pfcut,body.pffk-ok #pffk,body.lay-edit #pfcut,body.lay-edit #pffk
   };
   window.__bp = { BP, bpStr, bpCalc, bpTq, bpFix, BP_FIX, ctx: c => dmgCtx(c, carPerf()), hit: (c, k, a, w) => wrHit(c, k, a, w), fits: (D, b, k, id) => engFits(D, b, k, id), DMG };
   // ==== bulletproof (end) ====
+  // ==== machine shop (begin) ====
+  // Machine shop tab (2026-12-01): bore it, stroke it, deck it, mill the heads, balance and hone it. The work goes on the
+  // same Engine Lab draft as the parts (b.mx), the engine model turns it into displacement and real static compression
+  // (mxOf / mxCr, before engInputs), and installing it is a teardown: the parts it replaces come back fresh.
+  const MXL = { open: false };
+  const MX_KEYS = ['ob', 'st', 'dk', 'hm'], MX_FK = Object.keys(MX_FIN);
+  const mxV = (m, k) => { const v = m && m[k]; return v == null ? (k === 'st' ? null : 0) : +v; };
+  // what differs between two machine-work setups
+  function mxDiff(a, b) {
+    const out = []; for (const k of MX_KEYS) if (mxV(a, k) !== mxV(b, k)) out.push(k);
+    for (const k of MX_FK) if (!!(a && a.f && a.f[k]) !== !!(b && b.f && b.f[k])) out.push('f.' + k); return out;
+  }
+  const mxPistons = b => !!b && b.pistons && b.pistons !== 'stock';
+  // the price of each machine operation
+  function mxOpPrice(k, v, b) {
+    if (!v) return 0;
+    if (k === 'ob') return (v >= 0.1 ? 1400 : 350) + (mxPistons(b) ? 150 : 480);   // bore + hone; oversize cast pistons and rings, or an oversize order on your forged set
+    if (k === 'st') return v >= 0.5 ? 1800 : v >= 0.375 ? 900 : 0;   // the stroker crank itself is the crank part; long throws need the block clearanced
+    if (k === 'dk') return 300; if (k === 'hm') return 350;
+    if (k.startsWith('f.')) return MX_FIN[k.slice(2)].price; return 0;
+  }
+  function mxPrice(D, a, b, draft) {
+    let p = 0; for (const k of mxDiff(a, b)) p += mxOpPrice(k, k.startsWith('f.') ? !!(b && b.f && b.f[k.slice(2)]) : mxV(b, k), draft); return p;
+  }
+  // the numbers a builder looks at
+  function mxSpec(R) {
+    const X = R.X, D = R.D, bore = X.bore, st = X.stroke, a = Math.PI / 4 * bore * bore, vs = mxCc(a * st), ch = vs / (R.cr - 1), rod = mxRod(D), MX = mxOf(D, R.b);
+    return { bore, st, disp: R.disp, ci: R.disp * 61.024, cr: R.cr, q: MX.q, ch, vs, rod, rr: rod / st, ps: 2 * st * 0.0254 * R.red / 60, red: R.red, MX };
+  }
+  function mxWarn(D, R, S2) {
+    const w = [], b = R.b, MX = S2.MX, rodsStock = !b.rods || b.rods === 'stock';
+    if (S2.q < 0.031 && rodsStock) w.push(`Tight quench (${S2.q.toFixed(3)}"): the factory rods stretch at high rpm and the pistons can kiss the heads. Forged rods stretch less.`);
+    if (S2.rr < 1.55) w.push(`Rod ratio ${S2.rr.toFixed(2)}: the rods lean hard on the pistons (side load), so the skirts and walls wear faster.`);
+    if (S2.ps > 24) w.push(`Mean piston speed ${S2.ps.toFixed(1)} m/s at the limiter: race-motor territory. It wears rings and bearings fast.`);
+    if (MX.ob > (mxIron(D) ? 0.040 : 0.010) && !mxSleeved(b)) w.push(`Bored ${'+' + MX.ob.toFixed(3).slice(1)}": the cylinder walls are thinner, so the block takes a little less cylinder pressure. Sleeves fix it.`);
+    if (S2.cr > (R.fiH ? 10.5 : 12.2) && !R.ecuKe) w.push(`Compression ${S2.cr.toFixed(1)}:1${R.fiH ? ' under boost' : ''}: watch the knock limit on 93 (E85 or race gas likes it).`);
+    return w;
+  }
+  // thin walls, side load and the finish work in the wear model's limits
+  const _mxBpStr = bpStr;
+  bpStr = function (R, c) {
+    const o = _mxBpStr.apply(this, arguments); if (!o || !R || !R.b || !R.b.mx) return o;
+    const D = R.D, MX = mxOf(D, R.b), b = R.b, rr = mxRod(D) / R.X.stroke;
+    if (MX.ob > (mxIron(D) ? 0.040 : 0.010) && !mxSleeved(b)) { o.sPist *= 0.95; o.sGask *= 0.93; }
+    if (rr < 1.55) o.sPist *= 0.95;
+    if (MX.f.bal) o.sBrg *= 1.05; if (MX.f.line) o.sBrg *= 1.06;
+    return o;
+  };
+  // installing machine work is a teardown: what it replaces comes back fresh
+  const _mxInstall = elInstall;
+  elInstall = function () {
+    const c = S.car, before = c && JSON.parse(JSON.stringify((c.eb || {}).mx || null)), r = _mxInstall.apply(this, arguments);
+    try {
+      if (c && c.eb) { const d = mxDiff(before, c.eb.mx); if (d.length) { const wr = wrOf(c), fresh = [];
+        if (d.includes('ob') || d.includes('f.hone')) { wr.pist = 100; fresh.push('pistons and rings'); }
+        if (d.includes('st') || d.includes('f.bal') || d.includes('f.line')) { wr.brg = 100; fresh.push('bearings'); }
+        if (d.includes('dk') || d.includes('hm')) { wr.gask = 100; wr.valv = 100; fresh.push('head gaskets and a valve job'); }
+        c.mxN = (c.mxN || 0) + 1; save(); if (fresh.length) toast(`Machine work done: fresh ${fresh.join(', ')}.`, 'good'); } }
+    } catch (e) { console.warn('machine shop', e); }
+    return r;
+  };
+  function mxOpen() {
+    const c = S.car, D = c && engDefOf(c); if (!D) { toast('No engine to machine in this one.', 'bad'); return; }
+    labCss(); const el = elRoot();
+    if (!(EL.sess && LAB.draft && LAB.draftOf === c)) { LAB.draft = JSON.parse(JSON.stringify(c.eb || {})); LAB.draftOf = c; LAB.run = null; }
+    MXL.open = true; el.hidden = false; mxRender();
+  }
+  const mxIn = v => (v >= 1 ? v.toFixed(3) : '.' + v.toFixed(3).slice(2)) + '"';
+  function mxRender() {
+    const el = $('englab'), c = S.car; if (!el || !c) return; const D = engDefOf(c); if (!D) return;
+    if (!(LAB.draft && LAB.draftOf === c)) { LAB.draft = JSON.parse(JSON.stringify(c.eb || {})); LAB.draftOf = c; }
+    const keep = el.scrollTop, dr = LAB.draft, Rd = engOf(labCar(dr)), Ri = engOf(c), Rs = engModel(D, ENG_STOCK_BUILD, engFuel(c)), b = Rd.b, Sd = mxSpec(Rd), Si = mxSpec(Ri), m = dr.mx || {}, inst = (c.eb || {}).mx || {};
+    const stat = (k, v, was) => `<div class="s"><span>${k}</span><b>${v}</b>${was != null && was !== v ? `<small class="note" style="display:block">on the car ${was}</small>` : ''}</div>`;
+    let h = `${elHd('mach', 'Machine shop · ' + esc(D.name))}`;
+    if (D.rot) { el.innerHTML = h + `<div class="note">Rotary: no cylinders to bore or crank to stroke. Porting and apex seals are on the Parts tab.</div>`; elAfter(); return; }
+    const L = v => v.toFixed(2) + ' L', mm = v => (v * 25.4).toFixed(1);
+    h += `<div class="note">Bore it, stroke it, deck it, mill the heads, balance it. All of it goes on the same draft as the parts: the dyno below, the Build tab and the drag test all use it. Installing machine work tears the motor down, so what it replaces comes back fresh.</div>
+<h3>Spec sheet (draft)</h3><div class="g">${stat('Bore x stroke', `${Sd.bore.toFixed(3)} x ${Sd.st.toFixed(3)} in`, `${Si.bore.toFixed(3)} x ${Si.st.toFixed(3)} in`)}${stat('Displacement', `${L(Sd.disp)} · ${Math.round(Sd.ci)} ci`, `${L(Si.disp)} · ${Math.round(Si.ci)} ci`)}
+${stat('Static compression', Sd.cr.toFixed(1) + ':1', Si.cr.toFixed(1) + ':1')}${stat('Quench (piston to head)', mxIn(Sd.q), mxIn(Si.q))}${stat('Chamber + gasket + deck', Sd.ch.toFixed(1) + ' cc', Si.ch.toFixed(1) + ' cc')}${stat('Swept per cylinder', Math.round(Sd.vs) + ' cc', Math.round(Si.vs) + ' cc')}
+${stat('Rod ratio', `${Sd.rr.toFixed(2)} (${Sd.rod.toFixed(3)}" rods)`, `${Si.rr.toFixed(2)} (${Si.rod.toFixed(3)}" rods)`)}${stat('Piston speed at the limiter', Sd.ps.toFixed(1) + ' m/s', Si.ps.toFixed(1) + ' m/s')}${stat('Redline', Sd.red.toLocaleString(), Si.red.toLocaleString())}${stat('Peak power / torque', `${Math.round(Rd.hp)} hp · ${Math.round(Rd.tq / 1.3558)} lb-ft`, `${Math.round(Ri.hp)} hp · ${Math.round(Ri.tq / 1.3558)} lb-ft`)}</div>
+<h3>Dyno (crank)</h3><div class="row lg"><span><i style="background:#888;border-top:1px dashed #888"></i>Stock</span><span><i style="background:#5aa0ff"></i>On the car</span><span><i style="background:var(--accent)"></i>Draft</span></div><canvas id="labdyno" width="720" height="300"></canvas>
+${Rd.warn.concat(mxWarn(D, Rd, Sd), Rd.fiH && Rd.fiH.kind !== 'turbo' && Sd.disp > Si.disp + 0.05 && Rd.psi < Ri.psi - 0.4 ? [`Same blower on a bigger motor: it swallows more air per turn, so boost drops from ${Ri.psi.toFixed(1)} to ${Rd.psi.toFixed(1)} psi. A smaller pulley (Boost tab) puts it back.`] : []).map(w => `<div class="warn">⚠ ${w}</div>`).join('')}`;
+    const btn = (k, v, label, price, why, on, done) => `<button data-mx="${k}" data-v="${v}" class="${on ? 'on' : ''}" ${why && !on ? 'disabled title="' + why.replace(/"/g, '') + '"' : ''}>${label}${price ? ' · ' + money(price) : ''}${done ? ' ✓' : ''}</button>`;
+    // bore
+    const maxOb = mxMaxOb(D, b), obNow = mxV(m, 'ob');
+    h += `<div class="cat"><b>Bore (overbore + hone, new pistons and rings)</b><div class="note">Factory ${D.bore.toFixed(3)}" (${mm(D.bore)} mm). ${mxSleeved(b) ? 'Sleeved block: it takes a big bore.' : mxIron(D) ? 'Iron block: good to .060" over.' : 'Aluminum block with thin iron liners: .020" over is the most it takes without sleeves.'}</div><div class="row">`;
+    for (const v of MX_BORE) h += btn('ob', v, v ? (v >= 0.1 ? 'Big-bore sleeves +' : '+') + mxIn(v).replace('"', '') + '"' : 'Factory bore', v === obNow ? 0 : mxOpPrice('ob', v, b), v > maxOb ? (v >= 0.1 ? 'Big bores need sleeves: Ductile-iron sleeves or a billet block (Bulletproofing on the Build tab)' : 'Past what this block\'s walls take: sleeve it first') : '', v === obNow, v && mxV(inst, 'ob') === v);
+    h += `</div>${maxOb < 0.125 ? `<div class="why">${mxSleeved(b) ? '' : 'Bigger: sleeve the block (Bulletproofing › Block).'}</div>` : ''}</div>`;
+    // stroke
+    const stNow = Math.round((Sd.st - D.stroke) * 1000) / 1000, pist = mxPistons(b), crk = b.crank || 'stock';
+    h += `<div class="cat"><b>Stroke (stroker crank)</b><div class="note">Factory ${D.stroke.toFixed(3)}" (${mm(D.stroke)} mm). A longer throw makes torque everywhere and lowers where it pulls; past +.250" it gives back some rpm, and the block needs clearancing.</div><div class="row">`;
+    for (const v of MX_STROKE) { if (v > D.stroke * 0.15) continue; const why = v && !pist ? 'A stroker needs pistons with a shorter pin height: put forged pistons on first' : '';
+      h += btn('st', v, v ? `+${mxIn(v).replace('"', '')}" (${(D.stroke + v).toFixed(3)}")` : 'Factory stroke', Math.abs(v - stNow) < 1e-6 ? 0 : mxOpPrice('st', v, b) + (v && crk !== 'stroker' ? ENG_PARTS.crank.opts.stroker.price : 0), why, Math.abs(v - stNow) < 1e-6, v && crk === ((c.eb || {}).crank) && Math.abs(mxSpec(Ri).st - D.stroke - v) < 1e-6); }
+    h += `</div>${!pist ? `<div class="why">A stroker needs aftermarket pistons. <button data-mxpist>Add forged pistons to the draft · ${money(ENG_PARTS.pistons.opts[Rd.fiH ? 'boost' : 'forged0'].price)}</button></div>` : ''}</div>`;
+    // deck + heads
+    const dkNow = mxV(m, 'dk'), hmNow = mxV(m, 'hm');
+    h += `<div class="cat"><b>Deck the block</b><div class="note">Takes metal off the top of the block: the pistons come up closer to the heads. More compression, tighter quench (less knock), less room for a stretching rod.</div><div class="row">`;
+    for (const v of MX_DECK) h += btn('dk', v, v ? mxIn(v) : 'Factory deck', v === dkNow ? 0 : mxOpPrice('dk', v, b), '', v === dkNow, v && mxV(inst, 'dk') === v);
+    h += `</div></div><div class="cat"><b>Mill the heads</b><div class="note">Smaller combustion chambers: more compression${D.vt === 'dohc' ? ' (on an overhead-cam motor it also retards the cams a hair: the ECU\'s phasers take it back)' : ''}.</div><div class="row">`;
+    for (const v of MX_HEAD) h += btn('hm', v, v ? mxIn(v) : 'Factory heads', v === hmNow ? 0 : mxOpPrice('hm', v, b), '', v === hmNow, v && mxV(inst, 'hm') === v);
+    h += `</div></div><div class="cat"><b>Finish work</b><div class="row">`;
+    for (const [k, o] of Object.entries(MX_FIN)) { const on = !!(m.f && m.f[k]), was = !!(inst.f && inst.f[k]); h += `<button data-mxf="${k}" class="${on ? 'on' : ''}" title="${o.blurb}">${o.name}${on === was ? '' : ' · ' + money(on ? o.price : 0)}${was ? ' ✓' : ''}</button>`; }
+    h += `</div><div class="note">${Object.values(MX_FIN).map(o => `<b>${o.name.split(' ')[0]}</b>: ${o.blurb}.`).join(' ')}</div></div>`;
+    h += `<div class="row" style="margin:12px 0 4px"><button data-mxreset ${mxDiff(inst, m).length ? '' : 'disabled'}>Undo machine work on the draft</button><button data-mxbuild>Build tab ›</button></div>`;
+    try { const B = bpCalc(c, Rd); if (B) h += `<div class="bpbox">${bpHtml(B, true)}</div>`; } catch (e) {}
+    el.innerHTML = h; el.scrollTop = keep; elAfter();
+    const set = (k, v) => { const n = Object.assign({}, LAB.draft.mx || {}); if (v == null || (k !== 'st' && !v)) delete n[k]; else n[k] = v; LAB.draft.mx = n; LAB.run = null; };
+    el.querySelectorAll('[data-mx]').forEach(x => x.onclick = () => { const k = x.dataset.mx, v = +x.dataset.v;
+      if (k === 'st') { if (v) { if ((LAB.draft.crank || 'stock') !== 'stroker') { LAB.draft.crank = 'stroker'; if (LAB.draft.sku) { LAB.draft.sku = Object.assign({}, LAB.draft.sku); delete LAB.draft.sku.crank; } } set('st', v); }
+        else { set('st', null); if (LAB.draft.crank === 'stroker') LAB.draft.crank = 'forged'; } }
+      else set(k, v); mxRender(); });
+    el.querySelectorAll('[data-mxf]').forEach(x => x.onclick = () => { const n = Object.assign({}, LAB.draft.mx || {}), f = Object.assign({}, n.f || {}), k = x.dataset.mxf; if (f[k]) delete f[k]; else f[k] = 1; n.f = f; LAB.draft.mx = n; LAB.run = null; mxRender(); });
+    const pb = el.querySelector('[data-mxpist]'); if (pb) pb.onclick = () => { LAB.draft.pistons = Rd.fiH ? 'boost' : 'forged0'; if (LAB.draft.sku) { LAB.draft.sku = Object.assign({}, LAB.draft.sku); delete LAB.draft.sku.pistons; } mxRender(); };
+    const rb = el.querySelector('[data-mxreset]'); if (rb) rb.onclick = () => { LAB.draft.mx = JSON.parse(JSON.stringify((c.eb || {}).mx || {})); if (LAB.draft.crank !== (c.eb || {}).crank) LAB.draft.crank = (c.eb || {}).crank || 'stock'; mxRender(); };
+    el.querySelector('[data-mxbuild]').onclick = () => elGo('build');
+    try { bpBind(el); } catch (e) {}
+    labDyno(Rs, Ri, Rd);
+  }
+  window.__mx = { MXL, MX_BORE, MX_STROKE, MX_DECK, MX_HEAD, MX_FIN, mxOf, mxCr, mxSpec, mxDiff, mxPrice, mxOpen, mxRender, mxMaxOb, mxIron, mxWarn };
+  // ==== machine shop (end) ====
   // ==== motorcycles (_moto.js): real two-wheel physics for every bike, the 2025 Suzuki Hayabusa hero build (moving
   // chassis, rider on the bars and pegs, S.I.R.S. electronics, TFT), and the Moto Shop. Bikes used to ride on the car
   // simulation with the body leaned for looks; now a bike is its own vehicle: two tires, a lean you countersteer into,
