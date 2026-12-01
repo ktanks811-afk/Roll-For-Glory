@@ -11075,10 +11075,10 @@ registerProcessor('mw-engine', MWEngProc);`;
     const lay = { sbc: 'cross-plane V8, 1-8-4-3-6-5-7-2', ls: 'cross-plane V8, 1-8-7-2-6-5-4-3', coyote: 'cross-plane V8, 1-5-4-8-6-3-7-2', m177: 'hot-vee V8, 1-5-4-8-6-3-7-2', flat8: 'flat-plane V8 (banks alternate)', v6: 'V6, 1-4-2-5-3-6', i4: 'inline-4, 1-3-4-2', i6: 'inline-6, 1-5-3-6-2-4', i3: 'inline-3', f6: 'flat-6', f4: 'flat-4', v10: 'V10', v12: 'V12', vtwin45: '45° V-twin', vtwin90: '90° V-twin', twin: 'parallel twin', single: 'single', v4: 'V4', i5: 'inline-5, 1-2-4-5-3', c16: '16 cylinder' }[D.fo] || D.fo, layX = D.rot ? D.rot + '-rotor rotary' : lay;
     const dr = elDraft(c), price = dr.price, dirty = dr.n > 0, V = vehOf(c, partsKg(c)), tc = V.tt === 'tc';
     const ov = camOverlap(cs), stat = (k, v) => `<div class="s"><span>${k}</span><b>${v}</b></div>`;
-    const fu = engFuel(c);
+    const fu = String(engFuel(c)).replace('+', '');
     let h = `${elHd('build', 'Engine Lab · ' + esc(D.name))}
 <div class="note">${D.note || ''}</div>
-${D.diesel ? '<div class="row"><span class="note">Fuel: diesel. The gas grades (93, E85, C16) don\'t apply to this motor.</span></div>' : ''}<div class="row"${D.diesel ? ' hidden' : ''}><span class="note">Fuel:</span>${[['93', '93 pump'], ['e85', 'E85'], ['c16', 'C16 race gas']].map(([f, l]) => `<button data-fuel="${f}" class="${fu === f ? 'on' : ''}" ${f === '93' || hasPart(c, f) ? '' : 'disabled'}>${l}</button>`).join('')}${hasPart(c, 'e85') || hasPart(c, 'c16') ? '' : '<span class="note">E85 and C16 need a fuel conversion (Fuel &amp; tune below)</span>'}</div>
+${D.diesel ? '<div class="row"><span class="note">Fuel: diesel. The gas grades (93, E85, C16) don\'t apply to this motor.</span></div>' : ''}<div class="row"${D.diesel ? ' hidden' : ''}><span class="note">Fuel:</span>${[['87', '87'], ['91', '91'], ['93', '93'], ['100', '100 race'], ['e85', 'E85'], ['c16', 'C16 race gas']].map(([f, l]) => `<button data-fuel="${f}" class="${fu === f ? 'on' : ''}" ${!(FUELS[f] && FUELS[f].part) || hasPart(c, f) ? '' : 'disabled'}>${l}</button>`).join('')}${window.__pg ? window.__pg.pgNeedTxt(c) : ''}${hasPart(c, 'e85') || hasPart(c, 'c16') ? '' : '<span class="note">E85 and C16 need a fuel conversion (Fuel &amp; tune below)</span>'}</div>
 <h3>Engine</h3><div class="g">${stat('Layout', layX)}${stat('Displacement', D.rot ? (Rd.disp / 2).toFixed(1) + ' L · ' + D.rot + ' rotors' : (Rd.disp).toFixed(1) + ' L · ' + D.cyl + ' cyl')}${D.rot ? '' : stat('Bore x stroke', L)}${stat('Compression', Rd.cr.toFixed(1) + ':1')}${stat('Valvetrain', D.rot ? 'Rotary: no valves' : D.vt === 'ohv' ? 'Pushrod 2-valve' : D.swap ? 'Overhead cam' : 'DOHC 4-valve')}${stat('Fuel', { carb: 'Carburetor', port: 'Port injection', di: 'Direct injection', pfdi: 'Port + direct' }[D.fuel] + (D.diesel ? ' (diesel)' : ''))}${stat('Air', Rd.boostKind ? { roots: 'Roots blower', twinscrew: 'Twin-screw', centri: 'Centrifugal', turbo: 'Turbo' }[Rd.boostKind] + ' ' + Rd.psi.toFixed(1) + ' psi' : 'Naturally aspirated')}${stat('Idle / redline', Rd.idle + ' / ' + Rd.red)}${stat('Inertia', Rd.Ie.toFixed(2) + ' kg·m²')}</div>
 <h3>Cam</h3><div class="g">${stat('Duration @ .050"', cs.dI.toFixed(0) + '° / ' + cs.dE.toFixed(0) + '°')}${stat('Lift', cs.lI.toFixed(3) + '" / ' + cs.lE.toFixed(3) + '"')}${stat('LSA / ICL', cs.lsa.toFixed(1) + '° / ' + cs.icl.toFixed(1) + '°')}${stat('Overlap @ .050"', ov.toFixed(0) + '°')}${stat('Idle vacuum', Rd.vac.toFixed(1) + ' inHg')}${stat('Idle spread (COV)', (Rd.cov * 100).toFixed(1) + '%')}</div>
 <h3>Dyno (crank)</h3><div class="row lg"><span><i style="background:#888;border-top:1px dashed #888"></i>Stock</span><span><i style="background:#5aa0ff"></i>On the car</span><span><i style="background:var(--accent)"></i>Draft</span></div><canvas id="labdyno" width="720" height="300"></canvas>
@@ -14391,7 +14391,7 @@ c11|Sauber-Mercedes 5.0 twin turbo V8 (Group C)|v8f|96.5x85|8.5|tt15|720@7000|60
   // the engine in this car, as built (null for crate motors and EVs)
   const ENG_MEMO = new WeakMap();
   function engOf(c) {
-    if (!c) return null; const sig = [c.eng, c.engX || '', c.swap ? 1 : 0, JSON.stringify(c.parts || 0), JSON.stringify(c.eb || 0), JSON.stringify(c.mods || 0), c.tune && c.tune.fuel, (c.tparts || []).join(), c.tune && [c.tune.timing, c.tune.afr].join()].join('|'), o = ENG_MEMO.get(c);
+    if (!c) return null; const sig = [c.eng, c.engX || '', c.swap ? 1 : 0, JSON.stringify(c.parts || 0), JSON.stringify(c.eb || 0), JSON.stringify(c.mods || 0), c.tune && c.tune.fuel, (c.tparts || []).join(), c.tune && [c.tune.timing, c.tune.afr].join(), c.obst ? 1 : 0].join('|'), o = ENG_MEMO.get(c);
     if (o && o.sig === sig) return o.R;
     const D = engDefOf(c), R = D ? engModel(D, engBuild(c, D), engFuel(c)) : null; ENG_MEMO.set(c, { sig, R }); return R;
   }
@@ -36557,6 +36557,43 @@ ${Rd.warn.concat(mxWarn(D, Rd, Sd), Rd.fiH && Rd.fiH.kind !== 'turbo' && Sd.disp
   };
   window.__eh = { EH, ehRec, ehDiff, ehHtml, ehFactory };
   // ==== build history (end) ====
+  // ==== pump gas grades (begin) ====
+  // Stage 13 of the engine upgrades (2026-12-01): the pump has grades now. 87 regular, 91, 93 premium and 100 race
+  // unleaded go into the same engine model as E85 and C16 (octane moves the knock limit). On a factory map a motor that
+  // wants premium knocks on 87 and the ECU pulls timing; a tuned map past the limit knocks for real (datalogs show it).
+  // The gas station sells every grade (and E85 when the car has the flex kit), plus an octane booster for one tank.
+  Object.assign(FUEL_OCT, { '87': -2.2, '91': -0.6, '100': 1.3 });
+  Object.assign(ECU_STOICH, { '87': 14.7, '91': 14.7, '100': 14.7 });
+  Object.assign(FUELS, { '87': { label: '87 regular', allow: 0, k: 1, burn: 1, part: null }, '91': { label: '91 mid-premium', allow: 1.2, k: 1, burn: 1, part: null }, '100': { label: '100 race unleaded', allow: 3.4, k: 1, burn: 1, part: null } });
+  const PG = ['87', '91', '93', '100'];
+  // the lowest grade that makes (about) full power on the car as it's built
+  function pgNeed(c) {
+    try { const D = engDefOf(c); if (!D || D.diesel || c.swap) return null; const b = engBuild(c, D), full = engModel(D, b, '100').hp;
+      const hp = Object.fromEntries(PG.map(q => [q, Math.round(engModel(D, b, q).hp)]));
+      for (const g of PG) if (hp[g] >= full * 0.99) return { g, full, hp }; return { g: '100', full, hp };
+    } catch (e) { return null; }
+  }
+  function pgNeedTxt(c) { const N = pgNeed(c); if (!N) return ''; const cur = String(engFuel(c)).replace('+', ''), lose = PG.includes(cur) && N.hp[cur] ? N.hp[N.g] - N.hp[cur] : 0;
+    return `<span class="note">Wants ${N.g}+ (${PG.map(g => g + ': ' + N.hp[g]).join(' · ')} hp)${lose > 2 ? ` · on ${cur} it's losing ${lose} hp to knock` : ''}</span>`; }
+  const pgPrice = g => { const r = G.gas.regular || 3.1, pr = G.gas.premium || 3.9; return g === '87' ? r : g === '91' ? (r + pr) / 2 : g === '93' ? pr : g === '100' ? pr * 2.3 : g === 'e85' ? r * 0.92 : pr; };
+  const _pgFuel = MENUS.fuel;
+  MENUS.fuel = function (p) {
+    const c = S.car, D = c && engDefOf(c); if (!c || isEV(c) || c.swap || !D || D.diesel) return _pgFuel.apply(this, arguments);
+    const N = pgNeed(c), cur = (c.tune && c.tune.fuel) || '93', need = (1 - c.fuel) * tankGal(c), grades = PG.concat(hasPart(c, 'e85') ? ['e85'] : []);
+    const fill = (g, cost) => { if (!spend(cost, 'Fuel')) return; const was = c.fuel; c.fuel = 1; c.obst = 0;
+      if (g !== cur && 1 - was >= 0.5) c.tune = Object.assign({}, c.tune || {}, { fuel: g }); else if (g !== cur) toast(`Mostly ${FUELS[cur] ? FUELS[cur].label : cur} still in the tank: it runs on that until a bigger fill-up.`);
+      VEH_CACHE.clear(); save(); toast(`Tank full: ${FUELS[(c.tune && c.tune.fuel) || '93'].label}.`, 'good'); };
+    const rows = grades.map(g => { const pr = pgPrice(g), cost = need * pr, hp = N && N.hp[g];
+      return { t: `${FUELS[g].label}${N && g === N.g ? ' (what it wants)' : ''}${g === cur ? ' · in the tank' : ''}`, s: `$${pr.toFixed(2)}/gal${hp ? ` · ${hp} hp on it` : ''}${N && PG.indexOf(g) >= 0 && PG.indexOf(g) < PG.indexOf(N.g) ? ' · knocks, the ECU pulls timing' : ''}`, btn: need > 0.05 ? money(cost) : 'Full', off: need <= 0.05, act: () => fill(g, cost) }; });
+    rows.push({ t: 'Octane booster (one tank)', s: c.obst ? 'Already in this tank' : 'About +1 octane point until the next fill-up', btn: money(15), off: !!c.obst, act: () => { if (spend(15, 'Octane booster')) { c.obst = 1; VEH_CACHE.clear(); save(); toast('Octane booster in the tank.', 'good'); } } });
+    return { title: 'Pump ' + (1 + Math.floor(Math.random() * 8)), sub: `${Math.round(c.fuel * 100)}% now · ${need.toFixed(1)} gal to fill · in the tank: ${FUELS[cur] ? FUELS[cur].label : cur}`, rows };
+  };
+  // the booster: a little octane on top of whatever grade is in the tank (it rides on the fuel key, so the engine cache keys it)
+  for (const g of PG) { FUEL_OCT[g + '+'] = FUEL_OCT[g] + 1; ECU_STOICH[g + '+'] = 14.7; }
+  const _pgEngFuel = engFuel;
+  engFuel = function (c) { const t = (c && c.tune && c.tune.fuel) || '', f = PG.includes(t) ? t : _pgEngFuel.apply(this, arguments); return c && c.obst && PG.includes(f) ? f + '+' : f; };
+  window.__pg = { PG, pgNeed, pgPrice, pgNeedTxt };
+  // ==== pump gas grades (end) ====
   // ==== motorcycles (_moto.js): real two-wheel physics for every bike, the 2025 Suzuki Hayabusa hero build (moving
   // chassis, rider on the bars and pegs, S.I.R.S. electronics, TFT), and the Moto Shop. Bikes used to ride on the car
   // simulation with the body leaned for looks; now a bike is its own vehicle: two tires, a lean you countersteer into,
