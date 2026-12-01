@@ -1371,6 +1371,7 @@ body.indoors.has-garage:not(.creating):not(.phoning) #garbtn { display: block; }
     rswing: ['Rope swing', 'Swing out and let go.'],
     tramp: ['Trampoline', 'Bounce.'],
     lasso: ['Roping pen', 'Swing a loop.'],
+    athrow: ['Axe throwing', 'Stick it.'],
   };
   const typeLabel = t => (TYPE_INFO[t] || [t])[0];
   const placeGrid = new Grid(60);
@@ -4452,7 +4453,7 @@ uniform mat3 normalMatrix;
   const STYLE = { repair: 'shop', perf: 'shop', visual: 'shop', rims: 'shop', chop: 'shop', gas: 'store', corner: 'store', food: 'diner', clothing: 'boutique', mall: 'mall', pawn: 'pawn', dispensary: 'pawn', plug: 'trap', trap: 'trap',
     bank: 'bank', dealer: 'showroom', usedlot: 'showroom', trailers: 'office', marina: 'office', realty: 'office', police: 'office', court: 'court', hospital: 'clinic', work: 'office', studio: 'studio', airport: 'airport',
     salebarn: 'office', kennel: 'office', growfarm: 'office', home: 'house', property: 'house' };
-  const OUTDOOR = { land: 'buyProp', meet: 'meet', carshow: 'meet', expo: 'meet', sprint: 'race', roll: 'race', drag: 'strip', pstrip: 'pstrip', herd: 'herd', arena: 'arena', pond: 'pond', garden: 'garden', coop: 'coop', smoker: 'smoker', meadow: 'meadow', firepit: 'firepit', apiary: 'apiary', orchard: 'orchard', stand: 'stand', deerblind: 'deerblind', pigpen: 'pigpen', bball: 'bball', clays: 'clays', drange: 'drange', chole: 'chole', swpool: 'swpool', hgym: 'hgym', bcage: 'bcage', arange: 'arange', hshoe: 'hshoe', zipline: 'zipline', rswing: 'rswing', tramp: 'tramp', lasso: 'lasso', hoghunt: 'dogs', baypen: 'dogs', rig: 'jobs' };
+  const OUTDOOR = { land: 'buyProp', meet: 'meet', carshow: 'meet', expo: 'meet', sprint: 'race', roll: 'race', drag: 'strip', pstrip: 'pstrip', herd: 'herd', arena: 'arena', pond: 'pond', garden: 'garden', coop: 'coop', smoker: 'smoker', meadow: 'meadow', firepit: 'firepit', apiary: 'apiary', orchard: 'orchard', stand: 'stand', deerblind: 'deerblind', pigpen: 'pigpen', bball: 'bball', clays: 'clays', drange: 'drange', chole: 'chole', swpool: 'swpool', hgym: 'hgym', bcage: 'bcage', arange: 'arange', hshoe: 'hshoe', zipline: 'zipline', rswing: 'rswing', tramp: 'tramp', lasso: 'lasso', athrow: 'athrow', hoghunt: 'dogs', baypen: 'dogs', rig: 'jobs' };
   const IN = { scene: null, cam: null, place: null, avatar: null, stations: [], solids: [], W: 0, D: 0, pos: new THREE.Vector3(), target: null, yaw: 0, walk: 0, near: null, camPos: new THREE.Vector3() };
   let inside = false;
   const FLOORS = {};
@@ -8675,6 +8676,7 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
       { k: 'coop', name: 'Chicken coop', ico: '🐔', w: 5, d: 4, pay: 25, payWhy: 'eggs', price: 3500, solid: [3, 2.4], s: 'Six hens and a rooster that range round the coop. Feed them, gather eggs, sell by the dozen or cook breakfast' },
       { k: 'garden', name: 'Garden', ico: '🥬', w: 12, d: 10, pay: 40, payWhy: 'farmers market', price: 2000, s: 'Five raised rows and a hose. Plant corn, tomatoes, peppers, watermelons and pumpkins' },
       { k: 'meadow', name: 'Hay meadow', ico: '🚜', w: 40, d: 30, price: 8000, max: 3, s: 'Forty metres of coastal bermuda and a tractor shed. Mow it, rake it into windrows, round-bale it, sell the bales or feed the herd. Grows back in three days' },
+      { k: 'axe', name: 'Axe throwing booth', ico: '🪓', w: 6, d: 10, price: 3000, s: 'A covered lane with a plank target, rings and blue killshot dots, chain-link sides and a bucket of axes. Throw 12 ft, one turn of the axe, stick it. Play Hank for points or money' },
       { k: 'roping', name: 'Roping pen', ico: '➰', w: 8, d: 16, price: 1800, s: 'A pipe pen with a steer-head roping dummy on a hay bale and a sled dummy Hank drags across behind his four-wheeler. Swing your loop, throw, catch horns' },
       { k: 'tramp', name: 'Trampoline', ico: '🤸', w: 6, d: 6, price: 2500, s: 'A 14 ft round trampoline with a safety net and a ladder. Time your bounces to go higher, throw front and back flips, seat drops' },
       { k: 'ropeswing', name: 'Rope swing', ico: '🌳', w: 20, d: 26, price: 8000, s: 'A swimming hole under a big live oak, a rope off the long branch and a 10 ft rock bluff to swing from. Let go at the top, flip, Hank scores the splash' },
@@ -8842,7 +8844,7 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
       }
       for (const [id, v] of [...STRIPS]) if (v.land === land.id && !want.has(id)) { placeGrid.del(v.p); STRIPS.delete(id); stripGone.push(id); }
       // no grass growing through the asphalt
-      { const L = lotOfLand(land), rects = plan ? plan.items.filter(it => RK_BY[it.k].len || it.k === 'arena' || it.k === 'court' || it.k === 'helipad' || it.k === 'pond' || it.k === 'garden' || it.k === 'coop' || it.k === 'smoker' || it.k === 'meadow' || it.k === 'firepit' || it.k === 'apiary' || it.k === 'orchard' || it.k === 'stand' || it.k === 'deerblind' || it.k === 'pigpen' || it.k === 'trap' || it.k === 'golf' || it.k === 'cornhole' || it.k === 'pool' || it.k === 'gym' || it.k === 'cage' || it.k === 'archery' || it.k === 'shoes' || it.k === 'zip' || it.k === 'ropeswing' || it.k === 'tramp' || it.k === 'roping').map(it => { const b = itBox(it); return [L.cx + b.x0, L.cz + b.z0, L.cx + b.x1, L.cz + b.z1]; }) : [];
+      { const L = lotOfLand(land), rects = plan ? plan.items.filter(it => RK_BY[it.k].len || it.k === 'arena' || it.k === 'court' || it.k === 'helipad' || it.k === 'pond' || it.k === 'garden' || it.k === 'coop' || it.k === 'smoker' || it.k === 'meadow' || it.k === 'firepit' || it.k === 'apiary' || it.k === 'orchard' || it.k === 'stand' || it.k === 'deerblind' || it.k === 'pigpen' || it.k === 'trap' || it.k === 'golf' || it.k === 'cornhole' || it.k === 'pool' || it.k === 'gym' || it.k === 'cage' || it.k === 'archery' || it.k === 'shoes' || it.k === 'zip' || it.k === 'ropeswing' || it.k === 'tramp' || it.k === 'roping' || it.k === 'axe').map(it => { const b = itBox(it); return [L.cx + b.x0, L.cz + b.z0, L.cx + b.x1, L.cz + b.z1]; }) : [];
         NOGRASS.set('strip:' + land.id, rects); grassPush();
         const all = plan ? plan.items.map(it => { const b = itBox(it, 1); return [L.cx + b.x0, L.cz + b.z0, L.cx + b.x1, L.cz + b.z1]; }) : [];
         if (all.length) NOTREE.set('land:' + land.id, all); else NOTREE.delete('land:' + land.id); treePush(); }
@@ -8872,6 +8874,11 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
           const q = { id: `coop:${land.id}:${it.x}:${it.z}`, type: 'coop', name: `Chicken coop · ${land.name}`, land: land.id, k: it.k, x: L.cx + it.x, z: L.cz + it.z, r: it.r, nest: [L.cx + nx, L.cz + nz], blurb: 'Feed the hens, gather the eggs.',
             x0: L.cx + b.x0, z0: L.cz + b.z0, x1: L.cx + b.x1, z1: L.cz + b.z1 };
           void ix; void iz; placeGrid.add(q, q.x0, q.z0, q.x1, q.z1); HERDS.set(q.id, q); continue;
+        }
+        if (it.k === 'axe') {   // behind the line
+          const b = itBox(it, 0), W = (lx, lz) => { const [ax, az] = rotXZ(it, lx, lz); return [L.cx + ax, L.cz + az]; }, c = W(0, 2.6);
+          const q = { id: `athrow:${land.id}:${it.x}:${it.z}`, type: 'athrow', name: `Axe throwing · ${land.name}`, land: land.id, k: it.k, x: c[0], z: c[1], r: it.r, W, blurb: 'Stick it.', x0: L.cx + b.x0, z0: L.cz + b.z0, x1: L.cx + b.x1, z1: L.cz + b.z1 };
+          const s0 = W(-1.5, 1.2), s1 = W(1.5, 4.4); placeGrid.add(q, Math.min(s0[0], s1[0]), Math.min(s0[1], s1[1]), Math.max(s0[0], s1[0]), Math.max(s0[1], s1[1])); HERDS.set(q.id, q); continue;
         }
         if (it.k === 'roping') {   // in your box
           const b = itBox(it, 0), W = (lx, lz) => { const [ax, az] = rotXZ(it, lx, lz); return [L.cx + ax, L.cz + az]; }, c = W(0, 4.4);
@@ -9311,6 +9318,27 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
           g.box(-0.5, 0.52, 1.21, 0.5, 1.4, 1.23, '#8a6a4a');   // pop door
           g.cyl(-2.0, 1.2, 0.22, 0, 0.12, '#9aa0a4', 12); g.cyl(-2.0, 1.2, 0.08, 0.12, 0.5, '#c8ccd0', 10);   // feeder
           g.cyl(-2.0, -1.2, 0.2, 0, 0.08, '#9aa0a4', 12); g.cyl(-2.0, -1.2, 0.14, 0.08, 0.45, '#d8dcdc', 10);   // waterer
+          break;
+        }
+        case 'axe': {   // concrete pad, the plank target at z -3.9 (bull 1.52 m up), throw line at z -0.24 (12 ft), chain-link sides, a plank roof over the target end
+          g.box(-1.7, 0, -4.4, 1.7, 0.04, 1.4, '#a8a49c');   // the pad
+          g.box(-1.0, 0.04, -0.27, 1.0, 0.045, -0.21, '#e8d23a');   // the line
+          g.box(-0.85, 0.04, -4.2, 0.85, 2.55, -4.0, '#6a4a2a');   // backer
+          for (let i = 0; i < 7; i++) { const x = -0.75 + i * 0.25; g.box(x + 0.005, 0.3, -4.0, x + 0.245, 2.4, -3.9, i % 2 ? '#c8a26a' : '#bf9860'); }   // the planks
+          [[0.43, '#f2ead8'], [0.34, '#1a1a1a'], [0.25, '#f2ead8'], [0.16, '#1a1a1a'], [0.076, '#d83a2a']].forEach(([r, c], i) => g.cylX(0, 1.52, -3.895 + i * 0.002, r, 0.004 + i * 0.002, c, 32, Math.PI / 2));   // rings
+          for (const sx of [-1, 1]) g.cylX(sx * 0.33, 1.94, -3.895, 0.038, 0.006, '#2a6ad0', 16, Math.PI / 2);   // killshot dots
+          for (const sx of [-1, 1]) {   // chain-link side walls: posts, rails, the mesh as a light grid
+            const x = sx * 1.5;
+            for (const z of [-4.3, -2.75, -1.2]) g.cyl(x, z, 0.04, 0.04, 2.6, '#8a8e94', 8);
+            for (const y of [0.1, 1.3, 2.55]) g.box(x - 0.02, y, -4.3, x + 0.02, y + 0.04, -1.2, '#8a8e94');
+            for (let i = 0; i < 16; i++) g.box(x - 0.006, 0.1, -4.3 + i * 0.2, x + 0.006, 2.55, -4.29 + i * 0.2, '#9aa0a6');
+            for (let j = 0; j < 12; j++) g.box(x - 0.006, 0.2 + j * 0.2, -4.3, x + 0.006, 0.21 + j * 0.2, -1.2, '#9aa0a6');
+          }
+          g.box(-1.65, 2.6, -4.5, 1.65, 2.7, -1.1, '#7a5a3a'); g.box(-1.6, 2.58, -4.45, 1.6, 2.6, -1.15, '#5a4028');   // roof
+          for (let i = 0; i < 9; i++) g.box(-1.4 + i * 0.35 - 0.03, 2.5, -1.15, -1.4 + i * 0.35 + 0.03, 2.56, -1.11, '#ffe08a');   // string lights
+          g.cyl(1.25, 0.6, 0.18, 0.04, 0.5, '#3a3a3e', 12); for (let i = 0; i < 3; i++) g.boxR(1.2 + i * 0.05, 0.75, 0.6, 0.03, 0.55, 0.03, 0, '#a07848', 0, (i - 1) * 0.15);   // the axe bucket
+          g.box(-2.6, 0, 0.0, -1.9, 0.45, 1.2, '#6a4a2a'); g.box(-2.65, 0.45, -0.05, -1.85, 0.5, 1.25, '#8a6a42');   // bench
+          g.box(2.1, 0, -0.04, 2.16, 1.7, 0.04, '#6a4a2a'); g.box(1.8, 1.0, 0.04, 2.46, 1.6, 0.07, '#1e2a24');   // chalkboard
           break;
         }
         case 'roping': {   // dirt pen, pipe fence, the bale dummy at z -1 (horns at 1.1 m), the sled lane across at z -5.5, your spot at z +3
@@ -9782,7 +9810,7 @@ body.decorating :is(#stick, #prompt, #walkhint, #phonebtn, #garbtn, #hud, #menu,
     const toScr = (x, z) => { const cv = document.getElementById('lp-cv'); return [cv.clientWidth / 2 + (x - LP.vx) * LP.sc, cv.clientHeight / 2 + (z - LP.vz) * LP.sc]; };
     const toLot = (sx, sy) => { const cv = document.getElementById('lp-cv'); return [(sx - cv.clientWidth / 2) / LP.sc + LP.vx, (sy - cv.clientHeight / 2) / LP.sc + LP.vz]; };
     window.__zipCable = window.__zipCable || { z0: 54.5, z1: -54.5, y0: 14.3, y1: 4.2, sag: 2.5, at(u) { const C = window.__zipCable; return [C.z0 + (C.z1 - C.z0) * u, C.y0 + (C.y1 - C.y0) * u - C.sag * 4 * u * (1 - u)]; } };
-const ITEM_COL = { roping: '#a8885a', tramp: '#2a2a2e', ropeswing: '#3a7a9a', zip: '#7a5a3a', shoes: '#8a6a42', archery: '#6a8a4a', cage: '#4a7a3a', gym: '#3a3a40', pool: '#3ab0dc', cornhole: '#c8a060', golf: '#5aa84a', trap: '#7a8a6a', pigpen: '#8a6a4a', deerblind: '#6a5a3a', stand: '#b8783a', orchard: '#6a8a3a', apiary: '#d8b040', firepit: '#8a6a4a', meadow: '#9aa84a', smoker: '#5a5a5a', plot: '#c8b08a', barn: '#9a2a22', stable: '#7a5a3a', shop: '#a8aeb4', silo: '#c8ccd0', windmill: '#8a8e92', pond: '#2f6a8a', paddock: '#8aa05a', cattle: '#6a8a3a', horses: '#7a9a4a', hay: '#c8a85a', coop: '#c8b48a', garden: '#5a7a2a', arch: '#6a4a2a', road: '#9a8c74', court: '#b86a3a', helipad: '#7a7e82', pumpjack: '#2a3a5a', strip8: '#3a3c40', strip4: '#3a3c40' };
+const ITEM_COL = { axe: '#8a6a42', roping: '#a8885a', tramp: '#2a2a2e', ropeswing: '#3a7a9a', zip: '#7a5a3a', shoes: '#8a6a42', archery: '#6a8a4a', cage: '#4a7a3a', gym: '#3a3a40', pool: '#3ab0dc', cornhole: '#c8a060', golf: '#5aa84a', trap: '#7a8a6a', pigpen: '#8a6a4a', deerblind: '#6a5a3a', stand: '#b8783a', orchard: '#6a8a3a', apiary: '#d8b040', firepit: '#8a6a4a', meadow: '#9aa84a', smoker: '#5a5a5a', plot: '#c8b08a', barn: '#9a2a22', stable: '#7a5a3a', shop: '#a8aeb4', silo: '#c8ccd0', windmill: '#8a8e92', pond: '#2f6a8a', paddock: '#8aa05a', cattle: '#6a8a3a', horses: '#7a9a4a', hay: '#c8a85a', coop: '#c8b48a', garden: '#5a7a2a', arch: '#6a4a2a', road: '#9a8c74', court: '#b86a3a', helipad: '#7a7e82', pumpjack: '#2a3a5a', strip8: '#3a3c40', strip4: '#3a3c40' };
     function planDraw() {
       const cv = document.getElementById('lp-cv'); if (!cv || !LP.on) return;
       const dpr = Math.min(2, devicePixelRatio || 1), W = cv.clientWidth, Hh = cv.clientHeight;
@@ -53564,7 +53592,7 @@ body.phoning #lopill,body.creating #lopill{display:none}
   }
   function arLane(i) {   // stand on that lane's spot on the line, facing down range
     ARS.li = i; const q = ARS.q, [x, z] = q.W(ARX.lanes[i] + 0.15, ARX.line + 0.35); foot.x = x; foot.z = z; foot.vx = foot.vz = 0; foot.target = null; foot.holder.position.set(x, foot.holder.position.y, z);
-    foot.yaw = foot.camYaw = (q.r || 0) * Math.PI / 2 + Math.PI - Math.PI / 2; foot.holder.rotation.y = foot.yaw;   // side-on: left shoulder to the target
+    foot.yaw = foot.camYaw = (q.r || 0) * Math.PI / 2 - Math.PI / 2; foot.holder.rotation.y = foot.yaw;   // side-on: left shoulder to the target
   }
   function arPull() { for (const a of ARS.arrows) if (a.parent) a.parent.remove(a); ARS.arrows = []; ARS.arrow = null; ARS.n = 0; ARS.tot = 0; ARS.res = null; if (ARS.st === 'end') ARS.st = 'idle'; }
   function arStart(q) {
@@ -53993,7 +54021,7 @@ body.phoning #lopill,body.creating #lopill{display:none}
     R.position.copy(pv); const dir = _rsA.copy(hp).sub(pv).normalize(); R.quaternion.setFromUnitVectors(_rsB.set(0, -1, 0), dir);
     R.userData.r.scale.y = RSX.L; R.userData.stick.position.set(0, -RSX.L, 0); R.userData.knot.position.set(0, -RSX.L + 0.12, 0);
   }
-  function rsFace() { const q = RSS.q; foot.yaw = foot.camYaw = (q.r || 0) * Math.PI / 2 + Math.PI; foot.holder.rotation.y = foot.yaw; }
+  function rsFace() { const q = RSS.q; foot.yaw = foot.camYaw = (q.r || 0) * Math.PI / 2; foot.holder.rotation.y = foot.yaw; }
   function rsReady() {   // back up on the bluff, the rope hooked back in hand
     Object.assign(RSS, { st: 'ready', ph: RSX.ph0, w: 0, rph: RSX.ph0, rw: 0, th: 0, thT: 0, flips: 0, peak: 0, t: 0, res: RSS.res });
     const [x, z] = RSS.q.W(0, 6.75); foot.x = x; foot.z = z; foot.vx = foot.vz = 0; rsFace();
@@ -54129,7 +54157,7 @@ body.phoning #lopill,body.creating #lopill{display:none}
     try { if (window.__horse && window.__horse.HRS.on) window.__horse.off(true); } catch (e) {}
     window.__hbk = 0.0001;
     Object.assign(TPS, { on: true, q, st: 'bounce', y: 0.25, vy: 0, th: 0, thT: 0, seat: false, wasSeat: false, press: -9, t: 0, dip: 0, combo: 0, tricks: [], peak: 0.25, down: 0, last: '', res: null, n: 0, _m: '' });
-    const [x, z] = q.W(0, 0); foot.x = x; foot.z = z; foot.vx = foot.vz = 0; foot.yaw = foot.camYaw = (q.r || 0) * Math.PI / 2 + Math.PI; foot.holder.rotation.y = foot.yaw;
+    const [x, z] = q.W(0, 0); foot.x = x; foot.z = z; foot.vx = foot.vz = 0; foot.yaw = foot.camYaw = (q.r || 0) * Math.PI / 2; foot.holder.rotation.y = foot.yaw;
     tpUI().style.display = 'flex'; save();
     toast('🤸 Tap Bounce right as you sink into the mat to go higher.', 'good');
     return true;
@@ -54267,7 +54295,7 @@ body.phoning #lopill,body.creating #lopill{display:none}
     try { if (window.__horse && window.__horse.HRS.on) window.__horse.off(true); } catch (e) {}
     window.__hbk = 0.0001;
     Object.assign(LSS, { on: true, q, mode: mode || 'dummy', st: 'ready', m: 0, dir: 1, aim: 0, n: 0, catches: 0, heads: 0, t: 0, tt: 0, res: null, last: '', loop: lsLoopMesh(), rope: lsRopeMesh(), sled: mode === 'sled' ? lsSledMesh() : null, fl: null, _m: '' });
-    const [x, z] = q.W(LSX.me[0] + 0.25, LSX.me[1]); foot.x = x; foot.z = z; foot.vx = foot.vz = 0; foot.yaw = foot.camYaw = (q.r || 0) * Math.PI / 2 + Math.PI; foot.holder.rotation.y = foot.yaw;
+    const [x, z] = q.W(LSX.me[0] + 0.25, LSX.me[1]); foot.x = x; foot.z = z; foot.vx = foot.vz = 0; foot.yaw = foot.camYaw = (q.r || 0) * Math.PI / 2; foot.holder.rotation.y = foot.yaw;
     lsUI().style.display = 'flex'; save();
     toast(mode === 'sled' ? '➰ Hank fires up the four-wheeler. Lead the sled.' : '➰ Hold Swing, let go in the green.', 'good');
     return true;
@@ -54290,7 +54318,7 @@ body.phoning #lopill,body.creating #lopill{display:none}
     const yaw = (LSS.mode === 'sled' ? 0 : Math.atan2(tg[0] - LSX.me[0], -(tg[1] - LSX.me[1]))) + aim;
     const range = LSS.mode === 'sled' ? (LSX.me[1] - tg[1]) / Math.cos(yaw) : Math.hypot(tg[0] - LSX.me[0], tg[1] - LSX.me[1]);   // the sled: out to the horns' line along your aim
     const land = [LSX.me[0] + Math.sin(yaw) * range + Math.cos(a) * (off + e), LSX.me[1] - Math.cos(yaw) * range + Math.sin(a) * (off + e)];
-    LSS.fl = { t: 0, from: [LSX.me[0] - 0.2, 2.2, LSX.me[1]], land, open, m };
+    LSS.fl = { t: 0, from: [LSX.me[0] + 0.2, 2.2, LSX.me[1]], land, open, m };
     LSS.st = 'fly'; LSS.n++; R.loops++; lsSnd('whoosh'); return { land: land.map(v => +v.toFixed(2)), open };
   }
   function lsJudge() {   // the loop comes down: where are the horns right now?
@@ -54314,9 +54342,9 @@ body.phoning #lopill,body.creating #lopill{display:none}
     const tg = lsTarget(LSS.tt);
     if (LSS.sled) { const x = lsSledX(LSS.tt), dir = Math.cos(LSS.tt * LSX.sledW) >= 0 ? 1 : -1, [wx, wz] = q.W(x, LSX.sledZ); LSS.sled.position.set(wx, 0.03, wz); LSS.sled.rotation.y = (q.r || 0) * Math.PI / 2 + (dir > 0 ? 0 : Math.PI); }
     // the loop: circling over your head on the swing, out along the arc, then on the horns or in the dirt
-    const L = LSS.loop, hand = lsW3(LSX.me[0] - 0.2, 2.15, LSX.me[1]), spin = LSS.tt * (6 + LSS.m * 9);
+    const L = LSS.loop, hand = ME && ME.fores ? (foot.holder.updateMatrixWorld(true), ME.fores[0].localToWorld(new THREE.Vector3(-0.016, -0.32, 0.036))) : lsW3(LSX.me[0] + 0.2, 2.15, LSX.me[1]), spin = LSS.tt * (6 + LSS.m * 9);
     let lp = null;
-    if (LSS.st === 'swing' || LSS.st === 'ready') { const r = LSS.st === 'swing' ? 0.35 : 0; lp = lsW3(LSX.me[0] - 0.2 + Math.cos(spin) * r, LSS.st === 'swing' ? 2.35 : 1.0, LSX.me[1] + Math.sin(spin) * r); if (L) { L.scale.setScalar(LSS.st === 'swing' ? 0.7 + LSS.m * 0.5 : 0.45); L.rotation.set(LSS.st === 'swing' ? 0.25 : 1.3, 0, 0); } }
+    if (LSS.st === 'swing' || LSS.st === 'ready') { const r = LSS.st === 'swing' ? 0.35 : 0; lp = LSS.st === 'swing' ? new THREE.Vector3(hand.x + Math.cos(spin) * r, hand.y + 0.25, hand.z + Math.sin(spin) * r) : new THREE.Vector3(hand.x, 1.0, hand.z); if (L) { L.scale.setScalar(LSS.st === 'swing' ? 0.7 + LSS.m * 0.5 : 0.45); L.rotation.set(LSS.st === 'swing' ? 0.25 : 1.3, 0, 0); } }
     else if (F) { const u = Math.min(1, F.t / LSX.fly), ly = LSS.st === 'fly' ? F.from[1] + (tg[2] + 0.05 - F.from[1]) * u + 1.2 * Math.sin(u * Math.PI) : LSS.st === 'caught' ? tg[2] - 0.05 : 0.05;
       const lx = LSS.st === 'caught' ? tg[0] : F.from[0] + (F.land[0] - F.from[0]) * u, lz = LSS.st === 'caught' ? tg[1] : F.from[2] + (F.land[1] - F.from[2]) * u;
       lp = lsW3(lx, ly, lz); if (L) { L.scale.setScalar(LSS.st === 'caught' ? 0.32 : 1.0); L.rotation.set(0, 0, 0); } }
@@ -54344,6 +54372,216 @@ body.phoning #lopill,body.creating #lopill{display:none}
   };
   { const _lsFoot = stepFoot; stepFoot = function (dt) { const r = _lsFoot.apply(this, arguments); try { lsStep(Math.min(0.1, dt || 0.016)); } catch (e) { console.warn('roping: ' + e.message); lsOff(true); } return r; }; }
   { const _lsEnter = enterInterior; enterInterior = function () { lsOff(true); return _lsEnter.apply(this, arguments); }; }
+  // ===== AXE THROWING (Kimari 2026-11-30, the ranch's "and more"): 12 ft to a plank target, the axe turns once on the way.
+  // Aim with the arrows (the aim point sways while you wind up), tap Throw to wind up, tap again to let it go: the meter is
+  // how hard. Right in the green the blade turns exactly once and sticks; soft and the handle hits, hard and it over-rotates,
+  // both bounce off. Harder also flies higher. Rings 6-4-3-2-1; on your 5th and 10th you can call Killshot: hit a blue dot
+  // for 8, miss it and get 0. Match Hank 10 axes each (for fun or $200), or throw 10 on your own. =====
+  const AXX = { c: [0, 1.52], face: -3.895, me: [0, 0.15], hank: [1.0, 0.6], rings: [[0.086, 6], [0.172, 4], [0.262, 3], [0.352, 2], [0.442, 1]], dot: 0.05, dots: [[-0.33, 0.42], [0.33, 0.42]],
+    ideal: 0.55, sweet: [0.44, 0.66], clean: 0.06, spinK: 2.0, liftK: 0.5, fly: 0.42, board: [0.75, 0.3, 2.4], axes: 10, bet: 200 };
+  const AXS = { on: false, q: null, mode: 'solo', st: 'ready', turn: 'me', m: 0, dir: 1, aim: [0, 0], sway: [0, 0], t: 0, tt: 0, n: { me: 0, ai: 0 }, pts: { me: 0, ai: 0 }, call: false, fl: null, axes: [], held: null, hank: null, ret: null, res: null, last: '', bet: 0, ui: null, freeze: false, noise: true, hx: 1 };
+  const axeS = () => { const A = S.axe && typeof S.axe === 'object' ? S.axe : (S.axe = {}); for (const k of ['w', 'l', 'best', 'bulls', 'kills', 'throws']) A[k] = A[k] | 0; return A; };
+  const axW3 = (lx, y, lz) => { const [x, z] = AXS.q.W(lx, lz); return new THREE.Vector3(x, y, z); };
+  const axYaw = () => { const [x0, z0] = AXS.q.W(0, 0), [x1, z1] = AXS.q.W(0, 1); return Math.atan2(x1 - x0, z1 - z0); };   // facing the board (the rig's yaw points back over your shoulder)
+  const axKillTurn = who => AXS.n[who] % 5 === 4;   // your 5th and 10th axe
+  // points for a stuck axe at (x, y) off the bull (killshot called: the dot or nothing)
+  function axPoints(x, y, call) {
+    if (call) return AXX.dots.some(([dx, dy]) => Math.hypot(x - dx, y - dy) <= AXX.dot) ? 8 : 0;
+    const d = Math.hypot(x, y); for (const [r, p] of AXX.rings) if (d <= r) return p; return 0;
+  }
+  const _axG = {};
+  function axMesh(col) {   // origin = the blade's edge; head up (+y side), blade edge toward -z, the handle down to the grip
+    if (!_axG.h) { _axG.h = new THREE.BoxGeometry(0.032, 0.42, 0.024); _axG.b = new THREE.BoxGeometry(0.018, 0.1, 0.12); _axG.p = new THREE.BoxGeometry(0.024, 0.06, 0.05); _axG.k = new THREE.BoxGeometry(0.04, 0.03, 0.03); }
+    const g = new THREE.Group(), wood = new THREE.MeshStandardMaterial({ color: 0xa07848, roughness: 0.7 }), steel = new THREE.MeshStandardMaterial({ color: 0x9aa2aa, metalness: 0.85, roughness: 0.35 }), tape = new THREE.MeshStandardMaterial({ color: col, roughness: 0.6 });
+    const add = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; g.add(o); return o; };
+    add(_axG.h, wood, 0, -0.24, 0.07); add(_axG.b, steel, 0, -0.02, 0.06 - 0.06); add(_axG.p, steel, 0, -0.03, 0.095); add(_axG.k, tape, 0, -0.43, 0.07); add(_axG.k, tape, 0, -0.39, 0.07);
+    scene.add(g); return g;
+  }
+  const _axMid = new THREE.Vector3(0, -0.2, 0.07), _axGrip = new THREE.Vector3(0, -0.41, 0.07), _axE = new THREE.Euler(0, 0, 0, 'YXZ'), _axV = new THREE.Vector3(), _axA = new THREE.Vector3(), _axB = new THREE.Vector3(), _axH = new THREE.Vector3(), _axZ = new THREE.Vector3();
+  function axPose(m, th, at, pivot) {   // turn the axe to pitch th (item frame) and put its pivot point at world 'at'
+    _axE.set(th, (AXS.q.r || 0) * Math.PI / 2, 0); m.rotation.copy(_axE); _axV.copy(pivot).applyEuler(_axE); m.position.copy(at).sub(_axV);
+  }
+  function axHankMesh() {   // Hank, a real person: work jacket, straw hat
+    let sd = 4242; const R = () => (sd = (sd * 16807) % 2147483647) / 2147483647; R();
+    const P = PEOPLE.build({ ...PEOPLE.randomLook(R, false), top: 'mw_carhartt', hat: 'mm_tejana', mask: 'no_mask', bag: 'no_bag', extras: [] }, 1), g = new THREE.Group();
+    P.root.rotation.y = Math.PI; g.add(P.root); g.userData.P = P; scene.add(g); return g;
+  }
+  function axUI() {
+    if (AXS.ui) return AXS.ui;
+    const d = AXS.ui = document.createElement('div'); d.id = 'axeui';
+    d.style.cssText = 'position:fixed;right:112px;bottom:calc(150px + env(safe-area-inset-bottom));z-index:31;display:flex;flex-direction:column;align-items:flex-end;gap:8px;font:800 16px system-ui,sans-serif';
+    const sb = 'padding:10px 12px;border-radius:14px;background:rgba(20,16,12,.78);color:#fff;border:1px solid rgba(255,255,255,.25)';
+    d.innerHTML = '<div id="axemsg" style="padding:6px 12px;border-radius:12px;background:rgba(12,10,8,.78);color:#fff;max-width:62vw;text-align:right"></div>'
+      + `<div style="position:relative;width:220px;height:14px;border-radius:7px;background:rgba(255,255,255,.18);overflow:hidden"><div style="position:absolute;top:0;bottom:0;left:${AXX.sweet[0] * 100}%;width:${(AXX.sweet[1] - AXX.sweet[0]) * 100}%;background:rgba(61,220,132,.7)"></div><div id="axepin" style="position:absolute;top:0;bottom:0;width:5px;margin-left:-2px;background:#ffd23a"></div></div>`
+      + `<div style="display:flex;gap:6px"><button id="axel" class="btn" style="${sb}">◀</button><button id="axeu" class="btn" style="${sb}">▲</button><button id="axed" class="btn" style="${sb}">▼</button><button id="axer" class="btn" style="${sb}">▶</button></div>`
+      + `<div style="display:flex;gap:6px"><button id="axek" class="btn" style="${sb}">🎯 Killshot</button><button id="axedone" class="btn" style="${sb}">Done</button>`
+      + '<button id="axego" class="btn" style="padding:16px 20px;border-radius:18px;background:#8a5a2a;color:#fff;border:1px solid rgba(255,255,255,.3);font-size:19px;touch-action:none">🪓 Throw</button></div>';
+    document.body.appendChild(d);
+    d.querySelector('#axego').addEventListener('pointerdown', e => { e.preventDefault(); axPress(); });
+    d.querySelector('#axel').onclick = () => axAim(-1, 0); d.querySelector('#axer').onclick = () => axAim(1, 0);
+    d.querySelector('#axeu').onclick = () => axAim(0, 1); d.querySelector('#axed').onclick = () => axAim(0, -1);
+    d.querySelector('#axek').onclick = () => axCall(); d.querySelector('#axedone').onclick = () => axOff();
+    addEventListener('keydown', e => { if (!AXS.on || e.repeat) return; if (e.code === 'Space') { e.preventDefault(); axPress(); }
+      if (e.code === 'ArrowLeft' || e.code === 'KeyA') axAim(-1, 0); if (e.code === 'ArrowRight' || e.code === 'KeyD') axAim(1, 0); if (e.code === 'ArrowUp' || e.code === 'KeyW') axAim(0, 1); if (e.code === 'ArrowDown' || e.code === 'KeyS') axAim(0, -1); if (e.code === 'KeyK') axCall(); });
+    return d;
+  }
+  function axAim(sx, sy) { if (!AXS.on || AXS.turn !== 'me' || (AXS.st !== 'ready' && AXS.st !== 'wind')) return; AXS.aim[0] = clamp(AXS.aim[0] + sx * 0.03, -0.6, 0.6); AXS.aim[1] = clamp(AXS.aim[1] + sy * 0.03, -0.6, 0.7); }
+  function axCall() {
+    if (!AXS.on || AXS.turn !== 'me' || AXS.st !== 'ready') return;
+    if (!axKillTurn('me')) { toast('Killshot is only on your 5th and 10th axe.', 'bad'); return; }
+    AXS.call = !AXS.call; if (AXS.call && Math.abs(AXS.aim[1]) < 0.2) AXS.aim = [AXX.dots[1][0], AXX.dots[1][1]];
+    else if (!AXS.call) AXS.aim = [0, 0];
+  }
+  function axSnd(k) {
+    const ctx = audioCtx(); if (!ctx || ctx.state !== 'running') return; const t = ctx.currentTime;
+    const o = ctx.createOscillator(), g = ctx.createGain(); o.type = k === 'clang' ? 'square' : k === 'whoosh' ? 'sawtooth' : 'triangle';
+    o.frequency.setValueAtTime(k === 'clang' ? 760 : k === 'whoosh' ? 260 : 140, t); o.frequency.exponentialRampToValueAtTime(k === 'clang' ? 520 : k === 'whoosh' ? 90 : 60, t + 0.12);
+    g.gain.setValueAtTime(k === 'whoosh' ? 0.05 : 0.32, t); g.gain.exponentialRampToValueAtTime(0.001, t + (k === 'clang' ? 0.3 : 0.16)); o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + 0.32);
+  }
+  function axStart(q, mode, bet) {
+    if (AXS.on) return false;
+    if (!foot.on || inside) { toast('Step up to the line.', 'bad'); return false; }
+    if (bet && !spend(bet, 'Axe throwing with Hank')) return false;
+    try { if (window.__horse && window.__horse.HRS.on) window.__horse.off(true); } catch (e) {}
+    window.__hbk = 0.0001;
+    const vs = mode === 'hank';
+    Object.assign(AXS, { on: true, q, mode: vs ? 'hank' : 'solo', st: 'ready', turn: 'me', m: 0, dir: 1, aim: [0, 0], sway: [0, 0], t: 0, tt: 0, n: { me: 0, ai: 0 }, pts: { me: 0, ai: 0 }, call: false, fl: null, axes: [], res: null, last: '', bet: bet || 0, hx: 1, _m: '' });
+    AXS.held = axMesh(0x2a6ad0); AXS.hank = vs ? axHankMesh() : null; AXS.hheld = vs ? axMesh(0xc83a2a) : null;
+    if (!AXS.ret) { AXS.ret = new THREE.Mesh(new THREE.TorusGeometry(0.035, 0.006, 6, 20), new THREE.MeshBasicMaterial({ color: 0xffd23a, toneMapped: false })); }
+    scene.add(AXS.ret);
+    const [x, z] = q.W(AXX.me[0], AXX.me[1]); foot.x = x; foot.z = z; foot.vx = foot.vz = 0; foot.yaw = foot.camYaw = axYaw(); foot.holder.rotation.y = foot.yaw; foot.holder.position.set(x, foot.holder.position.y, z);
+    axUI().style.display = 'flex'; save();
+    toast(vs ? `🪓 Hank grabs his axe.${bet ? ` ${money(bet)} on it.` : ''} 10 each, high score wins.` : '🪓 Tap Throw to wind up, tap again in the green.', 'good');
+    return true;
+  }
+  function axClear() { for (const a of AXS.axes) if (a.m.parent) a.m.parent.remove(a.m); AXS.axes = []; }
+  function axOff(quiet) {
+    if (!AXS.on) return; AXS.on = false; delete window.__hbk;
+    axClear(); for (const k of ['held', 'hheld', 'hank', 'ret']) { const o = AXS[k]; if (o && o.parent) o.parent.remove(o); if (k !== 'ret') AXS[k] = null; if (k === 'hank' && o) try { PEOPLE.dispose(o.userData.P); } catch (e) {} }
+    if (ME && ME.upper) ME.upper.rotation.set(0, 0, 0);
+    if (AXS.ui) AXS.ui.style.display = 'none'; save();
+    if (!quiet) toast(AXS.st === 'over' ? 'Hung the axes up.' : AXS.n.me ? `🪓 ${AXS.pts.me} points from ${AXS.n.me} axes.` : 'Hung the axes up.');
+  }
+  function axPress() {
+    if (!AXS.on) return;
+    if (AXS.st === 'over') { const q = AXS.q, mode = AXS.mode; axOff(true); axStart(q, mode === 'hank' ? 'hank' : 'solo', 0); return; }
+    if (AXS.turn !== 'me') return;
+    if (AXS.st === 'ready') { AXS.st = 'wind'; AXS.m = 0; AXS.dir = 1; }
+    else if (AXS.st === 'wind') axThrow('me', AXS.m, AXS.aim[0] + AXS.sway[0], AXS.aim[1] + AXS.sway[1]);
+  }
+  // let it go: power m sets the turns (1 in the middle of the green) and lifts the hit; (x, y) is where it was aimed on the board
+  function axThrow(who, m, x, y, call) {
+    if (!AXS.on) return null;
+    const spins = 1 + (m - AXX.ideal) * AXX.spinK, hx = x, hy = y + (m - AXX.ideal) * AXX.liftK;
+    if (call == null) call = who === 'me' && AXS.call;
+    const from = who === 'me' ? [AXX.me[0] + 0.12, 2.05, AXX.me[1] - 0.15] : [AXX.me[0] + 0.24, 2.1, AXX.me[1] - 0.15];
+    const m3 = axMesh(who === 'me' ? 0x2a6ad0 : 0xc83a2a);
+    const F = { who, m: m3, pw: m, t: 0, from, hit: [hx, hy], spins, call, th0: 0.35, th1: -0.35 - (spins - 1) * Math.PI * 2 - Math.PI * 2, st: 'fly' };
+    AXS.axes.push(F); AXS.fl = F; AXS.st = 'fly'; AXS.t = 0; AXS.n[who]++; if (who === 'me') AXS.call = false;
+    axSnd('whoosh'); return { spins: +spins.toFixed(2), hit: [+hx.toFixed(3), +hy.toFixed(3)] };
+  }
+  function axJudge(F) {   // the axe reaches the board: stick, bounce, or nothing but air
+    const A = axeS(), off = Math.abs(F.pw - AXX.ideal), [x, y] = F.hit, onB = Math.abs(x) <= AXX.board[0] && y + AXX.c[1] >= AXX.board[1] && y + AXX.c[1] <= AXX.board[2];
+    let kind, pts = 0;
+    if (!onB) kind = 'wide';
+    else if (F.pw < AXX.sweet[0] || F.pw > AXX.sweet[1]) kind = F.pw < AXX.ideal ? 'handle' : 'over';
+    else { kind = off <= AXX.clean ? 'stick' : 'heel'; pts = axPoints(x, y, F.call); }
+    F.kind = kind; F.pts = pts;
+    if (kind === 'stick' || kind === 'heel') { F.st = 'stuck'; axSnd('thunk'); } else { F.st = 'drop'; F.v = [(Math.random() - 0.5) * 0.6, 1.2, 1.4]; F.p = null; axSnd(kind === 'wide' ? 'thunk' : 'clang'); }
+    AXS.pts[F.who] += pts;
+    if (F.who === 'me') { A.throws++; if (pts === 6 && !F.call) A.bulls++; if (pts === 8) A.kills++; }
+    const nm = F.who === 'me' ? 'You' : 'Hank';
+    AXS.res = { who: F.who, kind, pts, spins: +F.spins.toFixed(2), call: !!F.call };
+    AXS.last = `${nm}: ` + (kind === 'wide' ? 'missed the board.' : kind === 'handle' ? 'handle hit, bounced off. Throw it harder.' : kind === 'over' ? 'over-rotated, bounced off. Ease up.' : F.call ? (pts ? '💥 KILLSHOT! 8' : 'called killshot, missed the dot. 0') : pts === 6 ? '🎯 BULLSEYE! 6' : pts ? `stuck it, ${pts}` : 'stuck it outside the rings, 0');
+    if (kind === 'heel' && pts) AXS.last += ' (just the heel)';
+    AXS.st = 'result'; AXS.t = 0; save();
+  }
+  function axNext() {   // whose axe is next, or is it over
+    const vs = AXS.mode === 'hank', me = AXS.n.me, ai = AXS.n.ai, A = axeS();
+    if (me >= AXX.axes && (!vs || ai >= AXX.axes)) {
+      AXS.st = 'over'; if (AXS.pts.me > A.best) A.best = AXS.pts.me;
+      if (!vs) AXS.last = `🪓 ${AXS.pts.me} points from ${AXX.axes} axes.${AXS.pts.me >= A.best ? ' Your best.' : ''} Tap to throw again.`;
+      else { const a = AXS.pts.me, b = AXS.pts.ai; if (a > b) { A.w++; if (AXS.bet) S.cash += AXS.bet * 2; } else if (a < b) A.l++; else if (AXS.bet) S.cash += AXS.bet;
+        AXS.last = a > b ? `🏆 You beat Hank ${a}-${b}!${AXS.bet ? ` +${money(AXS.bet * 2)}` : ''}` : a < b ? `Hank wins ${b}-${a}. "Let the axe do the work."` : `Tied ${a}-${b}.${AXS.bet ? ' Money back.' : ''}`;
+        toast(AXS.last, a > b ? 'good' : a < b ? 'bad' : ''); }
+      save(); return;
+    }
+    AXS.turn = vs && me > ai ? 'ai' : 'me'; AXS.st = AXS.turn === 'me' ? 'ready' : 'aiwait'; AXS.t = 0;
+    if (AXS.turn === 'me') { AXS.call = false; if (Math.abs(AXS.aim[1]) > 0.3) AXS.aim = [0, 0]; }
+  }
+  function axHankThrow() {   // Hank: steady, not perfect; behind going into his last axe he calls the killshot
+    const n = AXS.noise ? 1 : 0, gs = () => (Math.random() + Math.random() + Math.random() - 1.5) * 1.15;
+    const call = axKillTurn('ai') && AXS.n.ai === AXX.axes - 1 && AXS.pts.me - AXS.pts.ai >= 3 && AXS.pts.me - AXS.pts.ai <= 8, tg = call ? AXX.dots[0] : [0, 0];
+    return axThrow('ai', AXX.ideal + gs() * 0.07 * n, tg[0] + gs() * 0.1 * n, tg[1] + gs() * 0.1 * n, call);
+  }
+  function axStep(dt, manual) {
+    if (!AXS.on) return; if (AXS.freeze && !manual) dt = 0;
+    if (!foot.on || inside) { axOff(true); return; }
+    const q = AXS.q; foot.vx = foot.vz = 0; AXS.t += dt; AXS.tt += dt;
+    if (AXS.st === 'wind') { AXS.m += AXS.dir * dt / 0.9; if (AXS.m >= 1) { AXS.m = 1; AXS.dir = -1; } if (AXS.m <= 0) { AXS.m = 0; AXS.dir = 1; } }
+    const k = AXS.st === 'wind' ? 1 + AXS.m * 0.8 : 1; AXS.sway = AXS.noise ? [Math.sin(AXS.tt * 1.3) * 0.035 * k, Math.sin(AXS.tt * 2.1 + 1) * 0.03 * k] : [0, 0];
+    if (AXS.st === 'aiwait' && AXS.t > 1.0) axHankThrow();
+    if (AXS.st === 'result' && AXS.t > 1.4) { for (const a of AXS.axes) if (a !== AXS.fl && a.m.parent) a.m.parent.remove(a.m); AXS.axes = AXS.axes.filter(a => a === AXS.fl); axNext(); }
+    // the axes: flying (pitching over as it goes), stuck in the board, or knocked down onto the pad
+    for (const F of AXS.axes) {
+      const hitW = axW3(F.hit[0], AXX.c[1] + F.hit[1], AXX.face);
+      if (F.st === 'fly') {
+        F.t += dt; const u = Math.min(1, F.t / AXX.fly), th = F.th0 + (F.th1 - F.th0) * u;
+        _axE.set(F.th1, (q.r || 0) * Math.PI / 2, 0); _axA.copy(_axMid).applyEuler(_axE).add(hitW);   // where the middle ends up
+        const s0 = axW3(F.from[0], F.from[1], F.from[2]); _axB.lerpVectors(s0, _axA, u); _axB.y += 0.25 * Math.sin(Math.PI * u);
+        axPose(F.m, th, _axB, _axMid);
+        if (u >= 1) axJudge(F);
+      } else if (F.st === 'stuck') axPose(F.m, F.kind === 'heel' ? -0.6 : -0.35, hitW, _axZ);
+      else if (F.st === 'drop') {
+        if (!F.p) { F.p = [F.hit[0], AXX.c[1] + F.hit[1], AXX.face + 0.1]; F.th = F.th1; }
+        if (F.p[1] > 0.06) { F.v[1] -= 9.8 * dt; for (let i = 0; i < 3; i++) F.p[i] += F.v[i] * dt; F.th += 9 * dt; if (F.p[1] <= 0.06) { F.p[1] = 0.06; F.th = Math.PI / 2; } }
+        axPose(F.m, F.th, axW3(F.p[0], F.p[1], F.p[2]), _axMid);
+      }
+    }
+    // the throwers: you step aside while Hank throws
+    const hk = AXS.hank, hTurn = AXS.mode === 'hank' && (AXS.turn === 'ai' && AXS.st !== 'over');
+    const want = hTurn ? 0 : 1; AXS.hx += (want - AXS.hx) * Math.min(1, dt * 5);
+    const mx = AXX.me[0] - (1 - AXS.hx) * 1.1, [fx, fz] = q.W(mx, AXX.me[1]); foot.x = fx; foot.z = fz; foot.holder.position.x = fx; foot.holder.position.z = fz; foot.yaw = foot.camYaw = axYaw(); foot.holder.rotation.y = foot.yaw;
+    if (hk) { const hxL = AXX.me[0] + 0.1 + AXS.hx * (AXX.hank[0] - 0.1), hzL = AXX.me[1] + AXS.hx * (AXX.hank[1] - AXX.me[1]), [hx, hz] = q.W(hxL, hzL); hk.position.set(hx, foot.holder.position.y, hz); hk.rotation.y = axYaw();
+      // Hank winds up over his head for a beat, then lets it go
+      const HP = hk.userData.P, hw = AXS.st === 'aiwait' ? clamp((AXS.t - 0.35) / 0.6, 0, 1) : 0, hFly = AXS.fl && AXS.fl.who === 'ai' && (AXS.st === 'fly' || AXS.st === 'result');
+      if (HP && HP.upper && window.__ik) { hk.updateMatrixWorld(true); const IK = window.__ik;
+        if (hw > 0) _axA.set(-0.2 + hw * 0.04, 0.2 + hw * 0.42, 0.22 - hw * 0.36); else if (hFly) _axA.set(-0.18, 0.2, 0.5); else _axA.set(-0.24, 0.0, 0.22);
+        IK.armIK(HP, 0, _axA, IK.POLE_A[0], 1); _axB.set(0.22, 0.02, 0.18); IK.armIK(HP, 1, _axB, IK.POLE_A[1], 1);
+        if (AXS.hheld) { const show = AXS.turn === 'ai' && AXS.st === 'aiwait' || AXS.st !== 'fly' && AXS.turn === 'me' && AXS.st !== 'result'; AXS.hheld.visible = show; if (show) { HP.root.updateMatrixWorld(true); axPose(AXS.hheld, hw > 0 ? 0.5 + hw * 0.4 : -1.2, HP.fores[0].localToWorld(_axH.set(-0.016, -0.32, 0.036)), _axGrip); } } }
+    }
+    // your arm + the axe in your hand (hidden while yours is in the air)
+    const P = ME, IK = window.__ik, mine = AXS.turn === 'me' && (AXS.st === 'ready' || AXS.st === 'wind');
+    if (P && P.upper && IK) {
+      foot.holder.updateMatrixWorld(true); P.root.updateMatrixWorld(true); P.upper.rotation.set(0, 0, 0);
+      const flyMe = AXS.st === 'fly' && AXS.fl && AXS.fl.who === 'me';
+      if (AXS.st === 'wind') _axA.set(-0.16, 0.62, -0.02 - AXS.m * 0.14); else if (flyMe || AXS.st === 'result' && AXS.res && AXS.res.who === 'me') _axA.set(-0.18, 0.2, 0.5); else _axA.set(-0.24, 0.0, 0.22);
+      IK.armIK(P, 0, _axA, IK.POLE_A[0], 1); _axB.set(0.22, 0.02, 0.18); IK.armIK(P, 1, _axB, IK.POLE_A[1], 1);
+      if (AXS.held) { AXS.held.visible = mine; if (mine) { P.root.updateMatrixWorld(true); const hand = P.fores[0].localToWorld(_axH.set(-0.016, -0.32, 0.036)); axPose(AXS.held, AXS.st === 'wind' ? 0.5 + AXS.m * 0.5 : -1.2, hand, _axGrip); } }
+    }
+    // the aim point on the board (your turn)
+    if (AXS.ret) { AXS.ret.visible = mine; if (mine) { AXS.ret.position.copy(axW3(AXS.aim[0] + AXS.sway[0], AXX.c[1] + AXS.aim[1] + AXS.sway[1], AXX.face + 0.02)); AXS.ret.rotation.set(0, (q.r || 0) * Math.PI / 2, 0); AXS.ret.material.color.setHex(AXS.call ? 0x3a8aff : 0xffd23a); } }
+    // camera: behind your right shoulder at the board; up close on the board once it lands
+    const close = AXS.st === 'result' || AXS.cam === 'board', side = AXS.turn === 'ai' && !close;
+    const cp = close ? axW3(0.75, 1.75, -1.9) : side ? axW3(1.4, 2.6, 3.0) : axW3(0.85, 2.25, 2.7), la = close ? axW3(0, 1.55, AXX.face) : axW3(0, 1.4, AXX.face);
+    camera.position.copy(cp); camera.lookAt(la);
+    const d = axUI(), vs = AXS.mode === 'hank';
+    const msg = `🪓 ${vs ? `You ${AXS.pts.me} · Hank ${AXS.pts.ai}` : `${AXS.pts.me} pts`} · axe ${Math.min(AXX.axes, AXS.n.me + (AXS.turn === 'me' && AXS.st !== 'over' && AXS.st !== 'result' ? 1 : 0))}/${AXX.axes}${AXS.bet ? ` · ${money(AXS.bet)} on it` : ''}${AXS.call ? ' · 🎯 KILLSHOT called' : ''}${AXS.last ? `<br><span style="font-weight:600;font-size:14px;opacity:.85">${AXS.last}</span>` : ''}`;
+    if (AXS._m !== msg) { d.querySelector('#axemsg').innerHTML = msg; AXS._m = msg; }
+    d.querySelector('#axepin').style.left = (clamp(AXS.m, 0, 1) * 100) + '%';
+    const kb = d.querySelector('#axek'), kOn = AXS.turn === 'me' && AXS.st === 'ready' && axKillTurn('me'); kb.style.opacity = kOn ? '1' : '.4'; kb.style.background = AXS.call ? '#2a6ad0' : 'rgba(20,16,12,.78)';
+    const lab = AXS.st === 'over' ? '🪓 Again' : AXS.turn !== 'me' ? "Hank's axe" : AXS.st === 'ready' ? '🪓 Throw' : AXS.st === 'wind' ? '🪓 Let go' : '…', go = d.querySelector('#axego'); if (go.textContent !== lab) go.textContent = lab;
+  }
+  MENUS.athrow = q => {
+    const A = axeS();
+    return { title: '🪓 Axe throwing', sub: A.throws ? `Best ${A.best}/60 · ${A.bulls} bulls · ${A.kills} killshots${A.w + A.l ? ` · ${A.w}-${A.l} vs Hank` : ''}` : 'Twelve feet, one turn, stick it.', rows: [
+      { t: '🪓 Throw 10', s: 'On your own. Rings 6-4-3-2-1, killshot 8 on axes 5 and 10.', btn: 'Throw', act: () => { closeMenu(); axStart(q, 'solo', 0); } },
+      { t: '🤠 Match Hank', s: '10 axes each, high score wins.', btn: 'Play', act: () => { closeMenu(); axStart(q, 'hank', 0); } },
+      { t: '💵 Match Hank for money', s: `Put ${money(AXX.bet)} up, win ${money(AXX.bet * 2)} back.`, btn: money(AXX.bet), act: () => { closeMenu(); axStart(q, 'hank', AXX.bet); } } ] };
+  };
+  { const _axFoot = stepFoot; stepFoot = function (dt) { const r = _axFoot.apply(this, arguments); try { axStep(Math.min(0.1, dt || 0.016)); } catch (e) { console.warn('axe throwing: ' + e.message); axOff(true); } return r; }; }
+  { const _axEnter = enterInterior; enterInterior = function () { axOff(true); return _axEnter.apply(this, arguments); }; }
+  window.__axe = { AXX, AXS, axeS, start: axStart, off: axOff, press: axPress, throw: axThrow, step: axStep, aim: axAim, call: axCall, points: axPoints, hank: axHankThrow };
   window.__lasso = { LSX, LSS, lassoS, start: lsStart, off: lsOff, down: lsDown, up: lsUp, throw: lsThrow, step: lsStep, target: lsTarget, sledX: lsSledX };
   window.__tramp = { TPX, TPS, trampS, start: tpStart, off: tpOff, bounce: tpBounce, trick: tpTrick, step: tpStep };
   window.__rswing = { RSX, RSS, ropeS, start: rsStart, off: rsOff, press: rsPress, let: rsLet, flip: rsFlip, step: rsStep, hands: rsHands, inWater: rsInWater };
