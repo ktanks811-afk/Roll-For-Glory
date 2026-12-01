@@ -10684,7 +10684,8 @@ const ITEM_COL = { axe: '#8a6a42', roping: '#a8885a', tramp: '#2a2a2e', ropeswin
           const eff = r / Math.sqrt(F) + this.gauss() * c.cov * 0.25 * (1 + 0.8 * p.cold);
           b = 1 / (1 + Math.exp((eff - c.rc) / 0.025)); if (b < 0.02) b = 0;
           if (p.mis > 0 && this.rnd() < p.mis) b = 0;   // spark blowout: the coil can't jump the gap, this cylinder doesn't fire (the stutter)
-          this.carry[i] = (1 - b) * F * 0.45; E = b * F * (1 - 0.5 * r) * (1 + this.gauss() * c.cov * (1 + 0.8 * p.cold));   // plus the ordinary cycle-to-cycle spread (COV)
+          const md = p.mds > 0 && ((this.mdN = (this.mdN | 0) + 1) & 1); if (md) b = 0;   // cylinder deactivation: every other one in the firing order sleeps (valves shut, no fuel)
+          this.carry[i] = md ? 0 : (1 - b) * F * 0.45; E = b * F * (1 - 0.5 * r) * (1 + this.gauss() * c.cov * (1 + 0.8 * p.cold));   // plus the ordinary cycle-to-cycle spread (COV)
         } else { this.carry[i] *= 0.5; b = 0; }
         this.burn[i] = b;
         // the ECU's pop map off the throttle: the fuel stays on and the spark fires way late, so most of the charge burns
@@ -10714,6 +10715,8 @@ const ITEM_COL = { axe: '#8a6a42', roping: '#a8885a', tramp: '#2a2a2e', ropeswin
           const tA = c.tick * (0.55 + 0.45 * this.rnd()) * Math.max(0.25, 1.1 - rpm / 4500), turn = 60 / Math.max(300, rpm);
           this.tk.push(this.pulse(tA, 1e-4, 0.0007, 0, { f: c.tickF * (0.92 + 0.16 * this.rnd()), ph: 0 }), this.pulse(tA * 0.8, 1e-4, 0.0006, turn * 0.95, { f: c.tickF * 1.12, ph: 0 }));
         }
+        // detonation: the end gas lights off on its own and rings the block (the ping), a few degrees after the spark
+        if (p.knk > 0 && fuelOn && b > 0.5 && this.tk.length < 18 && this.rnd() < p.knk) { this.tk.push(this.pulse(c.amp * (0.07 + 0.12 * p.knk) * (0.6 + 0.4 * this.rnd()), 1e-4, 0.0022, (8 + this.rnd() * 12) / (6 * Math.max(300, rpm)), { f: 6000 + 1400 * this.rnd(), ph: 0 })); this.stat.knk = (this.stat.knk || 0) + 1; }
         if (c.di > 0 && fuelOn && this.tk.length < 16) this.tk.push(this.pulse(c.di * (0.7 + 0.3 * this.rnd()) * Math.max(0.2, 1 - rpm / 4000), 1e-4, 0.0004, 60 / Math.max(300, rpm) * 0.6, { f: 5200 + 600 * this.rnd(), ph: 0 }));
         // a misfire on a hot overrun: the fuel lights in the header (pops). Fuel-injected cars cut fuel on decel, so it's the
         // last few cycles before the cut (and carbs keep feeding)
@@ -13709,6 +13712,7 @@ c11|Sauber-Mercedes 5.0 twin turbo V8 (Group C)|v8f|96.5x85|8.5|tt15|720@7000|60
     icool: { label: 'Intercooler', opts: { stock: { name: 'What the boost kit came with', price: 0 }, fmic: { name: 'Front-mount, air-to-air', price: 1100, ic: 'fmic' }, fmicXL: { name: 'Race front-mount (4 in. core)', price: 1900, ic: 'fmicXL' },
       a2w: { name: 'Air-to-water + heat exchanger', price: 2400, ic: 'a2w' }, ice: { name: 'Air-to-water, ice tank', price: 3100, ic: 'ice' } } },
     wgate: { label: 'Wastegates / blow-off', opts: { stock: { name: 'Internal wastegate', price: 0 }, ext44: { name: '44 mm external wastegates', price: 650, gate: 'ext44' }, ext60: { name: '60 mm external wastegates', price: 900, gate: 'ext60' } } },
+    clamps: { label: 'Charge pipe clamps', opts: { stock: { name: 'Factory couplers + worm clamps', price: 0 }, tbolt: { name: 'T-bolt clamps', price: 90 }, vband: { name: 'V-band joints + silicone couplers', price: 380 } } },
     meth: { label: 'Water-methanol injection', opts: { stock: { name: 'None', price: 0 }, kit: { name: 'Water-methanol kit', price: 750, oct: 1.6 } } },
     // bulletproofing (2026-11-26): the parts that keep a built motor alive. They make no power; they raise what the motor
     // and transmission take before they wear (see bpStr), or catch trouble before it hurts anything (the failsafes)
@@ -13775,10 +13779,10 @@ c11|Sauber-Mercedes 5.0 twin turbo V8 (Group C)|v8f|96.5x85|8.5|tt15|720@7000|60
     pinj: { label: 'Port injection kit (DI motors)', opts: { stock: { name: 'None (DI only)', price: 0 },
       kit: { name: 'Port injection kit: spacer + rails, 80 lb/hr injectors, 340 lph lift pump, controller', price: 2400, pinj: 80, ppump: 340, fit: d => d.fuel === 'di', why: 'Only for DI-only motors (port + DI motors already have port injectors: upgrade those)' } } },
   };
-  const ENG_CATS = ['cam', 'rockers', 'lifters', 'springs', 'timing', 'intake', 'tb', 'heads', 'gasket', 'studs', 'hdr', 'cats', 'exh', 'inj', 'pump', 'fpr', 'fuelk', 'hpfp', 'dinj', 'pinj', 'ign', 'plugs', 'gap', 'tuner', 'pistons', 'rods', 'crank', 'bal', 'fly', 'power', 'icool', 'wgate', 'meth', 'cool', 'tstat', 'clnt', 'wpump', 'capr', 'oil', 'oilg', 'sump', 'tcool', 'conv', 'clutch', 'block', 'valves', 'coat', 'safe', 'tprot', 'tbuild'];
+  const ENG_CATS = ['cam', 'rockers', 'lifters', 'springs', 'timing', 'intake', 'tb', 'heads', 'gasket', 'studs', 'hdr', 'cats', 'exh', 'inj', 'pump', 'fpr', 'fuelk', 'hpfp', 'dinj', 'pinj', 'ign', 'plugs', 'gap', 'tuner', 'pistons', 'rods', 'crank', 'bal', 'fly', 'power', 'icool', 'clamps', 'wgate', 'meth', 'cool', 'tstat', 'clnt', 'wpump', 'capr', 'oil', 'oilg', 'sump', 'tcool', 'conv', 'clutch', 'block', 'valves', 'coat', 'safe', 'tprot', 'tbuild'];
   // the Engine Lab groups them like a build sheet
   const ENG_GROUPS = [['Valvetrain', ['cam', 'rockers', 'lifters', 'springs', 'timing']], ['Heads & intake', ['heads', 'gasket', 'studs', 'intake', 'tb']], ['Exhaust', ['hdr', 'cats', 'exh']],
-    ['Fuel & tune', ['hpfp', 'dinj', 'pinj', 'inj', 'pump', 'fpr', 'fuelk', 'tuner', 'ign', 'plugs', 'gap']], ['Bottom end', ['pistons', 'rods', 'crank', 'bal', 'fly']], ['Boost', ['power', 'icool', 'wgate', 'meth']], ['Cooling & drivetrain', ['cool', 'tstat', 'clnt', 'wpump', 'capr', 'oil', 'oilg', 'sump', 'tcool', 'conv', 'clutch']], ['Bulletproofing', ['block', 'valves', 'coat', 'safe', 'tprot', 'tbuild']]];
+    ['Fuel & tune', ['hpfp', 'dinj', 'pinj', 'inj', 'pump', 'fpr', 'fuelk', 'tuner', 'ign', 'plugs', 'gap']], ['Bottom end', ['pistons', 'rods', 'crank', 'bal', 'fly']], ['Boost', ['power', 'icool', 'clamps', 'wgate', 'meth']], ['Cooling & drivetrain', ['cool', 'tstat', 'clnt', 'wpump', 'capr', 'oil', 'oilg', 'sump', 'tcool', 'conv', 'clutch']], ['Bulletproofing', ['block', 'valves', 'coat', 'safe', 'tprot', 'tbuild']]];
   // the build on this car (saved with it): part id per category, a custom cam, the valved exhaust state
   // PartsHub parts (stages from the 2D game) and the old one-tap mods become real parts here, so they change the physics
   // instead of multiplying horsepower. Anything set in the Engine Lab (c.eb) wins.
@@ -13834,7 +13838,7 @@ c11|Sauber-Mercedes 5.0 twin turbo V8 (Group C)|v8f|96.5x85|8.5|tt15|720@7000|60
     if (o.fit && !o.fit(D)) return o.why || 'Does not fit this engine';
     if (o.fitB && !o.fitB(b)) return o.why2 || o.why || 'Needs another part first';
     const boosted = !!(D.power || (b.power && b.power !== 'stock')), pk = (ENG_PARTS.power.opts[b.power] || {}), kitK = ((pcOf(b, 'power') || {}).o || pk).kit, turbo = kitK ? kitK.kind === 'turbo' : !!(D.power && D.power.kind === 'turbo');
-    if ((cat === 'meth' || cat === 'icool') && !boosted) return cat === 'meth' ? 'Boosted engines only: it cools the charge so it takes more boost and timing' : 'Needs a turbo or supercharger first';
+    if ((cat === 'meth' || cat === 'icool' || cat === 'clamps') && !boosted) return cat === 'meth' ? 'Boosted engines only: it cools the charge so it takes more boost and timing' : 'Needs a turbo or supercharger first';
     if (cat === 'wgate' && !turbo) return 'Turbo engines only';
     if ((cat === 'inj' || cat === 'pump') && /^di$/.test(D.fuel) && !(b.pinj && b.pinj !== 'stock')) return 'Direct injection only: add a port injection kit first (then port injectors and a bigger lift pump fit)';
     if (cat === 'inj' && D.fuel === 'carb') return 'Carbureted: fuel comes through the carb (see throttle body / carb)';
@@ -13921,6 +13925,7 @@ c11|Sauber-Mercedes 5.0 twin turbo V8 (Group C)|v8f|96.5x85|8.5|tt15|720@7000|60
     for (const [br, pk] of [['MSD', 1.0], ['Granatelli', 0.9], ['ICM', 0.6], ['Holley', 0.9], ['AEM', 1.0], ['Accel', 0.8], ['IGN-1A', 1.5]]) pcAdd('ign', 'coils', br, `${br} high-output coil packs`, 420 * pk, { ign: 1, sg: 1.15 });
     for (const [br, n, pk, sg] of [['MSD', '6AL-2 ignition box', 1.0, 1.3], ['MSD', '7AL-2 Plus ignition box', 1.35, 1.36], ['Crane', 'HI-6 ignition box', 0.9, 1.28], ['Holley', 'Dual Sync CD box', 1.1, 1.3]]) pcAdd('ign', 'cdi', br, `${br} ${n}`, 480 * pk, { ign: 1, sg, cdi: 1 });
     for (const [br, n, pk, sg] of [['MSD', 'Blaster SS coils + 7AL box', 1.0, 1.45], ['IGN-1A', 'race coils + CDI-1A box', 1.1, 1.5], ['Holley', 'EFI smart coils + CD box', 0.9, 1.42], ['AEM', 'race coils + CD box', 0.95, 1.44]]) pcAdd('ign', 'race', br, `${br} ${n}`, 1150 * pk, { ign: 1, sg, cdi: 1 });
+    for (const [br, pk] of [['Vibrant', 1], ['HPS', 1.1], ['Mishimoto', 0.95]]) { pcAdd('clamps', 'tbolt', br, `${br} T-bolt clamp kit`, 90 * pk, {}); pcAdd('clamps', 'vband', br, `${br} V-band joints + silicone couplers`, 380 * pk, {}); }
     for (const [br, pk] of [['NGK', 1], ['Brisk', 1.1], ['Denso', 0.9]]) for (const [g, id] of [['.032', 'g032'], ['.028', 'g028'], ['.025', 'g025'], ['.022', 'g022']]) pcAdd('gap', id, br, `${br} plugs gapped to ${g} in.`, 40 * pk, { gap: +('0' + g) });
     for (const [br, pk] of [['NGK', 1], ['Brisk', 1.1], ['Autolite', 0.7], ['Denso', 0.9], ['Bosch', 0.85]]) for (const [h, hn, k] of [[1, 'one step colder', 0.5], [2, 'two steps colder', 0.9], [3, 'three steps colder', 1.2]])
       pcAdd('plugs', 'cold', br, `${br} iridium plugs, ${hn}`, 90 * pk + h * 10, { knA: k, coldPlug: h });
@@ -36647,7 +36652,7 @@ ${Rd.warn.concat(mxWarn(D, Rd, Sd), Rd.fiH && Rd.fiH.kind !== 'turbo' && Sd.disp
     const hp = Math.max(0, (vd.Te || 0) * Math.abs(vd.we) / 745.7), duty = R.X.fuelHp ? 80 * hp / R.X.fuelHp : 0;
     let spin = 0; const V = vd.V; if (vd.kap && V && V.T) for (let k = 0; k < 4; k++) { const x = Math.abs(vd.kap[k] || 0) / ((V.T[k] && V.T[k].kp) || 0.1); if (!(vd.lift && vd.lift[k] > 0.004)) spin = Math.max(spin, x); }
     const r1 = v => Math.round(v * 10) / 10;
-    return [Math.round(rpm), r1(Math.hypot(TIRE.vx || 0, TIRE.vz || 0) * 2.237), vd.g || 0, Math.round(thr * 100), r1(psi), r1(lam * st), r1(kn), Math.round(TIRE.iat != null ? TIRE.iat : 30), Math.round(ENGT.T || 90), Math.round(DMG.oilT != null ? DMG.oilT : (ENGT.T || 90) + 10), Math.round(hp), Math.round(duty), Math.round((1 - (vd.tcK == null ? 1 : vd.tcK)) * 100), spin > 1.4 ? 1 : 0];
+    return [Math.round(rpm), r1(Math.hypot(TIRE.vx || 0, TIRE.vz || 0) * 2.237), vd.g || 0, Math.round(thr * 100), r1(psi), r1(lam * st), r1(kn), Math.round(window.__soak ? __soak.soakIat(c) : TIRE.iat != null ? TIRE.iat - 273.15 : 30), Math.round(ENGT.T || 90), Math.round(DMG.oilT != null ? DMG.oilT : (ENGT.T || 90) + 10), Math.round(hp), Math.round(duty), Math.round((1 - (vd.tcK == null ? 1 : vd.tcK)) * 100), spin > 1.4 ? 1 : 0];
   }
   function dlStep(h) {
     const c = S && S.car; if (!c || isEV(c) || c.swap) { DL.cur = null; return; }
@@ -36852,7 +36857,7 @@ ${Rd.warn.concat(mxWarn(D, Rd, Sd), Rd.fiH && Rd.fiH.kind !== 'turbo' && Sd.disp
     } catch (e) { return null; }
   }
   function pgNeedTxt(c) { const N = pgNeed(c); if (!N) return ''; const cur = String(engFuel(c)).replace('+', ''), lose = PG.includes(cur) && N.hp[cur] ? N.hp[N.g] - N.hp[cur] : 0;
-    return `<span class="note">Wants ${N.g}+ (${PG.map(g => g + ': ' + N.hp[g]).join(' · ')} hp)${lose > 2 ? ` · on ${cur} it's losing ${lose} hp to knock` : ''}</span>`; }
+    return `<span class="note">Wants ${N.g}+ (${PG.map(g => g + ': ' + N.hp[g]).join(' · ')} hp)${lose > 2 ? ` · on ${cur} it's losing ${lose} hp to knock, and you can hear it ping` : ''}</span>`; }
   const pgPrice = g => { const r = G.gas.regular || 3.1, pr = G.gas.premium || 3.9; return g === '87' ? r : g === '91' ? (r + pr) / 2 : g === '93' ? pr : g === '100' ? pr * 2.3 : g === 'e85' ? r * 0.92 : pr; };
   const _pgFuel = MENUS.fuel;
   MENUS.fuel = function (p) {
@@ -36953,7 +36958,7 @@ ${Rd.warn.concat(mxWarn(D, Rd, Sd), Rd.fiH && Rd.fiH.kind !== 'turbo' && Sd.disp
   function sgApply(R) {
     const D = R.D; if (!D || D.diesel) { R.sg = null; return R; }
     if (!SG_CAL[D.id]) { const R0 = _sgEngModel(D, ENG_STOCK_BUILD, '93'); let m = 0; for (let i = 10; i < R0.tab.length; i++) { const n = i * R0.step; if (n > R0.red) break; m = Math.max(m, sgDem(R0.cr, 1 + (R0.psiTab[i] || 0) / 14.7, sgGap0(D)) / sgFall(false, n)); } SG_CAL[D.id] = (D.power ? 1.2 : 1.5) * Math.max(0.5, m); }
-    const sp = sgSpec(R.b), gap0 = sgGap0(D), gap = sp.gap || gap0, S0 = SG_CAL[D.id] * sp.k, gk = 1 - Math.max(0, gap0 - gap) * 0.8;
+    const sp = sgSpec(R.b), gap0 = sgGap0(D), gap = (sp.gap || gap0) + ((R.b.sv && R.b.sv.pg) || 0) / 1000, S0 = SG_CAL[D.id] * sp.k, gk = 1 - Math.max(0, gap0 - gap) * 0.8;
     let mMin = 9, n1 = 0, lost = 0, nMin = 0, pk = 0, nT = 0, pw = 0, nP = 0; const hp0 = R.hp, mTab = [];
     for (let i = 0; i < R.tab.length; i++) { const n = i * R.step; if (n < 400) { mTab.push(null); continue; }
       const need = sgDem(R.cr, 1 + (R.psiTab[i] || 0) / 14.7, gap), have = S0 * sgFall(sp.cdi, n), m = have / need; mTab.push([need, have]);
@@ -37077,6 +37082,331 @@ ${Rd.warn.concat(mxWarn(D, Rd, Sd), Rd.fiH && Rd.fiH.kind !== 'turbo' && Sd.disp
   };
   window.__air = { AIR, AIR_LOC, AIR_REF, airCalc, airNow, airEffOf, airShare, airHtml };
   // ==== air & altitude (end) ====
+  // ==== fuel burn (begin) ====
+  // Stage 17 of the engine upgrades (2026-12-01): the tank drains by what the motor does, not a flat 22 mpg. Fuel flow
+  // is the power it makes divided by how efficiently it makes it, plus what it takes just to spin over (idle, pumping,
+  // friction). A big motor at full throttle drinks, a light cruise in top gear sips, and lifting at speed cuts fuel (DFCO).
+  // E85 carries about 30% less energy per gallon, so it takes more of it. A diesel turns more of its fuel into work.
+  // The Build tab estimates city / highway mpg for the draft, and a trip computer keeps the real numbers.
+  const FE_FUEL = { gas: [43.4, 0.745], e85: [29.2, 0.781], c16: [43.2, 0.72], diesel: [43.0, 0.835] };   // MJ/kg, kg/L
+  const FE = { id: null, mi: 0, gal: 0, inst: 0, t: 9, live: 0 };
+  const feKind = (D, fuel) => D && D.diesel ? 'diesel' : String(fuel).replace('+', '') === 'e85' ? 'e85' : String(fuel).replace('+', '') === 'c16' ? 'c16' : 'gas';
+  // fuel burned, gallons per second, making P watts at rpm n (Pmax = what it could make there, wide open)
+  function feRate(R, P, n, Pmax, fuel) {
+    const D = R.D, kind = feKind(D, fuel), F = FE_FUEL[kind], load = clamp(P / Math.max(1, Pmax), 0, 1);
+    let eta = D.diesel ? 0.4 : (R.boostKind ? 0.3 : 0.32) + (D.fuel === 'di' || D.fuel === 'pfdi' ? 0.015 : 0);
+    eta *= (0.75 + 0.25 * Math.sqrt(load)) * (1 - 0.25 * Math.max(0, n / R.red - 0.5)) * (load > 0.9 ? 0.88 : 1) * (1 - 0.004 * Math.max(0, (R.ov || 0) - 10));   // light load, revs, rich at WOT, big overlap
+    const idleW = R.disp * 3600 * Math.max(0.4, n / Math.max(600, R.idle)) ** 0.4 * (1 - 0.5 * load), fuelW = P / eta + idleW;   // the cost of turning over at this speed
+    return fuelW / (F[0] * 1e6) / F[1] / 3.785;   // W -> kg/s -> L/s -> gal/s
+  }
+  // live: the player's car, every physics frame
+  const _fePhys = physStep;
+  physStep = function (I, P, h) {
+    const r = _fePhys.apply(this, arguments);
+    if (!DMG.mute) try { const c = S.car, st = TIRE.vd; if (c && st && !isEV(c) && !c.swap && engDefOf(c)) {
+      const R = engOf(c), n = Math.max(0, st.we * RPM), Pe = Math.max(0, (st.Te || 0) * st.we), Pm = Math.max(1, engTqAt(R, Math.max(n, R.idle)) * Math.max(st.we, 1));
+      const dfco = (I.gas || 0) < 0.03 && n > R.idle * 1.5;
+      const g = dfco ? 0 : feRate(R, Pe, Math.max(n, R.idle), Pm, engFuel(c)) * h;
+      if (FE.id !== c.id) { FE.id = c.id; FE.mi = 0; FE.gal = 0; }
+      const mi = Math.abs(drv ? drv.v || 0 : 0) * h / 1609.34;
+      c.fuel = Math.max(0, c.fuel - g / tankGal(c)); FE.gal += g; FE.mi += mi; FE.live = 0.5;
+      const ins = g > 0 ? mi / g : 99; FE.inst += (Math.min(99, ins) - FE.inst) * Math.min(1, h * 2);
+    } } catch (e) { }
+    return r;
+  };
+  // the old flat 22 mpg stays for anything the physics didn't burn for (fast travel and such)
+  const _feWear = wearDrive;
+  wearDrive = function (dist, dt, crash) { const c = S.car, f = c ? c.fuel : 0, r = _feWear.apply(this, arguments); if (c && FE.live > 0 && FE.id === c.id) c.fuel = f; if (FE.live > 0) FE.live -= dt || 0; return r; };
+  // the estimate: steady 60 mph in top gear (highway), and a city loop (30 mph cruise, stops, idling, pulling away)
+  function feEst(c, draft) {
+    const D = engDefOf(c); if (!D || isEV(c)) return null; const V = vehOf(c, partsKg(c)), R = draft ? engModel(D, engBuild(labCar(draft), D), engFuel(c)) : engOf(c), fuel = engFuel(c);
+    const gears = (V.auto || V.gr || V.gears || []).filter(x => x > 0), rr = (V.R && V.R[2]) || 0.35, eta = V.eta || 0.88; if (!gears.length) return null;
+    const cruise = (v, gi) => { const G = gears[Math.min(gears.length - 1, gi)] * (V.fd || 3.5), w = v / rr * G, n = w * RPM, Pw = (0.5 * RHO * (V.cdA || 0.9) * v * v + (V.crr || 0.012) * V.m * G9) * v / eta; return feRate(R, Pw, Math.max(n, R.idle), engTqAt(R, Math.max(n, R.idle)) * Math.max(w, 1), fuel); };
+    // top gear that keeps it over ~1,300 rpm
+    const pick = v => { let gi = 0; for (let i = 0; i < gears.length; i++) if (v / rr * gears[i] * (V.fd || 3.5) * RPM >= 1300) gi = i; return gi; };
+    const vH = 26.82, hwy = (vH / 1609.34) / cruise(vH, pick(vH));
+    const vC = 13.41, gC = cruise(vC, pick(vC)), idle = feRate(R, 0, R.idle, engTqAt(R, R.idle) * R.idle / RPM, fuel), Pacc = 0.3 * V.m * G9 * 8, nA = 2500, wA = nA / RPM;
+    const acc = feRate(R, Pacc / eta, nA, engTqAt(R, nA) * wA, fuel);   // pulling away from a light at ~0.3 g
+    const cityGal = gC * 70 + idle * 15 + acc * 12, cityMi = vC * 70 / 1609.34 + (8 * 12 / 2) / 1609.34 * 1.6;
+    return { hwy: Math.round(hwy), city: Math.round(cityMi / cityGal), wot: Math.round(feRate(R, R.hp * 745.7, R.nP, R.hp * 745.7, fuel) * 3600 * 10) / 10, kind: feKind(D, fuel) };
+  }
+  function feHtml(c) {
+    const now = feEst(c, null), dr = feEst(c, LAB.draft); if (!dr) return ''; const ch = now && (now.hwy !== dr.hwy || now.city !== dr.city);
+    let h = `<h3>Fuel economy</h3><div class="dmp"><div class="dmt"><b>${dr.city} city · ${dr.hwy} highway mpg${dr.kind === 'e85' ? ' (E85)' : ''}</b><span>${ch ? `now ${now.city} / ${now.hwy}` : 'estimate'}</span></div><small>Wide open it burns about ${dr.wot} gallons an hour. ${tankGal(c)} gal tank: about ${Math.round(dr.hwy * tankGal(c))} highway miles.${dr.kind === 'e85' ? ' E85 has about 30% less energy per gallon, so it takes more of it.' : ''}</small></div>`;
+    if (FE.id === c.id && FE.gal > 0.01) h += `<div class="note">Trip: ${FE.mi.toFixed(1)} mi on ${FE.gal.toFixed(2)} gal · ${(FE.mi / FE.gal).toFixed(1)} mpg average · ${Math.round(FE.inst)} mpg right now. <button data-fereset>Reset trip</button></div>`;
+    return h;
+  }
+  const _feLabRender = labRender;
+  labRender = function () {
+    const r = _feLabRender.apply(this, arguments), el = $('englab'), c = S.car;
+    try { if (el && c && LAB.draft && engDefOf(c) && !c.swap && !isEV(c)) { const h3 = [...el.querySelectorAll('h3')].find(x => x.textContent === 'Parts'); if (h3) { const keep = el.scrollTop, box = document.createElement('div'); box.className = 'febox'; box.innerHTML = feHtml(c); h3.parentNode.insertBefore(box, h3); el.scrollTop = keep;
+      const rs = box.querySelector('[data-fereset]'); if (rs) rs.onclick = () => { FE.mi = 0; FE.gal = 0; labRender(); }; } } } catch (e) { console.warn('fuel burn', e); }
+    return r;
+  };
+  window.__fe = { FE, feRate, feEst, feHtml };
+  // ==== fuel burn (end) ====
+  // ==== tune-up (begin) ====
+  // Stage 18 of the engine upgrades (2026-12-01): the wear items. Every spark burns a little off the plug's electrode,
+  // so the gap creeps open with the miles. It goes faster on boost, E85 and a CD box, and slower on iridium. A worn gap
+  // takes more voltage, so a boosted motor that was right at the edge starts blowing out the spark again (stage 15).
+  // The air filter loads up and the motor breathes a little worse. A tune-up puts in new plugs at the gap you picked
+  // and a clean filter. The wear rides in c.eb.sv as {pg: thousandths of gap grown, af: % lost to the filter}, so every
+  // engine cache (and the draft) sees it.
+  const SV_FILT_MI = 400;   // a percent of airflow per this many miles, up to 4%
+  function svRate(c) {   // thousandths of plug gap per 100 miles
+    const b = c.eb || {}, D = engDefOf(c), boosted = !!((D && D.power) || (b.power && b.power !== 'stock')), fuel = String(engFuel(c)).replace('+', ''), I = partOpt(engBuild(c, D), 'ign');
+    return 0.5 * (boosted ? 2 : 1) * (fuel === 'e85' ? 1.3 : 1) * (I.cdi ? 1.25 : 1) * (b.plugs && b.plugs !== 'stock' ? 0.75 : 1);
+  }
+  function svOf(c) {
+    if (!c.svc) c.svc = { pl: odoOf(c), af: odoOf(c), pg: 0 };
+    const odo = odoOf(c), S_ = c.svc, mP = Math.max(0, odo - S_.pl), mA = Math.max(0, odo - S_.af);
+    return { mP, mA, pg: Math.min(15, (S_.pg || 0) + 0), af: Math.min(4, mA / SV_FILT_MI), rate: svRate(c) };
+  }
+  // the gap grows as you drive: accumulate it (the rate changes with the build), then push the buckets into c.eb.sv
+  function svStep(c, mi) {
+    if (!c || isEV(c) || c.swap || !engDefOf(c) || engDefOf(c).diesel || !(mi > 0)) return; const s = svOf(c); c.svc.pg = Math.min(15, (c.svc.pg || 0) + svRate(c) * mi / 100);
+    svPush(c);
+  }
+  function svPush(c) {
+    const s = svOf(c), pg = Math.floor(s.pg), af = Math.floor(s.af * 2) / 2, cur = (c.eb && c.eb.sv) || {};
+    if ((cur.pg || 0) === pg && (cur.af || 0) === af) return;
+    c.eb = Object.assign({}, c.eb || {}); if (pg || af) c.eb.sv = { pg, af }; else delete c.eb.sv;
+    if (pg > (cur.pg || 0) && pg % 3 === 0) { const R = engOf(c); if (R && R.sg && R.sg.n1) toast(`The plugs are wearing open (+.${String(pg).padStart(3, '0')} in.): it's starting to blow out the spark up top. Time for a tune-up (Health tab).`, 'bad'); }
+  }
+  const _svWear = wearDrive;
+  wearDrive = function (dist, dt, crash) { const r = _svWear.apply(this, arguments); try { const c = S.car; if (c && dist > 0) svStep(c, dist / 1609.34); } catch (e) { } return r; };
+  // the model: the grown gap goes into the spark math (sgApply reads b.sv.pg), worn plugs and a dirty filter cost a little burn and air
+  const _svEngModel = engModel;
+  engModel = function (D, b, fuel) {
+    const R = _svEngModel(D, b, fuel);
+    if (R && !R._sv && b && b.sv) { R._sv = 1; try { const k = (1 - (b.sv.af || 0) / 100) * (1 - (b.sv.pg || 0) * 0.0012); let pk = 0, nT = 0, pw = 0, nP = 0;
+      for (let i = 0; i < R.tab.length; i++) { R.tab[i] *= k; const n = i * R.step; if (n >= 800 && n <= R.red) { const t = R.tab[i]; if (t > pk) { pk = t; nT = n; } if (t * _rpm(n) > pw) { pw = t * _rpm(n); nP = n; } } }
+      R.tq = pk; R.nT = nT; R.hp = pw / 745.7; R.nP = nP; R.svK = k; } catch (e) { console.warn('tune-up', e); } }
+    return R;
+  };
+  // new plugs or a new gap from the Engine Lab, or a pro shop build: fresh plugs
+  function svFresh(c, what) { const s = svOf(c), o = odoOf(c); if (what !== 'filter') { c.svc.pl = o; c.svc.pg = 0; } if (what !== 'plugs') c.svc.af = o; svPush(c); }
+  const _svInstall = elInstall;
+  elInstall = function () { const c = S.car, e0 = c ? JSON.stringify([c.eb && c.eb.plugs, c.eb && c.eb.gap]) : ''; const r = _svInstall.apply(this, arguments); try { if (c && JSON.stringify([c.eb && c.eb.plugs, c.eb && c.eb.gap]) !== e0) svFresh(c, 'plugs'); } catch (e) { } return r; };
+  const _svPro = proFinish;
+  proFinish = function (j) { const r = _svPro.apply(this, arguments); try { if (j && j.car) svFresh(j.car, 'all'); } catch (e) { } return r; };
+  function svCost(c) { const D = engDefOf(c), n = D ? (D.rot ? D.rot * 2 : D.cyl || 8) : 8, P = partOpt(engBuild(c, D), 'plugs'); return { plugs: Math.round(n * (P.price ? 16 : 11) + 90 + (D && D.vt === 'dohc' && n >= 8 ? 60 : 0)), filter: 45 }; }
+  function svHtml(c) {
+    const D = engDefOf(c); if (!D || D.diesel) return ''; const s = svOf(c), cost = svCost(c), R = engOf(c), G = R && R.sg, gap = G ? G.gap : 0;
+    const b0 = Object.assign({}, engBuild(c, D)); delete b0.sv; const R0 = engModel(D, b0, engFuel(c)), lose = R ? Math.round((R0.hp - R.hp) * (carHp(c) / Math.max(1, R.hp))) : 0, blow = G && G.n1;
+    let h = `<h3>Tune-up</h3><div class="note">Every spark burns a little off the plugs, so the gap opens up with the miles (faster on boost, E85 and a CD box, slower on iridium). The air filter loads up too.</div>`;
+    h += `<div class="dmp"><div class="dmt"><b>Spark plugs: ${Math.round(s.mP).toLocaleString()} mi</b><span style="color:${blow ? '#ff7a45' : s.pg >= 4 ? '#f5c542' : '#3ddc84'}">${gap ? String(gap.toFixed(3)).slice(1) + ' in. now' : ''}</span></div><small>Worn open +.${String(Math.floor(s.pg)).padStart(3, '0')} in. (about ${s.rate.toFixed(1)} thousandths more every 100 mi on this build).${blow ? ` It's blowing out the spark from ${G.n1.toLocaleString()} rpm.` : ''}</small></div>`;
+    h += `<div class="dmp"><div class="dmt"><b>Air filter: ${Math.round(s.mA).toLocaleString()} mi</b><span>${s.af ? '−' + s.af.toFixed(1) + '% air' : 'clean'}</span></div><small>${lose > 0 ? `Worn plugs and the filter cost about ${lose} hp right now.` : 'Nothing lost yet.'}</small></div>`;
+    h += `<div class="row"><button data-svdo="plugs">New plugs · ${money(cost.plugs)}</button><button data-svdo="filter">Air filter · ${money(cost.filter)}</button><button data-svdo="all">Full tune-up · ${money(cost.plugs + cost.filter)}</button></div>`;
+    return h;
+  }
+  const _svDmgRender = dmgRender;
+  dmgRender = function () {
+    const r = _svDmgRender.apply(this, arguments), el = $('englab'), c = S.car;
+    try { if (el && c && !isEV(c) && !c.swap && engDefOf(c) && !engDefOf(c).diesel) { const h3 = [...el.querySelectorAll('h3')].find(x => x.textContent === 'Parts'); if (h3) { const keep = el.scrollTop, box = document.createElement('div'); box.className = 'svbox'; box.innerHTML = svHtml(c); h3.parentNode.insertBefore(box, h3); el.scrollTop = keep;
+      box.querySelectorAll('[data-svdo]').forEach(x => x.onclick = () => { const w = x.dataset.svdo, k = svCost(c), p = w === 'plugs' ? k.plugs : w === 'filter' ? k.filter : k.plugs + k.filter; if (!spend(p, 'Tune-up')) return; const hp0 = carHp(c); svFresh(c, w); toast(`${w === 'filter' ? 'Clean air filter' : w === 'plugs' ? 'New plugs' : 'Tune-up done'}: ${carHp(c) > hp0 ? '+' + (carHp(c) - hp0) + ' hp back' : 'good as new'}.`, 'good'); save(); dmgRender(); }); } } } catch (e) { console.warn('tune-up', e); }
+    return r;
+  };
+  window.__sv = { svOf, svStep, svRate, svFresh, svHtml, svCost };
+  // ==== tune-up (end) ====
+  // ==== knock you can hear (begin) ====
+  // Stage 19 of the engine upgrades (2026-12-01): detonation makes a sound. When the end gas lights off on its own, the
+  // pressure spike rings the block like a bell: the "ping" or marbles-in-a-can rattle under load. It comes from the same
+  // knock model the power uses: low octane, too much boost or timing, a hot charge. Knock sensors hear it and pull timing,
+  // so a factory car only pings lightly before the ECU catches it. A tune with the sensors off rattles hard. On the
+  // street, you can hear the 87 in the tank.
+  function knTab(R) {
+    if (R._knT) return R._knT; const T = [], o = {}, ks = R.ecuKs == null ? 1 : R.ecuKs;
+    for (let i = 0; i < R.tab.length; i++) { const n = i * R.step; if (n < 900) { T.push(0); continue; }
+      let k = 0; try { engTq(R.X, R.cal, n, o); k = o.kn || 0; } catch (e) { k = 0; }
+      const e = R.ecuT && R.ecuT[i]; if (e && e.ke != null) k = e.ke;
+      T.push(ks ? Math.min(0.35, k * 0.3) : clamp(k * 1.1, 0, 1)); }   // sensors on: the ECU pulls it back after the first few pings, so it's a light ping
+    return (R._knT = T);
+  }
+  const _knEa = eaParams;
+  eaParams = function (dt, cfg, st, S_) {
+    const P = _knEa.apply(this, arguments);
+    try { const R = cfg.R; if (P && P.p) { let k = 0; if (R && R.tab && P.p.thr > 0.45 && P.p.map > 0.75) { const T = knTab(R), i = Math.round(Math.max(0, st.rpm) / R.step); k = (T[Math.min(T.length - 1, i)] || 0) * clamp((P.p.map - 0.75) / 0.3, 0, 1); } P.p.knk = k; } } catch (e) { }
+    return P;
+  };
+  window.__kn = { knTab, ea: (a, b, c, d) => eaParams(a, b, c, d) };
+  // ==== knock you can hear (end) ====
+  // ==== heat soak (begin) ====
+  // Stage 20 of the engine upgrades (2026-12-01): sitting still cooks the intake. Parked at a light or idling at the meet,
+  // nothing moves air through the engine bay, so the intake tract, the throttle body and the intercooler pipes soak up
+  // engine heat and the air going in gets hotter. Hot air is thin air, and the ECU pulls timing for it (more on boost,
+  // where hot charge knocks). The first pull off the light is down on power and pings more; get moving and the air
+  // through the grille clears it in 15-30 seconds. A cold air intake pulls from outside the bay, so it soaks less.
+  // A blower sitting on top of the motor soaks the most.
+  const SOAK = { id: null, t: 0, k: 1, still: 0 };
+  // how hot it can get sitting (°C over the air outside), and how much of it the motor feels
+  function soakInfo(c) {
+    if (SOAK.cc === c && SOAK.ce === c.eb && SOAK.ci !== undefined) return SOAK.ci; SOAK.cc = c; SOAK.ce = c.eb; SOAK.ci = null;
+    const D = engDefOf(c); if (!D || isEV(c) || c.swap) return null; const R = engOf(c), b = engBuild(c, D), I = partOpt(b, 'intake'), kind = R && R.boostKind;
+    const cai = (b.intake && b.intake !== 'stock' && /cold air/i.test(I.name || '')) || b.intake === 'cai';
+    let cap = kind === 'turbo' ? 30 : kind === 'centri' ? 26 : kind ? 34 : 22; if (cai) cap *= 0.6; if (D.diesel) cap *= 0.8;
+    // a turbo's intercooler takes most of the soak back out; a blower on top of the motor eats all of it
+    const share = kind === 'turbo' ? 0.55 : kind === 'centri' ? 0.75 : kind ? 1 : 1, pull = kind ? 0.0012 : 0.0005;
+    return (SOAK.ci = { cap, cai, share, pull, kind, R });
+  }
+  function soakK(t, I) { return I ? Math.sqrt(303.15 / (303.15 + t * I.share)) * (1 - I.pull * t) : 1; }
+  // one step: soak toward the cap while it sits running, and clear with the air through the grille
+  function soakStep(dt, c, on, v) {
+    if (SOAK.id !== c.id) { SOAK.id = c.id; SOAK.t = 0; } const I = soakInfo(c); if (!I) { SOAK.k = 1; return; }
+    if (on && v < 2.5) { SOAK.still += dt; SOAK.t += (I.cap - SOAK.t) * Math.min(1, dt / 95); }
+    else if (on) { SOAK.still = 0; SOAK.t -= SOAK.t * Math.min(1, dt * Math.min(1, v / 27) / 11); }
+    else { SOAK.still = 0; SOAK.t -= SOAK.t * Math.min(1, dt / 600); }
+    SOAK.t = clamp(SOAK.t, 0, 40); SOAK.k = soakK(SOAK.t, I);
+  }
+  // live: the air wrapper sets ENGT.ak every step, and this one rides on top of it (not on the dyno: the cell has its own fans)
+  const _soakTemp = stepEngTemp;
+  stepEngTemp = function (dt, c, on) {
+    const r = _soakTemp.apply(this, arguments);
+    try { if (c && !(typeof DY !== 'undefined' && DY.on)) { soakStep(dt || 0, c, !!on, Math.hypot(TIRE.vx || 0, TIRE.vz || 0)); ENGT.ak = (ENGT.ak || 1) * SOAK.k; } } catch (e) { }
+    return r;
+  };
+  // the hot charge pings harder off the light, on boost most of all
+  const _soakEa = eaParams;
+  eaParams = function () { const P = _soakEa.apply(this, arguments); try { if (P && P.p && P.p.knk > 0 && SOAK.t > 2) { const I = soakInfo(S.car); P.p.knk = Math.min(1, P.p.knk * (1 + SOAK.t / (I && I.kind ? 25 : 45))); } } catch (e) { } return P; };
+  // the datalog's intake air column, in °C, with the soak in it
+  function soakIat(c) { const I = soakInfo(c), amb = AIR.cur ? AIR.cur.T : 30; if (I && I.kind && TIRE.iat != null && TIRE.icw != null) return TIRE.iat - 273.15 + SOAK.t * I.share; return amb + SOAK.t; }
+  // the Build tab: how soaked it is right now and what it costs
+  function soakHtml(c) {
+    const I = soakInfo(c); if (!I) return ''; const hp = carHp(c), lose = Math.round(hp * (1 - SOAK.k)), capK = soakK(I.cap, I), capLose = Math.round(hp * (1 - capK));
+    const col = SOAK.t > 15 ? '#ff7a45' : SOAK.t > 6 ? '#f5c542' : '#3ddc84';
+    let h = `<h3>Heat soak</h3><div class="dmp"><div class="dmt"><b>Intake ${SOAK.t < 1 ? 'clear' : '+' + Math.round(SOAK.t) + '°C over outside air'}</b><span style="color:${col}">${lose > 0 ? '−' + lose + ' hp now' : 'full power'}</span></div>`;
+    h += `<small>Sitting still with it running, the engine bay cooks the intake: up to +${Math.round(I.cap)}°C after a couple of minutes, about ${capLose} hp${I.kind ? ' and more knock on the first pull' : ''}. Driving clears it in 15-30 seconds. ${I.cai ? 'The cold air intake pulls from outside the bay, so it soaks less.' : 'A cold air intake (Parts) pulls from outside the bay and soaks about 40% less.'}${I.kind && I.kind !== 'turbo' && I.kind !== 'centri' ? ' A blower sits right on the motor, so it soaks the worst.' : ''}</small></div>`;
+    return h;
+  }
+  const _soakLab = labRender;
+  labRender = function () {
+    const r = _soakLab.apply(this, arguments), el = $('englab'), c = S.car;
+    try { if (el && c && LAB.draft && soakInfo(c)) { const h3 = [...el.querySelectorAll('h3')].find(x => x.textContent === 'Parts'); if (h3) { const keep = el.scrollTop, box = document.createElement('div'); box.className = 'soakbox'; box.innerHTML = soakHtml(c); h3.parentNode.insertBefore(box, h3); el.scrollTop = keep; } } } catch (e) { console.warn('heat soak', e); }
+    return r;
+  };
+  window.__soak = { SOAK, soakInfo, soakK, soakStep, soakHtml, soakIat };
+  // ==== heat soak (end) ====
+  // ==== cylinder deactivation (begin) ====
+  // Stage 21 of the engine upgrades (2026-12-01): half the motor goes to sleep on the highway. The factory Hemis (MDS),
+  // GM's Gen V V8s (AFM / DFM), the AMG M177 (Cylinder Management) and Honda's J35 (VCM) shut the valves on half the
+  // cylinders at a light cruise. The ones still firing run at a higher load, where they're more efficient, and the dead
+  // ones stop pumping air, so it burns less gas. You can hear it: a V8 drones like a V4 until you touch the gas and
+  // the other four wake up. Plenty of owners tune it out for the sound (and the lifters). The Build tab has the switch.
+  const MDS_ENG = { hemi392: 'MDS (Multi-Displacement System)', hemi57: 'MDS (Multi-Displacement System)', lt1: 'Active Fuel Management', lt4: 'Active Fuel Management', lt2: 'Active Fuel Management', l83: 'Active Fuel Management', l84: 'Dynamic Fuel Management', m177: 'AMG Cylinder Management', j35: 'Variable Cylinder Management' };
+  const MDS = { on: 0, t: 0, apply: 0, R: null, n: 0, sec: 0, kP: 0.7, kT: 0.15 };   // (kP: the live half's share of the motor's reach, kT: the pumping saved)
+  function mdsOf(c) { const D = engDefOf(c); if (!D || c.swap || D.crate) return null; const k = String(D.id).split('@')[0], nm = MDS_ENG[k]; return nm ? { name: nm, cyl: D.cyl || 8, k } : null; }
+  // what the motor saves with half the cylinders asleep: the live half runs at twice the load (better efficiency),
+  // and about a third of the pumping and friction it takes just to turn over goes away
+  const _mdsRate = feRate;
+  feRate = function (R, P, n, Pmax, fuel) {
+    if (!MDS.apply) return _mdsRate.apply(this, arguments);
+    const full = _mdsRate(R, P, n, Pmax * MDS.kP, fuel), turn = _mdsRate(R, 0, n, Pmax, fuel);
+    return Math.max(turn * 0.5, full - turn * MDS.kT);
+  };
+  // the estimate: most of the highway and a share of town is a light cruise
+  const _mdsEst = feEst;
+  feEst = function (c, draft) {
+    const a = _mdsEst.apply(this, arguments); const M = c && mdsOf(c); if (!a || !M || c.mdsOff) return a;
+    let b = null; MDS.apply = 1; try { b = _mdsEst.apply(this, arguments); } finally { MDS.apply = 0; }
+    if (!b) return a; const mix = (x, y, f) => Math.round(1 / ((1 - f) / x + f / y));
+    return Object.assign({}, a, { hwy: mix(a.hwy, b.hwy, 0.85), city: mix(a.city, b.city, 0.3), hwy0: a.hwy, city0: a.city, mds: 1 });
+  };
+  // live: the player's car. Third gear or higher, warm, a light steady cruise between about 900 and 3,000 rpm
+  const _mdsPhys = physStep;
+  physStep = function (I, P, h) {
+    if (DMG.mute) return _mdsPhys.apply(this, arguments);
+    MDS.apply = MDS.on; let r; try { r = _mdsPhys.apply(this, arguments); } finally { MDS.apply = 0; }
+    try { const c = S.car, st = TIRE.vd, M = c && !c.mdsOff && mdsOf(c);
+      if (!M || !st || isEV(c)) { MDS.on = 0; MDS.t = 0; return r; }
+      const R = engOf(c), n = Math.max(0, st.we * RPM), Pe = Math.max(0, (st.Te || 0) * st.we), Pm = Math.max(1, engTqAt(R, Math.max(n, R.idle)) * Math.max(st.we, 1)), sp = Math.hypot(TIRE.vx || 0, TIRE.vz || 0);
+      const ok = (st.g || 1) >= 3 && n > 900 && n < 3000 && Pe / Pm < 0.3 && (I.gas || 0) < 0.4 && (ENGT.T || 0) > 60 && sp > 8 && !(TIRE.boost > 0.3 && R.boostKind) && c.fuel > 0;
+      if (!ok) { if (MDS.on) MDS.n++; MDS.on = 0; MDS.t = 0; } else if (!MDS.on && (MDS.t += h) > 1.2) MDS.on = 1;
+      if (MDS.on) { MDS.R = R; MDS.sec += h; }
+    } catch (e) { MDS.on = 0; }
+    return r;
+  };
+  // the sound: every other cylinder in the firing order doesn't fire, and the ones that do take a bigger gulp
+  const _mdsEa = eaParams;
+  eaParams = function (dt, cfg) {
+    const P = _mdsEa.apply(this, arguments);
+    try { if (P && P.p) { const on = !!(MDS.on && cfg && cfg.R && cfg.R === MDS.R) || !!MDS.force; P.p.mds = on ? 1 : 0; if (on) { P.p.map = Math.min(1, (P.p.map || 0.3) * 1.8); if (P.p.chg != null) P.p.chg = Math.min(1, P.p.chg * 1.8); } } } catch (e) { }
+    return P;
+  };
+  // the Build tab: what it has, the mpg with and without it, and the switch
+  function mdsHtml(c) {
+    const M = mdsOf(c); if (!M) return ''; const off = !!c.mdsOff; let e = null; try { e = feEst(c, null); } catch (x) { }
+    const was = e && e.mds ? `${e.city0} city · ${e.hwy0} highway without it` : '';
+    let h = `<h3>Cylinder deactivation</h3><div class="dmp"><div class="dmt"><b>${esc(M.name)}: ${off ? 'tuned out' : 'on'}</b><span>${MDS.on && !off ? 'V' + M.cyl / 2 + ' mode now' : off ? 'all ' + M.cyl + ' always' : 'factory'}</span></div>`;
+    h += `<small>${off ? `All ${M.cyl} cylinders fire all the time: it sounds like a ${M.cyl === 8 ? 'V8' : 'V6'} on the highway, and it burns more gas there.` : `At a light cruise in 3rd or higher it shuts the valves on ${M.cyl / 2} cylinders. The ones still firing work harder and more efficiently, so it burns less gas (${e && e.mds ? `${e.city} city · ${e.hwy} highway, vs ${was}` : 'better highway mileage'}). You can hear it go to ${M.cyl === 8 ? 'a V4 drone' : 'three cylinders'} until you touch the gas.`}</small></div>`;
+    h += `<div class="row"><button data-mdsdo>${off ? 'Turn it back on · free' : 'Tune it out · ' + money(150)}</button><span class="note">${off ? '' : 'For the sound all the time. Highway mileage goes down.'}</span></div>`;
+    return h;
+  }
+  const _mdsLab = labRender;
+  labRender = function () {
+    const r = _mdsLab.apply(this, arguments), el = $('englab'), c = S.car;
+    try { if (el && c && LAB.draft && mdsOf(c)) { const h3 = [...el.querySelectorAll('h3')].find(x => x.textContent === 'Parts'); if (h3) { const keep = el.scrollTop, box = document.createElement('div'); box.className = 'mdsbox'; box.innerHTML = mdsHtml(c); h3.parentNode.insertBefore(box, h3); el.scrollTop = keep;
+      const b = box.querySelector('[data-mdsdo]'); if (b) b.onclick = () => { if (!c.mdsOff && !spend(150, 'Cylinder deactivation tune')) return; c.mdsOff = !c.mdsOff; MDS.on = 0; toast(c.mdsOff ? 'Tuned out: all cylinders, all the time.' : 'Cylinder deactivation is back on.', 'good'); save(); labRender(); }; } } } catch (e) { console.warn('cylinder deactivation', e); }
+    return r;
+  };
+  window.__mds = { MDS, MDS_ENG, mdsOf, mdsHtml, est: (c, d) => feEst(c, d || null) };
+  // ==== cylinder deactivation (end) ====
+  // ==== boost leaks (begin) ====
+  // Stage 22 of the engine upgrades (2026-12-01): the charge pipes leak. Every hard pull swells the couplers with boost
+  // and heat, and the clamps slowly let go, so some of the boost hisses out before it reaches the motor. A turbo's
+  // wastegate covers a small leak by spinning harder (it loses some of it); a blower turns at a fixed ratio, so it loses
+  // all of it. Now and then a coupler pops off the pipe outright, and most of the boost goes with it. T-bolt clamps hold
+  // better and V-band joints with silicone couplers hardly ever let go. A smoke test on the Health tab finds the leaks.
+  // The leak rides in c.eb.bl (whole percent of the charge lost), so every engine cache sees it.
+  const BLK = { pops: 0, last: 0 };
+  function leakOf(c) { if (!c.blk) c.blk = { lk: 0, pop: 0 }; return c.blk; }
+  function leakKind(c) { if (BLK.cc === c && BLK.ce === c.eb && BLK.ck !== undefined) return BLK.ck; BLK.cc = c; BLK.ce = c.eb; BLK.ck = null; const D = engDefOf(c); if (!D || c.swap || isEV(c)) return null; const b = engBuild(c, D), R = engOf(c); if (!R || !R.boostKind || !(R.psi > 1)) return null; const cl = b.clamps || 'stock'; return (BLK.ck = { R, cl, turbo: R.boostKind === 'turbo', hold: cl === 'vband' ? 0.1 : cl === 'tbolt' ? 0.4 : 1 }); }
+  function leakPush(c) {
+    const L = leakOf(c), pc = Math.min(60, Math.floor(L.lk * 100)), cur = (c.eb && c.eb.bl) || 0; if (pc === cur) return;
+    c.eb = Object.assign({}, c.eb || {}); if (pc > 0) c.eb.bl = pc; else delete c.eb.bl;
+  }
+  // the model: the boosted share of the torque at each rpm loses what leaks out (a turbo makes most of it back)
+  const _leakEng = engModel;
+  engModel = function (D, b, fuel) {
+    const R = _leakEng(D, b, fuel);
+    if (R && !R._bl && b && b.bl > 0 && R.psiTab && R.boostKind) { R._bl = 1; try { const lk = b.bl / 100, eff = R.boostKind === 'turbo' ? Math.max(0, lk - 0.04) * 0.55 + (lk > 0.3 ? (lk - 0.3) * 0.8 : 0) : lk; let pk = 0, nT = 0, pw = 0, nP = 0;
+      for (let i = 0; i < R.tab.length; i++) { const psi = R.psiTab[i] || 0, k = (1 + psi * (1 - eff) / 14.7) / (1 + psi / 14.7); R.tab[i] *= k; R.psiTab[i] = psi * (1 - eff); const n = i * R.step; if (n >= 800 && n <= R.red) { const t = R.tab[i]; if (t > pk) { pk = t; nT = n; } if (t * _rpm(n) > pw) { pw = t * _rpm(n); nP = n; } } }
+      R.tq = pk; R.nT = nT; R.hp = pw / 745.7; R.nP = nP; R.blK = eff; R.psi *= 1 - eff; } catch (e) { console.warn('boost leaks', e); } }
+    return R;
+  };
+  // live: every second on boost works the couplers loose a little, and once in a while one pops off
+  function leakStep(c, h, psi) {
+    const K = leakKind(c); if (!K || !(psi > 3)) return; const L = leakOf(c), x = psi / 12;
+    L.lk = Math.min(0.6, L.lk + 0.00012 * x * K.hold * h);
+    if (!L.pop && Math.random() < 0.0006 * x * x * K.hold * K.hold * h) { L.pop = 1; L.lk = Math.max(L.lk, 0.45); BLK.pops++; BLK.last = performance.now();
+      toast('Pssshhh! A boost coupler blew off the charge pipe. Most of the boost is going out the pipe. Smoke test it on the Health tab.', 'bad'); }
+    leakPush(c);
+  }
+  const _leakPhys = physStep;
+  physStep = function (I, P, h) {
+    const r = _leakPhys.apply(this, arguments);
+    if (!DMG.mute) try { const c = S.car, st = TIRE.vd; if (c && st) { const K = leakKind(c), R = K && K.R; if (R && R.psiTab) { const n = Math.max(0, st.we * RPM), i = Math.min(R.psiTab.length - 1, Math.round(n / R.step)), thr = TIRE.thr || 0; leakStep(c, h, (R.psiTab[i] || 0) * Math.min(1, thr * 1.4) * (R.boostKind === 'turbo' ? TIRE.boost || 0 : 1)); } } } catch (e) { }
+    return r;
+  };
+  // the fix: a smoke test finds them; tighten what's loose, a new coupler and clamp for one that blew off
+  function leakCost(c) { const L = leakOf(c); return { test: 90, fix: L.pop ? 160 : L.lk > 0.03 ? 60 : 0 }; }
+  function leakFix(c) { const L = leakOf(c); L.lk = 0; L.pop = 0; leakPush(c); }
+  function leakHtml(c) {
+    const K = leakKind(c), L = leakOf(c), b = c.eb || {}; if (!K && !(b.bl > 0)) return ''; const R = engOf(c), D = engDefOf(c); const R0 = engModel(D, Object.assign({}, engBuild(c, D), { bl: 0 }), engFuel(c));
+    const lose = Math.max(0, Math.round((R0.hp - R.hp) * (carHp(c) / Math.max(1, R.hp)))), pc = Math.round(L.lk * 100), k = leakCost(c), cl = (K && K.cl) || 'stock';
+    let h = `<h3>Boost leaks</h3><div class="note">Every pull swells the couplers with boost and heat, and the clamps slowly let go. A turbo spins harder to cover a small leak; a blower can't. Now and then a coupler blows off outright. ${cl === 'vband' ? 'V-band joints hardly ever let go.' : cl === 'tbolt' ? 'T-bolt clamps hold better than factory.' : 'T-bolt clamps or V-band joints (Parts, Boost) hold better.'}</div>`;
+    h += `<div class="dmp"><div class="dmt"><b>${L.pop ? 'A coupler is blown off' : pc > 0 ? `About ${pc}% of the boost leaking` : 'Sealed tight'}</b><span style="color:${L.pop ? '#ff7a45' : pc >= 5 ? '#f5c542' : '#3ddc84'}">${lose > 0 ? '−' + lose + ' hp' : 'full boost'}</span></div><small>${R.psi > 0 ? `Makes ${R.psi.toFixed(1)} psi${lose > 0 ? ` (${R0.psi.toFixed(1)} sealed)` : ''}.` : ''}</small></div>`;
+    h += `<div class="row"><button data-blfix>Smoke test${k.fix ? ' + fix' : ''} · ${money(k.test + k.fix)}</button></div>`;
+    return h;
+  }
+  const _leakDmg = dmgRender;
+  dmgRender = function () {
+    const r = _leakDmg.apply(this, arguments), el = $('englab'), c = S.car;
+    try { if (el && c && !c.swap && !isEV(c) && engDefOf(c)) { const h = leakHtml(c); const h3 = h && [...el.querySelectorAll('h3')].find(x => x.textContent === 'Parts'); if (h3) { const keep = el.scrollTop, box = document.createElement('div'); box.className = 'blbox'; box.innerHTML = h; h3.parentNode.insertBefore(box, h3); el.scrollTop = keep;
+      const b = box.querySelector('[data-blfix]'); if (b) b.onclick = () => { const k = leakCost(c), hp0 = carHp(c); if (!spend(k.test + k.fix, 'Boost leak smoke test')) return; const had = leakOf(c).lk > 0.005; leakFix(c); toast(had ? `Smoke test found it and it's sealed: ${carHp(c) > hp0 ? '+' + (carHp(c) - hp0) + ' hp back' : 'full boost'}.` : 'Smoke test: no leaks. It holds boost.', 'good'); save(); dmgRender(); }; } } } catch (e) { console.warn('boost leaks', e); }
+    return r;
+  };
+  window.__bl = { BL: BLK, leakOf, leakKind, leakStep, leakFix, leakHtml, leakCost };
+  // ==== boost leaks (end) ====
   // ==== motorcycles (_moto.js): real two-wheel physics for every bike, the 2025 Suzuki Hayabusa hero build (moving
   // chassis, rider on the bars and pegs, S.I.R.S. electronics, TFT), and the Moto Shop. Bikes used to ride on the car
   // simulation with the body leaned for looks; now a bike is its own vehicle: two tires, a lean you countersteer into,
