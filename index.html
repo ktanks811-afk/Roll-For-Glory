@@ -36594,6 +36594,72 @@ ${Rd.warn.concat(mxWarn(D, Rd, Sd), Rd.fiH && Rd.fiH.kind !== 'turbo' && Sd.disp
   engFuel = function (c) { const t = (c && c.tune && c.tune.fuel) || '', f = PG.includes(t) ? t : _pgEngFuel.apply(this, arguments); return c && c.obst && PG.includes(f) ? f + '+' : f; };
   window.__pg = { PG, pgNeed, pgPrice, pgNeedTxt };
   // ==== pump gas grades (end) ====
+  // ==== build planner (begin) ====
+  // Stage 14 of the engine upgrades (2026-12-01): tell it a horsepower target and a budget, and it plans the cheapest
+  // way there on this motor, one part at a time, by hp per dollar on the same engine model (so parts that need other parts,
+  // fuel that runs out and power adders all count). With "keep it bulletproof" on, any step that pushes the pistons,
+  // gaskets, bottom end or valvetrain past what they take adds the cheapest part that fixes it. The plan loads into the
+  // draft, so the dyno, the sound and the price are all there before you buy.
+  const PL = { t: 0, bud: 15000, safe: true, res: null, ms: 0 };
+  const PL_SKIP = new Set(['tuner', 'fuelk', 'fly', 'conv', 'clutch', 'tcool', 'cool', 'tstat', 'clnt', 'wpump', 'capr', 'oil', 'oilg', 'sump', 'safe', 'tprot', 'tbuild', 'coat']);
+  const PL_FIX = ['pistons', 'rods', 'crank', 'gasket', 'studs', 'block', 'valves', 'springs', 'bal', 'heads'];
+  const plIds = cat => cat === 'cam' ? Object.keys(CAMS).filter(k => k !== 'custom') : Object.keys((ENG_PARTS[cat] || { opts: {} }).opts);
+  const plPrice = (cat, id) => !id || id === 'stock' ? 0 : cat === 'cam' ? (CAMS[id] || {}).price || 0 : ((ENG_PARTS[cat] || { opts: {} }).opts[id] || {}).price || 0;
+  const plName = (cat, id) => cat === 'cam' ? (CAMS[id] || {}).name || id : ((ENG_PARTS[cat] || { opts: {} }).opts[id] || {}).name || id;
+  function plPut(d, cat, id) { const o = JSON.parse(JSON.stringify(d)); o[cat] = id; if (o.sku && o.sku[cat]) o.sku = Object.assign({}, o.sku), delete o.sku[cat]; return o; }
+  function plRun(c, target, budget, safe) {
+    const t0 = performance.now(), D = engDefOf(c), fuel = engFuel(c); if (!D) return null;
+    const M = d => engModel(D, engBuild(labCar(d), D), fuel);
+    const worst = (d, R) => { try { const B = bpCalc(labCar(d), R); if (!B || !B.rows) return 1; let w = 1; for (const r of B.rows) if (r.k !== 'tr' && r.mg < w) w = r.mg; return w; } catch (e) { return 1; } };
+    const fits = (d, cat, id) => !engFits(D, engBuild(labCar(d), D), cat, id);
+    let dr = JSON.parse(JSON.stringify(c.eb || {})), spent = 0; const R0 = M(dr), steps = [], k0 = carHp(c) / Math.max(1, R0.hp);
+    for (let it = 0; it < 16; it++) {
+      const R = M(dr), hp0 = R.hp; if (hp0 * k0 >= target) break; let best = null;
+      for (const cat of ENG_CATS) { if (PL_SKIP.has(cat)) continue;
+        for (const id of plIds(cat)) { if (id === 'stock' || id === (dr[cat] || 'stock')) continue; if (!fits(dr, cat, id)) continue;
+          let d2 = plPut(dr, cat, id), R2 = M(d2), cost = Math.max(0, plPrice(cat, id) - plPrice(cat, dr[cat])); if (R2.hp - hp0 < 1) continue;
+          const fx = [];
+          if (safe) { let w = worst(d2, R2);
+            for (let k = 0; k < 3 && w < 0; k++) { let bf = null;
+              for (const fc of PL_FIX) for (const fid of plIds(fc)) { if (fid === 'stock' || fid === (d2[fc] || 'stock') || !fits(d2, fc, fid)) continue; const d3 = plPut(d2, fc, fid), R3 = M(d3), w3 = worst(d3, R3), p = Math.max(0, plPrice(fc, fid) - plPrice(fc, d2[fc]));
+                if (w3 <= w + 0.005) continue; const sc = (w3 >= 0 ? 1e6 : 0) - p + w3 * 1000; if (!bf || sc > bf.sc) bf = { sc, fc, fid, d3, R3, w3, p }; }
+              if (!bf) break; d2 = bf.d3; R2 = bf.R3; w = bf.w3; cost += bf.p; fx.push([bf.fc, bf.fid]); }
+            if (w < 0) continue; }
+          if (cost <= 0 || spent + cost > budget) continue; const g = R2.hp - hp0, sc = g / cost;
+          if (!best || sc > best.sc) best = { sc, cat, id, d2, g, cost, fx }; } }
+      if (!best) break; dr = best.d2; spent += best.cost; steps.push({ cat: best.cat, id: best.id, g: Math.round(best.g * k0), cost: best.cost, fx: best.fx, hp: Math.round(M(dr).hp * k0) });
+    }
+    const hp = Math.round(M(dr).hp * k0); PL.ms = Math.round(performance.now() - t0);
+    return { steps, dr, spent, hp, from: carHp(c), target, hit: hp >= target, w: worst(dr, M(dr)) };
+  }
+  function plHtml(c) {
+    const now = carHp(c); if (!PL.t || PL.t <= now) PL.t = Math.round((now * 1.25) / 10) * 10;
+    let h = `<h3>Build planner</h3><div class="note">Pick a goal and a budget. It finds the cheapest parts to get there on this motor, by horsepower per dollar.</div>`;
+    h += `<div class="row"><span class="note" style="width:96px">Goal</span><input type="range" data-plt min="${Math.round(now / 10) * 10 + 10}" max="${Math.round(now * 2.6 / 10) * 10}" step="10" value="${PL.t}"><output>${PL.t} hp</output></div>`;
+    h += `<div class="row"><span class="note" style="width:96px">Budget</span><input type="range" data-plb min="1000" max="80000" step="500" value="${PL.bud}"><output>${money(PL.bud)}</output></div>`;
+    h += `<div class="row"><button data-pls class="${PL.safe ? 'on' : ''}">Keep it bulletproof: ${PL.safe ? 'on' : 'off'}</button><button data-plgo>Plan it</button></div>`;
+    const P = PL.res; if (P && P.car === c) {
+      h += `<div class="dmp"><div class="dmt"><b>${P.hit ? 'Gets there' : 'Closest it can get'}: ${P.from} → ${P.hp} hp</b><span>${money(P.spent)}</span></div><small>${P.steps.length ? `${money(P.spent / Math.max(1, P.hp - P.from))} per hp.` : 'Nothing in budget adds power on this motor.'}${P.hit ? '' : ' Raise the budget, or look at the Swap tab.'}${P.w < 0 ? ' ⚠ Past what the motor takes: check the Bulletproof report.' : PL.safe ? ' Everything stays inside what the parts take.' : ''}</small></div>`;
+      h += `<div class="dmparts">${P.steps.map((s, i) => `<div class="dmp"><div class="dmt"><b>${i + 1}. ${esc(plName(s.cat, s.id))}</b><span style="color:#3ddc84">+${s.g} hp</span></div><small>${money(s.cost)} · ${s.hp} hp after${s.fx.length ? ' · with ' + s.fx.map(([fc, fid]) => esc(plName(fc, fid))).join(', ') + ' so it lives' : ''}</small></div>`).join('')}</div>`;
+      if (P.steps.length) h += `<div class="row"><button data-plload>Load the plan into the draft</button><span class="note">Then try it on the dyno and the stand, and install from the draft bar.</span></div>`;
+    }
+    return h;
+  }
+  const _plLabRender = labRender;
+  labRender = function () {
+    const r = _plLabRender.apply(this, arguments), el = $('englab'), c = S.car;
+    try { if (el && c && LAB.draft && engDefOf(c) && !c.swap) { const keep = el.scrollTop, h3 = [...el.querySelectorAll('h3')].find(x => x.textContent === 'Parts'); if (h3) { const box = document.createElement('div'); box.className = 'plbox'; box.innerHTML = plHtml(c); h3.parentNode.insertBefore(box, h3); el.scrollTop = keep;
+      const q = s => box.querySelector(s);
+      q('[data-plt]').oninput = e => { PL.t = +e.target.value; e.target.nextElementSibling.textContent = PL.t + ' hp'; };
+      q('[data-plb]').oninput = e => { PL.bud = +e.target.value; e.target.nextElementSibling.textContent = money(PL.bud); };
+      q('[data-pls]').onclick = () => { PL.safe = !PL.safe; labRender(); };
+      q('[data-plgo]').onclick = () => { const b = q('[data-plgo]'); b.textContent = 'Planning...'; b.disabled = true; setTimeout(() => { try { PL.res = Object.assign(plRun(c, PL.t, PL.bud, PL.safe) || {}, { car: c }); } catch (e) { console.warn('planner', e); } labRender(); const bx = document.querySelector('#englab .plbox'); if (bx) bx.scrollIntoView({ block: 'start' }); }, 30); };
+      const ld = q('[data-plload]'); if (ld) ld.onclick = () => { LAB.draft = JSON.parse(JSON.stringify(PL.res.dr)); LAB.draftOf = c; LAB.run = null; toast(`Plan loaded into the draft: ${PL.res.steps.length} parts, ${money(PL.res.spent)}.`, 'good'); labRender(); };
+    } } } catch (e) { console.warn('planner', e); }
+    return r;
+  };
+  window.__pl = { PL, plRun, plHtml };
+  // ==== build planner (end) ====
   // ==== motorcycles (_moto.js): real two-wheel physics for every bike, the 2025 Suzuki Hayabusa hero build (moving
   // chassis, rider on the bars and pegs, S.I.R.S. electronics, TFT), and the Moto Shop. Bikes used to ride on the car
   // simulation with the body leaned for looks; now a bike is its own vehicle: two tires, a lean you countersteer into,
