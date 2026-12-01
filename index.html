@@ -411,6 +411,162 @@ body.indoors.has-garage:not(.creating):not(.phoning) #garbtn { display: block; }
 <div id="err" hidden>The 3D view could not start on this device.</div>
 
 <div id="engbuild" hidden></div>
+<script>
+// ===== LAG REPORTER (2026-12-01) =====
+// Watches every frame the game draws. A frame that takes too long is a hitch; for each one it notes what was going on
+// (where you are, what you're doing, which part of the game's frame took the time, the phone) and once a minute it sends a
+// short summary to the game's server (supabase/rfg_lag.sql) so Claude can read real lag from real phones and fix it.
+// Settings → Lag meter shows frame rate on screen; Settings → Send lag report sends one right now with a note.
+// It loads before everything else so it can time every animation-frame callback and every timer by name.
+(function () {
+  const now = () => performance.now();
+  const L = window.__lag = {
+    build: 'mw3d-2026-12-01-lag1', sid: Math.random().toString(36).slice(2, 10) + Date.now().toString(36),
+    on: true, meter: false, queue: [], sent: 0, failed: 0, sql: null,
+    // per minute
+    m: null, t0: now(), last: 0,
+    // the game's own frame sections (filled by the main loop through window.__lagp)
+    cbs: new Map(),     // rAF callback name -> ms this frame
+    tmr: [],            // timers this frame that ran long: [name, ms]
+    hidden: document.hidden,
+  };
+  try { L.meter = localStorage.getItem('mw3d.lagmeter') === '1'; } catch (e) {}
+  try { if (localStorage.getItem('mw3d.lagreport') === '0') L.on = false; } catch (e) {}
+  if (/[?&]lag=0/.test(location.search)) L.on = false;
+  const TEST = /[?&]test=1/.test(location.search) && !/[?&]lagsend=1/.test(location.search);
+  const fnName = f => (f && (f.name || (f.toString().slice(0, 40).replace(/\s+/g, ' ')))) || 'anon';
+  // ---- time every animation-frame callback ----
+  const _raf = window.requestAnimationFrame.bind(window);
+  window.requestAnimationFrame = function (f) {
+    return _raf(t => { const a = now(); try { f(t); } finally { const d = now() - a; if (d > 0.05) { const k = fnName(f); L.cbs.set(k, (L.cbs.get(k) || 0) + d); } } });
+  };
+  // ---- timers: only remember the ones that run long (they block a frame) ----
+  const wrapT = (orig) => function (f, ms, ...rest) {
+    if (typeof f !== 'function') return orig.call(window, f, ms, ...rest);
+    return orig.call(window, function () { const a = now(); try { return f.apply(this, arguments); } finally { const d = now() - a; if (d > 8) { L.tmr.push([fnName(f), Math.round(d)]); if (L.tmr.length > 20) L.tmr.shift(); } } }, ms, ...rest);
+  };
+  window.setTimeout = wrapT(window.setTimeout); window.setInterval = wrapT(window.setInterval);
+  // ---- every feature that hooks into the walk / drive / street steps is wrapped with this (its own time, not the layers under it) ----
+  const Z = L.z = {}; let child = 0;
+  window.__lagw = (name, f) => function () {
+    const p = child; child = 0; const a = now();
+    try { return f.apply(this, arguments); } finally { const d = now() - a; Z[name] = (Z[name] || 0) + d - child; child = p + d; }
+  };
+  // ---- the per-minute bucket ----
+  const BINS = [20, 25, 34, 50, 100, 250, 1000];   // frame-time histogram edges (ms)
+  function newMin() { return { t: Date.now(), n: 0, ms: 0, js: 0, hist: new Array(BINS.length + 1).fill(0), worst: 0, hitch: 0, freeze: 0, sec: {}, cbs: {}, sub: {}, hitches: [], modes: {}, places: {}, calls: 0, tris: 0, cN: 0, heap: 0, tier: '' }; }
+  L.m = newMin();
+  function ctx() {
+    const o = {};
+    try { const P = window.__lagp; if (P && P.ctx) Object.assign(o, P.ctx()); } catch (e) { o.ctxErr = String(e.message || e).slice(0, 80); }
+    return o;
+  }
+  // ---- the frame watcher: runs every frame after the game's loop ----
+  let prevT = 0, prevJs = 0, fpsS = [], meterEl = null, meterAt = 0;
+  function watch(t) {
+    _raf(watch);
+    const P = window.__lagp;
+    if (document.hidden) { prevT = 0; L.cbs.clear(); return; }
+    if (!P || !P.ready) { prevT = t; L.cbs.clear(); return; }
+    const gap = prevT ? t - prevT : 0; prevT = t;
+    let js = 0; for (const v of L.cbs.values()) js += v;
+    const sec = P.sec, nSec = P.names.length;
+    if (gap > 0 && gap < 5000) {
+      const M = L.m; M.n++; M.ms += gap; M.js += js; if (gap > M.worst) M.worst = gap;
+      let b = 0; while (b < BINS.length && gap > BINS[b]) b++; M.hist[b]++;
+      for (let i = 0; i < nSec; i++) if (sec[i] > 0) M.sec[P.names[i]] = (M.sec[P.names[i]] || 0) + sec[i];
+      for (const [k, v] of L.cbs) if (k !== 'loop' && k !== 'watch') M.cbs[k] = (M.cbs[k] || 0) + v;
+      for (const k in Z) if (Z[k] > 0) M.sub[k] = (M.sub[k] || 0) + Z[k];
+      if ((M.n & 63) === 1) { try { const c = P.ctx(); M.modes[c.mode] = (M.modes[c.mode] || 0) + 1; if (c.place) M.places[c.place] = (M.places[c.place] || 0) + 1; if (c.calls) { M.calls += c.calls; M.tris += c.tris; M.cN++; } M.tier = c.gfx || M.tier; } catch (e) {} }
+      // a hitch: a frame that took over 50 ms (you see a stutter), a freeze: over 250 ms
+      if (gap > 50) {
+        M.hitch++; if (gap > 250) M.freeze++;
+        if (M.hitches.length < 12 || gap > M.hitches[M.hitches.length - 1].ms) {
+          const s = {}; for (let i = 0; i < nSec; i++) if (sec[i] > 0.5) s[P.names[i]] = +sec[i].toFixed(1);
+          const cb = {}; for (const [k, v] of L.cbs) if (v > 0.5 && k !== 'watch') cb[k] = +v.toFixed(1);
+          const sub = {}; Object.entries(Z).filter(e => e[1] > 0.5).sort((a, b) => b[1] - a[1]).slice(0, 6).forEach(e => { sub[e[0]] = +e[1].toFixed(1); });
+          const h = { ms: Math.round(gap), js: +js.toFixed(1), at: Math.round((Date.now() - L.m.t) / 100) / 10, sec: s, sub, cb, tmr: L.tmr.slice(-4), ...ctx() };
+          if (performance.memory) h.heap = Math.round(performance.memory.usedJSHeapSize / 1e6);
+          // "gpu?" when the game's own JS was quick: the wait was drawing, the browser, or the phone (heat, memory)
+          h.why = js > gap * 0.6 ? 'js' : js < gap * 0.25 ? 'gpu/browser' : 'mixed';
+          M.hitches.push(h); M.hitches.sort((a, b) => b.ms - a.ms); if (M.hitches.length > 12) M.hitches.length = 12;
+        }
+      }
+    }
+    L.cbs.clear(); L.tmr.length = 0; if (P.sec) P.sec.fill(0); for (const k in Z) Z[k] = 0;
+    // on-screen meter
+    if (L.meter) {
+      fpsS.push(gap); if (fpsS.length > 60) fpsS.shift();
+      if (t - meterAt > 500) { meterAt = t;
+        if (!meterEl) { meterEl = document.createElement('div'); meterEl.id = 'lagmeter'; meterEl.style.cssText = 'position:fixed;left:max(6px,env(safe-area-inset-left));top:max(4px,env(safe-area-inset-top));z-index:9999;pointer-events:none;font:600 11px/1.25 ui-monospace,Menlo,monospace;color:#fff;background:rgba(0,0,0,.55);padding:3px 6px;border-radius:6px;white-space:pre'; document.body.appendChild(meterEl); }
+        const avg = fpsS.reduce((a, b) => a + b, 0) / Math.max(1, fpsS.length), worst = Math.max(...fpsS);
+        let top = '', topV = 0; for (let i = 0; i < nSec; i++) if ((P.avg[i] || 0) > topV) { topV = P.avg[i]; top = P.names[i]; }
+        const c = (() => { try { return P.ctx(); } catch (e) { return {}; } })();
+        meterEl.style.color = avg > 40 ? '#ff6b6b' : avg > 25 ? '#ffd23f' : '#7CFC9a';
+        meterEl.textContent = `${Math.round(1000 / Math.max(1, avg))} fps  ${avg.toFixed(0)}ms  worst ${worst.toFixed(0)}\nJS ${(P.jsAvg || 0).toFixed(1)}ms  ${top} ${topV.toFixed(1)}\n${c.calls || 0} draws  ${Math.round((c.tris || 0) / 1000)}k tris  ${c.gfx || ''}\nhitches this min ${L.m.hitch}`;
+      }
+    } else if (meterEl) { meterEl.remove(); meterEl = null; }
+    // a minute is up: pack it and send
+    if (Date.now() - L.m.t > 60000) roll();
+  }
+  _raf(watch);
+  function pack(M) {
+    const r = x => Math.round(x * 10) / 10, n = Math.max(1, M.n), sec = {}, cbs = {};
+    for (const k in M.sec) sec[k] = r(M.sec[k] / n);
+    for (const k in M.cbs) if (M.cbs[k] / n > 0.05) cbs[k] = r(M.cbs[k] / n);
+    const sub = {}; Object.entries(M.sub).sort((a, b) => b[1] - a[1]).slice(0, 15).forEach(e => { if (e[1] / n > 0.05) sub[e[0]] = Math.round(e[1] / n * 100) / 100; });
+    const top = (o, k) => Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, k).map(e => e[0]);
+    return { secs: Math.round((Date.now() - M.t) / 1000), frames: M.n, fps: r(1000 / (M.ms / n)), frameMs: r(M.ms / n), jsMs: r(M.js / n), worst: Math.round(M.worst),
+      hist: Object.fromEntries(M.hist.map((v, i) => [i < BINS.length ? '<' + BINS[i] : '>' + BINS[BINS.length - 1], v]).filter(e => e[1])), hitches: M.hitch, freezes: M.freeze,
+      sec, sub, cbs, modes: M.modes, places: top(M.places, 4), calls: M.cN ? Math.round(M.calls / M.cN) : 0, tris: M.cN ? Math.round(M.tris / M.cN) : 0, gfx: M.tier,
+      heap: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1e6) : null, worstHitches: M.hitches.slice(0, 8) };
+  }
+  function who() { try { const S = window.__map && window.__map.S; return { uid: S && (S.uid || null), name: S && S.name ? String(S.name).slice(0, 40) : null }; } catch (e) { return {}; } }
+  function roll(force) {
+    const M = L.m; L.m = newMin();
+    if (M.n < 30 && !force) return;
+    const d = pack(M); L.lastMin = d;
+    if (!L.on) return;
+    L.queue.push({ sid: L.sid, build: L.build, kind: 'min', ...who(), data: d });
+    if (L.queue.length > 30) L.queue.splice(0, L.queue.length - 30);
+    flush();
+  }
+  // ---- device: once a session ----
+  function device() {
+    const o = { ua: navigator.userAgent.slice(0, 200), w: screen.width, h: screen.height, dpr: window.devicePixelRatio, cores: navigator.hardwareConcurrency || null, mem: navigator.deviceMemory || null,
+      app: !!(navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches)), lang: navigator.language };
+    try { const g = document.createElement('canvas').getContext('webgl'), x = g && g.getExtension('WEBGL_debug_renderer_info'); if (x) o.gpu = String(g.getParameter(x.UNMASKED_RENDERER_WEBGL)).slice(0, 80); if (g) { const l = g.getExtension('WEBGL_lose_context'); if (l) l.loseContext(); } } catch (e) {}
+    try { const P = window.__lagp; if (P && P.boot) o.bootMs = P.boot; } catch (e) {}
+    return o;
+  }
+  let sentSess = false;
+  // ---- send: one small POST at a time, quietly; if the server has no table yet, stop trying ----
+  const URL_ = 'https://fikdilgfjponqygiwofa.supabase.co/rest/v1/rpc/rfg_lag_report', KEY = 'sb_publishable_X7bhi2RvfjUxUt8cK_c88w_gTw1hB8x';
+  let busy = false;
+  function flush(keep) {
+    if (!L.on || busy || L.sql === false || !L.queue.length) return;
+    if (TEST && !L.testSend) return;
+    if (!sentSess) { sentSess = true; L.queue.unshift({ sid: L.sid, build: L.build, kind: 'sess', ...who(), data: device() }); }
+    const rows = L.queue.splice(0, 10); busy = true;
+    try {
+      fetch(URL_, { method: 'POST', keepalive: !!keep, headers: { apikey: KEY, Authorization: 'Bearer ' + KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_rows: rows }) })
+        .then(r => { busy = false; if (r.ok) { L.sent += rows.length; L.sql = true; if (L.queue.length) setTimeout(flush, 2000); } else { L.failed++; if (r.status === 404) L.sql = false; else if (L.failed < 5) L.queue.unshift(...rows); } })
+        .catch(() => { busy = false; L.failed++; if (L.failed < 5) L.queue.unshift(...rows); });
+    } catch (e) { busy = false; }
+  }
+  // leaving the app / going to the home screen: send what this minute has so far
+  addEventListener('visibilitychange', () => { if (document.hidden) { roll(); flush(true); } });
+  addEventListener('pagehide', () => { roll(); flush(true); });
+  // the Send lag report button: this minute so far + what you say happened
+  L.report = function (note) {
+    const d = pack(L.m); d.note = String(note || '').slice(0, 300); try { d.where = ctx(); } catch (e) {}
+    L.queue.push({ sid: L.sid, build: L.build, kind: 'note', ...who(), data: d }); flush();
+    return L.sql !== false;
+  };
+  L.stats = () => ({ ...pack(L.m), queued: L.queue.length, sent: L.sent, sql: L.sql });
+  L.roll = roll; L.flush = flush; L.pack = pack; L.device = device; L.reset = () => { L.m = newMin(); };
+})();
+</script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script>
@@ -2469,9 +2625,13 @@ const GAME = {"SKIN_TONES":["#f6dcc6","#f1d1b5","#e8c19d","#e0b590","#d0a077","#
   const neckTex = new THREE.CanvasTexture(neckCanvas); neckTex.encoding = THREE.sRGBEncoding;
 
   // fade(d, p) -> 0..1 how much hair shadow the scalp gets; stubble too
+  // LAG FIX (2026-12-01): people in the crowd (lod builds) paint their skin at half size and scale it up: 4x fewer pixels
+  // through the per-pixel skin shader below, which was most of the ~0.4 s it took to make one new person
+  const headSmall = document.createElement('canvas'); headSmall.width = 256; headSmall.height = 192;
   function paintHead(look, fade, stubble) {
     const W = headCanvas.width, H = headCanvas.height, x = headCanvas.getContext('2d');
-    const img = x.createImageData(W, H), a = img.data;
+    const lo = HN < 100, PW = lo ? headSmall.width : W, PH = lo ? headSmall.height : H, sx = lo ? headSmall.getContext('2d') : x;
+    const img = sx.createImageData(PW, PH), a = img.data;
     const sk = hex3(look.skin), hr = hex3(look.hair);
     const tint = sk.map((s, i) => clamp((hr[i] + 0.02) / (s + 0.02), 0, 1));   // multiply that turns skin into hair colour
     const dark = sk.map(s => clamp(0.35 + s * 0.1, 0, 1));
@@ -2482,8 +2642,8 @@ const GAME = {"SKIN_TONES":["#f6dcc6","#f1d1b5","#e8c19d","#e0b590","#d0a077","#
     const bwid = browW(look);
     const lipTop = ax => -0.0402 - 0.0013 * Math.exp(-((ax / 0.0028) ** 2)) + 0.0006 * Math.exp(-(((ax - 0.0065) / 0.004) ** 2)) - 0.0095 * smooth(0.008, 0.023, ax) ** 1.6;
     const lipBot = ax => -0.0625 + 0.0115 * smooth(0.004, 0.023, ax) ** 1.5;
-    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
-      const d = dirOf((i + 0.5) / W, (j + 0.5) / H), p = headPoint(d[0], d[1], d[2]);
+    for (let j = 0; j < PH; j++) for (let i = 0; i < PW; i++) {
+      const d = dirOf((i + 0.5) / PW, (j + 0.5) / PH), p = headPoint(d[0], d[1], d[2]);
       let r = 1, g = 1, b = 1;
       if (p[2] > 0.02) {
         const ax = Math.abs(p[0]), y = p[1], fr = smooth(0.02, 0.06, p[2]);
@@ -2561,10 +2721,10 @@ const GAME = {"SKIN_TONES":["#f6dcc6","#f1d1b5","#e8c19d","#e0b590","#d0a077","#
         const cx = Math.abs(p[0]) - 0.03;
         if (cx > -0.03 && cx < 0.025 && hash(Math.floor(p[0] * 900) * 13.7 + Math.floor(p[1] * 900) * 71.3) > 0.82) { r *= 0.78; g *= 0.68; b *= 0.6; }
       }
-      const o = (j * W + i) * 4;
+      const o = (j * PW + i) * 4;
       a[o] = clamp(r, 0, 1) * 255; a[o + 1] = clamp(g, 0, 1) * 255; a[o + 2] = clamp(b, 0, 1) * 255; a[o + 3] = 255;
     }
-    x.putImageData(img, 0, 0);
+    if (lo) { sx.putImageData(img, 0, 0); x.imageSmoothingEnabled = true; x.drawImage(headSmall, 0, 0, W, H); } else x.putImageData(img, 0, 0);
     if (look.extras.includes('teardrop')) {   // under the right eye (their right, our left)
       const p = surf(-EYE_X - 0.002, -0.017), d = new THREE.Vector3(p[0] / HX, p[1] / HY, p[2] / HZ).normalize();
       const u = (Math.atan2(d.x, d.z) + Math.PI) / (2 * Math.PI), v = Math.acos(d.y) / Math.PI;
@@ -4867,8 +5027,23 @@ uniform mat3 normalMatrix;
     return { wrap: w, root, upper: root.getObjectByName('upper'), head: root.getObjectByName('head'), legs: n('leg'), arms: n('arm'), knees: n('knee'), ankles: n('ankle'), fores: n('fore') };
   }
   // builds one more local per call until the pool is full; true once it is
-  function growCrowd() {
+  // LAG FIX (2026-12-01): making a new person takes a moment (0.1-0.4 s on a phone). The background pools that fill up while you
+  // play (street crowd, living locals, gang looks) now take turns: at most one of them builds a person every ~0.45 s on a phone,
+  // so they can't stack into one long freeze. Anything that needs a person right now (you, a cop at a stop) still builds at once.
+  const PB = { last: -1e9 };
+  const pbReady = () => performance.now() - PB.last > (phone ? 450 : 220);
+  { const _pb = PEOPLE.build, Z = window.__lag && window.__lag.z;
+    // (people.build = the time; 'made:<caller>' says who asked for it and overlaps people.build)
+    PEOPLE.build = window.__lagw('people.build', function (look, lod) {
+      // which part of the game asked for this person (the lag report names it): the first caller outside this wrapper
+      let who = ''; try { const st = new Error().stack.split('\n'); for (let i = 1; i < st.length; i++) { const m = /^\s*(?:at\s+)?([\w$.]+)/.exec(st[i].replace(/@.*$/, '')); const n = m && m[1].replace(/^Object\./, ''); if (n && !/^(build|PEOPLE\.build|Error)$/.test(n)) { who = n; break; } } } catch (e) {}
+      const a = performance.now();
+      try { return _pb.apply(this, arguments); } finally { const t = performance.now(); PB.last = t; if (Z) { const k = 'made:' + (who || '?') + (lod ? '' : '(full)'); Z[k] = (Z[k] || 0) + (t - a); } }
+    }); }
+  putCar = window.__lagw('putCar', putCar);
+  function growCrowd(now) {
     if (CROWD.length >= CROWD_N) return true;
+    if (!now && !pbReady()) return false;
     const P = PEOPLE.build(randomLook(CROWD.length), 1);
     P.upper.name = 'upper'; P.head.name = 'head'; for (const j of ['legs', 'arms', 'knees', 'ankles', 'fores']) P[j].forEach((o, i) => o.name = j.slice(0, -1) + (i ? 'R' : 'L'));
     CROWD.push(P); return CROWD.length >= CROWD_N;
@@ -19400,10 +19575,12 @@ body.phoning #ridepill,body.creating #ridepill{display:none}body.riding #em-btn,
   function ridePad() {
     for (const p of (navigator.getGamepads ? navigator.getGamepads() : [])) { if (!p) continue; const b = !!(p.buttons[1] && p.buttons[1].pressed); if (b && !RIDE.padB && foot.on) rideKey(); RIDE.padB = b; }
   }
+  stepFoot = window.__lagw('stepFoot.base', stepFoot);   // LAG REPORTER: time the first layer too
   const _stepFootR = stepFoot;
-  stepFoot = function (dt) { _stepFootR(dt); if (S) { ridePad(); rideStep(dt); } };
+  stepFoot = window.__lagw('stepFoot.R', function (dt) { _stepFootR(dt); if (S) { ridePad(); rideStep(dt); } });
+  stepDrive = window.__lagw('stepDrive.base', stepDrive);   // LAG REPORTER: time the first layer too
   const _stepDriveR = stepDrive;
-  stepDrive = function (dt) { _stepDriveR(dt); if (S) rideStep(dt); };
+  stepDrive = window.__lagw('stepDrive.R', function (dt) { _stepDriveR(dt); if (S) rideStep(dt); });
   // no getting in your own car, walking into places or stepping off while you're a passenger
   const _getInR = getIn;
   getIn = function () { if (RIDE.with) return; return _getInR(); };
@@ -19729,7 +19906,7 @@ body.phoning #ridepill,body.creating #ridepill{display:none}body.riding #em-btn,
     if (!HOOD.baseQ.includes(k)) HOOD.baseQ.push(k); return null;
   }
   function hBuildBases() {
-    if (!HOOD.baseQ.length || (frame % 9)) return;
+    if (!HOOD.baseQ.length || (frame % 9) || !pbReady()) return;   // LAG FIX: takes turns with the other people pools
     const k = HOOD.baseQ.shift(), v = +k.slice(-1), gid = k.slice(0, -1);
     try { HOOD.bases[k] = hNameParts(PEOPLE.build(gid === 'own' ? { ...myLook(), mask: 'no_mask' } : hGangLook(gid, v), 1)); } catch (e) { HOOD.bases[k] = null; }
   }
@@ -20066,10 +20243,13 @@ body.phoning #ridepill,body.creating #ridepill{display:none}body.riding #em-btn,
   // ---------- spawning around you ----------
   function hSpawn(mx, mz) {
     const live = HOOD.ents.filter(e => !e.gone);
+    // LAG FIX (2026-12-01): bring people in one group at a time (a crew, or one regular) instead of up to a few crews plus
+    // three regulars with their cars in the same frame, which froze the game for a moment when you drove into a new area
+    let crews = 0;
     // corners within reach get their people, far ones send them home
     for (const b of HOOD.blocks) {
       const d = Math.hypot(b.corner.x - mx, b.corner.z - mz);
-      if (d < 230) hCrew(b);
+      if (d < 230) { if (!crews && !b.crew.length) { hCrew(b); if (b.crew.length) crews++; } }
       else if (d > 330 && b.crew.length) for (const e of b.crew.slice()) hKill(e);
     }
     // regulars: everybody on the server has the same ones, on the same routes, at the same gas stations
@@ -20079,15 +20259,15 @@ body.phoning #ridepill,body.creating #ridepill{display:none}body.riding #em-btn,
       if (d > 520 && !(e.own === 'me' && (e.ride || e.mode === 'slide'))) hKill(e);
       else if (!e.own && e.id.startsWith('h:') && +e.id.split(':')[1] !== slot && d > 150) hKill(e);
     }
-    if (CROWD.length < CROWD_N) return;
+    if (CROWD.length < CROWD_N || crews) return;
     const R = hRoutes(); let made = 0;
-    for (let n = 0; n < R.list.length && made < 2; n++) {
+    for (let n = 0; n < R.list.length && made < 1; n++) {
       const id = `r:${HNET.seed}:${n}`; if (HOOD.byEnt.has(id) || hGoneDead(id)) continue;
       const p = hSched(n, T); if (Math.hypot(p.x - mx, p.z - mz) > 420) continue;
       if (hRegSched(n, p)) made++;
     }
     for (const sp of hSpots()) {
-      if (made >= 3) break; const dd = Math.hypot(sp.x - mx, sp.z - mz); if (dd < 70 || dd > 260) continue;
+      if (made >= 1) break; const dd = Math.hypot(sp.x - mx, sp.z - mz); if (dd < 70 || dd > 260) continue;
       const id = `h:${slot}:${sp.id}`; if (HOOD.byEnt.has(id) || hGoneDead(id) || hHash(HNET.seed + id) % 100 >= 32 || live.some(e => e.at === sp.id && !e.gone)) continue;
       if (hRegHang(id, sp)) made++;
     }
@@ -20356,7 +20536,7 @@ body.phoning #hoodpill,body.creating #hoodpill,body.indoors #hoodpill{display:no
   const _hGetIn = getIn;
   getIn = function () { if (HOOD.ride) return; return _hGetIn.apply(this, arguments); };
   const _hStepFoot = stepFoot;
-  stepFoot = function (dt) { if (HOOD.ride && S) { hRideStep(dt); return; } return _hStepFoot.apply(this, arguments); };
+  stepFoot = window.__lagw('stepFoot.h', function (dt) { if (HOOD.ride && S) { hRideStep(dt); return; } return _hStepFoot.apply(this, arguments); });
 
   // ---------- online: one set of people for the whole server ----------
   // Nobody's dealing with them: every game works them out the same (the corners, the clock's routes). Somebody gets into
@@ -20858,6 +21038,9 @@ body.phoning #hoodpill,body.creating #hoodpill,body.indoors #hoodpill{display:no
   // ==== street wars (end) ====
 
   // ---------- every frame in the world (riding on stepStreet) ----------
+  // LAG REPORTER: time the heavy parts of the crowd step on their own
+  hBuild = window.__lagw('hood.build', hBuild); hBuildBases = window.__lagw('hood.bases', hBuildBases); hSpawn = window.__lagw('hood.spawn', hSpawn); hRoom = window.__lagw('hood.room', hRoom);
+  hMember = window.__lagw('hood.member', hMember); hRegBrain = window.__lagw('hood.reg', hRegBrain); hRegAmbient = window.__lagw('hood.regcar', hRegAmbient); wBrain = window.__lagw('hood.war', wBrain); lifePed = window.__lagw('hood.ped', lifePed);
   function hoodTick(dt) {
     if (!S || !DATA || !worldOn) return;
     if (!HOOD.ready) { if (CROWD.length < 2) return; try { hBuild(); } catch (er) { console.warn('hood', er); HOOD.ready = true; } HOOD.group = new THREE.Group(); HOOD.group.name = 'hood'; scene.add(HOOD.group); hS(); return; }
@@ -20930,8 +21113,9 @@ body.phoning #hoodpill,body.creating #hoodpill,body.indoors #hoodpill{display:no
     try { mtTick(dt); } catch (er) { if (!MT.err) { MT.err = 1; console.error('meet', er); } }
     if ((frame & 3) === 0 || HOOD.ride || HOOD.near !== HOOD.pillNear || HOOD.hold) { HOOD.pillNear = HOOD.near; hPill(); }
   }
+  stepStreet = window.__lagw('stepStreet.base', stepStreet);   // LAG REPORTER: time the first layer too
   const _hStepStreet = stepStreet;
-  stepStreet = function (t) { _hStepStreet.apply(this, arguments); const n = performance.now(), dt = Math.min(0.05, (n - (HOOD.last || n)) / 1000); HOOD.last = n; try { hoodTick(dt); } catch (er) { if (!HOOD.err) { HOOD.err = 1; console.error('hood', er); } } };
+  stepStreet = window.__lagw('stepStreet.h', function (t) { _hStepStreet.apply(this, arguments); const n = performance.now(), dt = Math.min(0.05, (n - (HOOD.last || n)) / 1000); HOOD.last = n; try { hoodTick(dt); } catch (er) { if (!HOOD.err) { HOOD.err = 1; console.error('hood', er); } } });
   // ==== live car meets (begin) ====
   // A car meet runs at one meet lot per area at a time, on the server's shared clock (15-minute slots), so everybody on the server
   // gets the same announcement and pulls up to the same meet. When you get close, the lot is already full: AI regulars with built
@@ -21557,7 +21741,7 @@ body.phoning #hoodpill,body.creating #hoodpill,body.indoors #hoodpill{display:no
   // ---------- the people themselves ----------
   // a couple dozen extra looks, built one at a time while you play so it never hitches
   function lvGrow() {
-    if (LVW.looks.length >= LVW.pool) return;   // one per spawn pass (twice a second)
+    if (LVW.looks.length >= LVW.pool || !pbReady()) return;   // one per spawn pass (twice a second), taking turns with the other pools (LAG FIX)
     const i = LVW.looks.length, R = lvRng('look:' + i), fem = i % 2 === 1, L = PEOPLE.randomLook(R, fem);
     const old = i % 5 === 3 || i % 5 === 4;
     if (old) { L.hair = R() < 0.5 ? '#9a9a9a' : '#e8e8e8'; L.hat = 'no_hat'; L.extras = L.extras.filter(x => !/grill|chain|cuban|tennis|septum|nose/.test(x)); }   // the older folks
@@ -23045,7 +23229,7 @@ body.go-compass.busy:not(.indoors):not(.phoning) #gocompass { display: block; }
 
   // ---------- every frame (cheap) and every second ----------
   const _goStepStreet = stepStreet;
-  stepStreet = function (t) { _goStepStreet.apply(this, arguments); if ((frame & 7) === 3) { try { stepCompass(); stepStreetNames(); } catch (er) { if (!GO.err) { GO.err = 1; console.warn('go', er); } } } };
+  stepStreet = window.__lagw('stepStreet.go', function (t) { _goStepStreet.apply(this, arguments); if ((frame & 7) === 3) { try { stepCompass(); stepStreetNames(); } catch (er) { if (!GO.err) { GO.err = 1; console.warn('go', er); } } } });
   setInterval(() => {
     if (!S || !worldOn) return; GO.tick++;
     try {
@@ -23400,7 +23584,7 @@ body.go-compass.busy:not(.indoors):not(.phoning) #gocompass { display: block; }
     } else RD.cam = null;
   }
   const _rdStep = stepDrive;
-  stepDrive = function (dt) { _rdStep.apply(this, arguments); try { rideFrame(dt); trailFrame(dt); } catch (e) { console.warn('rides: ' + e.message); } };
+  stepDrive = window.__lagw('stepDrive.rdStep', function (dt) { _rdStep.apply(this, arguments); try { rideFrame(dt); trailFrame(dt); } catch (e) { console.warn('rides: ' + e.message); } });
 
   // ---------- Cross Timbers Trail Park ----------
   const TRAIL_OFFICE = { x: -4905, z: 2682, w: 26, d: 36 };
@@ -23862,14 +24046,20 @@ varying vec3 vWPos; varying vec4 vShr; varying float vAmp;`)
   }
 
   // ---------- reflections: the world mirrored in the water, rendered small and only when water is close ----------
-  const RF = { rt: null, cam: new THREE.PerspectiveCamera(), n: 0, w: 0, h: 0, plane: new THREE.Plane(), clip: new THREE.Vector4(), q: new THREE.Vector4(), v: new THREE.Vector3(), t: new THREE.Vector3(), u: new THREE.Vector3(), r: new THREE.Matrix4() };
+  const RF = { fr: new THREE.Frustum(), m: new THREE.Matrix4(), box: new THREE.Box3(), n2: 0, any: false, rt: null, cam: new THREE.PerspectiveCamera(), n: 0, w: 0, h: 0, plane: new THREE.Plane(), clip: new THREE.Vector4(), q: new THREE.Vector4(), v: new THREE.Vector3(), t: new THREE.Vector3(), u: new THREE.Vector3(), r: new THREE.Matrix4() };
   function reflFrame() {
     const c = camera.position, y = WTR.pc.on ? WTR.patch.position.y : 0.03;
     let want = c.y < 420 && c.y > y + 0.2;
-    if (want && !WTR.pc.on) { want = false; for (const p of WTR.grid.at(c.x, c.z).concat(WTR.near)) { if (Math.hypot(clamp(c.x, p.x0, p.x1) - c.x, clamp(c.z, p.z0, p.z1) - c.z) < 700) { want = true; break; } } if (!want) want = WTR.pieces.some(p => Math.hypot(clamp(c.x, p.x0, p.x1) - c.x, clamp(c.z, p.z0, p.z1) - c.z) < 700); }
+    // LAG FIX (2026-12-01): the reflection draws the whole city a second time, so only do it when some water is really on
+    // screen and close enough to see it (phone 450 m, else 700 m). Before, any water within 700 m anywhere around you
+    // (most of the map: creeks and ponds) paid for it, even with the water behind you or hidden by houses.
+    if (want) { const R = phone ? 450 : 700; want = false; RF.fr.setFromProjectionMatrix(RF.m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+      const test = p => { if (Math.hypot(clamp(c.x, p.x0, p.x1) - c.x, clamp(c.z, p.z0, p.z1) - c.z) >= R) return false; const py = p.y != null ? p.y : y; RF.box.min.set(p.x0, py - 0.5, p.z0); RF.box.max.set(p.x1, py + 0.5, p.z1); return RF.fr.intersectsBox(RF.box); };
+      if (WTR.pc.on) want = true; else { for (const p of WTR.grid.at(c.x, c.z)) if (test(p)) { want = true; break; } if (!want) for (const p of WTR.near) if (test(p)) { want = true; break; } if (!want && (RF.n2++ & 7) === 0) RF.any = WTR.pieces.some(test); if (!want) want = !!RF.any; } }
     if (WTR.dbg && WTR.dbg.noRefl) want = false;
+    if (window.__real && window.__real.RL && window.__real.RL.tier === 'low') want = false;   // Low graphics: no reflection pass
     WU.uReflOn.value = want ? 1 : 0; if (!want) return;
-    if (phone && (RF.n++ & 1)) return;        // every other frame on a phone
+    if (phone && (RF.n++ % 3)) return;        // every third frame on a phone (was every other)
     const sz = renderer.getDrawingBufferSize(RF.t), k = phone ? 0.34 : 0.5, w = Math.max(64, Math.round(sz.x * k)), h = Math.max(64, Math.round(sz.y * k));
     if (!RF.rt) RF.rt = new THREE.WebGLRenderTarget(w, h, { type: renderer.capabilities.isWebGL2 ? THREE.HalfFloatType : THREE.UnsignedByteType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false });
     if (RF.w !== w || RF.h !== h) { RF.rt.setSize(w, h); RF.w = w; RF.h = h; }
@@ -23998,11 +24188,11 @@ varying vec3 vWPos; varying vec4 vShr; varying float vAmp;`)
     reflFrame();
   }
   const _wStepStreet = stepStreet;
-  stepStreet = function (t) {
+  stepStreet = window.__lagw('stepStreet.w', function (t) {
     _wStepStreet.apply(this, arguments);
     const n = performance.now(), dt = Math.min(0.05, (n - (WTR.last || n)) / 1000); WTR.last = n;
     try { waterFrame(dt); } catch (e) { if (!WTR.err) { WTR.err = 1; console.error('water', e); } }
-  };
+  });
   // ---------- boats (_boats.js): the 2D game's 16 boats and 8 marinas in 3D, docks, and driving them on the water ----------
   // Data is the 2D game's js/data/boats.js. Hulls are built here from each boat's length and beam (no stock models).
   // Physics: thrust against hull drag with the displacement hump, planing, buoyancy from the waves under the hull
@@ -24662,7 +24852,7 @@ body.walking:not(.indoors):not(.boating):not(.phoning).near-boats #boatbtn{displ
   }
   // walking: water is not a floor, but the piers are
   const _bStepFoot = stepFoot;
-  stepFoot = function (dt) {
+  stepFoot = window.__lagw('stepFoot.b', function (dt) {
     if (BOAT.on && S) { boatStep(dt); return; }
     const px = foot.x, pz = foot.z;
     _bStepFoot.apply(this, arguments);
@@ -24671,7 +24861,7 @@ body.walking:not(.indoors):not(.boating):not(.phoning).near-boats #boatbtn{displ
     if (!L && waterAt(foot.x, foot.z)) { foot.x = px; foot.z = pz; foot.target = null; foot.holder.position.set(px, 0, pz); drv.x = px; drv.z = pz; }
     const dy = L ? 0.9 : 0; foot.holder.position.y = dy;
     if (dy) { camera.position.y += dy; camera.lookAt(foot.look.x, foot.look.y + dy, foot.look.z); }
-  };
+  });
   // things that would pull you off the boat end the trip first
   const _bGetIn = getIn; getIn = function () { if (BOAT.on) return; return _bGetIn.apply(this, arguments); };
   const _bPullIn = pullIn; pullIn = function () { if (BOAT.on) return; return _bPullIn.apply(this, arguments); };
@@ -26002,11 +26192,11 @@ body.phoning #copbar,body.creating #copbar,body.indoors #copbar{display:none}`;
     }
   };
   const _cStepStreet = stepStreet;
-  stepStreet = function (t) {
+  stepStreet = window.__lagw('stepStreet.c', function (t) {
     _cStepStreet.apply(this, arguments);
     const n = performance.now(), dt = Math.min(0.05, (n - (COP.last || n)) / 1000); COP.last = n;
     try { copStep(dt); } catch (e) { if (!COP.err) { COP.err = 1; console.warn('police: ' + e.message, e.stack); } }
-  };
+  });
   const _cSleep = sleep;
   sleep = function (p) { const r = _cSleep.apply(this, arguments); if (COP.phase !== 'none') copEnd(''); return r; };
   // ==== shared world: cops (begin) ====
@@ -26453,7 +26643,7 @@ body.phoning #copbar,body.creating #copbar,body.indoors #copbar{display:none}`;
     if (P) P.wrap.visible = true;
   }
   const _jStepFoot = stepFoot;
-  stepFoot = function (dt) { if (JL.st) { try { jFoot(dt); } catch (e) { console.warn('jail: ' + e.message, e.stack); jAbort(); } return; } return _jStepFoot.apply(this, arguments); };
+  stepFoot = window.__lagw('stepFoot.j', function (dt) { if (JL.st) { try { jFoot(dt); } catch (e) { console.warn('jail: ' + e.message, e.stack); jAbort(); } return; } return _jStepFoot.apply(this, arguments); });
   function jAbort() {
     const st = JL.st; JL.st = null; document.body.classList.remove('jl-arrest'); if (COP.phase === 'arrest') COP.phase = 'none';
     if (st && st.u && !st.u.gone) { if (st.u.officer) copOfficerGone(st.u); st.u.mode = 'patrol'; copJoin(st.u); }
@@ -27301,14 +27491,15 @@ body.indoors.jl-in #phonebtn{opacity:.4}`;
   setInterval(() => { try { ydTick(); } catch (e) { if (!YD.err) { YD.err = 1; console.warn('yard: ' + e.message); } } }, 1000);
 
   // ---------- hooks into the frame, the crowd, the jail ----------
+  stepInterior = window.__lagw('stepInterior.base', stepInterior);   // LAG REPORTER: time the first layer too
   const _ydStepIn = stepInterior;
-  stepInterior = function (dt) {
+  stepInterior = window.__lagw('stepInterior.ydStepIn', function (dt) {
     if (YD.fight) { try { ydStepFight(dt); } catch (e) { console.warn('fight: ' + e.message); YD.fight = null; document.body.classList.remove('yd-fight'); if (YD.ui) YD.ui.hidden = true; } return; }
     const r = _ydStepIn.apply(this, arguments);
     if (YD.amb) { try { ydAmbStep(dt); } catch (e) { YD.amb = null; } }
     if (YD.rep > 0 && ME && inside) { YD.rep = Math.max(0, YD.rep - dt); const k = Math.sin((0.5 - YD.rep) / 0.5 * Math.PI); if (YD.workK === 'push') { ME.wrap.rotation.x = -1.25; ME.root.position.y = 0.2 + 0.12 * k; ME.arms[0].rotation.x = ME.arms[1].rotation.x = -1.4; if (ME.fores) ME.fores[0].rotation.x = ME.fores[1].rotation.x = -1.2 * (1 - k); } else { ME.arms[0].rotation.x = ME.arms[1].rotation.x = -2.6 - 0.3 * k; if (ME.fores) ME.fores[0].rotation.x = ME.fores[1].rotation.x = -1.4 * (1 - k); } if (YD.rep <= 0) { ME.wrap.rotation.x = 0; ME.root.position.y = 0; } }
     return r;
-  };
+  });
   function ydStop() { if (YD.fight) { YD.fight.res = YD.fight.res || 'broken'; YD.fight.quiet = 1; ydEndFight(); } if (YD.amb) { for (const q of [YD.amb.a, YD.amb.b]) q.hold = 0; YD.amb = null; } }
   const _ydEnterIn = enterInterior;
   enterInterior = function () { ydStop(); YD.segSolid = null; return _ydEnterIn.apply(this, arguments); };
@@ -28111,7 +28302,7 @@ body.yd-fight #stick,body.yd-fight #walkhint,body.yd-fight #prompt,body.yd-fight
   // a handful of everyday people, the same handful on every screen, built one at a time so driving into a scene doesn't hitch
   function ccBase(k) {
     const i = k % 6; if (CC.bases[i]) return CC.bases[i];
-    if (CC.bases[i] === null || frame - CC.baseT < 20) return null; CC.baseT = frame;
+    if (CC.bases[i] === null || frame - CC.baseT < 20 || !pbReady()) return null; CC.baseT = frame;   // LAG FIX: takes turns with the other people pools
     try { let sd = 7001 + i * 977; const R = () => (sd = (sd * 16807) % 2147483647) / 2147483647; R(); CC.bases[i] = hNameParts(PEOPLE.build({ ...PEOPLE.randomLook(R, i % 3 === 1), mask: 'no_mask' }, 1)); } catch (e) { CC.bases[i] = null; }
     return CC.bases[i] || null;
   }
@@ -28410,11 +28601,11 @@ body.yd-fight #stick,body.yd-fight #walkhint,body.yd-fight #prompt,body.yd-fight
     }
   };
   const _ccStepStreet = stepStreet;
-  stepStreet = function (t) {
+  stepStreet = window.__lagw('stepStreet.cc', function (t) {
     _ccStepStreet.apply(this, arguments);
     const n = performance.now(), dt = Math.min(0.05, (n - (CC.last || n)) / 1000); CC.last = n;
     try { ccStep(dt); } catch (e) { if (!CC.err) { CC.err = 1; console.warn('city calls: ' + e.message, e.stack); } }
-  };
+  });
   // test hooks (and the crash code's collision list: the cars and units on a scene are solid)
   window.__citycalls = {
     CC, CC_KINDS, ccH, ccR, ccHW, ccBeat, ccBeatAt, ccGen, ccRun, ccShift, ccPhase, ccFree, ccBusy, ccWait, ccCands, ccPlace, ccStep, ccUnits, ccTake,
@@ -28741,6 +28932,23 @@ body.yd-fight #stick,body.yd-fight #walkhint,body.yd-fight #prompt,body.yd-fight
     window.__real = { RL, RL_LOOK, rlApply, rlSetPref, rlSkyAt, RL_SKY, RL_HDR, sun, scene, renderer, camera, SUN_DIR };
   })();
   // ==== realism (end) ====
+  // Settings → Lag meter (frame rate on screen) and Send lag report (LAG REPORTER, 2026-12-01)
+  { const _lgPhoneApp = phoneApp;
+    phoneApp = function (id) {
+      const r = _lgPhoneApp.apply(this, arguments);
+      const L = window.__lag;
+      if (id === 'settings' && L) {
+        const sc = document.querySelector('.ph-screen .ph-list'); if (!sc) return r;
+        sc.insertAdjacentHTML('beforeend', `<button class="ph-row" data-lagm="1"><b>Lag meter</b><span>${L.meter ? 'On' : 'Off'}</span></button><button class="ph-row" data-lagr="1"><b>Send lag report</b><span>${L.sql === false ? 'Server not set up' : 'Tell Claude it lagged'}</span></button>`);
+        sc.querySelector('[data-lagm]').onclick = () => { L.meter = !L.meter; try { localStorage.setItem('mw3d.lagmeter', L.meter ? '1' : '0'); } catch (e) {} phoneApp('settings'); };
+        sc.querySelector('[data-lagr]').onclick = () => {
+          let note = ''; try { note = prompt('What lagged? (optional: where you were, what you were doing)', '') || ''; } catch (e) {}
+          const ok = L.report(note); toast(ok ? 'Lag report sent. Claude will look at it.' : 'Saved on this phone. It sends once the lag server is set up.', ok ? 'good' : '');
+        };
+      }
+      return r;
+    };
+  }
   // ---------- the car health screen (Phase 4D): every wear part, what's hurting it now, what wore it, the temperatures ----------
   const DHL = { open: false, live: 0 };
   function dmgOpen() {
@@ -29854,7 +30062,7 @@ body.yd-fight #stick,body.yd-fight #walkhint,body.yd-fight #prompt,body.yd-fight
   setTime = function (n) { const r = _snSetTime.apply(this, arguments); SN.U.uLight.value = n === 'day' ? 1 : n === 'sunset' ? 0.55 : 0.12; return r; };
   const _snStep = stepStreet;
   let snLast = 0;
-  stepStreet = function (t) {
+  stepStreet = window.__lagw('stepStreet.snStep', function (t) {
     const r = _snStep.apply(this, arguments);
     const dt = Math.min(0.1, Math.max(0, t - snLast)); snLast = t;
     SN.U.uTime.value = t % 3600;
@@ -29866,7 +30074,7 @@ body.yd-fight #stick,body.yd-fight #walkhint,body.yd-fight #prompt,body.yd-fight
       } catch (e) { if (!SN.err) { SN.err = 1; console.error('scenery step', e); } }
     }
     return r;
-  };
+  });
   SN.force = () => { FC.x = 1e9; snLOD(true); snWireLOD(true); };
   SN.debug = { PL, LODM, WI, BD, POLES, LINES, SN_TYPES, flush: (x, z) => { BD.boom = [x, z, 90]; } };
   })();
@@ -30515,7 +30723,7 @@ body.yd-fight #stick,body.yd-fight #walkhint,body.yd-fight #prompt,body.yd-fight
   const _stSetTime = setTime;
   setTime = function (n) { const r = _stSetTime.apply(this, arguments); if (ST.U) ST.U.uNight.value = TIMES[n] && TIMES[n].lamps ? 1 : 0; return r; };
   const _stStepStreet = stepStreet;
-  stepStreet = function (t) { if (ST.U) ST.U.uT.value = t; return _stStepStreet.apply(this, arguments); };
+  stepStreet = window.__lagw('stepStreet.st', function (t) { if (ST.U) ST.U.uT.value = t; return _stStepStreet.apply(this, arguments); });
   })();
   // ==== city streets (end) ====
   // ==== yellow belly (begin) ====
@@ -32835,7 +33043,7 @@ body.yd-fight #stick,body.yd-fight #walkhint,body.yd-fight #prompt,body.yd-fight
   const _ybSetTime = setTime;
   setTime = function (n) { const r = _ybSetTime.apply(this, arguments); HW.lamps = !!(TIMES[n] && TIMES[n].lamps); if (MAT.ybGlow) MAT.ybGlow.color.setScalar(TIMES[n] && TIMES[n].lamps ? (n === 'night' ? 2.4 : 1.5) : 0.62); return r; };
   const _ybStepDrive = stepDrive;
-  stepDrive = function (dt) {
+  stepDrive = window.__lagw('stepDrive.yb', function (dt) {
     if (YB.test && YB.test.manual && !YB.test.inTick) return;
     if (RR.rep) { rrFrame(dt); return; }   // the roll race replay: the physics waits
     const s = YB.built && S.car ? ybSurf(drv.x, drv.z) : 0;
@@ -32844,9 +33052,9 @@ body.yd-fight #stick,body.yd-fight #walkhint,body.yd-fight #prompt,body.yd-fight
     try { _ybStepDrive.apply(this, arguments); } finally { window.__vdTap = null; if (s) { SURF.prep = 0; SURF.mu = 1; SURF.box = 0; } }
     rrFrame(dt);   // roll races, pull-ups and the racers driving off
     try { htStep(dt); } catch (e) { console.warn('I-20 traffic: ' + e.message, e); HT.cars.length = 0; }
-  };
+  });
   const _ybStepStreet = stepStreet;
-  stepStreet = function (t) {
+  stepStreet = window.__lagw('stepStreet.yb', function (t) {
     const r = _ybStepStreet.apply(this, arguments);
     if (HW.group && (frame & 7) === 0) { const c = camera.position, d = Math.abs(c.z - HW.z) + Math.max(0, HW.x0 + 1500 - c.x, c.x - HW.marks.h - 700); const on = d < (phone ? 700 : 1000) && (HW.lamps || RR.on); if (on !== HW.group.visible) HW.group.visible = on; }
     if ((frame & 7) === 0) try { ybAmb(); } catch (e) {}
@@ -32854,7 +33062,7 @@ body.yd-fight #stick,body.yd-fight #walkhint,body.yd-fight #prompt,body.yd-fight
     if (YB.built && !(YB.test && YB.test.manual)) try { ybStep(t); } catch (e) { console.warn('yello belly race: ' + e.message, e); }
     if (YB.group && (frame & 7) === 0) { const c = camera.position, d = Math.hypot(c.x - YB.TX, c.z - 740); const near = d < (phone ? 1100 : 1700); if (near !== YB.group.visible) YB.group.visible = near; if (YB.fans.length) { const f = d < (phone ? 650 : 1000); for (const m of YB.fans) m.visible = f; } }
     return r;
-  };
+  });
   YB.board = ybBoard;
   // ---------- the sound of the place: the crowd (a murmur, and the cheer when a pair goes) ----------
   // Procedural (no recordings): band-passed noise for the murmur, a second band that swells for a cheer or an "ooh".
@@ -33862,7 +34070,7 @@ float erF( vec2 p ) { return erN( p ) * 0.55 + erN( p * 2.07 + 13.1 ) * 0.3 + er
   setTime = function (n) { const r = _evSetTime.apply(this, arguments); try { ecSky(); ecTime(n); } catch (e) {} return r; };
   const _evStep = stepStreet;
   let evLast = 0;
-  stepStreet = function (t) {
+  stepStreet = window.__lagw('stepStreet.evStep', function (t) {
     const r = _evStep.apply(this, arguments);
     const dt = Math.min(0.1, Math.max(0, t - evLast)); evLast = t;
     try {
@@ -33871,7 +34079,7 @@ float erF( vec2 p ) { return erN( p ) * 0.55 + erN( p * 2.07 + 13.1 ) * 0.3 + er
       egStep(f); efStep(f); ehStep(); epStep(f); epAnim(t); eaStep(t, dt);
     } catch (e) { if (!EV.err) { EV.err = 1; console.error('environment step', e); } }
     return r;
-  };
+  });
   EV.force = () => { egStep(true); efStep(true); epStep(true); };
   EV.debug = { EC, EC_LOOK, EVOCC, EG, EF, EGL, EH, EP, EA, groundKind };
   })();
@@ -34201,27 +34409,28 @@ float wxN( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2
     return mu < 0.999 || rr > 0 ? [mu, rr] : null;
   }
   const _wxStepDrive = stepDrive;
-  stepDrive = function (dt) {
+  stepDrive = window.__lagw('stepDrive.wx', function (dt) {
     let g = null; try { g = wxGrip(); } catch (e) { g = null; }
     if (!g) return _wxStepDrive.apply(this, arguments);
     const m0 = SURF.mu, r0 = SURF.rr; SURF.mu = g[0]; SURF.rr = g[1]; WX.mu = g[0];
     try { return _wxStepDrive.apply(this, arguments); } finally { SURF.mu = m0; SURF.rr = r0; }
-  };
+  });
 
   // ================= wiring =================
   const _wxSetTime = setTime;
   setTime = function (n) { const r = _wxSetTime.apply(this, arguments); try { wxCapture(); wxLook(); } catch (e) { console.warn('weather: ' + e.message); } return r; };
   const _wxStreet = stepStreet;
   let wxLast = 0;
-  stepStreet = function (t) {
+  stepStreet = window.__lagw('stepStreet.wxStreet', function (t) {
     const r = _wxStreet.apply(this, arguments);
     const dt = Math.min(0.1, Math.max(0, t - wxLast)); wxLast = t;
     try { if (!WX.base) wxCapture(); wxFrame(t, dt); } catch (e) { if (!WX.err) { WX.err = 1; console.error('weather step', e); } }
     return r;
-  };
+  });
   // rooms, the creator and the custom bay render their own scenes: nothing in there is wet
+  cockpitFrame = window.__lagw('cockpitFrame.base', cockpitFrame);   // LAG REPORTER: time the first layer too
   const _wxCockpit = cockpitFrame;
-  cockpitFrame = function () { WXU.x = WXU.y = WXU.w = 0; WXS.x = WXS.y = 0; if (AU.on && (inside || creating)) AU.rg.gain.setTargetAtTime(0, AU.ctx.currentTime, 0.3); return _wxCockpit.apply(this, arguments); };
+  cockpitFrame = window.__lagw('cockpitFrame.wxCockpit', function () { WXU.x = WXU.y = WXU.w = 0; WXS.x = WXS.y = 0; if (AU.on && (inside || creating)) AU.rg.gain.setTargetAtTime(0, AU.ctx.currentTime, 0.3); return _wxCockpit.apply(this, arguments); });
 
   // Clock app → Weather: live forecast (same for everybody online) or pin one
   const WX_PICK = [['live', 'Live weather', 'Same sky for everybody online'], ['clear', 'Clear', ''], ['cloudy', 'Cloudy', ''], ['rain', 'Rain', 'Wet roads, less grip'], ['storm', 'Thunderstorm', 'Lightning, heavy rain, slick roads']];
@@ -35147,8 +35356,9 @@ body.ks-on > *:not(#stage):not(#ks):not(#toast):not(#menu):not(#englab):not(#par
     s.wh.frequency.setTargetAtTime(40 + v * 14, t, 0.05); s.wg.gain.setTargetAtTime(Math.min(0.05, v / 900), t, 0.08); s.fg.gain.setTargetAtTime(DY.fanA * 0.18, t, 0.3);
   }
   // the engine voice: the car's own generator, fed the drums' rpm instead of the street physics
+  stepEngineSound = window.__lagw('stepEngineSound.base', stepEngineSound);   // LAG REPORTER: time the first layer too
   const _dyEngSnd = stepEngineSound;
-  stepEngineSound = function (dt, on, v, top, gas, vol, pan) {
+  stepEngineSound = window.__lagw('stepEngineSound.dyEngSnd', function (dt, on, v, top, gas, vol, pan) {
     if (!DY.on || !S.car) return _dyEngSnd.apply(this, arguments);
     const c = S.car, R = DY.sp && DY.sp.R, alive = !engDead(c) && c.fuel > 0;
     const rpm = alive ? (DY.ph === 'idle' || DY.ph === 'in' || !DY.rec ? (ENGFREE.on ? ENGFREE.rpm : (R ? R.idle : 800)) : DY.rpm) : 0;
@@ -35156,7 +35366,7 @@ body.ks-on > *:not(#stage):not(#ks):not(#toast):not(#menu):not(#englab):not(#par
     stepEngTemp(dt, c, alive, clamp(DY.thr * DY.rpm / Math.max(1, DY.sp ? DY.sp.red : 6000), 0, 1));
     eaFrame(dt, c, { on: alive, rpm: DY.ph === 'idle' || DY.ph === 'in' ? DY.rpm : rpm, thr: DY.ph === 'idle' || DY.ph === 'in' ? DY.blip || 0 : DY.thr, cut: DY.cut, psi: DY.psi, boost: DY.boost, inCar: false, vol: 1, pan: 0 });
     EA.rpm = DY.rpm;
-  };
+  });
   // ---------- in and out ----------
   function dyOpen(p) {
     const c = S.car, why = dyWhy(c); if (why) { toast(why, 'bad'); return false; }
@@ -35535,7 +35745,7 @@ void main(){
   }
   // every frame: your car's pops -> its flames, and every peer car's flames burn down
   const _pfSES = stepEngineSound;
-  stepEngineSound = function (dt) { const r = _pfSES.apply(this, arguments); pfFrame(dt); return r; };
+  stepEngineSound = window.__lagw('stepEngineSound.pfSES', function (dt) { const r = _pfSES.apply(this, arguments); pfFrame(dt); return r; });
   function pfFrame(dt) {
     PF.t += dt;
     try {
@@ -37597,20 +37807,20 @@ ${Rd.warn.concat(mxWarn(D, Rd, Sd), Rd.fiH && Rd.fiH.kind !== 'turbo' && Sd.disp
   };
   // parked (you're walking): it stands on its side stand, or lies where it fell
   const _mtFoot = stepFoot;
-  stepFoot = function (dt) {
+  stepFoot = window.__lagw('stepFoot.mtFoot', function (dt) {
     const r = _mtFoot.apply(this, arguments);
     try { const c = S && S.car, m = car && car.userData.model; if (c && simBike(c) && m && m.userData.bike) { document.body.classList.remove('moto'); const R = mtRigInit(m); if (R) { R.stand = 1; mtPose(m, BK.down ? Object.assign({}, MT_PARK, { phi: BK.down.phi, stand: 0 }) : MT_PARK); } } } catch (e) {}
     return r;
-  };
+  });
   // hitting something hard at speed puts you down
   const _mtStep = stepDrive;
-  stepDrive = function (dt) {
+  stepDrive = window.__lagw('stepDrive.mtStep', function (dt) {
     const c = S && S.car, bike = c && simBike(c), st0 = TIRE.vd, v0 = Math.hypot(TIRE.vx, TIRE.vz), x0 = drv.x, z0 = drv.z;
     const r = _mtStep.apply(this, arguments);
     // the same ride carrying on (not a reset or a teleport) that lost a lot of speed in one frame: it hit something
     if (bike && driving) { const st = TIRE.vd; if (st && st === st0 && st.bike && !st.crash && v0 > 9 && Math.hypot(drv.x - x0, drv.z - z0) < 5 && v0 - Math.hypot(TIRE.vx, TIRE.vz) > 6.5) st.crash = { kind: 'hit', t: 0, side: Math.random() < 0.5 ? 1 : -1, u0: v0 }; }
     return r;
-  };
+  });
 
   // ---------- the electronics on the bars (S.I.R.S.) and the sequential shifter ----------
   function mtCss() {
@@ -40751,11 +40961,11 @@ ${Rd.warn.concat(mxWarn(D, Rd, Sd), Rd.fiH && Rd.fiH.kind !== 'turbo' && Sd.disp
     const C = window.__cops && window.__cops.COP; if (C) for (const u of C.units) if (u._crk) { if (u.gone) u._crk = null; else step(u, true); }
   }
   const _crStepStreet = stepStreet;
-  stepStreet = function (t) {
+  stepStreet = window.__lagw('stepStreet.cr', function (t) {
     const n = performance.now(), dt = Math.min(0.05, (n - (CRX.ssT || n)) / 1000); CRX.ssT = n;
     _crStepStreet.apply(this, arguments);
     try { crMoversStep(dt); crFxStep(dt); } catch (e) { if (!CRX.err) { CRX.err = 1; console.warn('crashes: ' + e.message, e.stack); } }
-  };
+  });
 
   // ---- breakaway things ----
   const _z4 = new THREE.Matrix4().makeScale(0, 0, 0);
@@ -41021,7 +41231,7 @@ ${Rd.warn.concat(mxWarn(D, Rd, Sd), Rd.fiH && Rd.fiH.kind !== 'turbo' && Sd.disp
   // the pull: a bent wheel steers itself a little
   CRX.pull = () => { const c = S && S.car; return c && c.pull ? c.pull : 0; };
   const _crStepDriveW = stepDrive;
-  stepDrive = function (dt) { crModelWatch(); return _crStepDriveW.apply(this, arguments); };
+  stepDrive = window.__lagw('stepDrive.crW', function (dt) { crModelWatch(); return _crStepDriveW.apply(this, arguments); });
   // an automatic idles on: knocked backward in Drive the converter used to drag the motor down to a stall it never came
   // back from (the sim has no idle governor below the converter). A real one sits at idle and pulls against it.
   const _crPhys = physStep;
@@ -41338,13 +41548,13 @@ ${Rd.warn.concat(mxWarn(D, Rd, Sd), Rd.fiH && Rd.fiH.kind !== 'turbo' && Sd.disp
 
   // ---- each frame ----
   const _cdStepDrive = stepDrive;
-  stepDrive = function (dt) { const r = _cdStepDrive.apply(this, arguments); try { cdHangStep(dt); cdFlatStep(); } catch (e) { if (!CD.err) { CD.err = 1; console.warn('crash damage: ' + e.message, e.stack); } } return r; };
+  stepDrive = window.__lagw('stepDrive.cd', function (dt) { const r = _cdStepDrive.apply(this, arguments); try { cdHangStep(dt); cdFlatStep(); } catch (e) { if (!CD.err) { CD.err = 1; console.warn('crash damage: ' + e.message, e.stack); } } return r; });
   const _cdStepStreet = stepStreet;
-  stepStreet = function (t) {
+  stepStreet = window.__lagw('stepStreet.cd', function (t) {
     const n = performance.now(), dt = Math.min(0.05, (n - (CD.ssT || n)) / 1000); CD.ssT = n;
     _cdStepStreet.apply(this, arguments);
     try { cdPartsStep(dt); cdEngineStep(dt); cdSmokeStep(dt); if ((frame & 63) === 0) cdNpcPrune(); } catch (e) { if (!CD.err2) { CD.err2 = 1; console.warn('crash damage: ' + e.message, e.stack); } }
-  };
+  });
   CD.dbg = { step: dt => { cdHangStep(dt); cdFlatStep(); cdPartsStep(dt); cdEngineStep(dt); cdSmokeStep(dt); }, cdScan, cdApply };
   // ==== crash damage (end) ====
   // ---------- assemble ----------
@@ -41709,10 +41919,13 @@ ${Rd.warn.concat(mxWarn(D, Rd, Sd), Rd.fiH && Rd.fiH.kind !== 'turbo' && Sd.disp
     const n = Math.max(1, Math.ceil(Math.min(dt, 0.06) / VD_H - 1e-6)), h = Math.min(dt, 0.06) / n;
     let nx = drv.x, nz = drv.z;
     I.gb = gbFor(P);
+    const lp0 = performance.now();
     for (let i = 0; i < n; i++) { physStep(I, P, h); nx += TIRE.vx * h; nz += TIRE.vz * h; if (window.__vdTap) window.__vdTap(h, nx, nz); }
     gbAfter(dt, I, P);
+    const lp1 = performance.now(); LAGP.sec[6] += lp1 - lp0;
     // hit things: the car's real box against buildings, parked and moving cars, poles, trees (_crash.js, realism phase 1)
     { const r = crashStep(nx, nz, dt, vBefore); nx = r.x; nz = r.z; drv.hitting = r.hit; }
+    LAGP.sec[7] += performance.now() - lp1;
     const crash = 0;   // the damage is done per hit inside crashStep now
     drv.x = clamp(nx, WB.x0, WB.x1); drv.z = clamp(nz, WB.z0, WB.z1);
     wearDrive(Math.hypot(drv.x - ox, drv.z - oz), dt, crash);
@@ -42075,12 +42288,33 @@ body.lay-edit #dst { pointer-events: none; }
     const dock = document.querySelector('.dock'); if (dock) { const dh = dock.offsetHeight, side = h < 500 && w > h; $('pad').style.bottom = (side ? dh + 6 : dh + 14) + 'px'; $('prompt').style.bottom = (dh + (side ? 10 : 16)) + 'px'; $('stick').style.bottom = (side ? dh + 10 : dh + 74) + 'px'; $('walkhint').style.bottom = (dh + 74 + 124 + 14) + 'px'; $('menu').style.maxHeight = Math.max(160, h - dh - 24) + 'px'; }
   }
   addEventListener('resize', resize);
+  // ===== LAG REPORTER hooks (2026-12-01): how long each part of the frame takes (the reporter at the top of the page reads it) =====
+  const LAGP = window.__lagp = { ready: false, names: ['mem', 'net', 'sound', 'ui', 'scene2', 'move', 'move.phys', 'move.crash', 'minimap', 'world', 'light', 'visible', 'street', 'render'],
+    sec: new Float32Array(14), avg: new Float32Array(14), jsAvg: 0, t: 0, a: 0, calls: 0, tris: 0, boot: 0 };
+  const lpm = i => { const t = performance.now(); LAGP.sec[i] += t - LAGP.t; LAGP.t = t; };
+  function lpEnd() { const t = performance.now(), js = t - LAGP.a; LAGP.jsAvg += (js - LAGP.jsAvg) * 0.05; for (let i = 0; i < 14; i++) LAGP.avg[i] += (LAGP.sec[i] - LAGP.avg[i]) * 0.05; }
+  LAGP.ctx = () => {
+    const mode = creating ? 'creator' : DY.on ? 'dyno' : KS.on ? 'custom-bay' : STRIP.on ? 'strip' : inside ? 'inside' : !driving ? 'map' : foot.on ? 'foot' : 'drive';
+    const o = { mode, x: Math.round(drv.x), z: Math.round(drv.z), mph: driving && !foot.on ? Math.round(Math.abs(drv.v || 0) * 2.237) : 0, calls: LAGP.calls, tris: LAGP.tris };
+    try { o.place = districtAt(drv.x, drv.z) || ''; } catch (e) {}
+    try { if (inside && IN && IN.place) o.inside = IN.place.name || IN.place.type; } catch (e) {}
+    try { if (S && S.car) o.car = S.car.id; } catch (e) {}
+    try { const R = window.__real && window.__real.RL; if (R) o.gfx = R.tier + (R.pref === 'auto' ? '(auto)' : ''); } catch (e) {}
+    try { o.time = RL_TIME_NAME(); } catch (e) {}
+    try { o.peers = NET.peers.size; } catch (e) {}
+    try { const m = document.getElementById('menu'); if (m && !m.hidden && m.offsetParent) o.menu = (m.querySelector('h2,h3,b') || m).textContent.slice(0, 30); } catch (e) {}
+    try { if (window.__yb && window.__yb.race && window.__yb.race.on) o.race = 'yb'; if (ROLL.on) o.race = 'roll'; } catch (e) {}
+    try { o.dpr = renderer.getPixelRatio(); } catch (e) {}
+    return o;
+  };
+  const RL_TIME_NAME = () => { const R = window.__real && window.__real.RL; return R && R.time || ''; };
   function loop(now) {
     requestAnimationFrame(loop);
+    LAGP.a = LAGP.t = performance.now();
     const dt = Math.min(0.05, (now - last) / 1000); last = now; frame++;
     if (now - MEM.last > 2000) { MEM.last = now; memStep(now); }
-    mtFrame(); netTick(dt); if ((frame & 1) === 0 && window.__nv) try { window.__nv.nvStep(dt * 2); } catch (e) { if (!window.__nv.warned) { window.__nv.warned = true; console.warn('peer engine sound: ' + e.message); } } HOME.stepOut(dt); homeNetTick(dt); stepSpinners(dt);
-    stepNos(dt, (driving && !foot.on) || ROLL.on || STRIP.on);
+    lpm(0); mtFrame(); netTick(dt); if ((frame & 1) === 0 && window.__nv) try { window.__nv.nvStep(dt * 2); } catch (e) { if (!window.__nv.warned) { window.__nv.warned = true; console.warn('peer engine sound: ' + e.message); } } HOME.stepOut(dt); homeNetTick(dt); stepSpinners(dt);
+    lpm(1); stepNos(dt, (driving && !foot.on) || ROLL.on || STRIP.on);
     if ((frame & 15) === 0) syncCarModel();
     if (car) stepPanels(car.userData.model, dt); if (car && driving) stepCarAudio();
     { // in the car, or idling outside after a remote start from the key fob
@@ -42089,20 +42323,24 @@ body.lay-edit #dst { pointer-events: none; }
       const on = inCar || remote, gas = inCar ? drv.gas || 0 : FOB.rev ? 1 : 0;
       stepEngineSound(dt, on, inCar ? TIRE.wv || drv.v : 0, on ? carPerf().top : 30, gas, inCar ? 1 : remote ? fobVol() : 0, inCar ? 0 : FOB.pan);
       if (car) stepEngineAnim(car.userData.model, on, gas); if (remote) fobIdle(dt); }
-    if ((frame & 7) === 0 && worldOn) { stepCarUI(); stepFob(); }
+    lpm(2); if ((frame & 7) === 0 && worldOn) { stepCarUI(); stepFob(); }
     controls.enabled = !driving && !inside;
     const walking = inside || foot.on, bc = document.body.classList; if (walking !== bc.contains('walking')) { bc.toggle('walking', walking); resize(); }
     const incar = driving && !foot.on && !inside; if (incar !== bc.contains('incar')) bc.toggle('incar', incar); if (inside !== bc.contains('indoors')) bc.toggle('indoors', inside);
     cockpitFrame(dt);
-    if (DY.on) { dyStep(dt); if (DY.on && DY.scene) { renderer.render(DY.scene, DY.cam); return; } }
-    if (KS.on) { ksStep(dt); if (KS.on && KS.scene) { renderer.render(KS.scene, KS.cam); return; } }
-    if (STRIP.on) { stepStrip(dt); renderer.render(STRIP.scene, STRIP.cam); return; }
-    if (creating) { crStep(dt); renderer.render(CR.scene, CR.cam); return; }
-    if (inside) { stepInterior(dt); if ((frame & 31) === 0) refreshStats(); renderer.render(IN.scene, IN.cam); return; }
+    lpm(3);
+    const r2 = (sc, cm) => { lpm(4); lpRender(sc, cm); };
+    if (DY.on) { dyStep(dt); if (DY.on && DY.scene) { r2(DY.scene, DY.cam); return; } }
+    if (KS.on) { ksStep(dt); if (KS.on && KS.scene) { r2(KS.scene, KS.cam); return; } }
+    if (STRIP.on) { stepStrip(dt); r2(STRIP.scene, STRIP.cam); return; }
+    if (creating) { crStep(dt); r2(CR.scene, CR.cam); return; }
+    if (inside) { stepInterior(dt); if ((frame & 31) === 0) refreshStats(); r2(IN.scene, IN.cam); return; }
+    lpm(4);
     if (driving) { if (foot.on) stepFoot(dt); else stepDrive(dt); } else { stepFly(dt); controls.update(); }
-    if (driving && (frame & 1)) stepMini();
-    if (!inside) stepHouses();
+    lpm(5); if (driving && (frame & 1)) stepMini();
+    lpm(8); if (!inside) stepHouses();
     stepParked(true); if ((frame & 7) === 3) clodStep();
+    lpm(9);
     const focus = driving ? (foot.on ? foot.holder.position : car.position) : controls.target, dist = driving ? (foot.on ? 14 : 30) : camera.position.distanceTo(controls.target);
     // fog and the sun's shadow box follow the zoom
     scene.fog.near = driving ? 700 : Math.max(1500, dist * 1.1); scene.fog.far = driving ? (phone ? 3200 : 4800) : Math.max(9000, dist * 4 + 8000);
@@ -42116,10 +42354,15 @@ body.lay-edit #dst { pointer-events: none; }
     if (pinLabel) { pinLabel.visible = !driving; pinLabel.scale.set(0.032 * pinLabel.userData.aspect, 0.032, 1); }
     if (MAT.water.normalMap) { MAT.water.normalMap.offset.set(now * 0.000012, now * 0.000007); }
     camera.updateMatrixWorld();
-    if (frame % 4 === 1 || fly || driving) updateVisibility();
-    stepStreet(now / 1000); updateBeacons(dist); if ((frame & 3) === 0) stepPlaces();
+    lpm(10); if (frame % 4 === 1 || fly || driving) updateVisibility();
+    lpm(11); stepStreet(now / 1000); updateBeacons(dist); if ((frame & 3) === 0) stepPlaces();
     if ((frame & 15) === 0 && !driving) { const t = controls.target, dn = districtAt(t.x, t.z); $('info').textContent = (dn ? dn + ' · ' : '') + regionAt(t.x, t.z); }
-    renderer.render(scene, camera);
+    lpm(12); lpRender(scene, camera);
+  }
+  // render and count what it drew (the post passes reset the counters, so count across the whole frame)
+  function lpRender(sc, cm) {
+    const inf = renderer.info; inf.autoReset = false; inf.reset();
+    try { renderer.render(sc, cm); } finally { LAGP.calls = inf.render.calls; LAGP.tris = inf.render.triangles; inf.autoReset = true; lpm(13); lpEnd(); }
   }
 
   // ---------- boot ----------
@@ -42152,10 +42395,14 @@ body.lay-edit #dst { pointer-events: none; }
       $('facts').textContent = `${(nB).toLocaleString()} buildings · ${(D.T.length / 4).toLocaleString()} trees · ${Math.round(D.E.length / 7).toLocaleString()} streets · ${D.P.length} places`;
       setTime('day'); resize(); controls.update(); bindInteriorInput(renderer.domElement); bindStick(); bindPhone(); bindCarUI(); bindCockpit(); bindFob(); HOME.bindUI(); refreshStats();
       packBuckets();
+      // LAG FIX (2026-12-01): make the street crowd now, behind the loading screen, instead of one person every few frames
+      // once you're driving (each one was a stutter right after you spawned)
+      ld.textContent = 'Waking up the city…'; await wait();
+      for (let k = 0; k < CROWD_N && CROWD.length < CROWD_N; k++) { try { growCrowd(true); } catch (e) { break; } if (k % 2) await wait(); }
       ld.hidden = true;
       if (!S.made) openCreator(true); else enterWorld();
       window.__map.ready = true;
-      requestAnimationFrame(loop);
+      requestAnimationFrame(loop); LAGP.boot = Math.round(performance.now()); LAGP.ready = true;
     } catch (e) { ld.textContent = 'Could not load the map: ' + e.message; console.error(e); }
   }
   setTimeout(() => { if (window.__map) Object.assign(window.__map, { LFX, carPanel: renderCarPanel }); }, 0);
@@ -43916,12 +44163,12 @@ body.g-armed #walkhint { display: none !important; }
     return roads > 1 ? 0.14 : y;
   }
   const _stepStreet = stepStreet;
-  stepStreet = function (t) {
+  stepStreet = window.__lagw('stepStreet.L43554', function (t) {
     const key = STREET.key; _stepStreet(t);
     if (STREET.key !== key) for (const q of STREET.list) { const w = q.P.wrap.position; w.y = groundAt(w.x, w.z) + 0.015; }
-  };
+  });
   const _stepFoot = stepFoot;
-  stepFoot = function (dt) {
+  stepFoot = window.__lagw('stepFoot.L43559', function (dt) {
     if (GUN.want) { LOOK.dragAt = performance.now(); foot.target = null; }   // aiming: the camera stays where you point it, taps don't walk you off
     const gy = foot.gy == null ? groundAt(foot.x, foot.z) : foot.gy;
     _stepFoot(dt); fxInit();
@@ -43930,7 +44177,7 @@ body.g-armed #walkhint { display: none !important; }
     if (foot.on && S) { hangPre(dt); stepGuns(dt); hangPost(); } else laserOff();
     stepFx(dt);
     if (foot.on && window.__gcam) { const [ox, oy, oz] = window.__gcam, h = foot.holder.rotation.y, c = Math.cos(h), sn = Math.sin(h); camera.position.set(foot.x + ox * c + oz * sn, oy, foot.z - ox * sn + oz * c); camera.lookAt(foot.x, window.__gcam[3] || 1.2, foot.z); }
-  };
+  });
   // ---------- jump, crouch, roll (MOVES, 2026-11-21) ----------
   // Space / A jumps, C / B (or L3) crouches (toggle), Z / LB rolls; three touch buttons sit bottom-right while you walk.
   // You land on whatever groundAt says is under you (porches, steps, patios, curbs), so a jump gets you up onto things
@@ -44026,7 +44273,7 @@ body.g-has #mv-pad { bottom: calc(env(safe-area-inset-bottom, 0px) + 22px); righ
     MV.crBtn = pad.querySelector('#mv-crouch');
   }
   const _stepFootMv = stepFoot;
-  stepFoot = function (dt) {
+  stepFoot = window.__lagw('stepFoot.Mv', function (dt) {
     mvPadInput();
     const ok = mvOk(), R = MV.req;
     if (!ok || !foot.on) { R.j = R.c = R.r = 0; }
@@ -44069,7 +44316,7 @@ body.g-has #mv-pad { bottom: calc(env(safe-area-inset-bottom, 0px) + 22px); righ
       mvSpin(ME.wrap, MV.roll > 0 ? MV.roll / MV_RT : -1, ME.root.scale.y);
     }
     if (MV.crBtn) MV.crBtn.classList.toggle('on', MV.crouch);
-  };
+  });
   // online: what you're doing rides on the state packet; their pose is drawn on top of the walk
   const mvCode = () => !foot.on ? 0 : MV.roll > 0 ? 3 : MV.air ? 2 : MV.crouch ? 1 : 0;
   NET_HOOK.urgent.push(() => mvCode() !== MV.sent);
@@ -44205,16 +44452,16 @@ body.g-has #mv-pad { bottom: calc(env(safe-area-inset-bottom, 0px) + 22px); righ
   }
   window.__passCam = passCam; window.__pcam = { PCAM, passCamCycle, passRide, pcamOn };
   const _stepFootPC = stepFoot;
-  stepFoot = function (dt) { _stepFootPC(dt); if (PCAM.lens0 && (!passRide() || HANG.k > 0 || PCAM.mode !== 2)) passLens(false); if (!passRide() || HANG.k > 0) PCAM.ready = false; };
+  stepFoot = window.__lagw('stepFoot.PC', function (dt) { _stepFootPC(dt); if (PCAM.lens0 && (!passRide() || HANG.k > 0 || PCAM.mode !== 2)) passLens(false); if (!passRide() || HANG.k > 0) PCAM.ready = false; });
   const _stepDrive = stepDrive;
-  stepDrive = function (dt) {
+  stepDrive = window.__lagw('stepDrive.L43845', function (dt) {
     _stepDrive(dt); laserOff(); driveLook(dt); stepFx(dt);   // the laser goes off with the gun when you get in
     if (S && S.car && engDead(S.car) && (frame % 300) === 1) toast('Engine is shot. Get it fixed at a mechanic.', 'bad');
-  };
+  });
   const _carPerf = carPerf;
   carPerf = function () { const p = _carPerf(); if (S.car && engDead(S.car)) { p.top = 0; p.acc = 0; } return p; };
   const _stepEngineSound = stepEngineSound;
-  stepEngineSound = function (dt, on, ...r) { return _stepEngineSound(dt, on && !(S && S.car && engDead(S.car)), ...r); };
+  stepEngineSound = window.__lagw('stepEngineSound.L43852', function (dt, on, ...r) { return _stepEngineSound(dt, on && !(S && S.car && engDead(S.car)), ...r); });
   const _getIn = getIn;
   getIn = function () { if (foot.on) gunHolsterNow(); return _getIn(); };
   const _pullIn = pullIn;
@@ -44508,7 +44755,7 @@ body.walking:not(.indoors):not(.phoning):not(.creating):not(.g-armed) #em-btn { 
 
   // ---------- hooks ----------
   const _stepFootE = stepFoot;
-  stepFoot = function (dt) {
+  stepFoot = window.__lagw('stepFoot.E', function (dt) {
     _stepFootE(dt);
     if (foot.on && S) {
       // B (or d-pad up on a pad) opens the poses; any move or menu closes them
@@ -44518,9 +44765,9 @@ body.walking:not(.indoors):not(.phoning):not(.creating):not(.g-armed) #em-btn { 
     } else if (EMO.id) emoClear();
     if (EMO.menu && (!foot.on || inside || PH.open || menuFn || GUN.want)) emoMenu(false);
     if (EMO.rain.length) stepRain(dt);
-  };
+  });
   const _stepDriveE = stepDrive;
-  stepDrive = function (dt) { _stepDriveE(dt); if (EMO.rain.length) stepRain(dt); };
+  stepDrive = window.__lagw('stepDrive.E', function (dt) { _stepDriveE(dt); if (EMO.rain.length) stepRain(dt); });
   window.__guns.emote = { EMO, EMOTES, emoStart, emoStop, emoMenu, makeFan, makeBrick };
   // ---------- online: other players see you shoot, and you can shoot each other ----------
   // Your gun and whether it's out ride on the hello and state packets (_net.js NET_HOOK). Each shot goes out with
@@ -44745,9 +44992,9 @@ body.walking:not(.indoors):not(.phoning):not(.creating):not(.g-armed) #em-btn { 
   const _getInP = getIn;
   getIn = function () { if (PV.down > 0) return; return _getInP(); };
   const _stepFootP = stepFoot;
-  stepFoot = function (dt) { _stepFootP(dt); pvStep(dt); };
+  stepFoot = window.__lagw('stepFoot.P', function (dt) { _stepFootP(dt); pvStep(dt); });
   const _stepDriveP = stepDrive;
-  stepDrive = function (dt) { _stepDriveP(dt); pvStep(dt); };
+  stepDrive = window.__lagw('stepDrive.P', function (dt) { _stepDriveP(dt); pvStep(dt); });
   // ==== photo mode (begin) ====
   // ---------- photo mode (Kimari 2026-11-03: "a picture mode so players can take pictures together") ----------
   // Phone > Camera, the 📸 row in the POSE menu, or P. The HUD goes away, you fly the camera around you (drag = orbit,
@@ -45150,9 +45397,9 @@ body.pm #pm-root { display: block; }
   const _pmPhoneApp = phoneApp;
   phoneApp = function (id) { if (id === 'camera') { closePhone(); pmOpen(); return; } return _pmPhoneApp.apply(this, arguments); };
   const _stepFootPm = stepFoot;
-  stepFoot = function (dt) { _stepFootPm(dt); if (foot.on && S) poseStep(dt); else if (PM.pose) PM.pose = 0; if (PM.on) pmCam(dt); };
+  stepFoot = window.__lagw('stepFoot.Pm', function (dt) { _stepFootPm(dt); if (foot.on && S) poseStep(dt); else if (PM.pose) PM.pose = 0; if (PM.on) pmCam(dt); });
   const _stepDrivePm = stepDrive;
-  stepDrive = function (dt) { _stepDrivePm(dt); if (PM.on) pmCam(dt); };
+  stepDrive = window.__lagw('stepDrive.Pm', function (dt) { _stepDrivePm(dt); if (PM.on) pmCam(dt); });
   window.__photo = { PM, PPOSES, PFILTERS, pmOpen, pmClose, pmSnap, pmGrab, poseStart, pAll, pmCalled, pmSync, pfMatrix };
   // ==== photo mode (end) ====
   // ==== cash flex (begin) ====
@@ -45496,7 +45743,7 @@ body.pm #pm-root { display: block; }
 
   // ---------- hooks ----------
   const _stepFootFx = stepFoot;
-  stepFoot = function (dt) { _stepFootFx(dt); if (S) holdStep(dt); };
+  stepFoot = window.__lagw('stepFoot.Fx', function (dt) { _stepFootFx(dt); if (S) holdStep(dt); });
   window.__flex = { FLX, cashTier, cashWords, makePile, makeDuffel, makeKnot, makeHeld, holdToggle, flexPkt, ec2, holdKey };
   // ==== cash flex (end) ====
   // ==== jeweler (begin) ====
@@ -48288,7 +48535,7 @@ body.phoning #lopill,body.creating #lopill{display:none}
 
   // ---------- each frame ----------
   const _loStepStreet = stepStreet;
-  stepStreet = function (t) {
+  stepStreet = window.__lagw('stepStreet.lo', function (t) {
     _loStepStreet.apply(this, arguments);
     if (!S || !worldOn) return;
     const n = performance.now(), dt = Math.min(0.05, (n - (LO.lt || n)) / 1000); LO.lt = n;
@@ -48296,7 +48543,7 @@ body.phoning #lopill,body.creating #lopill{display:none}
       if (!LO.C && loS().with && !LO.tried) { LO.tried = 1; const p = loByKey(loS().with); if (p && !p.uid && p.st !== 'ex' && p.st !== 'divorced') loLink(p); }
       loStepC(dt); loStepHome(dt); loStepMe(); loPillStep();
     } catch (e) { if (LO.err++ < 5) console.warn('love frame: ' + e.message, e.stack); }
-  };
+  });
   function loStepMe() {
     const k = loPregK(loS().myPreg);
     if (ME) { if (k > 0 || LO.bellyMe) { loBelly(ME, k); LO.bellyMe = k > 0 ? ME : null; } }
@@ -51739,7 +51986,7 @@ body.phoning #lopill,body.creating #lopill{display:none}
 
   // ---------- each frame ----------
   const _syStepStreet = stepStreet;
-  stepStreet = function (t) {
+  stepStreet = window.__lagw('stepStreet.sy', function (t) {
     _syStepStreet.apply(this, arguments);
     if (!S || !worldOn) return;
     const n = performance.now(), dt = Math.min(0.05, (n - (SY.lt || n)) / 1000); SY.lt = n;
@@ -51750,12 +51997,12 @@ body.phoning #lopill,body.creating #lopill{display:none}
       if (SY.mk && SY.mk.visible && !SY.talk) SY.mk.position.y = SY.mk.userData.y + Math.sin(n / 300) * 0.1;
       if (SY.mk) SY.mk.rotation.y += dt * 1.6;
     } catch (e) { if (SY.err++ < 5) console.warn('story frame: ' + e.message, e.stack); }
-  };
+  });
   // the cutscene holds you still (and the camera is the director's)
   const _syStepFoot = stepFoot;
-  stepFoot = function (dt) { if (SY.lock) return; return _syStepFoot.apply(this, arguments); };
+  stepFoot = window.__lagw('stepFoot.sy', function (dt) { if (SY.lock) return; return _syStepFoot.apply(this, arguments); });
   const _syStepDrive = stepDrive;
-  stepDrive = function (dt) { if (SY.lock) { drv.v = 0; return; } return _syStepDrive.apply(this, arguments); };
+  stepDrive = window.__lagw('stepDrive.sy', function (dt) { if (SY.lock) { drv.v = 0; return; } return _syStepDrive.apply(this, arguments); });
   // returning players: the mural and an unfinished flashback put back; the story picks up where it was
   const _syEnterWorld = enterWorld;
   enterWorld = function () {
@@ -51921,7 +52168,7 @@ body.phoning #lopill,body.creating #lopill{display:none}
     camera.lookAt(foot.x, 1.9, foot.z);
   }
   const _hbStepFoot = stepFoot;
-  stepFoot = function (dt) { const r = _hbStepFoot.apply(this, arguments); try { hbStep(dt); } catch (e) { console.warn('horse: ' + e.message); hbOff(true); } return r; };
+  stepFoot = window.__lagw('stepFoot.hb', function (dt) { const r = _hbStepFoot.apply(this, arguments); try { hbStep(dt); } catch (e) { console.warn('horse: ' + e.message); hbOff(true); } return r; });
   // ---- barrel racing (Kimari 2026-11-30 "keep doin the same process"): the cloverleaf in your rodeo arena. You start in
   // the alley, the clock starts when you cross the timer line, you go round barrel one, two and three (all the way round
   // each: about 300 degrees counts), then back across the line. A barrel you hit costs 5 s. Best times saved per arena.
@@ -51977,7 +52224,7 @@ body.phoning #lopill,body.creating #lopill{display:none}
     }
   }
   const _brStepFoot = stepFoot;
-  stepFoot = function (dt) { const r = _brStepFoot.apply(this, arguments); try { brStep(dt); } catch (e) { console.warn('barrels: ' + e.message); brEnd(); } return r; };
+  stepFoot = window.__lagw('stepFoot.br', function (dt) { const r = _brStepFoot.apply(this, arguments); try { brStep(dt); } catch (e) { console.warn('barrels: ' + e.message); brEnd(); } return r; });
   // ===== FISHING (Kimari 2026-11-30, the ranch's "and more"): cast at your stock pond. The bobber sits out on the water,
   // a fish bites (the bobber dips), hook it in time, then reel: hold to bring it in, but the fish runs and the line's
   // tension climbs; let off when it runs or it snaps. Bluegill, crappie, largemouth, channel cat and the odd big flathead.
@@ -52109,7 +52356,7 @@ body.phoning #lopill,body.creating #lopill{display:none}
     }
   }
   const _fsStepFoot = stepFoot;
-  stepFoot = function (dt) { const r = _fsStepFoot.apply(this, arguments); try { fsStep(dt); } catch (e) { console.warn('fishing: ' + e.message); fsStop(true); } return r; };
+  stepFoot = window.__lagw('stepFoot.fs', function (dt) { const r = _fsStepFoot.apply(this, arguments); try { fsStep(dt); } catch (e) { console.warn('fishing: ' + e.message); fsStop(true); } return r; });
   const _fsEnter = enterInterior; enterInterior = function () { fsStop(true); return _fsEnter.apply(this, arguments); };
   const _fsGetIn = getIn; getIn = function () { fsStop(true); return _fsGetIn.apply(this, arguments); };
   const fsWorth = () => cooler().reduce((t, c) => { const f = FISH.find(x => x.k === c.k); return t + (f ? f.per * c.lb : 0); }, 0);
@@ -52214,8 +52461,8 @@ body.phoning #lopill,body.creating #lopill{display:none}
     crDirty = false;
   }
   let crT = 0;
-  const _crStepFoot = stepFoot; stepFoot = function (dt) { const r = _crStepFoot.apply(this, arguments); crT -= dt; if (crT <= 0 || crDirty) { crT = 1.5; try { crSync(); } catch (e) { console.warn('crops draw: ' + e.message); } } return r; };
-  const _crStepDrive = stepDrive; stepDrive = function (dt) { const r = _crStepDrive.apply(this, arguments); crT -= dt; if (crT <= 0) { crT = 2.5; try { crSync(); } catch (e) {} } return r; };
+  const _crStepFoot = stepFoot; stepFoot = window.__lagw('stepFoot.cr', function (dt) { const r = _crStepFoot.apply(this, arguments); crT -= dt; if (crT <= 0 || crDirty) { crT = 1.5; try { crSync(); } catch (e) { console.warn('crops draw: ' + e.message); } } return r; });
+  const _crStepDrive = stepDrive; stepDrive = window.__lagw('stepDrive.cr', function (dt) { const r = _crStepDrive.apply(this, arguments); crT -= dt; if (crT <= 0) { crT = 2.5; try { crSync(); } catch (e) {} } return r; });
   window.__crops = { CROP, crS, plant: crPlant, water: crWater, harvest: crHarvest, grow: crGrow, pantry, worth: crWorth, sync: crSync, CRV };
   // ===== CHICKENS (Kimari 2026-11-30, the ranch's "and more"): every coop has six hens and a rooster that range round
   // it, peck, scratch and scatter when you walk through. Scatter feed and the hens lay in the nest box overnight (fed
@@ -52338,8 +52585,8 @@ body.phoning #lopill,body.creating #lopill{display:none}
     }
     for (const [id, v] of [...CKV]) if (!seen.has(id)) { scene.remove(v.g); CKV.delete(id); }
   }
-  const _ckStepFoot = stepFoot; stepFoot = function (dt) { const r = _ckStepFoot.apply(this, arguments); try { ckSync(); } catch (e) { console.warn('coop draw: ' + e.message); } return r; };
-  const _ckStepDrive = stepDrive; stepDrive = function (dt) { const r = _ckStepDrive.apply(this, arguments); try { ckSync(); } catch (e) {} return r; };
+  const _ckStepFoot = stepFoot; stepFoot = window.__lagw('stepFoot.ck', function (dt) { const r = _ckStepFoot.apply(this, arguments); try { ckSync(); } catch (e) { console.warn('coop draw: ' + e.message); } return r; });
+  const _ckStepDrive = stepDrive; stepDrive = window.__lagw('stepDrive.ck', function (dt) { const r = _ckStepDrive.apply(this, arguments); try { ckSync(); } catch (e) {} return r; });
   window.__coop = { EGG, ckS, feed: ckFeed, gather: ckGather, buy: ckBuy, lay: ckLay, eggs, sync: ckSync, CKV };
   // ===== BBQ PIT (Kimari 2026-11-30, the ranch's "and more"): an offset smoker. Put a brisket, ribs or sausage on, then
   // keep the fire right: split oak burns down over time, the pit drifts toward what the fire gives it. 225-275°F cooks
@@ -52439,8 +52686,8 @@ body.phoning #lopill,body.creating #lopill{display:none}
     }
     for (const [id, v] of [...PITV]) if (!seen.has(id)) { scene.remove(v.g); v.puffs.forEach(f => f.m.material.dispose()); v.glow.material.dispose(); v.glow.geometry.dispose(); PITV.delete(id); }
   }
-  const _pitStepFoot = stepFoot; stepFoot = function (dt) { const r = _pitStepFoot.apply(this, arguments); try { pitSync(); } catch (e) { console.warn('bbq: ' + e.message); } return r; };
-  const _pitStepDrive = stepDrive; stepDrive = function (dt) { const r = _pitStepDrive.apply(this, arguments); try { pitSync(); } catch (e) {} return r; };
+  const _pitStepFoot = stepFoot; stepFoot = window.__lagw('stepFoot.pit', function (dt) { const r = _pitStepFoot.apply(this, arguments); try { pitSync(); } catch (e) { console.warn('bbq: ' + e.message); } return r; });
+  const _pitStepDrive = stepDrive; stepDrive = window.__lagw('stepDrive.pit', function (dt) { const r = _pitStepDrive.apply(this, arguments); try { pitSync(); } catch (e) {} return r; });
   // ===== HAY (Kimari 2026-11-30, the ranch's "and more"): a hay meadow and a tractor. Climb up from the meadow's card
   // with the disc mower on the back and drive the field: the hay you pass over lies down in windrows. Swap to the round
   // baler and drive the windrows: every six cells of hay it rolls a bale and drops it behind you. Sell the bales off the
@@ -52560,7 +52807,7 @@ body.phoning #lopill,body.creating #lopill{display:none}
     camera.lookAt(foot.x, 1.6, foot.z);
   }
   const _trStepFoot = stepFoot;
-  stepFoot = function (dt) { const r = _trStepFoot.apply(this, arguments); try { trStep(dt); } catch (e) { console.warn('tractor: ' + e.message); trOff(true); } return r; };
+  stepFoot = window.__lagw('stepFoot.tr', function (dt) { const r = _trStepFoot.apply(this, arguments); try { trStep(dt); } catch (e) { console.warn('tractor: ' + e.message); trOff(true); } return r; });
   MENUS.meadow = q => {
     const H = hayS(q), tot = H.c.replace(/x/g, '').length, st = hayCount(H, '0'), cut = hayCount(H, '1'), bal = hayCount(H, '2'), pc = n => Math.round(100 * n / Math.max(1, tot));
     const S0 = S.ranchFed || {}, fedToday = S0[q.land] === S.day || (S.ranchHand || {})[q.land];
@@ -52617,8 +52864,8 @@ body.phoning #lopill,body.creating #lopill{display:none}
     HAYV.dirty = false;
   }
   let hayT = 0;
-  const _hayStepFoot = stepFoot; stepFoot = function (dt) { const r = _hayStepFoot.apply(this, arguments); hayT -= dt; if (hayT <= 0 || HAYV.dirty) { hayT = 1.2; try { haySync(); } catch (e) { console.warn('hay draw: ' + e.message); } } return r; };
-  const _hayStepDrive = stepDrive; stepDrive = function (dt) { const r = _hayStepDrive.apply(this, arguments); hayT -= dt; if (hayT <= 0) { hayT = 2.5; try { haySync(); } catch (e) {} } return r; };
+  const _hayStepFoot = stepFoot; stepFoot = window.__lagw('stepFoot.hay', function (dt) { const r = _hayStepFoot.apply(this, arguments); hayT -= dt; if (hayT <= 0 || HAYV.dirty) { hayT = 1.2; try { haySync(); } catch (e) { console.warn('hay draw: ' + e.message); } } return r; });
+  const _hayStepDrive = stepDrive; stepDrive = window.__lagw('stepDrive.hay', function (dt) { const r = _hayStepDrive.apply(this, arguments); hayT -= dt; if (hayT <= 0) { hayT = 2.5; try { haySync(); } catch (e) {} } return r; });
   window.__hay = { HAY, TRC, hayS, work: hayWork, grow: hayGrow, sell: haySell, feed: hayFeed, mount: trMount, off: trOff, sync: haySync, HAYV, local: hayLocal, world: hayWorld };
   // ===== RANCH APP (Kimari 2026-11-30, the ranch's "and more"): one phone app for everything on your land. Every pen,
   // garden, coop, pit, meadow, pond and arena with how it's doing, GPS to any of them, and what you can do from the
@@ -52776,8 +53023,8 @@ body.phoning #lopill,body.creating #lopill{display:none}
     const f = ctx.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 900 + Math.random() * 1500;
     const gn = ctx.createGain(); gn.gain.value = vol * (0.06 + Math.random() * 0.12); src.connect(f); f.connect(gn); gn.connect(ctx.destination); src.start();
   }
-  const _fpStepFoot = stepFoot; stepFoot = function (dt) { const r = _fpStepFoot.apply(this, arguments); try { fpSync(); } catch (e) { console.warn('fire pit: ' + e.message); } return r; };
-  const _fpStepDrive = stepDrive; stepDrive = function (dt) { const r = _fpStepDrive.apply(this, arguments); try { fpSync(); } catch (e) {} return r; };
+  const _fpStepFoot = stepFoot; stepFoot = window.__lagw('stepFoot.fp', function (dt) { const r = _fpStepFoot.apply(this, arguments); try { fpSync(); } catch (e) { console.warn('fire pit: ' + e.message); } return r; });
+  const _fpStepDrive = stepDrive; stepDrive = window.__lagw('stepDrive.fp', function (dt) { const r = _fpStepDrive.apply(this, arguments); try { fpSync(); } catch (e) {} return r; });
   window.__fire = { FP, fpS, light: fpLight, log: fpLog, smore: fpSmore, sit: fpSit, up: fpUp, SIT, sync: fpSync, FPV };
   // ===== BEES (Kimari 2026-11-30, the ranch's "and more"): a bee yard of painted hives in wildflowers. The bees fill the
   // honey supers overnight (a garden on the same land gives them more to work: +25%; rain keeps them home). Smoke the
@@ -52882,8 +53129,8 @@ body.phoning #lopill,body.creating #lopill{display:none}
     beeBuzz.gn.gain.setTargetAtTime(k * 0.05, ctx.currentTime, 0.2);
     if (k <= 0.01 && beeBuzz.gn.gain.value < 0.002) { try { beeBuzz.o.stop(); beeBuzz.o2.stop(); beeBuzz.gn.disconnect(); } catch (e) {} beeBuzz = null; }
   }
-  const _beeStepFoot = stepFoot; stepFoot = function (dt) { const r = _beeStepFoot.apply(this, arguments); try { beeSync(); } catch (e) { console.warn('bees draw: ' + e.message); } return r; };
-  const _beeStepDrive = stepDrive; stepDrive = function (dt) { const r = _beeStepDrive.apply(this, arguments); try { beeSync(); } catch (e) {} return r; };
+  const _beeStepFoot = stepFoot; stepFoot = window.__lagw('stepFoot.bee', function (dt) { const r = _beeStepFoot.apply(this, arguments); try { beeSync(); } catch (e) { console.warn('bees draw: ' + e.message); } return r; });
+  const _beeStepDrive = stepDrive; stepDrive = window.__lagw('stepDrive.bee', function (dt) { const r = _beeStepDrive.apply(this, arguments); try { beeSync(); } catch (e) {} return r; });
   window.__bees = { HONEY, beeS, smoke: beeSmoke, harvest: beeHarvest, buy: beeBuy, night: beeNight, jars, sync: beeSync, BEV };
   // ===== ORCHARD (Kimari 2026-11-30, the ranch's "and more"): twelve tree spots. Plant Texas peach or pecan saplings;
   // they grow a little every night (rain or a bee yard on the land helps nothing: trees just take time), then bear.
@@ -52968,8 +53215,8 @@ body.phoning #lopill,body.creating #lopill{display:none}
     orDirty = false;
   }
   let orT = 0;
-  const _orStepFoot = stepFoot; stepFoot = function (dt) { const r = _orStepFoot.apply(this, arguments); orT -= dt; if (orT <= 0 || orDirty) { orT = 1.5; try { orSync(); } catch (e) { console.warn('orchard draw: ' + e.message); } } return r; };
-  const _orStepDrive = stepDrive; stepDrive = function (dt) { const r = _orStepDrive.apply(this, arguments); orT -= dt; if (orT <= 0) { orT = 2.5; try { orSync(); } catch (e) {} } return r; };
+  const _orStepFoot = stepFoot; stepFoot = window.__lagw('stepFoot.or', function (dt) { const r = _orStepFoot.apply(this, arguments); orT -= dt; if (orT <= 0 || orDirty) { orT = 1.5; try { orSync(); } catch (e) { console.warn('orchard draw: ' + e.message); } } return r; });
+  const _orStepDrive = stepDrive; stepDrive = window.__lagw('stepDrive.or', function (dt) { const r = _orStepDrive.apply(this, arguments); orT -= dt; if (orT <= 0) { orT = 2.5; try { orSync(); } catch (e) {} } return r; });
   window.__orchard = { TREE, ORC, orS, plant: orPlant, pick: orPick, cut: orCut, night: orNight, fruit, worth: orWorth, sync: orSync, ORV };
   // ===== FARM STAND (Kimari 2026-11-30, the ranch's "and more"): a roadside stand on your land. Put your goods out
   // (vegetables, eggs, honey, peaches, pecans, pies) and folks driving by buy some every night at a quarter more than
@@ -53049,8 +53296,8 @@ body.phoning #lopill,body.creating #lopill{display:none}
     stDirty = false;
   }
   let stT = 0;
-  const _stStepFoot = stepFoot; stepFoot = function (dt) { const r = _stStepFoot.apply(this, arguments); stT -= dt; if (stT <= 0 || stDirty) { stT = 1.5; try { stSync(); } catch (e) { console.warn('farm stand draw: ' + e.message); } } return r; };
-  const _stStepDrive = stepDrive; stepDrive = function (dt) { const r = _stStepDrive.apply(this, arguments); stT -= dt; if (stT <= 0) { stT = 2.5; try { stSync(); } catch (e) {} } return r; };
+  const _stStepFoot = stepFoot; stepFoot = window.__lagw('stepFoot.st', function (dt) { const r = _stStepFoot.apply(this, arguments); stT -= dt; if (stT <= 0 || stDirty) { stT = 1.5; try { stSync(); } catch (e) { console.warn('farm stand draw: ' + e.message); } } return r; });
+  const _stStepDrive = stepDrive; stepDrive = window.__lagw('stepDrive.st', function (dt) { const r = _stStepDrive.apply(this, arguments); stT -= dt; if (stT <= 0) { stT = 2.5; try { stSync(); } catch (e) {} } return r; });
   window.__stand = { STAND, GOODS, stS, put: stPut, back: stBack, collect: stCollect, night: stNight, worth: stWorth, sync: stSync, STV };
   // ===== DEER (Kimari 2026-11-30, the ranch's "and more"): a corn feeder and a ground blind. Keep the feeder full and
   // whitetails come out at sunset and through the night, more each night it stays full, a buck after three. Walk up on
@@ -53151,8 +53398,8 @@ body.phoning #lopill,body.creating #lopill{display:none}
     }
     for (const [id, v] of [...DV]) if (!seen.has(id)) { scene.remove(v.grp); DV.delete(id); }
   }
-  const _dStepFoot = stepFoot; stepFoot = function (dt) { const r = _dStepFoot.apply(this, arguments); try { dSync(); } catch (e) { console.warn('deer: ' + e.message); } return r; };
-  const _dStepDrive = stepDrive; stepDrive = function (dt) { const r = _dStepDrive.apply(this, arguments); try { dSync(); } catch (e) {} return r; };
+  const _dStepFoot = stepFoot; stepFoot = window.__lagw('stepFoot.d', function (dt) { const r = _dStepFoot.apply(this, arguments); try { dSync(); } catch (e) { console.warn('deer: ' + e.message); } return r; });
+  const _dStepDrive = stepDrive; stepDrive = window.__lagw('stepDrive.d', function (dt) { const r = _dStepDrive.apply(this, arguments); try { dSync(); } catch (e) {} return r; });
   window.__deer = { DEER, dS, fill: dFill, night: dNight, sit: dSit, shoot: dShoot, sync: dSync, DV, inBlind };
   // ===== HOGS (Kimari 2026-11-30, the ranch's "and more"): buy feeder pigs (50 lb), slop them every day and they put on
   // 35 lb a night (unfed, 8), market weight is 250 lb. Sell at the sale barn by the pound, or butcher one: rib racks and
@@ -53249,8 +53496,8 @@ body.phoning #lopill,body.creating #lopill{display:none}
     const o = ctx.createOscillator(), f = ctx.createBiquadFilter(), gn = ctx.createGain(), t = ctx.currentTime; o.type = 'sawtooth'; o.frequency.setValueAtTime(110 + Math.random() * 40, t); o.frequency.exponentialRampToValueAtTime(70, t + 0.25);
     f.type = 'lowpass'; f.frequency.value = 600; gn.gain.setValueAtTime(0, t); gn.gain.linearRampToValueAtTime(vol * 0.08, t + 0.03); gn.gain.exponentialRampToValueAtTime(0.001, t + 0.3); o.connect(f); f.connect(gn); gn.connect(ctx.destination); o.start(t); o.stop(t + 0.32);
   }
-  const _hgStepFoot = stepFoot; stepFoot = function (dt) { const r = _hgStepFoot.apply(this, arguments); try { hgSync(); } catch (e) { console.warn('hogs draw: ' + e.message); } return r; };
-  const _hgStepDrive = stepDrive; stepDrive = function (dt) { const r = _hgStepDrive.apply(this, arguments); try { hgSync(); } catch (e) {} return r; };
+  const _hgStepFoot = stepFoot; stepFoot = window.__lagw('stepFoot.hg', function (dt) { const r = _hgStepFoot.apply(this, arguments); try { hgSync(); } catch (e) { console.warn('hogs draw: ' + e.message); } return r; });
+  const _hgStepDrive = stepDrive; stepDrive = window.__lagw('stepDrive.hg', function (dt) { const r = _hgStepDrive.apply(this, arguments); try { hgSync(); } catch (e) {} return r; });
   window.__hogs = { HOG, hgS, buy: hgBuy, slop: hgSlop, night: hgNight, sell: hgSell, butcher: hgButcher, pork, sync: hgSync, HGV };
   // ===== HOOPS (Kimari 2026-11-30, the ranch's "and more"): the basketball court on your land plays. Walk on, hold Shoot
   // and let go at the top of the meter (the green gets smaller the farther out you are). Real arcs, swishes that kick
@@ -53454,8 +53701,8 @@ body.phoning #lopill,body.creating #lopill{display:none}
       { t: `🎯 Free throws${H.bestFT ? ` · best ${H.bestFT}/10` : ''}`, s: 'Ten from the line.', btn: 'Shoot 10', act: () => { closeMenu(); hpStart(q, 'ft'); } },
       { t: `🔥 Three-point contest${H.best3 ? ` · best ${H.best3}/30` : ''}`, s: '60 seconds, 5 racks round the arc, the money ball counts 2.', btn: 'Start', act: () => { closeMenu(); hpStart(q, 'three'); } } ] };
   };
-  { const _hpFoot = stepFoot; stepFoot = function (dt) { const r = _hpFoot.apply(this, arguments); try { hpStep(Math.min(0.1, dt || 0.016)); hpNets(Math.min(0.1, dt || 0.016)); } catch (e) { console.warn('hoops: ' + e.message); } return r; }; }
-  { const _hpDrive = stepDrive; stepDrive = function (dt) { const r = _hpDrive.apply(this, arguments); try { hpNets(Math.min(0.1, dt || 0.016)); } catch (e) {} return r; }; }
+  { const _hpFoot = stepFoot; stepFoot = window.__lagw('stepFoot.hpFoot', function (dt) { const r = _hpFoot.apply(this, arguments); try { hpStep(Math.min(0.1, dt || 0.016)); hpNets(Math.min(0.1, dt || 0.016)); } catch (e) { console.warn('hoops: ' + e.message); } return r; }); }
+  { const _hpDrive = stepDrive; stepDrive = window.__lagw('stepDrive.hpDrive', function (dt) { const r = _hpDrive.apply(this, arguments); try { hpNets(Math.min(0.1, dt || 0.016)); } catch (e) {} return r; }); }
   { const _hpEnter = enterInterior; enterInterior = function () { hpStop(true); return _hpEnter.apply(this, arguments); }; }
   // ===== BULL RIDING (Kimari 2026-11-30, the ranch's "and more"): in your rodeo arena. Pick a bull, it comes out of the
   // chute bucking and spinning, you stay on 8 seconds by leaning against it (⬅ / ➡ buttons, A/D or arrow keys). Lean too
@@ -53577,7 +53824,7 @@ body.phoning #lopill,body.creating #lopill{display:none}
   { const _ar = MENUS.arena; MENUS.arena = q => { const m = _ar(q), Bs = bullS();
       m.rows.splice(1, 0, ...BULLS.map(B => ({ t: `🐂 Ride ${B.name}`, s: (B.fee ? `Mount fee ${money(B.fee)}. Ride him 8 seconds and he pays your score x ${money(B.pay)}.` : 'A gentle one to learn on. Lean against the buck.') + (B.k === 'steer' && Bs.rides + Bs.falls ? ` · ${Bs.rides} rides, ${Bs.falls} falls${Bs.best ? `, best ${Bs.best}` : ''}` : ''), btn: B.fee ? money(B.fee) : 'Ride', act: () => { closeMenu(); blStart(q, B.k); } })));
       return m; }; }
-  { const _blFoot = stepFoot; stepFoot = function (dt) { const r = _blFoot.apply(this, arguments); try { blStep(Math.min(0.1, dt || 0.016)); } catch (e) { console.warn('bull: ' + e.message); blOff(true); } return r; }; }
+  { const _blFoot = stepFoot; stepFoot = window.__lagw('stepFoot.blFoot', function (dt) { const r = _blFoot.apply(this, arguments); try { blStep(Math.min(0.1, dt || 0.016)); } catch (e) { console.warn('bull: ' + e.message); blOff(true); } return r; }); }
   { const _blEnter = enterInterior; enterInterior = function () { blOff(true); return _blEnter.apply(this, arguments); }; }
   // ===== TRAP SHOOTING (Kimari 2026-11-30, the ranch's "and more"): a trap range on your land. Stand on the pad with a
   // 12-gauge over-under, call "Pull!", the clay comes out of the trap house at a random angle, swing through it and fire
@@ -53727,7 +53974,7 @@ body.phoning #lopill,body.creating #lopill{display:none}
       { t: '🎯 Shoot a round', s: sh ? `${sh} shells in the cart.` : `Needs shells: a box of ${SKX.per} is ${money(SKX.box)}.`, btn: sh ? 'Shoot' : money(SKX.box), act: () => { closeMenu(); skStart(q); } },
       { t: '🧨 A box of shells', s: `${SKX.per} target loads.`, btn: money(SKX.box), off: sh >= SKX.ammoMax, act: () => { if (spend(SKX.box, 'A box of 12-gauge target loads')) { S.shells = shells() + SKX.per; save(); } renderMenu(); } } ] };
   };
-  { const _skFoot = stepFoot; stepFoot = function (dt) { const r = _skFoot.apply(this, arguments); try { skStep(Math.min(0.1, dt || 0.016)); } catch (e) { console.warn('trap: ' + e.message); skOff(true); } return r; }; }
+  { const _skFoot = stepFoot; stepFoot = window.__lagw('stepFoot.skFoot', function (dt) { const r = _skFoot.apply(this, arguments); try { skStep(Math.min(0.1, dt || 0.016)); } catch (e) { console.warn('trap: ' + e.message); skOff(true); } return r; }); }
   { const _skEnter = enterInterior; enterInterior = function () { skOff(true); return _skEnter.apply(this, arguments); }; }
   // ===== DRIVING RANGE (Kimari 2026-11-30, the ranch's "and more"): a range on your land with greens at 50, 80 and
   // 110 m. Pick a club, aim, then the three-tap swing: tap to start the backswing, tap to set the power, tap again as the
@@ -53874,7 +54121,7 @@ body.phoning #lopill,body.creating #lopill{display:none}
       { t: '⛳ Hit balls', s: G.balls ? `${G.balls} balls in your bucket.` : `A bucket of ${GOLF.balls} is ${money(GOLF.bucket)}.`, btn: G.balls ? 'Tee up' : money(GOLF.bucket), act: () => { closeMenu(); gfStart(q); } },
       { t: '🪣 A bucket of balls', s: `${GOLF.balls} range balls.`, btn: money(GOLF.bucket), act: () => { gfBucket(); renderMenu(); } } ] };
   };
-  { const _gfFoot = stepFoot; stepFoot = function (dt) { const r = _gfFoot.apply(this, arguments); try { gfStep(Math.min(0.1, dt || 0.016)); } catch (e) { console.warn('golf: ' + e.message); gfOff(true); } return r; }; }
+  { const _gfFoot = stepFoot; stepFoot = window.__lagw('stepFoot.gfFoot', function (dt) { const r = _gfFoot.apply(this, arguments); try { gfStep(Math.min(0.1, dt || 0.016)); } catch (e) { console.warn('golf: ' + e.message); gfOff(true); } return r; }); }
   { const _gfEnter = enterInterior; enterInterior = function () { gfOff(true); return _gfEnter.apply(this, arguments); }; }
   // ===== CORNHOLE (Kimari 2026-11-30, the ranch's "and more"): two boards 27 ft apart. You pitch from beside board A
   // against Hank the ranch hand, 4 bags each an inning, turns alternate. Aim with the arrows, tap to start the meter, tap
@@ -54010,7 +54257,7 @@ body.phoning #lopill,body.creating #lopill{display:none}
       { t: '🎯 Play Hank to 21', s: 'For bragging rights.', btn: 'Play', act: () => { closeMenu(); chStart(q, 0); } },
       { t: '💵 Play Hank for money', s: `Put ${money(CHB.bet)} up, win ${money(CHB.bet * 2)} back.`, btn: money(CHB.bet), act: () => { closeMenu(); chStart(q, CHB.bet); } } ] };
   };
-  { const _chFoot = stepFoot; stepFoot = function (dt) { const r = _chFoot.apply(this, arguments); try { chStep(Math.min(0.1, dt || 0.016)); } catch (e) { console.warn('cornhole: ' + e.message); chOff(true); } return r; }; }
+  { const _chFoot = stepFoot; stepFoot = window.__lagw('stepFoot.chFoot', function (dt) { const r = _chFoot.apply(this, arguments); try { chStep(Math.min(0.1, dt || 0.016)); } catch (e) { console.warn('cornhole: ' + e.message); chOff(true); } return r; }); }
   { const _chEnter = enterInterior; enterInterior = function () { chOff(true); return _chEnter.apply(this, arguments); }; }
   // ===== POOL + HOT TUB (Kimari 2026-11-30, the ranch's "and more"): an oval pool on your land. Get in and swim
   // (freestyle when you move, treading water when you stop), cannonball or dive off the board (Hank scores the splash),
@@ -54149,7 +54396,7 @@ body.phoning #lopill,body.creating #lopill{display:none}
       { t: '🤿 Dive', s: 'Head first off the board.', btn: 'Dive', act: () => { closeMenu(); swStart(q, 'dive'); } },
       { t: '♨️ Hot tub', s: 'Soak and get your energy back.', btn: 'Soak', act: () => { closeMenu(); swStart(q, 'tub'); } } ] };
   };
-  { const _swFoot = stepFoot; stepFoot = function (dt) { const r = _swFoot.apply(this, arguments); try { swStep(Math.min(0.1, dt || 0.016)); } catch (e) { console.warn('pool: ' + e.message); swOff(true); } return r; }; }
+  { const _swFoot = stepFoot; stepFoot = window.__lagw('stepFoot.swFoot', function (dt) { const r = _swFoot.apply(this, arguments); try { swStep(Math.min(0.1, dt || 0.016)); } catch (e) { console.warn('pool: ' + e.message); swOff(true); } return r; }); }
   { const _swEnter = enterInterior; enterInterior = function () { swOff(true); return _swEnter.apply(this, arguments); }; }
   // ===== HOME GYM (Kimari 2026-11-30, the ranch's "and more"): bench press, squats and the heavy bag. A set is 10 reps:
   // the bar goes down and drives back up on its own, tap Lock as it hits the top (the green) for a good rep. Heavier
@@ -54323,7 +54570,7 @@ body.phoning #lopill,body.creating #lopill{display:none}
       { t: '🦵 Squats', s: 'Bar on your back, 10 deep reps.', btn: 'Lift', act: () => { closeMenu(); gyStart(q, 'squat'); } },
       { t: '🥊 Heavy bag', s: '20 seconds, as many punches as you can.', btn: 'Box', act: () => { closeMenu(); gyStart(q, 'bag'); } } ] };
   };
-  { const _gyFoot = stepFoot; stepFoot = function (dt) { const r = _gyFoot.apply(this, arguments); try { gyStep(Math.min(0.1, dt || 0.016)); } catch (e) { console.warn('gym: ' + e.message); gyOff(true); } return r; }; }
+  { const _gyFoot = stepFoot; stepFoot = window.__lagw('stepFoot.gyFoot', function (dt) { const r = _gyFoot.apply(this, arguments); try { gyStep(Math.min(0.1, dt || 0.016)); } catch (e) { console.warn('gym: ' + e.message); gyOff(true); } return r; }); }
   { const _gyEnter = enterInterior; enterInterior = function () { gyOff(true); return _gyEnter.apply(this, arguments); }; }
   // ===== BATTING CAGE (Kimari 2026-11-30, the ranch's "and more"): a pitching machine at 50 to 80 mph. Tap Pitch, the
   // machine feeds one, tap Swing as it gets to the plate. Timing picks everything: dead on = barrel (line drive or a bomb),
@@ -54446,7 +54693,7 @@ body.phoning #lopill,body.creating #lopill{display:none}
     return { title: '⚾ Batting cage', sub: C.best ? `${C.hrs} home runs · longest ${C.best} ft` : 'The machine throws 50 to 80.', rows: [
       { t: '🏏 Take some cuts', s: C.left ? `${C.left} pitches left on your token.` : `${CGM.round} pitches for ${money(CGM.cost)}.`, btn: C.left ? 'Bat' : money(CGM.cost), act: () => { closeMenu(); cgStart(q); } } ] };
   };
-  { const _cgFoot = stepFoot; stepFoot = function (dt) { const r = _cgFoot.apply(this, arguments); try { cgStep(Math.min(0.1, dt || 0.016)); } catch (e) { console.warn('cage: ' + e.message); cgOff(true); } return r; }; }
+  { const _cgFoot = stepFoot; stepFoot = window.__lagw('stepFoot.cgFoot', function (dt) { const r = _cgFoot.apply(this, arguments); try { cgStep(Math.min(0.1, dt || 0.016)); } catch (e) { console.warn('cage: ' + e.message); cgOff(true); } return r; }); }
   { const _cgEnter = enterInterior; enterInterior = function () { cgOff(true); return _cgEnter.apply(this, arguments); }; }
   // ===== ARCHERY RANGE (Kimari 2026-11-30, the ranch's "and more"): a recurve and three bale targets at 20, 30 and 50 m.
   // Hold to draw (a second to full draw), the view drops into the sight, the pin floats on the face (more the longer you
@@ -54612,7 +54859,7 @@ body.phoning #lopill,body.creating #lopill{display:none}
     return { title: '🏹 Archery range', sub: b ? `Best ends · ${b}` : 'Targets at 20, 30 and 50 meters.', rows: [
       { t: '🏹 Shoot an end', s: 'Six arrows, scored by the ring. X is the inner 10.', btn: 'Shoot', act: () => { closeMenu(); arStart(q); } } ] };
   };
-  { const _arFoot = stepFoot; stepFoot = function (dt) { const r = _arFoot.apply(this, arguments); try { arStep(Math.min(0.1, dt || 0.016)); } catch (e) { console.warn('archery: ' + e.message); arOff(true); } return r; }; }
+  { const _arFoot = stepFoot; stepFoot = window.__lagw('stepFoot.arFoot', function (dt) { const r = _arFoot.apply(this, arguments); try { arStep(Math.min(0.1, dt || 0.016)); } catch (e) { console.warn('archery: ' + e.message); arOff(true); } return r; }); }
   { const _arEnter = enterInterior; enterInterior = function () { arOff(true); return _arEnter.apply(this, arguments); }; }
   // ===== HORSESHOE PIT (Kimari 2026-11-30, the ranch's "and more"): stakes 40 ft apart, you and Hank pitch two shoes each
   // an inning from pit A at the stake in pit B. Aim with the arrows, tap for the meter, tap to let it go; the shoe turns over
@@ -54766,7 +55013,7 @@ body.phoning #lopill,body.creating #lopill{display:none}
       { t: `🧲 Play Hank to ${HSB.to}`, s: 'Ringers 3, close 1, cancellation scoring.', btn: 'Play', act: () => { closeMenu(); hsStart(q, 0); } },
       { t: '💵 Play Hank for money', s: `Put ${money(HSB.bet)} up, win ${money(HSB.bet * 2)} back.`, btn: money(HSB.bet), act: () => { closeMenu(); hsStart(q, HSB.bet); } } ] };
   };
-  { const _hsFoot = stepFoot; stepFoot = function (dt) { const r = _hsFoot.apply(this, arguments); try { hsStep(Math.min(0.1, dt || 0.016)); } catch (e) { console.warn('horseshoes: ' + e.message); hsOff(true); } return r; }; }
+  { const _hsFoot = stepFoot; stepFoot = window.__lagw('stepFoot.hsFoot', function (dt) { const r = _hsFoot.apply(this, arguments); try { hsStep(Math.min(0.1, dt || 0.016)); } catch (e) { console.warn('horseshoes: ' + e.message); hsOff(true); } return r; }); }
   { const _hsEnter = enterInterior; enterInterior = function () { hsOff(true); return _hsEnter.apply(this, arguments); }; }
   // ===== ZIP LINE (Kimari 2026-11-30, the ranch's "and more"): climb the 40 ft tower, clip in, send it. You hang from a
   // trolley on a sagging cable (steep off the deck, flat at the end), gravity vs air drag vs the trolley's rolling drag,
@@ -54875,7 +55122,7 @@ body.phoning #lopill,body.creating #lopill{display:none}
     return { title: '🪢 Zip line', sub: Z.rides ? `${Z.rides} rides · best ${Z.best.toFixed(1)} s · top ${Math.round(Z.top * 2.237)} mph` : '360 ft of cable from a 40 ft tower.', rows: [
       { t: '🪢 Climb up and ride', s: 'Clip in on the deck. Hold to tuck for speed.', btn: 'Ride', act: () => { closeMenu(); zpStart(q); } } ] };
   };
-  { const _zpFoot = stepFoot; stepFoot = function (dt) { const r = _zpFoot.apply(this, arguments); try { zpStep(Math.min(0.1, dt || 0.016)); } catch (e) { console.warn('zipline: ' + e.message); zpOff(true); } return r; }; }
+  { const _zpFoot = stepFoot; stepFoot = window.__lagw('stepFoot.zpFoot', function (dt) { const r = _zpFoot.apply(this, arguments); try { zpStep(Math.min(0.1, dt || 0.016)); } catch (e) { console.warn('zipline: ' + e.message); zpOff(true); } return r; }); }
   { const _zpEnter = enterInterior; enterInterior = function () { zpOff(true); return _zpEnter.apply(this, arguments); }; }
   // ===== ROPE SWING (Kimari 2026-11-30, the ranch's "and more"): a swimming hole under a live oak. Grab the rope on the
   // 10 ft bluff, swing out (a real pendulum off the limb), let go, tap Flip for each flip you want, hit the water. Feet
@@ -55029,7 +55276,7 @@ body.phoning #lopill,body.creating #lopill{display:none}
     return { title: '🌳 Rope swing', sub: R.jumps ? `${R.jumps} jumps · best splash ${R.best}/10 · most flips ${R.flips}` : 'Hank will score your splash.', rows: [
       { t: '🌳 Swing out', s: 'Let go near the top, tap Flip for every flip.', btn: 'Swing', act: () => { closeMenu(); rsStart(q); } } ] };
   };
-  { const _rsFoot = stepFoot; stepFoot = function (dt) { const r = _rsFoot.apply(this, arguments); try { rsStep(Math.min(0.1, dt || 0.016)); } catch (e) { console.warn('rope swing: ' + e.message); rsOff(true); } return r; }; }
+  { const _rsFoot = stepFoot; stepFoot = window.__lagw('stepFoot.rsFoot', function (dt) { const r = _rsFoot.apply(this, arguments); try { rsStep(Math.min(0.1, dt || 0.016)); } catch (e) { console.warn('rope swing: ' + e.message); rsOff(true); } return r; }); }
   { const _rsEnter = enterInterior; enterInterior = function () { rsOff(true); return _rsEnter.apply(this, arguments); }; }
   // ===== TRAMPOLINE (Kimari 2026-11-30, the ranch's "and more"): you bounce on a 14 ft trampoline. Tap Bounce right as you
   // come down into the mat to drive it and go higher (too early or no tap and you lose height). In the air: Front or Back
@@ -55144,7 +55391,7 @@ body.phoning #lopill,body.creating #lopill{display:none}
     return { title: '🤸 Trampoline', sub: T.high ? `Highest ${T.high.toFixed(1)} m · best combo ${T.combo} · ${T.flips} flips landed` : 'Time the bounce, then throw tricks.', rows: [
       { t: '🤸 Jump on', s: 'Bounce on the beat, Front/Back to flip, Seat to seat drop.', btn: 'Bounce', act: () => { closeMenu(); tpStart(q); } } ] };
   };
-  { const _tpFoot = stepFoot; stepFoot = function (dt) { const r = _tpFoot.apply(this, arguments); try { tpStep(Math.min(0.1, dt || 0.016)); } catch (e) { console.warn('trampoline: ' + e.message); tpOff(true); } return r; }; }
+  { const _tpFoot = stepFoot; stepFoot = window.__lagw('stepFoot.tpFoot', function (dt) { const r = _tpFoot.apply(this, arguments); try { tpStep(Math.min(0.1, dt || 0.016)); } catch (e) { console.warn('trampoline: ' + e.message); tpOff(true); } return r; }); }
   { const _tpEnter = enterInterior; enterInterior = function () { tpOff(true); return _tpEnter.apply(this, arguments); }; }
   // ===== ROPING PEN (Kimari 2026-11-30, the ranch's "and more"): hold Swing to build your loop over your head; the meter
   // climbs and you let go in the green (too slow and the loop folds, too fast and it sails wide). The loop flies out and
@@ -55279,7 +55526,7 @@ body.phoning #lopill,body.creating #lopill{display:none}
       { t: '➰ Rope the dummy', s: '10 loops at the bale dummy.', btn: 'Rope', act: () => { closeMenu(); lsStart(q, 'dummy'); } },
       { t: '🛞 Hank drags the sled', s: 'A moving target. Lead it with ◀ ▶.', btn: 'Sled', act: () => { closeMenu(); lsStart(q, 'sled'); } } ] };
   };
-  { const _lsFoot = stepFoot; stepFoot = function (dt) { const r = _lsFoot.apply(this, arguments); try { lsStep(Math.min(0.1, dt || 0.016)); } catch (e) { console.warn('roping: ' + e.message); lsOff(true); } return r; }; }
+  { const _lsFoot = stepFoot; stepFoot = window.__lagw('stepFoot.lsFoot', function (dt) { const r = _lsFoot.apply(this, arguments); try { lsStep(Math.min(0.1, dt || 0.016)); } catch (e) { console.warn('roping: ' + e.message); lsOff(true); } return r; }); }
   { const _lsEnter = enterInterior; enterInterior = function () { lsOff(true); return _lsEnter.apply(this, arguments); }; }
   // ===== AXE THROWING (Kimari 2026-11-30, the ranch's "and more"): 12 ft to a plank target, the axe turns once on the way.
   // Aim with the arrows (the aim point sways while you wind up), tap Throw to wind up, tap again to let it go: the meter is
@@ -55488,7 +55735,7 @@ body.phoning #lopill,body.creating #lopill{display:none}
       { t: '🤠 Match Hank', s: '10 axes each, high score wins.', btn: 'Play', act: () => { closeMenu(); axStart(q, 'hank', 0); } },
       { t: '💵 Match Hank for money', s: `Put ${money(AXX.bet)} up, win ${money(AXX.bet * 2)} back.`, btn: money(AXX.bet), act: () => { closeMenu(); axStart(q, 'hank', AXX.bet); } } ] };
   };
-  { const _axFoot = stepFoot; stepFoot = function (dt) { const r = _axFoot.apply(this, arguments); try { axStep(Math.min(0.1, dt || 0.016)); } catch (e) { console.warn('axe throwing: ' + e.message); axOff(true); } return r; }; }
+  { const _axFoot = stepFoot; stepFoot = window.__lagw('stepFoot.axFoot', function (dt) { const r = _axFoot.apply(this, arguments); try { axStep(Math.min(0.1, dt || 0.016)); } catch (e) { console.warn('axe throwing: ' + e.message); axOff(true); } return r; }); }
   { const _axEnter = enterInterior; enterInterior = function () { axOff(true); return _axEnter.apply(this, arguments); }; }
   window.__axe = { AXX, AXS, axeS, start: axStart, off: axOff, press: axPress, throw: axThrow, step: axStep, aim: axAim, call: axCall, points: axPoints, hank: axHankThrow };
   window.__lasso = { LSX, LSS, lassoS, start: lsStart, off: lsOff, down: lsDown, up: lsUp, throw: lsThrow, step: lsStep, target: lsTarget, sledX: lsSledX };
