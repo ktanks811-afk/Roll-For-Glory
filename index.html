@@ -12569,14 +12569,18 @@ body.lc-ok #lcbtn,body.lay-edit #lcbtn{display:block}body.roll-on #lcbtn,body.st
     // (2026-11-30, Kimari: "my car doesn't hook even with drag radials or slicks, we need tires that hook on no prep".
     // On plain street asphalt a soft drag compound still out-grips any street tire (that's why people run them on the
     // street): about 1.3 for a radial, a bit less for a slick that has no tread and needs heat. The prepped numbers are
-    // where they were (mu x prep: radial 1.79, slick 2.12). tT / tW / tLo: the tread temperature (C) it grips best at,
+    // 2026-11-30, for wheelies: a glued, rubbered-in strip lets hot slicks pull 2.5 g and radials 2.2, which is
+    // what real heavy-hitters do off the line; a stock car can't use it, so only built cars feel it (mu x prep: radial 2.16, slick 2.55). tT / tW / tLo: the tread temperature (C) it grips best at,
     // how wide that window is and the least it gives cold)
-    radial: { mu: 1.3, lx: 0.3, kp: 0.14, ap: 0.14, cx: 1.52, cy: 1.4, prep: 1.38, tT: 62, tW: 50, tLo: 0.86, label: 'Drag radial' },
-    slick: { mu: 1.24, lx: 0.32, kp: 0.18, ap: 0.16, cx: 1.58, cy: 1.42, prep: 1.71, tT: 72, tW: 40, tLo: 0.72, label: 'Drag slick' },
+    radial: { mu: 1.3, lx: 0.3, kp: 0.14, ap: 0.14, cx: 1.52, cy: 1.4, prep: 1.66, tT: 62, tW: 50, tLo: 0.86, label: 'Drag radial' },
+    slick: { mu: 1.24, lx: 0.32, kp: 0.18, ap: 0.16, cx: 1.58, cy: 1.42, prep: 2.06, tT: 72, tW: 40, tLo: 0.72, label: 'Drag slick' },
     // the no-prep radial: the softest street-legal drag compound there is, built to hook on a plain street with no glue
     // and no burnout box. It grips from cold, wants only a short spin to come in, and lets go gently past its peak (a low
     // cx), so a lit tire hooks back up instead of going up in smoke. On a prepped strip it's only about a drag radial
-    noprep: { mu: 1.5, lx: 0.32, kp: 0.15, ap: 0.14, cx: 1.4, cy: 1.38, prep: 1.22, tT: 50, tW: 60, tLo: 0.93, label: 'No-prep drag radial' },
+    // 2026-11-30, Kimari: "in real life with the right tire no prep drag builds wheelie". A real no-prep radial on a big
+    // tire pulls about 2 g straight off a plain surface (No Prep Kings cars 60-foot 1.1 to 1.2 and carry the front), so mu
+    // is 1.9 forward; ly keeps its sideways grip where it was (about 1.4), since the soft carcass is made to go straight
+    noprep: { mu: 2.05, ly: 0.69, lx: 0.32, kp: 0.15, ap: 0.14, cx: 1.4, cy: 1.38, prep: 1.22, tT: 50, tW: 60, tLo: 0.93, label: 'No-prep drag radial' },
     skinny: { mu: 0.86, lx: 0.1, kp: 0.1, ap: 0.13, cx: 1.4, cy: 1.32, prep: 1.0, label: 'Front runner skinny' },
     moto: { mu: 1.0, lx: 0.2, kp: 0.1, ap: 0.12, cx: 1.45, cy: 1.38, prep: 1.05, label: 'Sport bike tire' },
   };
@@ -14796,6 +14800,32 @@ c11|Sauber-Mercedes 5.0 twin turbo V8 (Group C)|v8f|96.5x85|8.5|tt15|720@7000|60
     const geoR = acc ? Tx * asK : 0, geoX = acc ? 0 : Tx * asK;
     const rcF = V.m * (V.b / V.L) * ay0 * V.hrcF / V.tf, rcR = V.m * (V.a / V.L) * ay0 * V.hrcR / V.tr;
     const liftF = 0.25 * RHO * V.clF * u2, liftR = 0.25 * RHO * V.clR * u2;
+    // ---- the wheelie (2026-11-30, Kimari: "realistic wheelies, make em depend all on the physics"). Once both front tires
+    // are off the road the whole car is a rigid body rotating about the rear contact patch: the push the rear tires are
+    // making (the car's acceleration, a) tries to stand it up through the CG height, its weight pulls it back down through
+    // the CG's distance ahead of the patch, and the moment of inertia about the patch decides how fast. Nothing is picked:
+    //   Ip·φ'' = m·a·(h·cosφ + b·sinφ) − m·g·(b·cosφ − h·sinφ) − bar/bumper contact
+    // The suspension gets it there: the hit, anti-squat, the shocks and how hard the tires bite all show up as the pitch rate
+    // the body already has when the fronts leave, so the same car pops a foot on a good hit and skims the ground on a bad one.
+    // Wheelie bars (or the rear bumper without them) catch it; the front tires carry nothing and don't steer while it's up;
+    // when it comes down the fronts land on their springs with the speed it fell at.
+    let WA = st.wa || 0, Nw = 0, Fc = 0;
+    if (WA > 0) {
+      const b = V.b, hc = V.h, sA = Math.sin(WA), cA = Math.cos(WA), Ip = V.Iyy + V.m * (b * b + hc * hc);
+      const Lb = V.wbar ? VDP.wbL : VDP.tailL, y0 = V.wbar ? VDP.wbGap : VDP.tailGap;
+      const yb = y0 * cA - Lb * sA, ybd = -(y0 * sA + Lb * cA) * st.wav;   // the bar wheels' (or the bumper's) height off the road
+      if (yb < 0) { const k = VDP.wbK * (V.wbar ? 1 : 0.6); Fc = Math.max(0, -k * yb - 2 * Math.sqrt(k * Ip / (Lb * Lb)) * ybd * 0.6); }
+      const M = V.m * ax0 * (hc * cA + b * sA) - W * (b * cA - hc * sA) - Fc * (Lb * cA + y0 * sA) - (liftF * 2) * V.L * cA;
+      const wdd = M / Ip; st.wav += wdd * h; WA += st.wav * h;
+      if (WA <= 0) {   // down: the front tires land on their springs at the speed it fell
+        st.thv = Math.min(st.thv, st.wav * 0.85); st.zcv = Math.min(st.zcv, st.wav * V.a * 0.3); WA = 0; st.wav = 0;
+      } else {
+        const zdd = (b * cA - hc * sA) * wdd - (b * sA + hc * cA) * st.wav * st.wav;
+        Nw = Math.max(0, V.m * (G9 + zdd) - Fc + liftR * 2);
+      }
+      st.wa = WA;
+    }
+    st.bar = Fc;
     let sumF = 0, mTh = 0, mPh = 0;
     for (let i = 0; i < 4; i++) {
       const z = st.zc - V.wx[i] * st.th - V.wy[i] * st.ph, zd = st.zcv - V.wx[i] * st.thv - V.wy[i] * st.phv; _zi[i] = z;
@@ -14807,16 +14837,23 @@ c11|Sauber-Mercedes 5.0 twin turbo V8 (Group C)|v8f|96.5x85|8.5|tt15|720@7000|60
       // the tire can only push, never pull the car down: a wheel off the ground carries nothing
       // (and how far it hangs off the ground: the suspension is at full droop and the body carries the wheel up)
       if (Fz < 0) { st.lift[i] = -Fz / V.ks[i]; F -= Fz; Fz = 0; } else st.lift[i] = 0;
+      if (WA > 0) { if (front) { st.lift[i] = V.L * Math.sin(WA); Fz = 0; } else Fz = Math.max(0, Nw / 2 + (V.wy[i] < 0 ? 1 : -1) * rcR); }
       st.Fz[i] = Fz; sumF += F; mTh += F * V.wx[i]; mPh += F * V.wy[i];
     }
     // the body moves on its springs (semi-implicit Euler)
     // wheelie bars: two small wheels behind the rear axle, a few inches off the ground; when the body rotates back far
     // enough they touch and push the nose down (and lift load off the rears). Without bars the rear bumper is the stop.
     let Fb = 0, Mb = 0;
-    { const xb = -(V.b + (V.wbar ? VDP.wbL : VDP.tailL)), gap = V.wbar ? VDP.wbGap : VDP.tailGap, zb = st.zc - xb * st.th, zbd = st.zcv - xb * st.thv;
+    if (!WA) { const xb = -(V.b + (V.wbar ? VDP.wbL : VDP.tailL)), gap = V.wbar ? VDP.wbGap : VDP.tailGap, zb = st.zc - xb * st.th, zbd = st.zcv - xb * st.thv;
       if (zb > gap) { const k = VDP.wbK * (V.wbar ? 1 : 0.6); Fb = Math.max(0, k * (zb - gap) + 2 * Math.sqrt(k * V.ms * 0.25) * zbd); Mb = xb * Fb; } st.bar = Fb; }
-    st.zcv += h * (-(sumF + geoR + Fb) / V.ms); st.thv += h * ((acc ? 1 : 1 - asK) * V.ms * ax0 * hE - V.b * geoR + mTh + Mb) / V.Iyy; st.phv += h * (V.ms * ay0 * (V.h - (V.hrcF + V.hrcR) / 2) + mPh) / V.Ixx;
-    st.zc += h * st.zcv; st.th += h * st.thv; st.ph += h * st.phv;
+    if (WA > 0) { st.thv *= 1 - Math.min(1, h * 20); st.zcv *= 1 - Math.min(1, h * 20); st.phv += h * (V.ms * ay0 * (V.h - V.hrcR) + mPh) / V.Ixx; st.ph += h * st.phv; }
+    else {
+      st.zcv += h * (-(sumF + geoR + Fb) / V.ms); st.thv += h * ((acc ? 1 : 1 - asK) * V.ms * ax0 * hE - V.b * geoR + mTh + Mb) / V.Iyy; st.phv += h * (V.ms * ay0 * (V.h - (V.hrcF + V.hrcR) / 2) + mPh) / V.Ixx;
+      st.zc += h * st.zcv; st.th += h * st.thv; st.ph += h * st.phv;
+      // both fronts just left the road with the nose still coming up: from here it's the rigid rotation above, starting at
+      // the height they hang and the pitch rate the hit gave the body
+      if (st.lift[0] > 0 && st.lift[1] > 0 && st.thv > 0 && u > 0.3) { st.wa = Math.atan2((st.lift[0] + st.lift[1]) / 2, V.L); st.wav = st.thv; }
+    }
 
     // ---- each tire: where the patch is going, its slip, its force (and how fast that force changes with spin) ----
     const latDen = 2.0, lngDen = 1.5;
@@ -14832,7 +14869,7 @@ c11|Sauber-Mercedes 5.0 twin turbo V8 (Group C)|v8f|96.5x85|8.5|tt15|720@7000|60
       // cornering grip is degressive with load: the loaded outside tire gives back more than the light inside one gains,
       // so the end of the car that carries more of the roll (and the weight) lets go first, a little at a time (ky0 puts
       // the lateral grip back where the published skidpad numbers are once that transfer loss is in)
-      const ky = _ky[i] = GRIP.ky0 * clamp(1 - GRIP.lsy * (st.Fz[i] / Fn - 1), 0.7, 1.12);
+      const ky = _ky[i] = GRIP.ky0 * (V.T[i].ly || 1) * clamp(1 - GRIP.lsy * (st.Fz[i] / Fn - 1), 0.7, 1.12);
       tireF(V.T[i], mu, st.Fz[i], kap, tA, _tf, vs, ky, Math.abs(lng)); _F0x[i] = _tf.x * fl; _F0y[i] = _tf.y * fg; _mu[i] = mu; _fl[i] = fl; _fg[i] = fg;
       tireF(V.T[i], mu, st.Fz[i], kap + 0.004, tA, _tf, vs, ky, Math.abs(lng)); _kx[i] = Math.max(0, (_tf.x * fl - _F0x[i]) / 0.004) * V.R[i] / den;
       st.kap[i] = kap; st.al[i] = Math.atan(tA);
@@ -14973,7 +15010,7 @@ c11|Sauber-Mercedes 5.0 twin turbo V8 (Group C)|v8f|96.5x85|8.5|tt15|720@7000|60
       }
     }
     const roll = (V.crr + SURF.rr) * W * clamp(u / 0.5, -1, 1), air = 0.5 * RHO * V.cdA * u * Math.abs(u);
-    Fx -= roll + air;
+    Fx -= roll + air + (st.wa > 0 && st.bar > 0 ? (V.wbar ? 0.03 : 0.55) * st.bar * Math.sign(u) : 0);   // bar wheels roll, a bumper scrapes
     let du = Fx / V.m, dv = Fy / V.m, dr = Mz / V.Iz;
     u += (du + r * v) * h; v += (dv - r * u) * h; r += dr * h;
     // walking pace: the car follows its wheels (the tire model has nothing to say at a crawl)
@@ -16853,7 +16890,7 @@ c11|Sauber-Mercedes 5.0 twin turbo V8 (Group C)|v8f|96.5x85|8.5|tt15|720@7000|60
     const T0 = DRAG_TIRE(d.size); if (!T0 || T0.kind !== (k.tire === 'slick' ? 'slick' : 'radial')) d.size = dragSizeFor(c, k);
     return k;
   }
-  const dragKey = c => { const k = dragFix(c); return k ? [k.id, c.drag.rim, c.drag.front, c.drag.fin, c.drag.bead ? 1 : 0, c.drag.size].join('|') : ''; };
+  const dragKey = c => { const k = dragFix(c); return k ? [k.id, c.drag.rim, c.drag.front, c.drag.fin, c.drag.bead ? 1 : 0, c.drag.size, c.drag.susp && c.drag.susp.wbar ? 1 : 0].join('|') : ''; };
   // ---- rear drag tire sizes (2026-11-08, Kimari: "with drag packs you can make the tire wider for better grip to make your car hook") ----
   // w = tread you put on the road (mm, slicks counted the same way as radial section widths), dia = how tall (in),
   // rw = the rim width it goes on. Wider = a bigger contact patch: more grip and less of it lost to load (the physics
@@ -16984,6 +17021,31 @@ c11|Sauber-Mercedes 5.0 twin turbo V8 (Group C)|v8f|96.5x85|8.5|tt15|720@7000|60
       else if (width > stockW * 1.06) hold.position.z = -Math.sign(w.position.z) * (width - stockW * 1.06) / 2 / (width / 0.7);
       w.add(hold);
     }
+    // wheelie bars (2026-11-30): the real thing behind the rear axle, where the physics has them (VDP.wbL back, VDP.wbGap
+    // off the road), so when the car comes up on them you see the little wheels catch it
+    if (U.wbarG) { m.remove(U.wbarG); U.wbarG = null; }
+    if (k && c.drag.susp && c.drag.susp.wbar && U.wheels.length) {
+      // (the wheels can sit in their own sub-groups, so work in the model's frame from where they really are)
+      m.updateMatrixWorld(true); const loc = w => m.worldToLocal(w.getWorldPosition(new THREE.Vector3()));
+      const rr = U.wheels.filter(w => w.position.x <= mid).map(loc), ff = U.wheels.filter(w => w.position.x > mid).map(loc);
+      if (rr.length >= 2 && ff.length) {
+        const rc = rr.reduce((a, v) => a.add(v), new THREE.Vector3()).multiplyScalar(1 / rr.length), fc = ff.reduce((a, v) => a.add(v), new THREE.Vector3()).multiplyScalar(1 / ff.length);
+        const fw = new THREE.Vector3(fc.x - rc.x, 0, fc.z - rc.z).normalize(), side = new THREE.Vector3(-fw.z, 0, fw.x), half = rr[0].distanceTo(rr[1]) / 2;
+        const g = new THREE.Group(), steel = new THREE.MeshStandardMaterial({ color: 0x9ea3a8, metalness: 0.85, roughness: 0.32 }), rub = new THREE.MeshStandardMaterial({ color: 0x141414, roughness: 0.85 }), alu = new THREE.MeshStandardMaterial({ color: 0xd6d8da, metalness: 0.9, roughness: 0.25 });
+        const rW = 0.065, zb = Math.max(0.3, half * 0.42), ground = rc.y - (U.wheels[0].userData.rv || rr[0].y || 0.36);
+        const at = (back, up, sd) => new THREE.Vector3().copy(rc).addScaledVector(fw, -back).addScaledVector(side, sd * zb).setY(ground + up);
+        const tube = (a, b, r) => { const d = new THREE.Vector3().subVectors(b, a), o = new THREE.Mesh(new THREE.CylinderGeometry(r, r, d.length(), 10), steel); o.position.copy(a).addScaledVector(d, 0.5); o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); o.castShadow = true; g.add(o); };
+        const axle = new THREE.Vector3(side.x, 0, side.z), q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), axle);
+        for (const sd of [-1, 1]) {
+          const Bw = at(VDP.wbL, VDP.wbGap + rW, sd);
+          tube(at(-0.05, rc.y - ground - 0.08, sd), Bw, 0.022); tube(at(0.15, rc.y - ground + 0.06, sd), Bw, 0.018);   // the long lower bar and the upper brace, meeting at the wheel
+          const wh = new THREE.Mesh(new THREE.CylinderGeometry(rW, rW, 0.05, 20), rub); wh.quaternion.copy(q); wh.position.copy(Bw); g.add(wh);
+          const hub = new THREE.Mesh(new THREE.CylinderGeometry(rW * 0.55, rW * 0.55, 0.054, 14), alu); hub.quaternion.copy(q); hub.position.copy(Bw); g.add(hub);
+        }
+        tube(at(VDP.wbL - 0.25, VDP.wbGap + rW + 0.05, -1), at(VDP.wbL - 0.25, VDP.wbGap + rW + 0.05, 1), 0.016);   // cross brace
+        g.name = 'wheelieBars'; m.add(g); U.wbarG = g;
+      }
+    }
     applyRims(m, c);
   }
   // after a purchase: every model of this car in the world (on the street, on the lift, in the garage) gets the new wheels
@@ -17016,7 +17078,7 @@ c11|Sauber-Mercedes 5.0 twin turbo V8 (Group C)|v8f|96.5x85|8.5|tt15|720@7000|60
   // and the drag suspension (parts and the launch tune)
   const DRAG_PARTS = [['shocks', 'QA1 Double-Adjustable Drag Shocks', 890, 'Lets you tune front extension and rear compression'],
     ['bars', 'Calvert Racing CalTracs Traction Bars', 650, 'Stops axle wrap, plants the rears, more weight transfer'],
-    ['wbar', 'Lakewood Wheelie Bars', 520, 'Catches the bumper so it can only come up a little'],
+    ['wbar', 'Lakewood Wheelie Bars', 520, 'Two little wheels a few inches off the ground behind the axle: the car can only come up about 6 inches, so the power drives it forward instead of standing it on the bumper'],
     ['conv', 'High-Stall Torque Converter', 1450, 'Automatics only. The motor flashes higher before the car pulls, so it leaves in the power'],
     ['twostep', '2-Step Launch Controller', 480, 'Holds a set launch rpm on the brake for cars without factory launch control']];
   // the launch tunes (Phase 3C): each one changes a number the physics uses, nothing else
