@@ -10509,7 +10509,8 @@ const ITEM_COL = { axe: '#8a6a42', roping: '#a8885a', tramp: '#2a2a2e', ropeswin
           const eff = r / Math.sqrt(F) + this.gauss() * c.cov * 0.25 * (1 + 0.8 * p.cold);
           b = 1 / (1 + Math.exp((eff - c.rc) / 0.025)); if (b < 0.02) b = 0;
           if (p.mis > 0 && this.rnd() < p.mis) b = 0;   // spark blowout: the coil can't jump the gap, this cylinder doesn't fire (the stutter)
-          this.carry[i] = (1 - b) * F * 0.45; E = b * F * (1 - 0.5 * r) * (1 + this.gauss() * c.cov * (1 + 0.8 * p.cold));   // plus the ordinary cycle-to-cycle spread (COV)
+          const md = p.mds > 0 && ((this.mdN = (this.mdN | 0) + 1) & 1); if (md) b = 0;   // cylinder deactivation: every other one in the firing order sleeps (valves shut, no fuel)
+          this.carry[i] = md ? 0 : (1 - b) * F * 0.45; E = b * F * (1 - 0.5 * r) * (1 + this.gauss() * c.cov * (1 + 0.8 * p.cold));   // plus the ordinary cycle-to-cycle spread (COV)
         } else { this.carry[i] *= 0.5; b = 0; }
         this.burn[i] = b;
         // the ECU's pop map off the throttle: the fuel stays on and the spark fires way late, so most of the charge burns
@@ -37073,6 +37074,70 @@ ${Rd.warn.concat(mxWarn(D, Rd, Sd), Rd.fiH && Rd.fiH.kind !== 'turbo' && Sd.disp
   };
   window.__soak = { SOAK, soakInfo, soakK, soakStep, soakHtml, soakIat };
   // ==== heat soak (end) ====
+  // ==== cylinder deactivation (begin) ====
+  // Stage 21 of the engine upgrades (2026-12-01): half the motor goes to sleep on the highway. The factory Hemis (MDS),
+  // GM's Gen V V8s (AFM / DFM), the AMG M177 (Cylinder Management) and Honda's J35 (VCM) shut the valves on half the
+  // cylinders at a light cruise. The ones still firing run at a higher load, where they're more efficient, and the dead
+  // ones stop pumping air, so it burns less gas. You can hear it: a V8 drones like a V4 until you touch the gas and
+  // the other four wake up. Plenty of owners tune it out for the sound (and the lifters). The Build tab has the switch.
+  const MDS_ENG = { hemi392: 'MDS (Multi-Displacement System)', hemi57: 'MDS (Multi-Displacement System)', lt1: 'Active Fuel Management', lt4: 'Active Fuel Management', lt2: 'Active Fuel Management', l83: 'Active Fuel Management', l84: 'Dynamic Fuel Management', m177: 'AMG Cylinder Management', j35: 'Variable Cylinder Management' };
+  const MDS = { on: 0, t: 0, apply: 0, R: null, n: 0, sec: 0, kP: 0.7, kT: 0.15 };   // (kP: the live half's share of the motor's reach, kT: the pumping saved)
+  function mdsOf(c) { const D = engDefOf(c); if (!D || c.swap || D.crate) return null; const k = String(D.id).split('@')[0], nm = MDS_ENG[k]; return nm ? { name: nm, cyl: D.cyl || 8, k } : null; }
+  // what the motor saves with half the cylinders asleep: the live half runs at twice the load (better efficiency),
+  // and about a third of the pumping and friction it takes just to turn over goes away
+  const _mdsRate = feRate;
+  feRate = function (R, P, n, Pmax, fuel) {
+    if (!MDS.apply) return _mdsRate.apply(this, arguments);
+    const full = _mdsRate(R, P, n, Pmax * MDS.kP, fuel), turn = _mdsRate(R, 0, n, Pmax, fuel);
+    return Math.max(turn * 0.5, full - turn * MDS.kT);
+  };
+  // the estimate: most of the highway and a share of town is a light cruise
+  const _mdsEst = feEst;
+  feEst = function (c, draft) {
+    const a = _mdsEst.apply(this, arguments); const M = c && mdsOf(c); if (!a || !M || c.mdsOff) return a;
+    let b = null; MDS.apply = 1; try { b = _mdsEst.apply(this, arguments); } finally { MDS.apply = 0; }
+    if (!b) return a; const mix = (x, y, f) => Math.round(1 / ((1 - f) / x + f / y));
+    return Object.assign({}, a, { hwy: mix(a.hwy, b.hwy, 0.85), city: mix(a.city, b.city, 0.3), hwy0: a.hwy, city0: a.city, mds: 1 });
+  };
+  // live: the player's car. Third gear or higher, warm, a light steady cruise between about 900 and 3,000 rpm
+  const _mdsPhys = physStep;
+  physStep = function (I, P, h) {
+    if (DMG.mute) return _mdsPhys.apply(this, arguments);
+    MDS.apply = MDS.on; let r; try { r = _mdsPhys.apply(this, arguments); } finally { MDS.apply = 0; }
+    try { const c = S.car, st = TIRE.vd, M = c && !c.mdsOff && mdsOf(c);
+      if (!M || !st || isEV(c)) { MDS.on = 0; MDS.t = 0; return r; }
+      const R = engOf(c), n = Math.max(0, st.we * RPM), Pe = Math.max(0, (st.Te || 0) * st.we), Pm = Math.max(1, engTqAt(R, Math.max(n, R.idle)) * Math.max(st.we, 1)), sp = Math.hypot(TIRE.vx || 0, TIRE.vz || 0);
+      const ok = (st.g || 1) >= 3 && n > 900 && n < 3000 && Pe / Pm < 0.3 && (I.gas || 0) < 0.4 && (ENGT.T || 0) > 60 && sp > 8 && !(TIRE.boost > 0.3 && R.boostKind) && c.fuel > 0;
+      if (!ok) { if (MDS.on) MDS.n++; MDS.on = 0; MDS.t = 0; } else if (!MDS.on && (MDS.t += h) > 1.2) MDS.on = 1;
+      if (MDS.on) { MDS.R = R; MDS.sec += h; }
+    } catch (e) { MDS.on = 0; }
+    return r;
+  };
+  // the sound: every other cylinder in the firing order doesn't fire, and the ones that do take a bigger gulp
+  const _mdsEa = eaParams;
+  eaParams = function (dt, cfg) {
+    const P = _mdsEa.apply(this, arguments);
+    try { if (P && P.p) { const on = !!(MDS.on && cfg && cfg.R && cfg.R === MDS.R) || !!MDS.force; P.p.mds = on ? 1 : 0; if (on) { P.p.map = Math.min(1, (P.p.map || 0.3) * 1.8); if (P.p.chg != null) P.p.chg = Math.min(1, P.p.chg * 1.8); } } } catch (e) { }
+    return P;
+  };
+  // the Build tab: what it has, the mpg with and without it, and the switch
+  function mdsHtml(c) {
+    const M = mdsOf(c); if (!M) return ''; const off = !!c.mdsOff; let e = null; try { e = feEst(c, null); } catch (x) { }
+    const was = e && e.mds ? `${e.city0} city · ${e.hwy0} highway without it` : '';
+    let h = `<h3>Cylinder deactivation</h3><div class="dmp"><div class="dmt"><b>${esc(M.name)}: ${off ? 'tuned out' : 'on'}</b><span>${MDS.on && !off ? 'V' + M.cyl / 2 + ' mode now' : off ? 'all ' + M.cyl + ' always' : 'factory'}</span></div>`;
+    h += `<small>${off ? `All ${M.cyl} cylinders fire all the time: it sounds like a ${M.cyl === 8 ? 'V8' : 'V6'} on the highway, and it burns more gas there.` : `At a light cruise in 3rd or higher it shuts the valves on ${M.cyl / 2} cylinders. The ones still firing work harder and more efficiently, so it burns less gas (${e && e.mds ? `${e.city} city · ${e.hwy} highway, vs ${was}` : 'better highway mileage'}). You can hear it go to ${M.cyl === 8 ? 'a V4 drone' : 'three cylinders'} until you touch the gas.`}</small></div>`;
+    h += `<div class="row"><button data-mdsdo>${off ? 'Turn it back on · free' : 'Tune it out · ' + money(150)}</button><span class="note">${off ? '' : 'For the sound all the time. Highway mileage goes down.'}</span></div>`;
+    return h;
+  }
+  const _mdsLab = labRender;
+  labRender = function () {
+    const r = _mdsLab.apply(this, arguments), el = $('englab'), c = S.car;
+    try { if (el && c && LAB.draft && mdsOf(c)) { const h3 = [...el.querySelectorAll('h3')].find(x => x.textContent === 'Parts'); if (h3) { const keep = el.scrollTop, box = document.createElement('div'); box.className = 'mdsbox'; box.innerHTML = mdsHtml(c); h3.parentNode.insertBefore(box, h3); el.scrollTop = keep;
+      const b = box.querySelector('[data-mdsdo]'); if (b) b.onclick = () => { if (!c.mdsOff && !spend(150, 'Cylinder deactivation tune')) return; c.mdsOff = !c.mdsOff; MDS.on = 0; toast(c.mdsOff ? 'Tuned out: all cylinders, all the time.' : 'Cylinder deactivation is back on.', 'good'); save(); labRender(); }; } } } catch (e) { console.warn('cylinder deactivation', e); }
+    return r;
+  };
+  window.__mds = { MDS, MDS_ENG, mdsOf, mdsHtml, est: (c, d) => feEst(c, d || null) };
+  // ==== cylinder deactivation (end) ====
   // ==== motorcycles (_moto.js): real two-wheel physics for every bike, the 2025 Suzuki Hayabusa hero build (moving
   // chassis, rider on the bars and pegs, S.I.R.S. electronics, TFT), and the Moto Shop. Bikes used to ride on the car
   // simulation with the body leaned for looks; now a bike is its own vehicle: two tires, a lean you countersteer into,
