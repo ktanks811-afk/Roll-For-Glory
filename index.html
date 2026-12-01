@@ -36353,6 +36353,122 @@ ${Rd.warn.concat(mxWarn(D, Rd, Sd), Rd.fiH && Rd.fiH.kind !== 'turbo' && Sd.disp
   };
   window.__cl = { CL_PARTS, clOf, clPk, clCalc, clHtml, ENGT, step: (h, c) => stepEngTemp(h, c, true, 1) };
   // ==== cooling (end) ====
+  // ==== datalogs (begin) ====
+  // Stage 10 of the engine upgrades (2026-12-01): the tuner logs every full-throttle pull you make on the street, like a
+  // real handheld does (10 samples a second: rpm, speed, gear, throttle, boost, air/fuel, knock retard, intake air,
+  // coolant, oil, power, injector duty, traction control, wheelspin). The last 3 ride with the car (c.dlog). Engine Lab ->
+  // ECU -> Datalogs plays them back on a chart, and a tuner's read of each one points at what to fix.
+  const DL_CH = [['rpm', 'RPM'], ['mph', 'MPH'], ['g', 'Gear'], ['thr', 'Throttle %'], ['psi', 'Boost psi'], ['afr', 'AFR'], ['kn', 'Knock retard °'], ['iat', 'Intake air °C'], ['ect', 'Coolant °C'], ['oil', 'Oil °C'], ['hp', 'Crank hp'], ['duty', 'Injector duty %'], ['tc', 'TC cut %'], ['spin', 'Wheelspin']];
+  const DL_IX = Object.fromEntries(DL_CH.map(([k], i) => [k, i]));
+  const DL = { cur: null, last: null, toastT: 0 }, DLU = { i: 0, ch: 'psi' };
+  function dlSample(c, R, vd) {
+    const rpm = Math.max(0, vd.we * RPM), thr = TIRE.thr || 0, i = R.psiTab ? Math.min(R.psiTab.length - 1, Math.max(0, Math.round(rpm / R.step))) : 0;
+    const psi = R.psiTab ? (R.psiTab[i] || 0) * Math.min(1, thr * 1.4) * (R.boostKind === 'turbo' ? TIRE.boost || 0 : 1) : 0;
+    const e = R.ecuT ? R.ecuT[Math.min(R.ecuT.length - 1, Math.round(rpm / 100))] : null, st = 14.7;   // (AFR on the gasoline scale, like most wideband gauges: lambda x 14.7)
+    const lam = e && e.lam ? e.lam : R.X.lam0 || (R.boostKind ? 0.8 : 0.87), N = TIRE.nx, kn = (e && e.ke > 0.02 ? e.pull || e.ke : 0) + (N && N.det > 0 ? N.det * 4 : 0);
+    const hp = Math.max(0, (vd.Te || 0) * Math.abs(vd.we) / 745.7), duty = R.X.fuelHp ? 80 * hp / R.X.fuelHp : 0;
+    let spin = 0; const V = vd.V; if (vd.kap && V && V.T) for (let k = 0; k < 4; k++) { const x = Math.abs(vd.kap[k] || 0) / ((V.T[k] && V.T[k].kp) || 0.1); if (!(vd.lift && vd.lift[k] > 0.004)) spin = Math.max(spin, x); }
+    const r1 = v => Math.round(v * 10) / 10;
+    return [Math.round(rpm), r1(Math.hypot(TIRE.vx || 0, TIRE.vz || 0) * 2.237), vd.g || 0, Math.round(thr * 100), r1(psi), r1(lam * st), r1(kn), Math.round(TIRE.iat != null ? TIRE.iat : 30), Math.round(ENGT.T || 90), Math.round(DMG.oilT != null ? DMG.oilT : (ENGT.T || 90) + 10), Math.round(hp), Math.round(duty), Math.round((1 - (vd.tcK == null ? 1 : vd.tcK)) * 100), spin > 1.4 ? 1 : 0];
+  }
+  function dlStep(h) {
+    const c = S && S.car; if (!c || isEV(c) || c.swap) { DL.cur = null; return; }
+    const vd = TIRE.vd, R = engOf(c); if (!vd || !vd.V || !R) return;
+    const thr = TIRE.thr || 0, rpm = Math.max(0, vd.we * RPM);
+    if (!DL.cur) { if (thr > 0.85 && (vd.g || 0) >= 1 && rpm > 1200) DL.cur = { id: c.id, t: 0, acc: 0.1, low: 0, s: [] }; else return; }
+    const L = DL.cur; if (L.id !== c.id) { DL.cur = null; return; }
+    L.t += h; L.acc += h; L.low = thr < 0.5 ? L.low + h : 0;
+    if (L.acc >= 0.1) { L.acc -= 0.1; L.s.push(dlSample(c, R, vd)); }
+    if (L.low > 0.3 || L.t > 25) dlFinish(c, R);
+  }
+  function dlFinish(c, R) {
+    const L = DL.cur; DL.cur = null; if (!L || L.s.length < 20) return null;
+    let lo = 1e9, hi = 0; for (const s of L.s) { if (s[3] < 50) continue; lo = Math.min(lo, s[0]); hi = Math.max(hi, s[0]); }
+    if (hi - lo < 1200) return null;
+    const log = { day: S.day || 1, odo: Math.round(c.odo || 0), hp: Math.round(R.hp), red: Math.round(R.red), nP: Math.round(R.nP || R.red * 0.85), boost: !!R.boostKind, turbo: R.boostKind === 'turbo', s: L.s };
+    c.dlog = [log].concat(c.dlog || []).slice(0, 3); DL.last = log; DLU.i = 0;
+    const n = dlNotes(log).filter(x => x.lv > 0).length;
+    if (hasPart(c, 'ecu') && performance.now() - DL.toastT > 45000) { DL.toastT = performance.now(); toast(`Datalog saved: ${(L.s.length / 10).toFixed(1)} s pull${n ? `, ${n} thing${n > 1 ? 's' : ''} to look at` : ', clean'}. Engine Lab, ECU, Datalogs.`, n ? 'bad' : 'good'); }
+    try { save(); } catch (e) {}
+    return log;
+  }
+  // the tuner's read: each note says where in the pull it happened, how bad (lv 0 ok, 1 look at it, 2 fix it), and where to fix it
+  function dlNotes(log) {
+    const S_ = log.s, X = k => S_.map(s => s[DL_IX[k]]), wot = S_.map(s => s[3] >= 85), out = [], at = (i) => `${S_[i][0].toLocaleString()} rpm (${(i / 10).toFixed(1)} s)`;
+    const span = (k, test) => { let a = -1, b = -1, pk = 0, pi = -1; S_.forEach((s, i) => { if (wot[i] && test(s[DL_IX[k]], s)) { if (a < 0) a = i; b = i; if (Math.abs(s[DL_IX[k]]) > pk) { pk = Math.abs(s[DL_IX[k]]); pi = i; } } }); return a < 0 ? null : { a, b, pk, pi }; };
+    const rng = (q) => `${S_[q.a][0].toLocaleString()}-${S_[q.b][0].toLocaleString()} rpm`;
+    const kn = span('kn', v => v >= 0.5);
+    if (kn) out.push({ k: 'kn', lv: kn.pk >= 3 ? 2 : 1, i: kn.pi, t: `Knock: the sensors pulled up to ${kn.pk.toFixed(1)}° around ${rng(kn)}.`, fix: 'Take 1-2° out there in Spark & fuel, richen it a touch, or run better fuel.', go: 'spark' });
+    const lean = span('afr', (v, s) => v > (log.boost ? 12.4 : 13.4) && s[0] > 2500);
+    if (lean) out.push({ k: 'afr', lv: lean.pk > (log.boost ? 13 : 14) ? 2 : 1, i: lean.pi, t: `Lean: ${lean.pk.toFixed(1)}:1 at ${rng(lean)}${log.boost ? ' under boost' : ''}.`, fix: log.boost ? 'Boosted motors want 11.5-12:1 at full throttle. Richen the lambda there.' : 'Around 12.5-13:1 is where it makes power safely. Richen it.', go: 'spark' });
+    const rich = span('afr', (v, s) => v < (log.boost ? 10.8 : 11.8) && s[0] > 2500);
+    if (rich) out.push({ k: 'afr', lv: 1, i: rich.pi, t: `Rich: ${rich.pk.toFixed(1)}:1 at ${rng(rich)}.`, fix: 'Safe, but it leaves power on the table. Lean it out toward ' + (log.boost ? '11.8' : '12.8') + ':1.', go: 'spark' });
+    const du = span('duty', v => v >= 88);
+    if (du) out.push({ k: 'duty', lv: du.pk >= 95 ? 2 : 1, i: du.pi, t: `Injectors at ${Math.round(du.pk)}% duty (${rng(du)}).`, fix: 'They\'re about out. Past this it goes lean or the ECU cuts power: bigger injectors and a pump.', go: 'p:inj' });
+    const iat = X('iat'), i0 = wot.indexOf(true); if (log.boost && i0 >= 0) { const rise = Math.max(...iat.slice(i0)) - iat[i0]; if (rise >= 18) out.push({ k: 'iat', lv: rise >= 35 ? 2 : 1, i: iat.indexOf(Math.max(...iat.slice(i0))), t: `Intake air climbed ${Math.round(rise)}°C through the pull (heat soak).`, fix: 'Hot air knocks and makes less power. A bigger intercooler, ice in the tank, or meth.', go: 'p:icool' }); }
+    const ect = X('ect'), mx = Math.max(...ect); if (mx >= 100) out.push({ k: 'ect', lv: mx >= 108 ? 2 : 1, i: ect.indexOf(mx), t: `Coolant hit ${mx}°C.`, fix: 'Past 90°C the ECU pulls timing. Radiator, fans, thermostat (Health tab, Cooling).', go: 'health' });
+    const oil = X('oil'), om = Math.max(...oil); if (om >= 135) out.push({ k: 'oil', lv: om >= 145 ? 2 : 1, i: oil.indexOf(om), t: `Oil hit ${om}°C.`, fix: 'Cooked oil lets the bearings touch. An oil cooler.', go: 'p:oil' });
+    // traction: wheelspin and the traction control cutting power
+    const sp = X('spin'), nSp = sp.filter(v => v).length; if (nSp >= 5) { const fi = sp.indexOf(1); out.push({ k: 'spin', lv: nSp >= 15 ? 2 : 1, i: fi, t: `Wheelspin for ${(nSp / 10).toFixed(1)} s (from ${at(fi)}, gear ${S_[fi][2]}).`, fix: log.boost ? 'Less boost in the low gears (Boost by gear), a softer launch, or stickier tires.' : 'Roll into it softer off the line, use launch control, or stickier tires.', go: log.boost ? 'boost' : 'drive' }); }
+    const tc = X('tc'), nTc = tc.filter(v => v >= 10).length; if (nTc >= 5) out.push({ k: 'tc', lv: 1, i: tc.findIndex(v => v >= 10), t: `Traction control cut power for ${(nTc / 10).toFixed(1)} s.`, fix: 'It\'s hiding wheelspin. Same fixes as wheelspin.', go: log.boost ? 'boost' : 'drive' });
+    // shifts: short-shifting under peak power, or bouncing off the limiter
+    const g = X('g'); for (let i = 1; i < g.length; i++) if (g[i] > g[i - 1] && g[i - 1] >= 1 && wot[i - 1]) { const r = S_[i - 1][0]; if (r < log.nP * 0.9) { out.push({ k: 'g', lv: 1, i: i - 1, t: `Shifted ${g[i - 1]}-${g[i]} at ${r.toLocaleString()} rpm. Peak power is at ${log.nP.toLocaleString()}.`, fix: 'Hold it longer: shift near the limiter, or raise the shift points.', go: 'drive' }); break; } }
+    let run = 0, lim = -1; for (let i = 0; i < S_.length; i++) { run = S_[i][0] >= log.red - 120 && wot[i] ? run + 1 : 0; if (run >= 4 && lim < 0) lim = i; }
+    if (lim >= 0) out.push({ k: 'rpm', lv: 1, i: lim, t: `On the limiter at ${S_[lim][0].toLocaleString()} rpm, gear ${S_[lim][2]}.`, fix: 'Shift sooner, or raise the limiter if the valve springs take it.', go: 'limits' });
+    if (log.turbo) { const ps = X('psi'), pm = Math.max(...ps); if (pm > 1) { const j = ps.findIndex(v => v >= pm * 0.9); out.push({ k: 'psi', lv: 0, i: j, t: `Full boost (${pm.toFixed(1)} psi) at ${at(j)}.`, fix: '' }); } }
+    if (!out.some(x => x.lv > 0)) out.push({ k: 'ok', lv: 0, i: -1, t: 'Clean pull: no knock, safe air/fuel, temps fine.', fix: '' });
+    return out.sort((a, b) => b.lv - a.lv);
+  }
+  function dlSum(log) {
+    const S_ = log.s, col = k => S_.map(s => s[DL_IX[k]]), mx = k => Math.max(...col(k)), wot = S_.filter(s => s[3] >= 85), gs = [...new Set(S_.map(s => s[2]).filter(g => g > 0))];
+    const af = wot.map(s => s[DL_IX.afr]);
+    return { dur: S_.length / 10, gears: gs.length ? gs[0] + (gs.length > 1 ? '-' + gs[gs.length - 1] : '') : '-', hp: mx('hp'), psi: mx('psi'), kn: mx('kn'), afr: af.length ? `${Math.min(...af).toFixed(1)}-${Math.max(...af).toFixed(1)}` : '-', mph: `${Math.round(S_[0][1])}-${Math.round(mx('mph'))}` };
+  }
+  function dlChart(cv, log, ch, notes) {
+    const g = cv.getContext('2d'), W = cv.width, H = cv.height, S_ = log.s, n = S_.length, l = 44, r = W - 50, t = 14, b = H - 26;
+    g.fillStyle = '#15111b'; g.fillRect(0, 0, W, H); const x = i => l + (r - l) * i / Math.max(1, n - 1);
+    g.strokeStyle = 'rgba(255,255,255,.08)'; g.lineWidth = 1; g.font = '13px sans-serif'; g.fillStyle = '#9a90a8';
+    const rmx = Math.ceil((log.red + 500) / 1000) * 1000, yR = v => b - (b - t) * v / rmx;
+    for (let v = 0; v <= rmx; v += 1000) { g.beginPath(); g.moveTo(l, yR(v)); g.lineTo(r, yR(v)); g.stroke(); g.fillText((v / 1000) + 'k', 6, yR(v) + 4); }
+    for (let s = 0; s <= n / 10; s += n > 120 ? 2 : 1) g.fillText(s + 's', x(s * 10) - 6, H - 8);
+    // gear changes
+    g.strokeStyle = 'rgba(255,255,255,.18)'; for (let i = 1; i < n; i++) if (S_[i][2] !== S_[i - 1][2]) { g.beginPath(); g.moveTo(x(i), t); g.lineTo(x(i), b); g.stroke(); g.fillText('G' + S_[i][2], x(i) + 3, t + 10); }
+    const line = (ix, y, col, w) => { g.strokeStyle = col; g.lineWidth = w; g.beginPath(); S_.forEach((s, i) => { const yy = y(s[ix]); i ? g.lineTo(x(i), yy) : g.moveTo(x(i), yy); }); g.stroke(); };
+    line(0, yR, '#e8e2f0', 2);
+    if (ch !== 'rpm') { const ix = DL_IX[ch], v = S_.map(s => s[ix]); let lo = Math.min(...v), hi = Math.max(...v); if (ch === 'afr') { lo = Math.min(lo, 10.5); hi = Math.max(hi, 14.5); } if (hi - lo < 1) { hi = lo + 1; } const pad = (hi - lo) * 0.1; lo -= pad; hi += pad; const y = q => b - (b - t) * (q - lo) / (hi - lo);
+      g.fillStyle = '#ffb020'; for (let k = 0; k <= 4; k++) { const q = lo + (hi - lo) * k / 4; g.fillText(ch === 'afr' || ch === 'psi' || ch === 'kn' ? q.toFixed(1) : Math.round(q) + '', r + 6, y(q) + 4); }
+      if (ch === 'afr') { g.strokeStyle = 'rgba(61,220,132,.35)'; g.setLineDash([5, 4]); const tg = log.boost ? 11.8 : 12.8; g.beginPath(); g.moveTo(l, y(tg)); g.lineTo(r, y(tg)); g.stroke(); g.setLineDash([]); }
+      line(ix, y, '#ffb020', 2.5); }
+    for (const N of notes) if (N.i >= 0 && N.lv > 0) { g.fillStyle = N.lv > 1 ? '#ff4040' : '#f5c542'; g.beginPath(); g.arc(x(N.i), yR(S_[N.i][0]), 6, 0, 7); g.fill(); }
+  }
+  function dlTab() {
+    const el = $('englab'), c = S.car; if (!el || !c || !hasPart(c, 'ecu')) return; const tabs = el.querySelector('[data-tab]'); if (!tabs) return;
+    const logs = c.dlog || [], L = logs[Math.min(DLU.i, logs.length - 1)];
+    let h = `<div id="dltab"><h3>Datalogs</h3>`;
+    if (!L) h += `<div class="note">Nothing logged yet. The tuner records every full-throttle pull you make on the street (2 seconds or more, through at least 1,200 rpm) and keeps the last 3. Go make a pull, then come back.</div>`;
+    else { const sm = dlSum(L), notes = dlNotes(L), st = (k, v) => `<div class="s"><span>${k}</span><b>${v}</b></div>`;
+      h += `<div class="row">${logs.map((q, i) => `<button data-dli="${i}" class="${q === L ? 'on' : ''}">${i ? 'Pull ' + (i + 1) : 'Latest'} · ${(q.s.length / 10).toFixed(1)} s</button>`).join('')}</div>`;
+      h += `<div class="g">${st('Pull', `${sm.dur.toFixed(1)} s · gears ${sm.gears} · ${sm.mph} mph`)}${st('Peak', `${sm.hp} hp${L.boost ? ' · ' + sm.psi.toFixed(1) + ' psi' : ''}`)}${st('Air/fuel', sm.afr + ':1')}${st('Knock', sm.kn >= 0.5 ? sm.kn.toFixed(1) + '° pulled' : 'none')}</div>`;
+      h += `<canvas id="dlcv" width="720" height="260" style="width:100%;border-radius:10px;margin-top:8px"></canvas><div class="row">${DL_CH.filter(([k]) => k !== 'rpm' && (k !== 'psi' || L.boost) && (k !== 'iat' || L.boost)).map(([k, v]) => `<button data-dlch="${k}" class="${DLU.ch === k ? 'on' : ''}">${v}</button>`).join('')}</div><div class="note">White: rpm. Orange: ${esc((DL_CH.find(q => q[0] === DLU.ch) || DL_CH[4])[1])}. Dots: what the tuner flagged.</div>`;
+      h += `<h3>Tuner's read</h3><div class="dmparts">${notes.map(N => `<div class="dmp"><div class="dmt"><b style="color:${N.lv > 1 ? '#ff6060' : N.lv ? '#f5c542' : '#3ddc84'}">${esc(N.t)}</b></div>${N.fix ? `<small>${esc(N.fix)}</small>` : ''}${N.go ? `<div class="row"><button data-dlgo="${N.go}">${N.go === 'health' ? 'Cooling' : N.go.startsWith('p:') ? 'Parts: ' + esc((ENG_PARTS[N.go.slice(2)] || {}).label || N.go.slice(2)) : esc(ECU_TABS[N.go] || N.go)}</button></div>` : ''}</div>`).join('')}</div>`;
+      h += `<div class="row"><button data-dlx>Clear logs</button></div>`; }
+    h += `</div>`;
+    const box = document.createElement('div'); box.innerHTML = h; const row = tabs.parentElement; row.parentElement.insertBefore(box, row.nextSibling);
+    if (L && !L.boost && (DLU.ch === 'psi' || DLU.ch === 'iat')) DLU.ch = 'afr';
+    const cv = box.querySelector('#dlcv'); if (cv && L) dlChart(cv, L, DLU.ch, dlNotes(L));
+    const q = s => box.querySelectorAll(s);
+    q('[data-dli]').forEach(x => x.onclick = () => { DLU.i = +x.dataset.dli; ecuRender(); });
+    q('[data-dlch]').forEach(x => x.onclick = () => { DLU.ch = x.dataset.dlch; ecuRender(); });
+    q('[data-dlgo]').forEach(x => x.onclick = () => { const go = x.dataset.dlgo; if (go === 'health') elGo('health'); else if (go.startsWith('p:')) { PCL.cat = go.slice(2); PCL.brand = ''; PCL.q = ''; PCL.n = 40; PCL.sel = null; elGo('parts'); } else { ECL.tab = go; ecuRender(); } });
+    q('[data-dlx]').forEach(x => x.onclick = () => { c.dlog = []; DLU.i = 0; save(); ecuRender(); });
+  }
+  ECU_TABS.log = 'Datalogs';
+  const _dlEcuRender = ecuRender;
+  ecuRender = function () { const r = _dlEcuRender.apply(this, arguments); try { if (ECL.tab === 'log') dlTab(); } catch (e) { console.warn('datalogs', e); } return r; };
+  const _dlPhys = physStep;
+  physStep = function (I, P, h) { const r = _dlPhys.apply(this, arguments); if (!DMG.mute) try { dlStep(h); } catch (e) {} return r; };
+  window.__dl = { DL, DLU, DL_CH, dlStep, dlFinish, dlNotes, dlSum, dlSample, dlTab };
+  // ==== datalogs (end) ====
   // ==== motorcycles (_moto.js): real two-wheel physics for every bike, the 2025 Suzuki Hayabusa hero build (moving
   // chassis, rider on the bars and pegs, S.I.R.S. electronics, TFT), and the Moto Shop. Bikes used to ride on the car
   // simulation with the body leaned for looks; now a bike is its own vehicle: two tires, a lean you countersteer into,
