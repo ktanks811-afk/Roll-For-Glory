@@ -39,6 +39,16 @@ const log = o => console.log(JSON.stringify(o));
     out['all + s2 cam + cnc'] = R({ heads: 'cnc', cam: 's2', mx: { pt: 'full', vj: 'a5', vs: 0.06 } }); out['cnc + s2 only'] = R({ heads: 'cnc', cam: 's2' });
     return out; }, SCAT));
 
+  // 2c. degree the cam on a 392 (no phasers) and a rotary's ports / apex seals (13B-REW swapped into a box Chevy)
+  log(await ev(([SCAT, BOX]) => { const M = window.__map, out = { test: 'cam degree + rotary' };
+    const R = (id, eb, x) => { const c = window.__car(id, eb); if (x) c.engX = x; const r = M.engOf(c); return `${Math.round(r.hp)} hp ${Math.round(r.tq / 1.3558)} lb-ft @ ${r.nT}, peak @ ${r.nP}, idle ${r.idle} vac ${r.vac.toFixed(1)} red ${r.red}`; };
+    out['392 straight'] = R(SCAT, {}); out['392 +4 adv'] = R(SCAT, { mx: { cd: 4 } }); out['392 -4 ret'] = R(SCAT, { mx: { cd: -4 } });
+    for (const [k, mx] of [['13B stock', null], ['street', { rp: 'street' }], ['bridge', { rp: 'bridge' }], ['pp', { rp: 'pp' }], ['bridge + iannetti + bal', { rp: 'bridge', ap: 'ian', f: { bal: 1 } }]]) out[k] = R(BOX, mx ? { mx } : {}, '13brew');
+    const c = window.__car(BOX, { mx: { ap: 'ian' } }); c.engX = '13brew'; const c0 = window.__car(BOX); c0.engX = '13brew';
+    out.apex = window.__bp.bpCalc(c0, M.engOf(c0)).s.sPist.toFixed(2) + ' -> ' + window.__bp.bpCalc(c, M.engOf(c)).s.sPist.toFixed(2);
+    M.S.car = c; M.ELAB.elOpen('mach'); const el = document.getElementById('englab'); el.querySelector('[data-mx="rp"][data-v="bridge"]').click(); out.rotaryTab = (el.querySelector('.eldraft') || {}).textContent + ' | ' + [...el.querySelectorAll('[data-mx="rp"]')].map(x => x.textContent).join(', ');
+    return out; }, [SCAT, BOX]));
+
   // 3. block limits: aluminum Coyote vs iron 392, sleeves
   log(await ev(([MUS, SCAT]) => { const M = window.__map, X = window.__mx, out = { test: 'block limits' };
     const D1 = M.engDefOf(window.__car(MUS)), D2 = M.engDefOf(window.__car(SCAT));

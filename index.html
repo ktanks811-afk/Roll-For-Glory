@@ -13958,7 +13958,10 @@ c11|Sauber-Mercedes 5.0 twin turbo V8 (Group C)|v8f|96.5x85|8.5|tt15|720@7000|60
   };
   const MX_PORT = { bowl: { name: 'Bowl blend + short-turn', price: 650, flow: 0.035, nc: 0.005 }, full: { name: 'Full hand port', price: 1600, flow: 0.08, nc: 0.02 } };
   const MX_VJOB = { a3: { name: '3-angle valve job', price: 380, flow: 0.012, low: 0.05 }, a5: { name: '5-angle race valve job', price: 700, flow: 0.02, low: 0.08 } };
-  const MX_VS = [0, 0.030, 0.060];   // oversize valves (in), seats cut to match
+  const MX_VS = [0, 0.030, 0.060];
+  const MX_CD = [-4, -2, 0, 2, 4];   // cam installed advanced (+) or retarded (-), degrees
+  const MX_RPORT = { street: { name: 'Street port', price: 900, flow: 0.10, nc: 0.03, ov: 12, red: 0 }, bridge: { name: 'Bridge port', price: 1800, flow: 0.22, nc: 0.10, ov: 40, red: 500 }, pp: { name: 'Peripheral port (race)', price: 3200, flow: 0.35, nc: 0.18, ov: 60, red: 1000 } };
+  const MX_APEX = { ceramic: { name: 'Ceramic 2 mm apex seals', price: 1400, p: 1.5, g: 1.05 }, ian: { name: 'Iannetti one-piece apex seals + reinforced coolant seals', price: 2600, p: 1.8, g: 1.2 } };   // oversize valves (in), seats cut to match
   const MX_IRON = new Set(['sbc', 'bbc', 'hemi', 'godzilla']);
   const mxIron = D => MX_IRON.has(D.fam) || D.id === 'lm7' || !!D.diesel;
   const mxSleeved = b => !!b && (b.block === 'sleeve' || b.block === 'billet');
@@ -13966,8 +13969,15 @@ c11|Sauber-Mercedes 5.0 twin turbo V8 (Group C)|v8f|96.5x85|8.5|tt15|720@7000|60
   const mxMaxOb = (D, b) => mxSleeved(b) ? 0.125 : mxIron(D) ? 0.060 : 0.020;
   const mxRod = D => D.rod || D.stroke * 1.68;   // factory rod length (center to center, in) ~
   function mxOf(D, b) {
-    const m = (b && b.mx) || null, o = { on: false, ob: 0, st: null, dk: 0, hm: 0, red: 0, oct: 0, frK: 0, rs: 1, flow: 1, q: 0.040, f: {}, pt: '', vj: '', vs: 0, vK: 1, ncK: 1, low: 0 };
-    if (!m || !D || D.rot) return o;
+    const m = (b && b.mx) || null, o = { on: false, ob: 0, st: null, dk: 0, hm: 0, red: 0, oct: 0, frK: 0, rs: 1, flow: 1, q: 0.040, f: {}, pt: '', vj: '', vs: 0, vK: 1, ncK: 1, low: 0, cd: 0, rov: 0, rp: '', ap: '' };
+    if (!m || !D) return o;
+    if (D.rot) {   // a rotary: ports in the housings, apex seals, the eccentric shaft balanced
+      const P = MX_RPORT[m.rp]; o.f = m.f || {};
+      if (P) { o.rp = m.rp; o.flow *= 1 + P.flow; o.ncK *= 1 + P.nc; o.rov = P.ov; o.red += P.red; }
+      if (MX_APEX[m.ap]) o.ap = m.ap; if (o.f.bal) { o.red += 250; o.frK += 0.02; } if (o.f.pm) o.flow *= 1.015;
+      return o;
+    }
+    o.cd = +m.cd || 0;
     o.ob = +m.ob || 0; o.dk = +m.dk || 0; o.hm = +m.hm || 0; o.f = m.f || {};
     if (m.st != null && b.crank && b.crank !== 'stock') o.st = +m.st;
     o.on = !!(o.ob || o.dk || o.hm || o.st != null);   // (the bottom end and the deck change compression; the head work below only flow)
@@ -13993,12 +14003,12 @@ c11|Sauber-Mercedes 5.0 twin turbo V8 (Group C)|v8f|96.5x85|8.5|tt15|720@7000|60
   const mxCc = ci => ci * 16.387;
   // every input of the model for this engine + build (+ fuel)
   function engInputs(D, b, fuel) {
-    const cs = camSpec(D, b), cs0 = D.cam, H = partOpt(b, 'heads'), I = partOpt(b, 'intake'), T = partOpt(b, 'tb'), Pi = partOpt(b, 'pistons'), Cr = partOpt(b, 'crank'), Pw = partOpt(b, 'power');
+    const MX = mxOf(D, b), cs = MX.cd ? Object.assign({}, camSpec(D, b), { icl: camSpec(D, b).icl - MX.cd }) : camSpec(D, b), cs0 = D.cam, H = partOpt(b, 'heads'), I = partOpt(b, 'intake'), T = partOpt(b, 'tb'), Pi = partOpt(b, 'pistons'), Cr = partOpt(b, 'crank'), Pw = partOpt(b, 'power');
     const Ho = partOpt(b, 'hdr'), Xo = partOpt(b, 'exh'), Co = partOpt(b, 'cats'), Sp = partOpt(b, 'springs'), Ro = partOpt(b, 'rods'), Ig = partOpt(b, 'ign'), Pl = partOpt(b, 'plugs');
     const Rk = partOpt(b, 'rockers'), Lf = partOpt(b, 'lifters'), Tm = partOpt(b, 'timing'), Gk = partOpt(b, 'gasket'), Bl = partOpt(b, 'bal'), Me = partOpt(b, 'meth');
     const rr0 = D.fam === 'sbc' ? 1.5 : D.fam === 'hemi' ? 1.6 : 1.7, lkR = Rk.rr ? clamp(Rk.rr / rr0, 0.95, 1.25) : 1;   // a higher rocker ratio opens the same cam's valves further
     // (Machine shop, b.mx: an overbore, a stroker crank's throw, decking, head milling and the finish work)
-    const MX = mxOf(D, b), bore = D.bore + MX.ob, stroke = D.stroke + (MX.st != null ? MX.st : (Cr.stroke || 0)), disp = D.cyl * Math.PI / 4 * bore * bore * stroke / 61.024, disp0 = D.cyl * Math.PI / 4 * D.bore * D.bore * D.stroke / 61.024;
+    const bore = D.bore + MX.ob, stroke = D.stroke + (MX.st != null ? MX.st : (Cr.stroke || 0)), disp = D.cyl * Math.PI / 4 * bore * bore * stroke / 61.024, disp0 = D.cyl * Math.PI / 4 * D.bore * D.bore * D.stroke / 61.024;
     const hdrK = Ho.hdr || D.hdr, hd = Object.assign({}, HDR[hdrK] || HDR.manifold), ex0 = EXH[D.exh] || EXH.dual, exB = EXH[Xo.exh] || null;
     // header primaries sized for this engine pull hardest; a bigger tube moves the power up, a smaller one fills the low end ~
     if (Ho.prim) { const ideal = 1.35 + disp * 61.024 / D.cyl * 0.01 + (D.power || Pw.kit ? 0.12 : 0), r = Ho.prim - ideal; hd.nh = (hd.nh || 1) * (1 + r * 0.22); hd.hb *= Math.max(0.55, 1 - 2.2 * r * r); }
@@ -14018,7 +14028,7 @@ c11|Sauber-Mercedes 5.0 twin turbo V8 (Group C)|v8f|96.5x85|8.5|tt15|720@7000|60
     const dur = (cs.dI + cs.dE) / 2 + (lkR - 1) * 30, dur0 = (cs0.dI + cs0.dE) / 2;   // a higher rocker ratio holds the valves open longer at any useful lift
     const ov = camOverlap(cs), ov0 = camOverlap(cs0);
     const strokeK = D.stroke / stroke;   // a longer stroke moves the same cam's sweet spot down a little (piston speed)
-    const X = { D, b, cs, disp, disp0, cr, power, ov, ov0,
+    const X = { D, b, cs, disp, disp0, cr, power, ov: ov + MX.rov, ov0,
       ncK: (1 + (dur - dur0) * 0.0055) * (1 + (cs.icl - cs0.icl) * 0.007) * Math.pow(strokeK, 0.5) * MX.ncK,
       wcK: (1 + (cs.lsa - cs0.lsa) * 0.022) * (1 - (dur - dur0) * 0.0018), wlK: 1 - Math.max(-10, dur - dur0) * 0.0025,
       nchK: (q / q0) * Math.pow(disp0 / disp, 0.8) * (1 + (dur - dur0) * 0.0075),
@@ -35905,7 +35915,7 @@ body.pfcut-ok #pfcut,body.pffk-ok #pffk,body.lay-edit #pfcut,body.lay-edit #pffk
   // same Engine Lab draft as the parts (b.mx), the engine model turns it into displacement and real static compression
   // (mxOf / mxCr, before engInputs), and installing it is a teardown: the parts it replaces come back fresh.
   const MXL = { open: false };
-  const MX_KEYS = ['ob', 'st', 'dk', 'hm', 'vs'], MX_SK = ['pt', 'vj'], MX_FK = Object.keys(MX_FIN);
+  const MX_KEYS = ['ob', 'st', 'dk', 'hm', 'vs', 'cd'], MX_SK = ['pt', 'vj', 'rp', 'ap'], MX_FK = Object.keys(MX_FIN);
   const mxV = (m, k) => { const v = m && m[k]; return v == null ? (k === 'st' ? null : 0) : +v; };
   // what differs between two machine-work setups
   function mxDiff(a, b) {
@@ -35915,10 +35925,10 @@ body.pfcut-ok #pfcut,body.pffk-ok #pffk,body.lay-edit #pfcut,body.lay-edit #pffk
   const mxPistons = b => !!b && b.pistons && b.pistons !== 'stock';
   // the price of each machine operation
   function mxOpPrice(k, v, b) {
-    if (!v) return 0;
+    if (!v && k !== 'cd') return 0;
     if (k === 'ob') return (v >= 0.1 ? 1400 : 350) + (mxPistons(b) ? 150 : 480);   // bore + hone; oversize cast pistons and rings, or an oversize order on your forged set
     if (k === 'st') return v >= 0.5 ? 1800 : v >= 0.375 ? 900 : 0;   // the stroker crank itself is the crank part; long throws need the block clearanced
-    if (k === 'dk') return 300; if (k === 'hm') return 350; if (k === 'vs') return 900; if (k === 'pt') return (MX_PORT[v] || {}).price || 0; if (k === 'vj') return (MX_VJOB[v] || {}).price || 0;
+    if (k === 'dk') return 300; if (k === 'hm') return 350; if (k === 'vs') return 900; if (k === 'cd') return 150; if (k === 'rp') return (MX_RPORT[v] || {}).price || 0; if (k === 'ap') return (MX_APEX[v] || {}).price || 0; if (k === 'pt') return (MX_PORT[v] || {}).price || 0; if (k === 'vj') return (MX_VJOB[v] || {}).price || 0;
     if (k.startsWith('f.')) return MX_FIN[k.slice(2)].price; return 0;
   }
   function mxPrice(D, a, b, draft) {
@@ -35942,7 +35952,8 @@ body.pfcut-ok #pfcut,body.pffk-ok #pffk,body.lay-edit #pfcut,body.lay-edit #pffk
   const _mxBpStr = bpStr;
   bpStr = function (R, c) {
     const o = _mxBpStr.apply(this, arguments); if (!o || !R || !R.b || !R.b.mx) return o;
-    const D = R.D, MX = mxOf(D, R.b), b = R.b, rr = mxRod(D) / R.X.stroke;
+    const D = R.D, MX = mxOf(D, R.b), b = R.b, rr = D.rot ? 2 : mxRod(D) / R.X.stroke;
+    if (D.rot && MX_APEX[MX.ap]) { o.sPist *= MX_APEX[MX.ap].p; o.sGask *= MX_APEX[MX.ap].g; }
     if (MX.ob > (mxIron(D) ? 0.040 : 0.010) && !mxSleeved(b)) { o.sPist *= 0.95; o.sGask *= 0.93; }
     if (rr < 1.55) o.sPist *= 0.95;
     if (MX.f.bal) o.sBrg *= 1.05; if (MX.f.line) o.sBrg *= 1.06;
@@ -35956,7 +35967,8 @@ body.pfcut-ok #pfcut,body.pffk-ok #pffk,body.lay-edit #pfcut,body.lay-edit #pffk
       if (c && c.eb) { const d = mxDiff(before, c.eb.mx); if (d.length) { const wr = wrOf(c), fresh = [];
         if (d.includes('ob') || d.includes('f.hone')) { wr.pist = 100; fresh.push('pistons and rings'); }
         if (d.includes('st') || d.includes('f.bal') || d.includes('f.line')) { wr.brg = 100; fresh.push('bearings'); }
-        if (['dk', 'hm', 'pt', 'vj', 'vs'].some(k => d.includes(k))) { wr.gask = 100; wr.valv = 100; fresh.push('head gaskets and a valve job'); }
+        if (['rp', 'ap'].some(k => d.includes(k))) { wr.pist = 100; wr.gask = 100; fresh.push('apex and coolant seals'); }
+        if (['dk', 'hm', 'pt', 'vj', 'vs', 'cd'].some(k => d.includes(k))) { wr.gask = 100; wr.valv = 100; fresh.push('head gaskets and a valve job'); }
         c.mxN = (c.mxN || 0) + 1; save(); if (fresh.length) toast(`Machine work done: fresh ${fresh.join(', ')}.`, 'good'); } }
     } catch (e) { console.warn('machine shop', e); }
     return r;
@@ -35974,7 +35986,7 @@ body.pfcut-ok #pfcut,body.pffk-ok #pffk,body.lay-edit #pfcut,body.lay-edit #pffk
     const keep = el.scrollTop, dr = LAB.draft, Rd = engOf(labCar(dr)), Ri = engOf(c), Rs = engModel(D, ENG_STOCK_BUILD, engFuel(c)), b = Rd.b, Sd = mxSpec(Rd), Si = mxSpec(Ri), m = dr.mx || {}, inst = (c.eb || {}).mx || {};
     const stat = (k, v, was) => `<div class="s"><span>${k}</span><b>${v}</b>${was != null && was !== v ? `<small class="note" style="display:block">on the car ${was}</small>` : ''}</div>`;
     let h = `${elHd('mach', 'Machine shop · ' + esc(D.name))}`;
-    if (D.rot) { el.innerHTML = h + `<div class="note">Rotary: no cylinders to bore or crank to stroke. Porting and apex seals are on the Parts tab.</div>`; elAfter(); return; }
+    if (D.rot) { mxRotary(el, h, c, D, dr, Rd, Ri, Rs, m, inst); return; }
     const L = v => v.toFixed(2) + ' L', mm = v => (v * 25.4).toFixed(1);
     h += `<div class="note">Bore it, stroke it, deck it, mill the heads, balance it. All of it goes on the same draft as the parts: the dyno below, the Build tab and the drag test all use it. Installing machine work tears the motor down, so what it replaces comes back fresh.</div>
 <h3>Spec sheet (draft)</h3><div class="g">${stat('Bore x stroke', `${Sd.bore.toFixed(3)} x ${Sd.st.toFixed(3)} in`, `${Si.bore.toFixed(3)} x ${Si.st.toFixed(3)} in`)}${stat('Displacement', `${L(Sd.disp)} · ${Math.round(Sd.ci)} ci`, `${L(Si.disp)} · ${Math.round(Si.ci)} ci`)}
@@ -36001,6 +36013,9 @@ ${Rd.warn.concat(mxWarn(D, Rd, Sd), Rd.fiH && Rd.fiH.kind !== 'turbo' && Sd.disp
     h += `</div></div><div class="cat"><b>Mill the heads</b><div class="note">Smaller combustion chambers: more compression${D.vt === 'dohc' ? ' (on an overhead-cam motor it also retards the cams a hair: the ECU\'s phasers take it back)' : ''}.</div><div class="row">`;
     for (const v of MX_HEAD) h += btn('hm', v, v ? mxIn(v) : 'Factory heads', v === hmNow ? 0 : mxOpPrice('hm', v, b), '', v === hmNow, v && mxV(inst, 'hm') === v);
     h += `</div></div>`;
+    // degree the cam (engines without cam phasers: the ECU's VVT does it on the others)
+    if (!ecuHasVvt(D)) { const cdNow = mxV(m, 'cd');
+      h += `<div class="cat"><b>Degree the cam</b><div class="note">Install the cam advanced for more low end, or retarded to move the power up. Intake centerline now ${Rd.cam.icl.toFixed(1)}°.</div><div class="row">${MX_CD.map(v => btn('cd', v, v ? `${v > 0 ? 'Advance' : 'Retard'} ${Math.abs(v)}°` : 'Straight up', v === cdNow ? 0 : mxOpPrice('cd', v, b), '', v === cdNow, v && mxV(inst, 'cd') === v)).join('')}</div></div>`; }
     // head work + the flow bench
     const ptNow = m.pt || '', vjNow = m.vj || '', vsNow = mxV(m, 'vs'), hdOn = b.heads && b.heads !== 'stock';
     h += `<div class="cat"><b>Head work (flow bench)</b><div class="note">Intake flow at 28" of water against valve lift: factory heads, the heads on the car and the draft. The line is the draft cam's lift. ${hdOn ? 'These heads are already ported or aftermarket: hand work finds less on them.' : ''}</div><canvas id="mxflow" width="720" height="260"></canvas><div class="note" id="mxflown"></div>`;
@@ -36025,6 +36040,24 @@ ${Rd.warn.concat(mxWarn(D, Rd, Sd), Rd.fiH && Rd.fiH.kind !== 'turbo' && Sd.disp
     el.querySelector('[data-mxbuild]').onclick = () => elGo('build');
     try { bpBind(el); } catch (e) {}
     labDyno(Rs, Ri, Rd); mxFlow(D, Rs, Ri, Rd);
+  }
+  // a rotary's machine shop: the ports, the apex seals, the eccentric shaft
+  function mxRotary(el, h, c, D, dr, Rd, Ri, Rs, m, inst) {
+    const keep = el.scrollTop, stat = (k, v, was) => `<div class="s"><span>${k}</span><b>${v}</b>${was != null && was !== v ? `<small class="note" style="display:block">on the car ${was}</small>` : ''}</div>`;
+    const b2 = (k, v, label, price, on, done) => `<button data-mx="${k}" data-v="${v}" class="${on ? 'on' : ''}">${label}${price ? ' · ' + money(price) : ''}${done ? ' ✓' : ''}</button>`;
+    h += `<div class="note">A rotary has no bores or crank: the work is in the housings' ports, the apex seals and the eccentric shaft. Bigger ports breathe more up top and cost idle quality; better seals take more boost before they let go.</div>
+<h3>Spec sheet (draft)</h3><div class="g">${stat('Peak power / torque', `${Math.round(Rd.hp)} hp · ${Math.round(Rd.tq / 1.3558)} lb-ft`, `${Math.round(Ri.hp)} hp · ${Math.round(Ri.tq / 1.3558)} lb-ft`)}${stat('Redline', Rd.red.toLocaleString(), Ri.red.toLocaleString())}${stat('Idle', Rd.idle + ' rpm', Ri.idle + ' rpm')}${stat('Idle vacuum', Rd.vac.toFixed(1) + ' inHg', Ri.vac.toFixed(1) + ' inHg')}</div>
+<h3>Dyno (crank)</h3><canvas id="labdyno" width="720" height="300"></canvas>${Rd.warn.map(w => `<div class="warn">⚠ ${w}</div>`).join('')}`;
+    h += `<div class="cat"><b>Ports</b><div class="row">${b2('rp', '', 'Factory ports', 0, !m.rp, false)}${Object.entries(MX_RPORT).map(([k, o]) => b2('rp', k, o.name, m.rp === k ? 0 : o.price, m.rp === k, inst.rp === k)).join('')}</div><div class="note">Street port: more flow, a touch lumpier. Bridge port: the famous brap idle, power moves way up. Peripheral port: race only, barely idles.</div></div>`;
+    h += `<div class="cat"><b>Apex seals</b><div class="row">${b2('ap', '', 'Factory seals', 0, !m.ap, false)}${Object.entries(MX_APEX).map(([k, o]) => b2('ap', k, o.name, m.ap === k ? 0 : o.price, m.ap === k, inst.ap === k)).join('')}</div></div>`;
+    const f = m.f || {}, fi = inst.f || {};
+    h += `<div class="cat"><b>Finish work</b><div class="row">${['bal', 'pm'].map(k => `<button data-mxf="${k}" class="${f[k] ? 'on' : ''}">${k === 'bal' ? 'Balance the eccentric shaft + rotors' : MX_FIN.pm.name}${!!f[k] === !!fi[k] ? '' : ' · ' + money(f[k] ? MX_FIN[k].price : 0)}${fi[k] ? ' ✓' : ''}</button>`).join('')}</div></div>`;
+    try { const B = bpCalc(c, Rd); if (B) h += `<div class="bpbox">${bpHtml(B, true)}</div>`; } catch (e) {}
+    el.innerHTML = h; el.scrollTop = keep; elAfter();
+    el.querySelectorAll('[data-mx]').forEach(x => x.onclick = () => { const n = Object.assign({}, LAB.draft.mx || {}), k = x.dataset.mx; if (x.dataset.v) n[k] = x.dataset.v; else delete n[k]; LAB.draft.mx = n; LAB.run = null; mxRender(); });
+    el.querySelectorAll('[data-mxf]').forEach(x => x.onclick = () => { const n = Object.assign({}, LAB.draft.mx || {}), ff = Object.assign({}, n.f || {}), k = x.dataset.mxf; if (ff[k]) delete ff[k]; else ff[k] = 1; n.f = ff; LAB.draft.mx = n; LAB.run = null; mxRender(); });
+    try { bpBind(el); } catch (e) {}
+    labDyno(Rs, Ri, Rd);
   }
   // intake flow (cfm @ 28") vs lift for an engine model's heads: the curve rises toward where the valve stops opening up
   // more flow (about a quarter of the valve diameter) and flattens; a good valve job lifts the low end
