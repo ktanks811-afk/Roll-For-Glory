@@ -36439,7 +36439,7 @@ ${Rd.warn.concat(mxWarn(D, Rd, Sd), Rd.fiH && Rd.fiH.kind !== 'turbo' && Sd.disp
     const hp = Math.max(0, (vd.Te || 0) * Math.abs(vd.we) / 745.7), duty = R.X.fuelHp ? 80 * hp / R.X.fuelHp : 0;
     let spin = 0; const V = vd.V; if (vd.kap && V && V.T) for (let k = 0; k < 4; k++) { const x = Math.abs(vd.kap[k] || 0) / ((V.T[k] && V.T[k].kp) || 0.1); if (!(vd.lift && vd.lift[k] > 0.004)) spin = Math.max(spin, x); }
     const r1 = v => Math.round(v * 10) / 10;
-    return [Math.round(rpm), r1(Math.hypot(TIRE.vx || 0, TIRE.vz || 0) * 2.237), vd.g || 0, Math.round(thr * 100), r1(psi), r1(lam * st), r1(kn), Math.round(TIRE.iat != null ? TIRE.iat : 30), Math.round(ENGT.T || 90), Math.round(DMG.oilT != null ? DMG.oilT : (ENGT.T || 90) + 10), Math.round(hp), Math.round(duty), Math.round((1 - (vd.tcK == null ? 1 : vd.tcK)) * 100), spin > 1.4 ? 1 : 0];
+    return [Math.round(rpm), r1(Math.hypot(TIRE.vx || 0, TIRE.vz || 0) * 2.237), vd.g || 0, Math.round(thr * 100), r1(psi), r1(lam * st), r1(kn), Math.round(window.__soak ? __soak.soakIat(c) : TIRE.iat != null ? TIRE.iat - 273.15 : 30), Math.round(ENGT.T || 90), Math.round(DMG.oilT != null ? DMG.oilT : (ENGT.T || 90) + 10), Math.round(hp), Math.round(duty), Math.round((1 - (vd.tcK == null ? 1 : vd.tcK)) * 100), spin > 1.4 ? 1 : 0];
   }
   function dlStep(h) {
     const c = S && S.car; if (!c || isEV(c) || c.swap) { DL.cur = null; return; }
@@ -37018,6 +37018,61 @@ ${Rd.warn.concat(mxWarn(D, Rd, Sd), Rd.fiH && Rd.fiH.kind !== 'turbo' && Sd.disp
   };
   window.__kn = { knTab, ea: (a, b, c, d) => eaParams(a, b, c, d) };
   // ==== knock you can hear (end) ====
+  // ==== heat soak (begin) ====
+  // Stage 20 of the engine upgrades (2026-12-01): sitting still cooks the intake. Parked at a light or idling at the meet,
+  // nothing moves air through the engine bay, so the intake tract, the throttle body and the intercooler pipes soak up
+  // engine heat and the air going in gets hotter. Hot air is thin air, and the ECU pulls timing for it (more on boost,
+  // where hot charge knocks). The first pull off the light is down on power and pings more; get moving and the air
+  // through the grille clears it in 15-30 seconds. A cold air intake pulls from outside the bay, so it soaks less.
+  // A blower sitting on top of the motor soaks the most.
+  const SOAK = { id: null, t: 0, k: 1, still: 0 };
+  // how hot it can get sitting (°C over the air outside), and how much of it the motor feels
+  function soakInfo(c) {
+    if (SOAK.cc === c && SOAK.ce === c.eb && SOAK.ci !== undefined) return SOAK.ci; SOAK.cc = c; SOAK.ce = c.eb; SOAK.ci = null;
+    const D = engDefOf(c); if (!D || isEV(c) || c.swap) return null; const R = engOf(c), b = engBuild(c, D), I = partOpt(b, 'intake'), kind = R && R.boostKind;
+    const cai = (b.intake && b.intake !== 'stock' && /cold air/i.test(I.name || '')) || b.intake === 'cai';
+    let cap = kind === 'turbo' ? 30 : kind === 'centri' ? 26 : kind ? 34 : 22; if (cai) cap *= 0.6; if (D.diesel) cap *= 0.8;
+    // a turbo's intercooler takes most of the soak back out; a blower on top of the motor eats all of it
+    const share = kind === 'turbo' ? 0.55 : kind === 'centri' ? 0.75 : kind ? 1 : 1, pull = kind ? 0.0012 : 0.0005;
+    return (SOAK.ci = { cap, cai, share, pull, kind, R });
+  }
+  function soakK(t, I) { return I ? Math.sqrt(303.15 / (303.15 + t * I.share)) * (1 - I.pull * t) : 1; }
+  // one step: soak toward the cap while it sits running, and clear with the air through the grille
+  function soakStep(dt, c, on, v) {
+    if (SOAK.id !== c.id) { SOAK.id = c.id; SOAK.t = 0; } const I = soakInfo(c); if (!I) { SOAK.k = 1; return; }
+    if (on && v < 2.5) { SOAK.still += dt; SOAK.t += (I.cap - SOAK.t) * Math.min(1, dt / 95); }
+    else if (on) { SOAK.still = 0; SOAK.t -= SOAK.t * Math.min(1, dt * Math.min(1, v / 27) / 11); }
+    else { SOAK.still = 0; SOAK.t -= SOAK.t * Math.min(1, dt / 600); }
+    SOAK.t = clamp(SOAK.t, 0, 40); SOAK.k = soakK(SOAK.t, I);
+  }
+  // live: the air wrapper sets ENGT.ak every step, and this one rides on top of it (not on the dyno: the cell has its own fans)
+  const _soakTemp = stepEngTemp;
+  stepEngTemp = function (dt, c, on) {
+    const r = _soakTemp.apply(this, arguments);
+    try { if (c && !(typeof DY !== 'undefined' && DY.on)) { soakStep(dt || 0, c, !!on, Math.hypot(TIRE.vx || 0, TIRE.vz || 0)); ENGT.ak = (ENGT.ak || 1) * SOAK.k; } } catch (e) { }
+    return r;
+  };
+  // the hot charge pings harder off the light, on boost most of all
+  const _soakEa = eaParams;
+  eaParams = function () { const P = _soakEa.apply(this, arguments); try { if (P && P.p && P.p.knk > 0 && SOAK.t > 2) { const I = soakInfo(S.car); P.p.knk = Math.min(1, P.p.knk * (1 + SOAK.t / (I && I.kind ? 25 : 45))); } } catch (e) { } return P; };
+  // the datalog's intake air column, in °C, with the soak in it
+  function soakIat(c) { const I = soakInfo(c), amb = AIR.cur ? AIR.cur.T : 30; if (I && I.kind && TIRE.iat != null && TIRE.icw != null) return TIRE.iat - 273.15 + SOAK.t * I.share; return amb + SOAK.t; }
+  // the Build tab: how soaked it is right now and what it costs
+  function soakHtml(c) {
+    const I = soakInfo(c); if (!I) return ''; const hp = carHp(c), lose = Math.round(hp * (1 - SOAK.k)), capK = soakK(I.cap, I), capLose = Math.round(hp * (1 - capK));
+    const col = SOAK.t > 15 ? '#ff7a45' : SOAK.t > 6 ? '#f5c542' : '#3ddc84';
+    let h = `<h3>Heat soak</h3><div class="dmp"><div class="dmt"><b>Intake ${SOAK.t < 1 ? 'clear' : '+' + Math.round(SOAK.t) + '°C over outside air'}</b><span style="color:${col}">${lose > 0 ? '−' + lose + ' hp now' : 'full power'}</span></div>`;
+    h += `<small>Sitting still with it running, the engine bay cooks the intake: up to +${Math.round(I.cap)}°C after a couple of minutes, about ${capLose} hp${I.kind ? ' and more knock on the first pull' : ''}. Driving clears it in 15-30 seconds. ${I.cai ? 'The cold air intake pulls from outside the bay, so it soaks less.' : 'A cold air intake (Parts) pulls from outside the bay and soaks about 40% less.'}${I.kind && I.kind !== 'turbo' && I.kind !== 'centri' ? ' A blower sits right on the motor, so it soaks the worst.' : ''}</small></div>`;
+    return h;
+  }
+  const _soakLab = labRender;
+  labRender = function () {
+    const r = _soakLab.apply(this, arguments), el = $('englab'), c = S.car;
+    try { if (el && c && LAB.draft && soakInfo(c)) { const h3 = [...el.querySelectorAll('h3')].find(x => x.textContent === 'Parts'); if (h3) { const keep = el.scrollTop, box = document.createElement('div'); box.className = 'soakbox'; box.innerHTML = soakHtml(c); h3.parentNode.insertBefore(box, h3); el.scrollTop = keep; } } } catch (e) { console.warn('heat soak', e); }
+    return r;
+  };
+  window.__soak = { SOAK, soakInfo, soakK, soakStep, soakHtml, soakIat };
+  // ==== heat soak (end) ====
   // ==== motorcycles (_moto.js): real two-wheel physics for every bike, the 2025 Suzuki Hayabusa hero build (moving
   // chassis, rider on the bars and pegs, S.I.R.S. electronics, TFT), and the Moto Shop. Bikes used to ride on the car
   // simulation with the body leaned for looks; now a bike is its own vehicle: two tires, a lean you countersteer into,
