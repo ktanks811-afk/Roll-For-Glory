@@ -36072,6 +36072,75 @@ ${Rd.warn.concat(mxWarn(D, Rd, Sd), Rd.fiH && Rd.fiH.kind !== 'turbo' && Sd.disp
   };
   window.__bi = { TIRE, BI_NEED, biStart, biDone, biStep, biMiles, ctRun, biHtml };
   // ==== break-in + compression test (end) ====
+  // ==== saved engine builds (begin) ====
+  // Stage 4 of the engine upgrades (2026-12-01): save the Build tab's draft as a named build sheet, put a saved build back on
+  // the draft (on this car or another one: parts that don't fit that motor are skipped and listed), and share a build as a
+  // code friends paste in. S.ebSaved = [{ id, name, motor (D.id), mname, car, hp, tq, day, eb }]; eb holds only draft keys.
+  const SB_MAX = 24, SB = { msg: '', code: '' };
+  const sbKeys = () => draftKeys().filter(k => k !== 'valve');
+  function sbPack(dr) { const o = {}; for (const k of sbKeys()) if (dr[k] != null && dr[k] !== 'stock' && !(typeof dr[k] === 'object' && !Object.keys(dr[k]).length)) o[k] = JSON.parse(JSON.stringify(dr[k])); return o; }
+  function sbSave(name) {
+    const c = S.car, D = c && engDefOf(c); if (!D || !LAB.draft) return null; const R = engOf(labCar(LAB.draft));
+    const e = { id: Date.now().toString(36), name: (name || '').trim().slice(0, 40) || `${D.name.split(' (')[0]} · ${Math.round(R.hp)} hp`, motor: D.id, mname: D.name, car: c.id, hp: Math.round(R.hp), tq: Math.round(R.tq / 1.3558), day: S.day, eb: sbPack(LAB.draft) };
+    S.ebSaved = [e].concat(S.ebSaved || []).slice(0, SB_MAX); save(); return e;
+  }
+  // put a saved build on the draft: every part in build-sheet order, only if it fits this motor with what's already on
+  function sbApply(e) {
+    const c = S.car, D = c && engDefOf(c); if (!D || !e) return null; if (!LAB.draft || LAB.draftOf !== c) { LAB.draft = JSON.parse(JSON.stringify(c.eb || {})); LAB.draftOf = c; }
+    const src = e.eb || {}, dr = Object.assign({}, LAB.draft), skip = [], put = [];
+    dr.sku = Object.assign({}, dr.sku || {});
+    for (const k of ENG_GROUPS.flatMap(g => g[1])) {
+      const want = src[k] || 'stock'; if ((dr[k] || 'stock') === want && (dr.sku[k] || '') === ((src.sku || {})[k] || '')) continue;
+      const b = Object.assign({}, ENG_STOCK_BUILD, dr, { [k]: 'stock' }), why = want === 'stock' ? '' : engFits(D, b, k, want);
+      if (why) { skip.push(`${k === 'cam' ? 'Camshaft' : ENG_PARTS[k].label}: ${why}`); continue; }
+      dr[k] = want; const sk = (src.sku || {})[k]; if (sk && PC_BY.has(sk)) dr.sku[k] = sk; else delete dr.sku[k]; put.push(k);
+    }
+    if (src.camC) dr.camC = JSON.parse(JSON.stringify(src.camC)); else delete dr.camC;
+    const mx = src.mx ? JSON.parse(JSON.stringify(src.mx)) : null;
+    if (mx && !D.rot) { if ((mx.ob || 0) > mxMaxOb(D, dr)) { skip.push(`Overbore +${mx.ob}": past what this block takes`); delete mx.ob; } if (mx.st != null && mx.st > D.stroke * 0.15) { skip.push('Stroke: too long a throw for this motor'); delete mx.st; } dr.mx = mx; put.push('mx'); }
+    else if (!mx) delete dr.mx;
+    LAB.draft = dr; LAB.run = null; return { put, skip, same: e.motor === D.id };
+  }
+  const sbCode = e => 'MWB1.' + btoa(unescape(encodeURIComponent(JSON.stringify({ n: e.name, m: e.motor, mn: e.mname, h: e.hp, t: e.tq, e: e.eb }))));
+  function sbParse(code) {
+    try { const t = String(code || '').trim(); if (!t.startsWith('MWB1.')) return null; const o = JSON.parse(decodeURIComponent(escape(atob(t.slice(5)))));
+      if (!o || typeof o.e !== 'object') return null; const eb = {}; for (const k of sbKeys()) if (o.e[k] != null) eb[k] = o.e[k];
+      for (const k of ENG_CATS) if (eb[k] && !(k === 'cam' ? CAMS[eb[k]] : ENG_PARTS[k].opts[eb[k]])) delete eb[k];
+      return { id: Date.now().toString(36), name: String(o.n || 'Shared build').slice(0, 40), motor: String(o.m || ''), mname: String(o.mn || '').slice(0, 80), hp: +o.h || 0, tq: +o.t || 0, day: S.day, eb, shared: 1 };
+    } catch (e) { return null; }
+  }
+  function sbHtml(c) {
+    const D = engDefOf(c), L = S.ebSaved || [];
+    let h = `<h3>Saved builds</h3><div class="note">Save this draft as a build sheet, put any saved build back on the draft (parts that don't fit this motor are skipped), or share one as a code.</div>
+<div class="row"><input data-sbname maxlength="40" placeholder="Name this build" style="flex:1;min-width:140px;font:inherit;padding:6px 8px;border-radius:8px;border:1px solid var(--line);background:#15111b;color:var(--fg)"><button data-sbsave class="on">Save the draft</button></div>`;
+    if (SB.msg) h += `<div class="note" style="color:#f5c542">${SB.msg}</div>`;
+    if (SB.code) h += `<div class="row"><input data-sbout readonly value="${esc(SB.code)}" style="flex:1;min-width:140px;font:inherit;font-size:12px;padding:6px 8px;border-radius:8px;border:1px solid var(--line);background:#15111b;color:var(--fg)"><button data-sbcopy>Copy</button></div>`;
+    h += `<div class="dmparts">`;
+    for (const e of L) { const n = Object.keys(e.eb || {}).filter(k => k !== 'sku' && k !== 'mx' && k !== 'camC').length, here = D && e.motor === D.id;
+      h += `<div class="dmp"><div class="dmt"><b>${esc(e.name)}</b><span>${e.hp ? e.hp + ' hp' : ''}${e.tq ? ' · ' + e.tq + ' lb-ft' : ''}</span></div><small>${esc(e.mname || e.motor)} · ${n} part${n === 1 ? '' : 's'}${e.eb && e.eb.mx ? ' + machine work' : ''}${e.shared ? ' · shared' : ''}${here ? '' : ' · other motor'}</small>
+<div class="row"><button data-sbload="${e.id}">Put on the draft</button><button data-sbshare="${e.id}">Share code</button><button data-sbdel="${e.id}">Delete</button></div></div>`; }
+    if (!L.length) h += `<div class="note">No saved builds yet.</div>`;
+    h += `</div><div class="row"><input data-sbin placeholder="Paste a build code (MWB1...)" style="flex:1;min-width:140px;font:inherit;font-size:13px;padding:6px 8px;border-radius:8px;border:1px solid var(--line);background:#15111b;color:var(--fg)"><button data-sbimp>Add it</button></div>`;
+    return h;
+  }
+  function sbBind(box, c) {
+    const rr = () => { SB.keep = true; labRender(); };
+    box.querySelector('[data-sbsave]').onclick = () => { const e = sbSave(box.querySelector('[data-sbname]').value); SB.msg = e ? `Saved "${esc(e.name)}".` : 'Nothing to save.'; SB.code = ''; rr(); };
+    box.querySelectorAll('[data-sbload]').forEach(x => x.onclick = () => { const e = (S.ebSaved || []).find(q => q.id === x.dataset.sbload), r = sbApply(e); if (!r) return;
+      SB.msg = `"${esc(e.name)}" is on the draft${r.skip.length ? `. Skipped (doesn't fit this motor): ${r.skip.map(esc).join('; ')}` : ''}. Install it from the bar up top.`; SB.code = ''; rr(); });
+    box.querySelectorAll('[data-sbshare]').forEach(x => x.onclick = () => { const e = (S.ebSaved || []).find(q => q.id === x.dataset.sbshare); if (!e) return; SB.code = sbCode(e); SB.msg = `Code for "${esc(e.name)}": send it to a friend; they paste it under Saved builds.`; try { navigator.clipboard && navigator.clipboard.writeText(SB.code).catch(() => {}); } catch (er) {} rr(); });
+    box.querySelectorAll('[data-sbdel]').forEach(x => x.onclick = () => { S.ebSaved = (S.ebSaved || []).filter(q => q.id !== x.dataset.sbdel); save(); SB.msg = 'Deleted.'; SB.code = ''; rr(); });
+    const cp = box.querySelector('[data-sbcopy]'); if (cp) cp.onclick = () => { const i = box.querySelector('[data-sbout]'); i.select(); const ok = () => toast('Build code copied.', 'good'), old = () => { try { document.execCommand('copy'); ok(); } catch (e2) {} }; try { navigator.clipboard.writeText(i.value).then(ok, old); } catch (er) { old(); } };
+    box.querySelector('[data-sbimp]').onclick = () => { const e = sbParse(box.querySelector('[data-sbin]').value); if (!e) { SB.msg = 'That isn\'t a build code.'; rr(); return; } S.ebSaved = [e].concat(S.ebSaved || []).slice(0, SB_MAX); save(); SB.msg = `Added "${esc(e.name)}" (${esc(e.mname || e.motor)}). Put it on the draft to try it.`; SB.code = ''; rr(); };
+  }
+  const _sbLabRender = labRender;
+  labRender = function () {
+    const r = _sbLabRender.apply(this, arguments), el = $('englab'), c = S.car;
+    try { if (el && c && LAB.draft) { const keep = el.scrollTop, h3 = [...el.querySelectorAll('h3')].find(x => x.textContent === 'Parts'); if (h3) { const box = document.createElement('div'); box.className = 'sbbox'; box.innerHTML = sbHtml(c); h3.parentNode.insertBefore(box, h3); sbBind(box, c); el.scrollTop = keep; if (SB.keep) { SB.keep = false; box.scrollIntoView({ block: 'start' }); } } } } catch (e) { console.warn('saved builds', e); }
+    return r;
+  };
+  window.__sb = { SB, sbSave, sbApply, sbCode, sbParse, sbPack };
+  // ==== saved engine builds (end) ====
   // ==== motorcycles (_moto.js): real two-wheel physics for every bike, the 2025 Suzuki Hayabusa hero build (moving
   // chassis, rider on the bars and pegs, S.I.R.S. electronics, TFT), and the Moto Shop. Bikes used to ride on the car
   // simulation with the body leaned for looks; now a bike is its own vehicle: two tires, a lean you countersteer into,
