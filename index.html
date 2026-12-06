@@ -25529,34 +25529,35 @@ body.walking:not(.indoors):not(.boating):not(.phoning).near-boats #boatbtn{displ
 
   // ---------- livery textures: side lettering, the door star and the roof number ----------
   const LIV = {};
-  function livTex(kind) {
-    if (LIV[kind]) return LIV[kind];
+  function livTex(kind, DP) {
+    DP = DP || { top: 'FORT WORTH', word: 'POLICE', ink: '#0b0c10', band: '#1f4fa8', badge: '#c9a23a', k: 'fw' };
+    const LK = kind + ':' + DP.k; if (LIV[LK]) return LIV[LK];
     const c = document.createElement('canvas'); c.width = 1024; c.height = 512; const x = c.getContext('2d');
-    const slick = kind === 'slick', ink = slick ? 'rgba(70,74,82,0.9)' : '#0b0c10', blue = slick ? 'rgba(60,64,72,0.85)' : '#1f4fa8';
+    const slick = kind === 'slick', ink = slick ? 'rgba(70,74,82,0.9)' : DP.ink, blue = slick ? 'rgba(60,64,72,0.85)' : DP.band;
     // side band (top half): FORT WORTH over a big POLICE, a thin blue stripe under it
     x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.fillStyle = ink;
-    x.font = '800 50px "Barlow Condensed", Impact, "Arial Narrow", sans-serif'; x.fillText('FORT WORTH', 512, 50);
-    x.save(); x.scale(1, 1.18); x.font = '900 168px "Barlow Condensed", Impact, "Arial Narrow", sans-serif'; x.fillText('POLICE', 512, 196 / 1.18); x.restore();
+    x.font = '800 50px "Barlow Condensed", Impact, "Arial Narrow", sans-serif'; x.fillText(DP.top, 512, 50, 960);
+    x.save(); x.scale(1, 1.18); x.font = '900 168px "Barlow Condensed", Impact, "Arial Narrow", sans-serif'; x.fillText(DP.word, 512, 196 / 1.18, 960); x.restore();
     x.fillStyle = blue; x.fillRect(30, 218, 964, 16);
     x.fillStyle = ink; x.font = '700 26px "Barlow Condensed", Impact, sans-serif'; x.fillText('DIAL 911', 512, 254);
     // roof number (bottom left quarter), car front at the top
-    x.save(); x.translate(256, 384); x.fillStyle = ink; x.font = '900 150px "Barlow Condensed", Impact, sans-serif'; x.textBaseline = 'middle'; x.fillText('FW' , 0, -56); x.font = '900 120px "Barlow Condensed", Impact, sans-serif'; x.fillText('#', 0, 60); x.restore();
+    x.save(); x.translate(256, 384); x.fillStyle = ink; x.font = '900 150px "Barlow Condensed", Impact, sans-serif'; x.textBaseline = 'middle'; x.fillText(DP.k === 'fw' ? 'FW' : DP.k.toUpperCase(), 0, -56); x.font = '900 120px "Barlow Condensed", Impact, sans-serif'; x.fillText('#', 0, 60); x.restore();
     // the door star (bottom right quarter): a seven point star in a ring, the same both ways round
     x.save(); x.translate(768, 384);
-    const gold = slick ? '#4a4e56' : '#c9a23a', dk = slick ? '#2a2d33' : '#6d5212';
+    const gold = slick ? '#4a4e56' : DP.badge, dk = slick ? '#2a2d33' : '#6d5212';
     x.beginPath(); x.arc(0, 0, 118, 0, Math.PI * 2); x.fillStyle = dk; x.fill(); x.beginPath(); x.arc(0, 0, 106, 0, Math.PI * 2); x.fillStyle = gold; x.fill();
     x.beginPath(); for (let i = 0; i < 14; i++) { const a = -Math.PI / 2 + i * Math.PI / 7, r = i % 2 ? 46 : 98; x.lineTo(Math.cos(a) * r, Math.sin(a) * r); } x.closePath(); x.fillStyle = dk; x.fill();
     x.beginPath(); x.arc(0, 0, 34, 0, Math.PI * 2); x.fillStyle = gold; x.fill();
     x.restore();
-    const t = new THREE.CanvasTexture(c); t.anisotropy = 4; LIV[kind] = { t, c, x };
-    return LIV[kind];
+    const t = new THREE.CanvasTexture(c); t.anisotropy = 4; LIV[LK] = { t, c, x };
+    return LIV[LK];
   }
   // the roof number is per car, so each car with a roof number gets its own copy of the texture
-  function livFor(kind, num) {
-    const L = livTex(kind); if (kind === 'slick') return L.t;
+  function livFor(kind, num, DP) {
+    const L = livTex(kind, DP); if (kind === 'slick') return L.t;
     const c = document.createElement('canvas'); c.width = 1024; c.height = 512; const x = c.getContext('2d'); x.drawImage(L.c, 0, 0);
     x.clearRect(0, 256, 512, 256); x.save(); x.translate(256, 384); x.fillStyle = '#0b0c10'; x.textAlign = 'center'; x.textBaseline = 'middle';
-    x.font = '900 118px "Barlow Condensed", Impact, sans-serif'; x.fillText(String(num), 0, 0); x.restore();
+    x.fillStyle = DP ? DP.ink : '#0b0c10'; x.font = '900 118px "Barlow Condensed", Impact, sans-serif'; x.fillText(String(num), 0, 0); x.restore();
     const t = new THREE.CanvasTexture(c); t.anisotropy = 4; return t;
   }
   const LIV_GLSL = `
@@ -25576,9 +25577,10 @@ body.walking:not(.indoors):not(.boating):not(.phoning).near-boats #boatbtn{displ
     vec2 rv = vec2((cp.x - uR.x) / (uR.y - uR.x), (cp.z + uR.z) / (2.0 * uR.z));
     if (rv.x > 0.0 && rv.x < 1.0 && rv.y > 0.0 && rv.y < 1.0) { vec4 t = texture2D(uTex, vec2(rv.y * 0.5, rv.x * 0.5)); livC = mix(livC, pow(t.rgb, vec3(2.2)), t.a * tp); }
     vec4 diffuseColor = vec4(livC, opacity);`;
-  function livery(paint, P, kind, num) {
+  function livery(paint, P, kind, num, DP) {
+    if (kind === 'none') return { uInv: { value: new THREE.Matrix4() } };   // unmarked: their own paint
     const U = {
-      uInv: { value: new THREE.Matrix4() }, uTex: { value: livFor(kind, num) }, uMode: { value: kind === 'slick' ? 1 : 0 }, uBlack: { value: lin('#0b0c0f') },
+      uInv: { value: new THREE.Matrix4() }, uTex: { value: livFor(kind, num, DP) }, uMode: { value: kind === 'slick' ? 1 : 0 }, uBlack: { value: lin(DP && kind !== 'slick' ? DP.two : '#0b0c0f') },
       uZ: { value: new THREE.Vector4(P.dx0, P.dx1, P.belt, P.rocker) },
       uT: { value: new THREE.Vector4(P.tx0, P.tx1, P.ty0, P.ty1) },
       uS: { value: new THREE.Vector3(P.sx, P.sy, P.sr) },
@@ -25591,13 +25593,13 @@ body.walking:not(.indoors):not(.boating):not(.phoning).near-boats #boatbtn{displ
         + sh.fragmentShader.replace('vec4 diffuseColor = vec4( diffuse, opacity );', LIV_GLSL);
     };
     paint.customProgramCacheKey = () => 'fwpd-livery-1';
-    paint.color.copy(lin(kind === 'slick' ? '#0d0e11' : '#f1f2f0')); paint.roughness = 0.24; paint.metalness = kind === 'slick' ? 0.5 : 0.15; paint.needsUpdate = true;
+    paint.color.copy(lin(kind === 'slick' ? '#0d0e11' : DP ? DP.base : '#f1f2f0')); paint.roughness = 0.24; paint.metalness = kind === 'slick' ? 0.5 : 0.15; paint.needsUpdate = true;
     return U;
   }
 
   // ---------- where things go on each model: roof, belt line, doors, the nose and tail (worked out once per model) ----------
   function copShape(m, kind) {
-    const id = COP_KINDS[kind].id; if (COP.shape[id]) return COP.shape[id];
+    const K0 = copK(kind), id = K0.id; if (COP.shape[id]) return COP.shape[id];
     const inner = m.children[0]; m.updateMatrixWorld(true);
     const inv = new THREE.Matrix4().copy(inner.matrixWorld).invert(), M = new THREE.Matrix4(), v = new THREE.Vector3();
     const paintV = [], glassV = [], allY = [];
@@ -25626,10 +25628,12 @@ body.walking:not(.indoors):not(.boating):not(.phoning).near-boats #boatbtn{displ
       xf, xr, r, roofY, rx0, rx1, rw: rw || U.wid * 0.38, belt, wsX, hw: hw || U.wid / 2, front, rear, H,
       dx0, dx1, rocker: r * 0.95, sx: dx1 - sr - 0.2, sy: belt - sr - 0.1, sr,
       tx0: dx0 + 0.02, tx1: dx1 - sr * 2 - 0.22, ty0: r * 1.1, ty1: belt - 0.04, fx0, fx1,
-      barX: kind === 'tahoe' ? fx1 - 0.75 : fx0 + (fx1 - fx0) * 0.62, noseY: roofY * 0.42,
+      barX: K0.tall ? fx1 - Math.min(0.75, (fx1 - fx0) * 0.4) : fx0 + (fx1 - fx0) * 0.62, noseY: roofY * 0.42,
     };
     // keep the lettering in proportion: POLICE is about 5 times as wide as it is tall
     const tw = P.tx1 - P.tx0, th = P.ty1 - P.ty0, want = tw / 3.5; if (th > want) { const c = (P.ty0 + P.ty1) / 2; P.ty0 = c - want / 2; P.ty1 = c + want / 2; }
+    if (K0.tall) { let hy = -1e9, hx = 0; const mid = (xf + xr) / 2 - 0.3; for (let i = 0; i < glassV.length; i += 3) if (Math.abs(glassV[i + 2]) < 0.3 && glassV[i] > mid && glassV[i + 1] > hy) { hy = glassV[i + 1]; hx = glassV[i]; } if (hy > -1e8) P.barX = clamp(hx - 0.38, rear + 0.8, hx - 0.2); }
+    { let y = 0; for (let i = 0; i < paintV.length; i += 3) if (Math.abs(paintV[i] - P.barX) < 0.16 && Math.abs(paintV[i + 2]) < 0.35) y = Math.max(y, paintV[i + 1]); P.barY = y > roofY - 0.3 ? y : roofY; }
     return (COP.shape[id] = P);
   }
 
@@ -25652,22 +25656,22 @@ body.walking:not(.indoors):not(.boating):not(.phoning).near-boats #boatbtn{displ
   function kbox(parent, mat, sx, sy, sz, x, y, z) { const o = new THREE.Mesh(KM.box, mat); o.scale.set(sx, sy, sz); o.position.set(x, y, z); o.castShadow = !mat.transparent; parent.add(o); return o; }
   function lightMat(hex) { return new THREE.MeshStandardMaterial({ color: lin(hex, 0.25), emissive: lin(hex), emissiveIntensity: 0, roughness: 0.3, metalness: 0 }); }
   function copKit(m, kind, num) {
-    const K = COP_KINDS[kind], P = copShape(m, kind), inner = m.children[0], U = m.userData; kitMats();
+    const K = copK(kind), P = copShape(m, kind), inner = m.children[0], U = m.userData; kitMats();
     const kit = new THREE.Group(); kit.name = 'copkit'; inner.add(kit);
     const L = { red: [lightMat('#ff1020'), lightMat('#ff1020')], blue: [lightMat('#1a4dff'), lightMat('#1a4dff')], white: lightMat('#ffffff'), glow: [] };
     // livery on the paint
-    const liv = livery(U.paint, P, K.liv, num);
+    const liv = livery(U.paint, P, K.liv, num, K.dept);
     if (K.bar) {
       // a low LED bar on two feet: red on the driver side, blue on the passenger side, white takedowns in the middle
-      const bar = new THREE.Group(); bar.position.set(P.barX, P.roofY - 0.005, 0); kit.add(bar);
-      const W = Math.min(1.3, P.rw * 2 * 1.02), D = 0.3;
+      const bar = new THREE.Group(); bar.position.set(P.barX, P.barY - 0.005, 0); kit.add(bar);
+      const W = Math.min(1.3, Math.max(P.rw * 2 * 1.02, P.hw * 1.45)), D = 0.3;
       for (const s of [-1, 1]) { kbox(bar, KM.blk, 0.22, 0.05, 0.05, 0, 0.022, s * W * 0.36); }
       kbox(bar, KM.blk, D, 0.03, W, 0, 0.06, 0);
       const seg = (mat, z0, z1) => kbox(bar, mat, D * 0.88, 0.05, Math.abs(z1 - z0), 0, 0.1, (z0 + z1) / 2);
       seg(L.red[0], -W * 0.49, -W * 0.3); seg(L.red[1], -W * 0.29, -W * 0.08); seg(L.white, -W * 0.07, W * 0.07); seg(L.blue[1], W * 0.08, W * 0.29); seg(L.blue[0], W * 0.3, W * 0.49);
       kbox(bar, KM.lens, D, 0.075, W + 0.02, 0, 0.1, 0);
       for (const s of [-1, 1]) { const cap = kbox(bar, KM.blk, D * 0.98, 0.075, 0.025, 0, 0.1, s * (W / 2 + 0.012)); cap.castShadow = false; }
-      L.glow.push([-W * 0.45, P.roofY + 0.1, P.barX, 'red'], [W * 0.45, P.roofY + 0.1, P.barX, 'blue']);
+      L.glow.push([-W * 0.45, P.barY + 0.1, P.barX, 'red'], [W * 0.45, P.barY + 0.1, P.barX, 'blue']);
       // push bar on the nose: two uprights, two cross bars, rubber pads, a pair of LED heads on top
       const pb = new THREE.Group(); pb.position.set(P.front + 0.07, 0, 0); kit.add(pb);
       const y0 = P.noseY * 0.55, y1 = P.noseY * 1.45;
@@ -25680,7 +25684,7 @@ body.walking:not(.indoors):not(.boating):not(.phoning).near-boats #boatbtn{displ
       const face = new THREE.Mesh(KM.disc, KM.spot); face.scale.set(0.066, 0.066, 1); face.rotation.y = Math.PI / 2; face.position.x = 0.121; sp.add(face);
       const arm = new THREE.Mesh(KM.cyl, KM.chrome); arm.scale.set(0.012, 0.14, 0.012); arm.position.set(-0.02, -0.06, 0.02); sp.add(arm);
       // antennas on the roof and the trunk
-      for (const [x, y, h] of [[P.rx0 + 0.12, P.roofY, 0.32], [P.rear + 0.45, P.roofY * (kind === 'tahoe' ? 1 : 0.68), 0.5]]) { const a = new THREE.Mesh(KM.cyl, KM.blk); a.scale.set(0.006, h, 0.006); a.position.set(x, y + h / 2, 0.15); kit.add(a); }
+      for (const [x, y, h] of [[P.rx0 + 0.12, P.roofY, 0.32], [P.rear + 0.45, P.roofY * (K.tall ? 1 : 0.68), 0.5]]) { const a = new THREE.Mesh(KM.cyl, KM.blk); a.scale.set(0.006, h, 0.006); a.position.set(x, y + h / 2, 0.15); kit.add(a); }
     } else {
       // slicktop: a visor light up in the windshield, a deck light in the back glass, and grille lights
       const vz = P.rw * 0.8;
@@ -25716,10 +25720,11 @@ body.walking:not(.indoors):not(.boating):not(.phoning).near-boats #boatbtn{displ
 
   // ---------- units ----------
   function copUnit(kind, x, z, yaw, mode, num0, remote) {
-    const K = COP_KINDS[kind], g = new THREE.Group(); g.position.set(x, 0.12, z); g.rotation.y = yaw; scene.add(g);
-    const u = { id: COP.seq++, kind, K, g, model: null, x, z, yaw, sp: 0, a: null, b: null, u: 0, path: null, mode, lights: false, siren: false, ph: copRand() * 2, t: 0, stuck: 0, sx: x, sz: z, off: false, home: null, gone: false, cop: true, inCar: true, hits: 0 };
+    num0 = num0 || 100 + Math.floor(copRand() * 800); kind = copFleetKind(kind, num0, x, z);
+    const K = copK(kind), g = new THREE.Group(); g.position.set(x, 0.12, z); g.rotation.y = yaw; scene.add(g);
+    const u = { id: COP.seq++, kind, K, top: K.top, acc: K.acc, g, model: null, x, z, yaw, sp: 0, a: null, b: null, u: 0, path: null, mode, lights: false, siren: false, ph: copRand() * 2, t: 0, stuck: 0, sx: x, sz: z, off: false, home: null, gone: false, cop: true, inCar: true, hits: 0 };
     const num = num0 || 100 + Math.floor(copRand() * 800); u.num = num;
-    u.slot = lodCar(putCar(g, K.id, K.liv === 'slick' ? '#0d0e11' : '#f1f2f0', m => { m.position.y = 0; u.model = m; try { copKit(m, kind, num); } catch (e) { console.warn('cop kit: ' + e.message); } }));
+    u.slot = lodCar(putCar(g, K.id, K.paint, m => { m.position.y = 0; u.model = m; try { copKit(m, kind, num); } catch (e) { console.warn('cop kit: ' + e.message); } copDress(m, K, u); }));
     if (!remote) COP.units.push(u); return u;
   }
   function copKill(u) { u.gone = true; u.slot.userData.dead = true; scene.remove(u.g); if (u.officer) copOfficerGone(u); COP.units = COP.units.filter(o => o !== u); }
@@ -25763,7 +25768,7 @@ body.walking:not(.indoors):not(.boating):not(.phoning).near-boats #boatbtn{displ
     const dx = tx - u.x, dz = tz - u.z, d = Math.hypot(dx, dz), wy = Math.atan2(-dx, -dz), dy = cNorm(wy - u.yaw);
     const turn = Math.min(2.2, 0.6 + Math.abs(u.sp) * 0.09) * dt; u.yaw += clamp(dy, -turn, turn);
     let tgt = want; if (Math.abs(dy) > 1.1) tgt = Math.min(tgt, 9);
-    u.sp += clamp(tgt - u.sp, -14 * dt, 10 * dt);
+    u.sp += clamp(tgt - u.sp, -14 * dt, (u.acc || 10) * dt);
     let nx = u.x - Math.sin(u.yaw) * u.sp * dt, nz = u.z - Math.cos(u.yaw) * u.sp * dt; const R = 1.5; let hit = false;
     for (const b of solids.at(nx, nz)) { const cx = clamp(nx, b.x0, b.x1), cz = clamp(nz, b.z0, b.z1), ex = nx - cx, ez = nz - cz, e = Math.hypot(ex, ez); if (e < R) { hit = true; if (e > 1e-4) { nx = cx + ex / e * R; nz = cz + ez / e * R; } else { nx = u.x; nz = u.z; } } }
     if (hit) u.sp *= Math.pow(0.3, dt * 3);
@@ -25978,7 +25983,7 @@ body.phoning #copbar,body.creating #copbar,body.indoors #copbar{display:none}`;
       if (free) { if (free.mode === 'park') { free.off = true; free.home && (free.home.units = free.home.units.filter(o => o !== free)); } free.mode = 'chase'; free.lights = free.siren = true; return; }
       if (COP.spawnT > 0) return; COP.spawnT = 3.5 + 5 * ccBusy(mx, mz);
       const e = copEntry(mx, mz); if (!e) return;
-      const kind = lv >= 3 && !COP.units.some(u => u.kind === 'hellcat' && u.mode === 'chase') ? 'hellcat' : cPick(['charger', 'charger', 'tahoe']);
+      const kind = lv >= 3 && !COP.units.some(u => u.K && u.K.role === 'int' && u.mode === 'chase') ? 'hellcat' : cPick(['charger', 'charger', 'tahoe']);
       const u = copUnit(kind, e[0], e[1], 0, 'chase'); copOnRoad(u, e[0], e[1]); u.lights = u.siren = true;
     }
   }
@@ -26007,14 +26012,14 @@ body.phoning #copbar,body.creating #copbar,body.indoors #copbar{display:none}`;
         const lead = COP.phase === 'chase' && !foot.on ? 0.6 : 0, mySp = Math.hypot(TIRE.vx, TIRE.vz);
         let px = tx + TIRE.vx * lead, pz = tz + TIRE.vz * lead;
         if (dd < 30) { const k = COP.units.filter(o => o.mode === 'chase').indexOf(u), a = drv.yaw + [Math.PI * 0.82, -Math.PI * 0.82, Math.PI * 0.5, -Math.PI * 0.5, 0, Math.PI][k % 6], rr = mySp < 3 ? 6.5 : 4; px += Math.sin(a) * rr; pz += Math.cos(a) * rr; }
-        const dp = Math.hypot(px - u.x, pz - u.z); let want = clamp(dp * 1.3, 0, 47); if (dd < 14) want = Math.min(want, mySp + 2 + dp * 0.8); if (foot.on && dd < 12) want = 0; if (COP.phase === 'search' && dd < 12) want = 0;
+        const dp = Math.hypot(px - u.x, pz - u.z); let want = clamp(dp * 1.3, 0, u.top || 47); if (dd < 14) want = Math.min(want, mySp + 2 + dp * 0.8); if (foot.on && dd < 12) want = 0; if (COP.phase === 'search' && dd < 12) want = 0;
         copSteer(u, dt, px, pz, want);
         // stuck on a wall: back onto the roads
         u.t += dt; if (u.t > 2) { const mv = Math.hypot(u.x - u.sx, u.z - u.sz); u.t = 0; u.sx = u.x; u.sz = u.z; if (mv < 1.5 && want > 6) { u.stuck++; if (u.stuck > 1) { copJoin(u); u.stuck = 0; } } else u.stuck = 0; }
       } else {
         if (u.b == null && u.join == null) copJoin(u);
         u.t += dt; if (u.b != null && (u.t > 2 || !u.path)) { u.t = 0; const n = hNearestNode(tx, tz); if (n >= 0 && n !== u.b) u.path = hRoute(u.b, n) || null; }
-        copRoad(u, dt, COP.phase === 'search' ? 24 : 40, true);
+        copRoad(u, dt, COP.phase === 'search' ? 24 : Math.min(46, (u.top || 47) * 0.86), true);
       }
       // on foot close by: an officer jumps out and runs you down
       if (foot.on && COP.phase === 'chase' && dd < 30 && !u.officer && Math.abs(u.sp) < 2 && !COP.units.some(o => o.officer)) copOfficer(u);
@@ -26140,7 +26145,7 @@ body.phoning #copbar,body.creating #copbar,body.indoors #copbar{display:none}`;
       copThink(u, dt, mx, mz, d); if (u.gone) continue;
       copBump(u);
       u.g.position.set(u.x, 0.12, u.z); u.g.rotation.y = u.yaw; u.g.visible = d < 520;
-      const m = u.model; if (m && u.g.visible) { spinWheels(m, Math.hypot(u.x - ox, u.z - oz)); copLights(m, u.lights, t, u.ph); trLamps(m, u.mode === 'park' || u.lights || t - (u.sigT || 0) > 0.5 ? 0 : u.sig, u.mode !== 'park' && t - (u.sigT || 0) < 0.5 && u.brk, t, u.ph); trLamps(m, u.mode === 'park' || u.lights || t - (u.sigT || 0) > 0.5 ? 0 : u.sig, u.mode !== 'park' && t - (u.sigT || 0) < 0.5 && u.brk, t, u.ph); trLamps(m, u.mode === 'park' || u.lights || t - (u.sigT || 0) > 0.5 ? 0 : u.sig, u.mode !== 'park' && t - (u.sigT || 0) < 0.5 && u.brk, t, u.ph); trLamps(m, u.mode === 'park' || u.lights || t - (u.sigT || 0) > 0.5 ? 0 : u.sig, u.mode !== 'park' && t - (u.sigT || 0) < 0.5 && u.brk, t, u.ph); trLamps(m, u.mode === 'park' || u.lights || t - (u.sigT || 0) > 0.5 ? 0 : u.sig, u.mode !== 'park' && t - (u.sigT || 0) < 0.5 && u.brk, t, u.ph); const C = m.userData.cop; if (C) C.liv.uInv.value.copy(C.inner.matrixWorld).invert(); }
+      const m = u.model; if (m && u.g.visible) { spinWheels(m, Math.hypot(u.x - ox, u.z - oz)); copLights(m, u.lights, t, u.ph); trLamps(m, u.mode === 'park' || u.lights || t - (u.sigT || 0) > 0.5 ? 0 : u.sig, u.mode !== 'park' && t - (u.sigT || 0) < 0.5 && u.brk, t, u.ph); const C = m.userData.cop; if (C) C.liv.uInv.value.copy(C.inner.matrixWorld).invert(); }
     }
     copRemStep(dt, t, mx, mz);
     copSiren(dt);
@@ -26156,7 +26161,7 @@ body.phoning #copbar,body.creating #copbar,body.indoors #copbar{display:none}`;
     for (const u of [...COP.units, ...CNET.rem.values(), ...ccUnits()]) {
       if (u.gone || !u.g.visible) continue; const dx = u.x - O.x, dz = u.z - O.z, rr = best.t + 4; if (dx * dx + dz * dz > rr * rr) continue;
       const c = Math.cos(u.yaw), s = Math.sin(u.yaw), lo = { x: (O.x - u.x) * c - (O.z - u.z) * s, y: O.y, z: (O.x - u.x) * s + (O.z - u.z) * c }, ld = { x: D.x * c - D.z * s, y: D.y, z: D.x * s + D.z * c };
-      const tall = u.kind === 'tahoe', r = hSlab(lo, ld, -1, 0.2, -2.5, 1, tall ? 1.95 : 1.45, 2.5);
+      const tall = !!(u.K && u.K.tall), r = hSlab(lo, ld, -1, 0.2, -2.5, 1, tall ? 1.95 : 1.45, 2.5);
       if (r && r.t > t0 && r.t < best.t) { best.t = r.t; best.kind = 'npc'; best.npc = u; best.part = 'car'; best.box = null; best.n.set(0, 1, 0); }
     }
     if (!window.__firing) return;   // the aim crosshair raycasts every frame: that's not a shot
@@ -26219,9 +26224,9 @@ body.phoning #copbar,body.creating #copbar,body.indoors #copbar{display:none}`;
   function copMine() { const [mx, mz] = copMe(); return COP.units.filter(u => !u.gone && u.mode !== 'park' && Math.hypot(u.x - mx, u.z - mz) < 1100); }
   function copPack(u) {
     const o = u.officer, f = (u.lights ? 1 : 0) | (u.siren ? 2 : 0) | (o ? 4 : 0) | (/chase|stop/.test(u.mode) ? 8 : 0) | (u.sig && !u.lights && performance.now() / 1000 - (u.sigT || 0) < 0.5 ? (u.sig < 0 ? 16 : 32) : 0);
-    const a = [copNid(u), Math.round(u.x * 10), Math.round(u.z * 10), Math.round(cNorm(u.yaw) * 100), Math.round(u.sp * 10), C_KINDS.indexOf(u.kind), f, u.num || 0];
-    if (o) a.push(Math.round(o.x * 10), Math.round(o.z * 10), Math.round(cNorm(o.yaw) * 100), Math.round((o.mv || 0) * 10));
-    return a;
+    const a = [copNid(u), Math.round(u.x * 10), Math.round(u.z * 10), Math.round(cNorm(u.yaw) * 100), Math.round(u.sp * 10), Math.max(0, C_KINDS.indexOf(copLegacy(u.kind))), f, u.num || 0];
+    if (o) a.push(Math.round(o.x * 10), Math.round(o.z * 10), Math.round(cNorm(o.yaw) * 100), Math.round((o.mv || 0) * 10)); else a.push(0, 0, 0, 0);
+    a.push(u.kind); return a;
   }
   function copIn(p, a, now) {
     if (!Array.isArray(a) || a.length < 8) return;
@@ -26236,7 +26241,7 @@ body.phoning #copbar,body.creating #copbar,body.indoors #copbar{display:none}`;
     }
     if (CNET.took[nid] && now - CNET.took[nid] < 10) return;
     let r = CNET.rem.get(nid);
-    if (!r) { if (Math.hypot(X - mx, Z - mz) > 520) return; r = copUnit(C_KINDS[ki], X, Z, y100 / 100, 'remote', num || 100, true); r.nid = nid; r.remote = true; CNET.rem.set(nid, r); }
+    if (!r) { if (Math.hypot(X - mx, Z - mz) > 520) return; r = copUnit(pfOk(a[12]) ? a[12] : C_KINDS[ki], X, Z, y100 / 100, 'remote', num || 100, true); r.nid = nid; r.remote = true; CNET.rem.set(nid, r); }
     r.by = p.id; r.seen = now; r.lights = !!(f & 1); r.siren = !!(f & 2);
     r.rt = { x: X, z: Z, yaw: y100 / 100, sp: sp10 / 10, t: now, hot: !!(f & 8), sig: f & 16 ? -1 : f & 32 ? 1 : 0 };
     r.ort = f & 4 && a.length >= 12 && [8, 9].every(i => hNum(a[i], -3e5, 3e5)) && hNum(a[10], -400, 400) && hNum(a[11], 0, 200) ? { x: a[8] / 10, z: a[9] / 10, yaw: a[10] / 100, mv: a[11] / 10 } : null;
@@ -26251,7 +26256,7 @@ body.phoning #copbar,body.creating #copbar,body.indoors #copbar{display:none}`;
       if (dx * dx + dz * dz > 900) { r.x = px; r.z = pz; r.yaw = q.yaw; } else { const k = 1 - Math.exp(-dt * 8); r.x += dx * k; r.z += dz * k; r.yaw += cNorm(q.yaw - r.yaw) * Math.min(1, dt * 8); }
       r.sp = q.sp; copBump(r);
       const d = Math.hypot(r.x - mx, r.z - mz); r.g.position.set(r.x, 0.12, r.z); r.g.rotation.y = r.yaw; r.g.visible = d < 520;
-      const m = r.model; if (m && r.g.visible) { spinWheels(m, Math.hypot(r.x - ox, r.z - oz)); copLights(m, r.lights, t, r.ph); trRemote(r, q.sp, r.lights ? 0 : q.sig, dt); trLamps(m, r.sig, r.brk, t, r.ph); trRemote(r, q.sp, r.lights ? 0 : q.sig, dt); trLamps(m, r.sig, r.brk, t, r.ph); trRemote(r, q.sp, r.lights ? 0 : q.sig, dt); trLamps(m, r.sig, r.brk, t, r.ph); trRemote(r, q.sp, r.lights ? 0 : q.sig, dt); trLamps(m, r.sig, r.brk, t, r.ph); trRemote(r, q.sp, r.lights ? 0 : q.sig, dt); trLamps(m, r.sig, r.brk, t, r.ph); const C = m.userData.cop; if (C) C.liv.uInv.value.copy(C.inner.matrixWorld).invert(); }
+      const m = r.model; if (m && r.g.visible) { spinWheels(m, Math.hypot(r.x - ox, r.z - oz)); copLights(m, r.lights, t, r.ph); trRemote(r, q.sp, r.lights ? 0 : q.sig, dt); trLamps(m, r.sig, r.brk, t, r.ph); const C = m.userData.cop; if (C) C.liv.uInv.value.copy(C.inner.matrixWorld).invert(); }
       // the officer out of their car: walking up to a window, or running somebody down
       const o = r.ort;
       if (o && !r.officer && copOfficer(r)) { r.officer.x = o.x; r.officer.z = o.z; }
@@ -28633,6 +28638,223 @@ body.yd-fight #stick,body.yd-fight #walkhint,body.yd-fight #prompt,body.yd-fight
   };
   // ==== city calls (end) ====
   // ==== county jail (end) ====
+  // ==== police fleet (begin) ====
+  // Every department builds its own cars. A unit can be any car a player can own (all the 3D models), and the department
+  // works on it the way you would: rims, stance, Engine Lab parts, tunes, crate swaps and aero cut for that body. Each
+  // department runs 8 cars; every car moves up one build stage every 6 real hours (stock pursuit package, bolt-ons,
+  // stage 2 with aero, full build), then gets replaced by a new car, so the fleet keeps changing. The motor pool shows the
+  // car being worked on (hood up) and the Front desk lists the fleet. Everything comes from the server's shared clock and
+  // a hash, so every screen has the same fleet and the same car on the same unit number with nothing sent.
+  // Units are keys "<dept>.<car>.<generation>" (u.kind). The old names (charger, tahoe, hellcat) still work as roles.
+  // Also here: the no-chase law (units have to back off a pursuit over 100 mph) and skipping jail time.
+  const PFL = { spec: new Map(), cell: new Map(), mp: phone ? 3 : 6, gens: {}, told: new Set(), ncT: 0, ncUntil: -1e9, ncMph: 100, ncHold: 4 };
+  const PF_GEN_MS = 6 * 3600 * 1000;
+  const PF_ROLES = ['pat', 'pat', 'pat', 'pat', 'pat', 'slick', 'int', 'int'];
+  const PF_TALL = /tahoe|f_150|ram_1500|g63|gls600|trackhawk/;
+  const PF_NOBAR = /copperhead/;   // a roadster: no roof for a light bar or the lettering, it only runs unmarked
+  // [top line, big word, short name, base paint, two-tone, ink, stripe, badge, likes (model id part -> weight)]
+  const PF_DEPTS = {
+    fw: ['FORT WORTH', 'POLICE', 'FWPD', '#f1f2f0', '#0b0c0f', '#0b0c10', '#1f4fa8', '#c9a23a', { charger: 3, tahoe: 3, f_150: 1.5, challenger: 1.5 }],
+    dl: ['DALLAS', 'POLICE', 'Dallas PD', '#f1f2f0', '#14306e', '#14306e', '#c8102e', '#c9a23a', { tahoe: 3, charger: 2, m5: 1.5, stinger: 1.5 }],
+    ar: ['ARLINGTON', 'POLICE', 'Arlington PD', '#f1f2f0', '#0b0c0f', '#0b0c10', '#1d7a46', '#c9a23a', { charger: 2, camaro: 2, mustang: 2, tahoe: 2 }],
+    dn: ['DENTON', 'POLICE', 'Denton PD', '#f1f2f0', '#0b0c0f', '#0b0c10', '#2a62b8', '#c9a23a', { tahoe: 3, f_150: 2, mustang: 1.5 }],
+    so: ['COUNTY', 'SHERIFF', 'Sheriff', '#f1f2f0', '#1f3b2a', '#1f3b2a', '#c9a23a', '#d8b04a', { f_150: 3, ram_1500: 3, tahoe: 3, trackhawk: 2, g63: 1 }],
+    dps: ['TEXAS HIGHWAY PATROL', 'TROOPER', 'Texas DPS', '#f1f2f0', '#0b0c0f', '#0b0c10', '#c9a23a', '#c9a23a', { charger: 3, tahoe: 3, trackhawk: 2, mustang: 2, z06: 1.5 }],
+    co: ['DENVER', 'POLICE', 'Denver PD', '#f1f2f0', '#16243f', '#16243f', '#2a62b8', '#c9a23a', { tahoe: 3, trackhawk: 2, g63: 1.5, f_150: 1.5 }],
+    ga: ['ATLANTA', 'POLICE', 'Atlanta PD', '#f1f2f0', '#1b2a5c', '#1b2a5c', '#d23a3a', '#c9a23a', { charger: 3, tahoe: 2, challenger: 2, camaro: 1.5 }],
+    ca: ['LOS ANGELES', 'POLICE', 'LAPD', '#f1f2f0', '#0b0c0f', '#0b0c10', '#c9a23a', '#c9a23a', { charger: 3, tahoe: 2, c8: 1.2, m5: 1.5 }],
+    fl: ['MIAMI-DADE', 'POLICE', 'Miami-Dade PD', '#f1f2f0', '#1f6b3a', '#1f6b3a', '#c9a23a', '#c9a23a', { charger: 3, tahoe: 2, gls600: 1.2, c8: 1.2 }],
+  };
+  const PF_CITY = { dallas: 'dl', northdallas: 'dl', eastdallas: 'dl', cedarhill: 'dl', carrollton: 'dl', arlington: 'ar', grandprairie: 'ar', mansfield: 'ar', denton: 'dn', lewisville: 'dn', sanger: 'dn' };
+  const PF_CIVIL = ['#0d0e11', '#121214', '#2a2c31', '#4a4e54', '#ece9e2', '#1c2c4a', '#24502e', '#5a5d63'];
+  function pfRand(key) { let sd = 0; for (const ch of String(key)) sd = (sd * 31 + ch.charCodeAt(0)) % 2147483646; sd = sd || 7; const R = () => (sd = (sd * 16807) % 2147483647) / 2147483647; R(); R(); return R; }
+  const pfPick = (R, a) => a[Math.floor(R() * a.length) % a.length];
+  // which department works this spot: the city of the nearest place, the state you're in, or the highway patrol out in the country
+  function pfDept(x, z) {
+    const ck = Math.round(x / 400) + ',' + Math.round(z / 400); let d = PFL.cell.get(ck); if (d) return d;
+    let best = null, bd = 1e12;
+    for (const p of DATA.P) { const dd = (p.x - x) * (p.x - x) + (p.z - z) * (p.z - z); if (dd < bd) { bd = dd; best = p; } }
+    const st = best && (best.state || (best.city && best.city.slice(0, 3).replace(/_$/, '')));
+    if (best && best.state && PF_DEPTS[best.state]) d = best.state;
+    else if (best && best.city && /^(co|ga|ca|fl)(_|$)/.test(best.city)) d = best.city.slice(0, 2);
+    else if (Math.sqrt(bd) > 2600) d = 'dps';
+    else if (best && best.city) d = PF_CITY[best.city] || 'so';
+    else d = Math.hypot(x, z) < 4200 ? 'fw' : 'so';
+    void st; PFL.cell.set(ck, d); return d;
+  }
+  const pfGen = slot => Math.floor((hNow() + slot * PF_GEN_MS / 8) / PF_GEN_MS);
+  const pfModels = () => BUILT.filter(id => !/hayabusa/.test(id));
+  // ---------- one car: the model, the paint, the livery and the department's build on it ----------
+  function pfSpec(dk, slot, gen) {
+    const key = `${dk}.${slot}.${gen}`; let K = PFL.spec.get(key); if (K) return K;
+    const D = PF_DEPTS[dk] || PF_DEPTS.fw, role = PF_ROLES[slot] || 'pat', life = Math.floor(gen / 4), stage = ((gen % 4) + 4) % 4;
+    const R = pfRand(`${dk}:${slot}:${life}`), B = pfRand(`${dk}:${slot}:${gen}:build`);
+    // the car: the department's favorites come up more, but any car a player can own can end up a cop car
+    let pool = pfModels().filter(id => role === 'int' || !PF_NOBAR.test(id));
+    const w = pool.map(id => { let v = 1; for (const [k, x] of Object.entries(D[8])) if (id.includes(k)) v = x; return v; });
+    let t = R() * w.reduce((a, b) => a + b, 0), id = pool[0]; for (let i = 0; i < pool.length; i++) { t -= w[i]; if (t <= 0) { id = pool[i]; break; } }
+    const tall = PF_TALL.test(id), liv = role === 'pat' ? 'bw' : role === 'slick' ? (R() < 0.5 ? 'bw' : 'slick') : (PF_NOBAR.test(id) || R() < 0.55 ? 'none' : 'slick');
+    const paint = liv === 'bw' ? D[3] : liv === 'slick' ? '#0d0e11' : pfPick(R, PF_CIVIL);
+    const c = newCar(id, paint), lines = [];
+    // ---- the build, one stage at a time ----
+    const truck = tall, M = (FORGED.ALL || []).filter(r => !r.wire && !/spinner|swang|elbow|vogue/i.test((r.name || '') + r.id)), rim = M.length ? M[Math.floor(R() * M.length)] : null;
+    const fin = liv === 'none' ? pfPick(R, ['black', 'gun', 'milled', 'black']) : pfPick(R, ['black', 'black', 'gun', 'milled']);
+    const d1 = truck ? pfPick(R, [22, 22, 24]) : pfPick(R, [20, 20, 21]); let dia = truck ? 20 : 19; if (stage >= 1) dia = d1; if (stage >= 3) dia = Math.min(truck ? 26 : 22, d1 + (truck ? 2 : 1));
+    if (/caprice|nova/.test(id)) dia = Math.max(dia, stage >= 2 ? 22 : 20);
+    if (rim) { c.rims = { id: rim.id, fin, dia }; lines.push(`${dia} in. ${rim.name || rim.id} wheels (${(RIM_FIN[fin] || ['black'])[0].toLowerCase()})`); }
+    if (stage >= 1) { c.mods.intake = true; c.mods.tune = true; lines.push('Cold air intake + pursuit tune'); if (liv !== 'bw') c.tint = true; }
+    if (stage >= 2) { c.mods.hot = true; c.tparts = ['ecu', 'gears']; c.tune = Object.assign({}, TUNE_PRESETS[truck ? 'Street' : pfPick(B, ['Street', 'Grip'])]); lines.push('Stage 2 cam + headers, ECU tune, gears'); c.look = { cal: pfPick(B, ['#c8161d', '#1f4fa8', '#d8a93a', '#0c0c0f']) }; }
+    let swap = '';
+    if (stage >= 3) {
+      c.tparts = ['ecu', 'e85', 'gears', 'coils', 'diff']; c.tune = Object.assign({}, TUNE_PRESETS[truck ? 'Street' : 'Grip']);
+      const mk = /dodge|ram_|jeep/.test(id) ? ['hemi62sc', 'hemi62rd', 'hellephant'] : /chevrolet/.test(id) ? ['lt4', 'ls7', 'ls3sc'] : /ford/.test(id) ? ['coyote3sc', 'godzilla'] : [];
+      if (mk.length && B() < 0.6) { swap = pfPick(B, mk); c.engX = swap; const cr = (typeof CRATES !== 'undefined' ? CRATES : []).find(q => q[0] === swap); lines.push(`Crate swap: ${(ENG_DB[swap] && ENG_DB[swap].name) || (cr && cr[2]) || swap}`); }
+      else { c.engK = Math.round((1.25 + B() * 0.4) * 100) / 100; lines.push(`Built motor (+${Math.round((c.engK - 1) * 100)}% over stock)`); }
+      c.mods.nitrous = B() < 0.35; if (c.mods.nitrous) lines.push('Nitrous kit');
+      lines.push('E85, coilovers, limited slip');
+    }
+    // aero cut for this body (the same parts you buy in the custom bay)
+    if (stage >= 2) try {
+      const P = window.__px; const cat = P && P.PX_CARS && P.PX_CARS[id] ? P.pxCatalog(id) : [];
+      const want = (phone ? 1 : 2) + (stage >= 3 ? 1 : 0), slots = ['spl', 'spo', 'skt', 'hod', 'dif', 'can'], px = {};
+      for (const s of slots.sort(() => B() - 0.5)) { if (Object.keys(px).length >= want) break; const L = cat.filter(p => p.slot === s && !(p.req || []).some(r => !px[r])); if (!L.length) continue; const p = pfPick(B, L); px[s] = [p.id, p.fins.includes('carbon') ? 'carbon' : p.fins[0]]; lines.push(p.n); }
+      if (Object.keys(px).length) c.px = px;
+    } catch (e) {}
+    let rh = 0; if (stage >= 2) rh = truck ? (B() < 0.4 ? 0.04 : 0) : -0.015 - B() * 0.02; if (rh) lines.push(rh > 0 ? 'Leveled and lifted' : 'Lowered on coilovers');
+    let hp = 0, top = 47, acc = 10; try { hp = carHp(c); const p = perfOf(c); top = clamp(p.top * 0.92, 38, 74); acc = clamp(p.acc * 0.62, 6.5, 18); } catch (e) {}
+    const m = carOf(id), car = carLabel(m);
+    const stageN = ['Pursuit package', 'Stage 1', 'Stage 2', 'Full build'][stage];
+    K = { key, dk, D, slot, gen, stage, stageN, role, id, liv, bar: liv === 'bw' && role === 'pat' && !PF_NOBAR.test(id), tall, paint, c, rh, hp, top, acc, lines, swap,
+      car, name: `${D[2]} ${car}`, unit: liv === 'none' ? 'Unmarked' : liv === 'slick' ? 'Slicktop' : 'Marked', dept: { top: D[0], word: D[1], base: D[3], two: D[4], ink: D[5], band: D[6], badge: D[7], k: dk } };
+    PFL.spec.set(key, K); if (PFL.spec.size > 160) PFL.spec.delete(PFL.spec.keys().next().value);
+    return K;
+  }
+  // the department's fleet right now (8 cars)
+  function pfFleet(dk) { const out = []; for (let s = 0; s < 8; s++) out.push(pfSpec(dk, s, pfGen(s))); return out; }
+  const PF_KEY = /^([a-z]{2,3})\.(\d)\.(-?\d{1,7})$/;
+  function pfOk(k) { const m = typeof k === 'string' && PF_KEY.exec(k); if (!m || !PF_DEPTS[m[1]] || +m[2] > 7) return false; return Math.abs(+m[3] - pfGen(+m[2])) <= 3; }
+  // what a unit is (old names still work: they're a role at the Fort Worth department)
+  function copK(kind) {
+    if (typeof kind === 'string') { const K = PFL.spec.get(kind); if (K) return K; const m = PF_KEY.exec(kind); if (m && PF_DEPTS[m[1]]) return pfSpec(m[1], +m[2], +m[3]); }
+    return copK(copFleetKind(kind, 101, 0, 0));
+  }
+  function copLegacy(kind) { const K = copK(kind); return K.role === 'int' ? 'hellcat' : K.tall ? 'tahoe' : 'charger'; }
+  // pick a car of the right kind from the department that works this spot; on a phone, keep to models already in memory
+  function copFleetKind(kind, num, x, z) {
+    if (typeof kind === 'string' && PF_KEY.test(kind) && PF_DEPTS[kind.split('.')[0]]) return kind;
+    const dk = pfDept(x || 0, z || 0), F = pfFleet(dk), R = pfRand(`${dk}:${num}:${kind}`);
+    let L = F.filter(K => kind === 'hellcat' ? K.role !== 'pat' : K.role !== 'int');
+    if (kind === 'tahoe' && L.some(K => K.tall) && R() < 0.6) L = L.filter(K => K.tall);
+    if (!L.length) L = F;
+    const used = new Set(); try { for (const u of [...COP.units, ...CNET.rem.values(), ...ccUnits()]) if (!u.gone && u.K) used.add(u.K.id); } catch (e) {}
+    if (used.size >= PFL.mp) { const L2 = L.filter(K => used.has(K.id)), L3 = F.filter(K => used.has(K.id)); L = L2.length ? L2 : L3.length ? L3 : L; }
+    return pfPick(R, L).key;
+  }
+  // put the department's build on the model once it's loaded: rims, stance, motor, tint, aero, calipers
+  function copDress(m, K, u) {
+    try { applyRims(m, K.c); } catch (e) {}
+    try { applyMotor(m, K.c); } catch (e) {}
+    try { applyLook(m, K.c); } catch (e) { console.warn('cop look: ' + e.message); }
+    try { if (K.rh) peerRide(m, K.rh); } catch (e) {}
+    // the motor pool: the car that just came back from the shop sits with its hood up at the precinct for a while
+    try { if (u && u.mode === 'park' && m.userData.panels && m.userData.panels.hood && hNow() - (K.gen * PF_GEN_MS - K.slot * PF_GEN_MS / 8) < 50 * 60000) m.userData.panels.hood.want = 1; } catch (e) {}
+  }
+  // ---------- the Front desk: the motor pool board ----------
+  function pfBoard(dk) {
+    const D = PF_DEPTS[dk] || PF_DEPTS.fw, F = pfFleet(dk), now = hNow();
+    const next = F.map(K => (K.gen + 1) * PF_GEN_MS - K.slot * PF_GEN_MS / 8 - now).reduce((a, b) => Math.min(a, b), 1e12);
+    return { title: `${D[2]} motor pool`, sub: `${F.length} cars · the shop finishes another build in ${Math.max(1, Math.round(next / 60000))} min`, rows: F.map(K => ({
+      t: `Car ${K.slot + 1} · ${K.car}`, s: `${K.unit} · ${K.stageN} · ${K.hp ? K.hp.toLocaleString() + ' hp · ' : ''}${K.lines.join(' · ')}`, btn: K.stage >= 3 ? '🔥' : '🔧', off: true, act: () => {} })) };
+  }
+  try {
+    const _pfDesk = MENUS.police;
+    MENUS.police = function () {
+      const m = _pfDesk.apply(this, arguments), p = IN && IN.place, dk = p ? pfDept(p.x, p.z) : 'fw';
+      m.rows = (m.rows || []).concat([{ t: 'Motor pool', s: 'See the cars this department built: motors, swaps, wheels, aero', btn: 'Look', act: () => openMenu(() => pfBoard(dk)) }]);
+      return m;
+    };
+  } catch (e) { console.warn('fleet desk: ' + e.message); }
+  // a build rolls out of the shop: it hits the Gossip feed (the department near you only)
+  function pfNews() {
+    const [mx, mz] = copMe(), dk = pfDept(mx, mz);
+    for (let s = 0; s < 8; s++) {
+      const g = pfGen(s), k = dk + '.' + s, was = PFL.gens[k]; PFL.gens[k] = g; if (was == null || was === g) continue;
+      const K = pfSpec(dk, s, g), txt = K.stage === 0 ? `${K.D[2]} put a new ${K.car} on the road (${K.unit.toLowerCase()}).` : `${K.D[2]} motor pool finished ${K.stageN.toLowerCase()} on their ${K.car}: ${K.hp.toLocaleString()} hp${K.swap ? ', crate swap' : ''}.`;
+      try { if (typeof addGossip === 'function') addGossip({ kind: 'news', icon: '🚓', text: txt }); } catch (e) {}
+    }
+  }
+  // the unit on you: who they are and what they're driving
+  function pfTell(u) {
+    if (!u || !u.K || PFL.told.has(u.id)) return; PFL.told.add(u.id); if (PFL.told.size > 200) PFL.told.clear();
+    const K = u.K; toast(`🚓 ${K.D[2]} unit ${u.num}: ${K.unit.toLowerCase()} ${K.car}${K.hp ? `, ${K.hp.toLocaleString()} hp` : ''}${K.stage >= 2 ? ` (${K.stageN.toLowerCase()})` : ''}`, 'bad');
+  }
+
+  // ---------- the no-chase law: over 100 mph the supervisor calls it off ----------
+  // Like real pursuit policies: past the limit the danger to the public outweighs the catch. The units kill their lights
+  // and back off; with charges on you, a warrant goes out instead (the jail system's warrant), and for the next 90 s
+  // nobody chases you again for the same thing. A new crime (shots, ramming) still starts a new chase.
+  const pfNoChase = () => cNow() < PFL.ncUntil;
+  const PF_NEW = /Shots fired|at a unit|rammed|go down|Armed suspect|refused to drop|robbery|saw it go down/i;
+  const _pfChase = copChase;
+  copChase = function (why) { if (pfNoChase() && !PF_NEW.test(why || '')) return; return _pfChase.apply(this, arguments); };
+  const _pfNotice = copNotice;
+  copNotice = function () { if (pfNoChase()) return; return _pfNotice.apply(this, arguments); };
+  function pfNcStep(dt) {
+    if (COP.phase !== 'chase' || foot.on || jBusy()) { PFL.ncT = Math.max(0, PFL.ncT - dt); return; }
+    const mph = Math.hypot(TIRE.vx, TIRE.vz) * 2.237;
+    if (mph > PFL.ncMph) { if (PFL.ncT === 0) toast(`📻 Supervisor: units, the suspect is over ${PFL.ncMph}. Stand by to terminate.`, 'bad'); PFL.ncT += dt; }
+    else PFL.ncT = Math.max(0, PFL.ncT - dt * 0.5);
+    if (PFL.ncT < PFL.ncHold) return;
+    PFL.ncT = 0; PFL.ncUntil = cNow() + 90;
+    const charges = JL.inc && JL.inc.size;
+    copEnd('lost');
+    toast(`📻 Supervisor: TERMINATE the pursuit. Speeds over ${PFL.ncMph} mph, no-chase policy. All units back off.${charges ? ' They ran your plate: expect a warrant.' : ''}`, 'good');
+  }
+  const _pfBar = copBar;
+  copBar = function () {
+    _pfBar.apply(this, arguments);
+    try { if (COP.pill && COP.phase === 'chase' && PFL.ncT > 0) { const sp = COP.pill.querySelector('span'); if (sp && !sp.querySelector('.nc')) sp.insertAdjacentHTML('beforeend', ` <span class="nc" style="color:#7fd1ff">· no-chase in ${Math.max(0, Math.ceil(PFL.ncHold - PFL.ncT))}s</span>`); } } catch (e) {}
+  };
+  const _pfStep = copStep;
+  copStep = function (dt) {
+    _pfStep.apply(this, arguments);
+    try {
+      if (!HOOD.ready || !S || !worldOn || !driving || inside) return;
+      pfNcStep(dt);
+      if ((frame & 255) === 0) pfNews();
+      if (COP.phase === 'chase') { const [mx, mz] = copMe(); for (const u of COP.units) if (u.mode === 'chase' && u.K && Math.hypot(u.x - mx, u.z - mz) < 90 && copSees(u, mx, mz, 90)) { pfTell(u); break; } }
+    } catch (e) { if (!PFL.err) { PFL.err = 1; console.warn('police fleet: ' + e.message, e.stack); } }
+  };
+
+  // ---------- skip jail time ----------
+  // A button in the cell block (county or TDCJ): skip to the end of your sentence. The auto release walks you out.
+  function pfSkipJail() {
+    const j = S && S.jail; if (!j || !j.in || j.stage !== 'cell') return;
+    const left = jLeft(); if (left <= 0) return;
+    j.until = Date.now(); j.skipped = (j.skipped || 0) + 1; save();
+    toast(`⏩ Skipped ${jClock(left)} (${Math.ceil(left / JDAY)} day${Math.ceil(left / JDAY) > 1 ? 's' : ''}). Time served, a CO is walking you out.`, 'good');
+    try { jHud(); } catch (e) {}
+  }
+  function pfSkipBtn() {
+    let b = document.getElementById('jlskiptime');
+    const on = !!(S && jIn() && inside && IN.place && jIsJail(IN.place) && S.jail.stage === 'cell' && jLeft() > 0);
+    if (!b && !on) return;
+    if (!b) {
+      const st = document.createElement('style'); st.textContent = '#jlskiptime{position:fixed;right:calc(env(safe-area-inset-right,0px) + 12px);top:calc(env(safe-area-inset-top,0px) + 62px);z-index:31;font:800 14px var(--body);border-radius:12px;border:2px solid #ffd23f;padding:8px 13px;background:rgba(14,14,20,0.9);color:#ffd23f;cursor:pointer}#jlskiptime[hidden]{display:none}body.phoning #jlskiptime{display:none}';
+      document.head.append(st); b = document.createElement('button'); b.id = 'jlskiptime'; b.textContent = '⏩ Skip time'; document.body.append(b);
+      b.onclick = () => openMenu(() => { const left = jLeft(); return { title: 'Skip your time', sub: `${yUnitName()} · ${jClock(left)} left (${Math.ceil(left / JDAY)} days)`, rows: [
+        { t: 'Skip to release', s: 'Time served right now. You walk out with your property.', btn: 'Skip', act: () => { closeMenu(); pfSkipJail(); } },
+        { t: 'Stay and do the time', s: 'Work trusty, fight in the yard, sell in the dayroom', btn: 'Stay', act: () => closeMenu() }] }; });
+    }
+    if (b.hidden === on) b.hidden = !on;
+  }
+  setInterval(() => { try { pfSkipBtn(); } catch (e) {} }, 700);
+  try {
+    const _pfBunk = jBunkMenu;
+    jBunkMenu = function () { const m = _pfBunk.apply(this, arguments); try { if (jLeft() > 0 && S.jail.stage === 'cell') m.rows.push({ t: 'Skip your time', s: 'Go straight to time served', btn: '⏩ Skip', act: () => { closeMenu(); pfSkipJail(); } }); } catch (e) {} return m; };
+  } catch (e) {}
+  window.__fleet = { PFL, copPack, copDress, PF_DEPTS, pfDept, pfSpec, pfFleet, pfGen, pfBoard, copK, copFleetKind, copLegacy, pfOk, pfSkipJail, pfNcStep, pfNews };
+  // ==== police fleet (end) ====
   // test hooks
   window.__cops = { copEyes, copWitnesses, copReport, copWitnessCall, gunsOut, CNET, copIn, copRemStep, copTake, step: copStep, populate: copPopulate, COP, COP_KINDS, copUnit, copKill, copChase, copNotice, copEnd, copBusted, copLights, copOnRoad, copPark, copPrecincts, copTicketMenu };
   })();
