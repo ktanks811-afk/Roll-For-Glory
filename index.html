@@ -14773,7 +14773,10 @@ c11|Sauber-Mercedes 5.0 twin turbo V8 (Group C)|v8f|96.5x85|8.5|tt15|720@7000|60
   // traction control allows at full lateral g; latKeep: how much of its sideways grip a spinning driven tire keeps
   // (of what the push leaves), so a pull with the tires lit tracks straight; handsUp / handsB / handsR: the driver's
   // straight-line corrections with the tires lit (below handsUp of steering input, against body slip and yaw rate)
-  const GRIP = { lsy: 0.12, ky0: 1.04, latKeep: 0.6, hook: 0.5, handsUp: 0.4, handsB: 0.8, handsR: 1.2, cs: 1, escUp: 18, escDn: 5, escCut: 7, tcLat: 0.6 };
+  const GRIP = { lsy: 0.12, ky0: 1.04, latKeep: 0.6, hook: 0.5, handsUp: 0.4, handsB: 0.8, handsR: 1.2, cs: 1, escUp: 18, escDn: 5, escCut: 7, tcLat: 0.6,
+    // throttle assist (2026-12-07): thAr / thAk: how far past the rear tires' peak slip angle / the driven tires' peak slip
+    // ratio it lets things go before backing off; thAcut / thArec: how fast it backs off and gives the gas back; thAmin: the least it leaves
+    thA: 1, thAr: 0.75, thAk: 0.75, thAcut: 12, thArec: 1.6, thAmin: 0.12, thS: 1 };
   window.__grip = GRIP;
   function tireGripT(T, temp) {
     if (T.tT) { const x = (temp - T.tT) / T.tW; return clamp(1.06 - 0.11 * x * x, T.tLo, 1.06); }
@@ -14842,7 +14845,28 @@ c11|Sauber-Mercedes 5.0 twin turbo V8 (Group C)|v8f|96.5x85|8.5|tt15|720@7000|60
     // waits open); launch control (factory or a 2-step) caps the revs at its launch rpm. Let go of the brake to leave
     // (armed with no launch rpm of its own, a clutch car still gets one from the button: dumping it off the limiter just smokes the tires)
     const lcR = P.lc || V.lcRpm || (lcA && (gb || V.tt !== 'tc') ? Math.round(clamp(V.red * 0.45, 2500, 4500) / 100) * 100 : 0), hold = (!gb || lcA) && !V.ev && !lineLock && gas > 0.3 && brk > 0.3 && Math.abs(u) < 0.6; st.lch = hold ? 1 : 0;
-    const gq = V.ped === 1 ? gas : Math.pow(clamp(gas, 0, 1), V.ped), thr = TIRE.thr += (gq - TIRE.thr) * Math.min(1, h * (gq > TIRE.thr ? 9 * V.thrR : 14));   // the ECU's pedal map
+    // throttle assist (2026-12-07, Kimari: "when I'm driving around and try to turn my car slides like crazy"). The gas
+    // button is all or nothing, so every turn taken with it held was a full-throttle turn: the driven tires lit up or the
+    // tail stepped past the rear tires' peak and the car swapped ends, even a stock 150 hp Caprice at 20 mph. A real
+    // driver's right foot feathers it: while you're steering into a turn it backs the gas off as soon as the tail starts to
+    // step out or the driven wheels spin past their peak, and gives it back smoothly as the car settles. It stands aside
+    // for slides you mean: countersteering (you're holding a drift), the handbrake (and 2.5 s after it), launches, and the
+    // drift setting (Settings → Throttle assist: Off)
+    {
+      const apR0 = V.T[2].ap, bR0 = u > 3 ? Math.atan2(v - V.b * r, u) : 0, kpD = V.T[D === 'F' ? 0 : 2].kp;
+      const kD = st.kap ? (D === 'F' ? Math.max(st.kap[0], st.kap[1]) : D === 'A' ? Math.max(st.kap[0], st.kap[1], st.kap[2], st.kap[3]) : Math.max(st.kap[2], st.kap[3])) : 0;
+      st.hbT = I.hb ? 0 : (st.hbT == null ? 9 : st.hbT + h);
+      const sAbs = Math.abs(drv.steer), cSt = drv.steer * bR0 > 0 && Math.abs(bR0) > 0.5 * apR0;
+      const on = GRIP.thA && !I.drift && u > 3 && !SURF.prep && !lineLock && !lcA && st.hbT > 2.5 && !cSt;
+      const turning = on ? clamp((sAbs - 0.08) / 0.17, 0, 1) : 0;
+      if (st.thA == null) st.thA = 1;
+      if (turning > 0) {
+        const e = Math.max(Math.abs(bR0) / apR0 - GRIP.thAr, kD / kpD - GRIP.thAk);
+        st.thA = e > 0 ? Math.max(GRIP.thAmin, st.thA - h * (0.25 + e) * GRIP.thAcut) : Math.min(1, st.thA + h * GRIP.thArec);
+      } else st.thA = Math.min(1, st.thA + h * GRIP.thArec * 2);
+      if (on) gas *= 1 - turning * (1 - st.thA); TIRE.thA = st.thA; st.thOn = on ? turning : 0;
+    }
+    const gq = V.ped === 1 ? gas : Math.pow(clamp(gas, 0, 1), V.ped), thr = TIRE.thr +=(gq - TIRE.thr) * Math.min(1, h * (gq > TIRE.thr ? 9 * V.thrR : 14));   // the ECU's pedal map
     // steering: lots of lock when slow, less at speed; caster swings the fronts into a slide when you let the wheel go
     const betaF = u > 1 ? Math.atan2(v + V.a * r, u) : 0, cast = clamp((Math.abs(betaF) - 0.05) / 0.1, 0, 1) * betaF * 0.85 * (1 - 0.8 * Math.min(1, Math.abs(drv.steer)));   // hands on the wheel hold it
     // at speed a full press asks for about what the front tires can use: the angle that makes the car's grip-limit turn, plus
@@ -14862,7 +14886,16 @@ c11|Sauber-Mercedes 5.0 twin turbo V8 (Group C)|v8f|96.5x85|8.5|tt15|720@7000|60
     const dk = st.kap ? (D === 'F' ? Math.max(st.kap[0], st.kap[1]) : Math.max(st.kap[2], st.kap[3])) / V.T[D === 'F' ? 0 : 2].kp : 0, spinH = Math.max(TIRE.spin, clamp(dk - 0.6, 0, 1));
     const hands = u > 4 && spinH > 0.05 ? spinH * clamp(1 - Math.abs(drv.steer) / GRIP.handsUp, 0, 1) : 0;
     const keep = hands ? hands * clamp(GRIP.handsB * betaR - GRIP.handsR * r * V.L / Math.max(u, 5), -0.25, 0.25) : 0;
-    const delta = clamp(dIn + fade * (dCs - dIn) + cast * (1 - fade * Math.min(1, Math.abs(drv.steer))) + keep, -V.steerMax * 1.15, V.steerMax * 1.15); TIRE.delta = delta;
+    let delta = clamp(dIn + fade * (dCs - dIn) + cast * (1 - fade * Math.min(1, Math.abs(drv.steer))) + keep, -V.steerMax * 1.15, V.steerMax * 1.15);
+    // the steering half of the assist: when the tail has stepped out past the rear tires' peak and you're still steering
+    // into the turn (a phone button can't feel it go), the driver's hands ease the lock off toward where the front of the
+    // car is travelling, so the fronts stop pulling the nose further in and the rear catches up, instead of swapping ends.
+    // It runs only when the throttle assist does (never while you countersteer, after the handbrake or with it switched off)
+    if (st.thOn && GRIP.thS) {
+      const q = Math.abs(betaR) / apR, w = st.thOn * clamp((q - 1) / 0.6, 0, 1) * GRIP.thS;
+      if (w > 0 && delta * betaR < 0) { const tgt = betaF + Math.sign(delta) * 0.3 * V.T[0].ap; if (Math.abs(tgt) < Math.abs(delta) || tgt * delta < 0) delta += w * (tgt - delta); }
+    }
+    TIRE.delta = delta;
     { const fb = TIRE.fb || (TIRE.fb = [0, 0, 0, 0, 0]); fb[0] = betaF; fb[1] = betaR; fb[2] = V.T[0].ap; fb[3] = apR; fb[4] = u; TIRE.fbN = (TIRE.fbN || 0) + 1; }   // steering feel (_steer.js)
 
     // ---- the gearbox ----
@@ -43000,7 +43033,7 @@ ${Rd.warn.concat(mxWarn(D, Rd, Sd), Rd.fiH && Rd.fiH.kind !== 'turbo' && Sd.disp
   // off the chase camera (on foot, indoors, a race scene): take the speed lens back off
   function mtFrame() { if (MTC.fovAdd && (!driving || foot.on || inside || STRIP.on || ROLL.on || KS.on || creating)) { MTC.fov = 0; mtFov(0); } }
   function stepDrive(dt) {
-    const I = nosInput(window.__drvIn ? window.__drvIn() : input()); drv.gas = I.gas || 0; drv.brk = I.brake || 0; drv.hb = I.hb || 0;
+    const I = nosInput(window.__drvIn ? window.__drvIn() : input()); I.drift = !!(S.ctl && S.ctl.assist === 'off'); drv.gas = I.gas || 0; drv.brk = I.brake || 0; drv.hb = I.hb || 0;
     const P = carPerf();
     // moved by something else (teleport, garage, getting back in): start from rest
     if (drv.px == null || Math.hypot(drv.x - drv.px, drv.z - drv.pz) > 0.01 || drv.v === 0 && drv.pv !== 0) { physReset(); drv.camYaw = drv.yaw; }
@@ -43209,11 +43242,13 @@ body.lay-edit #dst { pointer-events: none; }
       const sc = document.querySelector('.ph-screen .ph-list'); if (!sc || !S) return r; const o = S.ctl || {};
       sc.insertAdjacentHTML('afterbegin', `<button class="ph-row" data-sf="steer"><b>Steering</b><span>${o.steer === 'dynamic' ? 'Dynamic joystick' : 'Buttons'}</span></button>`
         + `<button class="ph-row" data-sf="sens"><b>Steering sensitivity</b><span>${SF_SENS_NAME[o.sens] || 'Normal'}</span></button>`
-        + `<button class="ph-row" data-sf="buzz"><b>Steering vibration</b><span>${o.buzz === false ? 'Off' : 'On'}</span></button>`);
+        + `<button class="ph-row" data-sf="buzz"><b>Steering vibration</b><span>${o.buzz === false ? 'Off' : 'On'}</span></button>`
+        + `<button class="ph-row" data-sf="assist"><b>Throttle assist</b><span>${o.assist === 'off' ? 'Off (drift)' : 'On'}</span></button>`);
       sc.querySelectorAll('[data-sf]').forEach(b => b.onclick = () => {
         const k = b.dataset.sf, c = S.ctl || {};
         if (k === 'steer') sfSet('steer', c.steer === 'dynamic' ? 'buttons' : 'dynamic');
         else if (k === 'sens') { const L = ['low', 'normal', 'high']; sfSet('sens', L[(L.indexOf(c.sens || 'normal') + 1) % 3]); }
+        else if (k === 'assist') { sfSet('assist', c.assist === 'off' ? 'on' : 'off'); toast(S.ctl.assist === 'off' ? 'Throttle assist off: full gas in a turn is all yours, so is the slide.' : 'Throttle assist on: it feathers the gas in turns so the car holds.'); }
         else { sfSet('buzz', c.buzz === false); SF.buzz = S.ctl.buzz !== false; if (SF.buzz) HAPT.go(20, true); }
         phoneApp('settings');
       });
