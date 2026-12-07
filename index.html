@@ -25946,6 +25946,51 @@ body.phoning #copbar,body.creating #copbar,body.indoors #copbar{display:none}`;
   const HEARD = ['was that shots?!', 'somebody call 911', "I'm calling the police!", 'yeah 911, shots fired'];
   const SAW_DROP = ['oh my god!', "I'm calling 911!", 'somebody got shot!', 'yeah 911? somebody down'];
   // ==== police realism (end) ====
+  // ==== street racing scene: police ease up (begin) ====
+  // Kimari 2026-12-07: "police are way too hot on the street racing scene". The scene gets breathing room:
+  //  - race spots (roll/sprint/drag spots, car meets, the live meet lot, Yello Belly) get one patrol less, and units there
+  //    don't clock speed or write exhaust tickets (they still come for guns, shootings, warrants, ramming)
+  //  - any race (roll, dig, pull-up, invite, Yello Belly, Ironline) keeps them off you while it's on and for 45 s after
+  //  - anywhere else a unit has to pace you for ~2 s over the limit (80 in town, 90 out on the highway), then it's a
+  //    coin flip whether it lights you up; one speed stop and they leave speed alone for 4 min; first speed stop on a
+  //    clean record is often just a warning
+  const RS = { graceT: -1e9, coolT: -1e9, clockT: 0, spots: null, GRACE: 45, R: 250, CLOCK: 1.8, P: 0.5, COOL: 240, WARN: 0.4 };
+  function rsSpots() {
+    if (RS.spots && RS.spots.n === DATA.P.length) return RS.spots.a;
+    const a = DATA.P.filter(p => /^(roll|sprint|drag|meet)$/.test(p.type) || p.id === 'yellowbelly' || p.id === 'ironline' || p.id === 'i20roll').map(p => [p.x, p.z]);
+    RS.spots = { n: DATA.P.length, a }; return a;
+  }
+  function rsScene(x, z) {
+    for (const [px, pz] of rsSpots()) if (Math.abs(px - x) < RS.R && Math.abs(pz - z) < RS.R && Math.hypot(px - x, pz - z) < RS.R) return true;
+    const M = window.__meet && window.__meet.MT && window.__meet.MT.live; if (M && M.lot && Math.hypot(M.lot.cx - x, M.lot.cz - z) < 160) return true;
+    const Y = window.__yb; if (Y && x > Y.x0 - 60 && x < Y.x1 + 60 && z > Y.z0 - 60 && z < Y.z1 + 60) return true;
+    return false;
+  }
+  function rsRacing() {
+    if ((typeof ROLL !== 'undefined' && ROLL.on) || (typeof STRIP !== 'undefined' && STRIP.on)) return true;
+    const Y = window.__yb; if (!Y) return false;
+    return !!((Y.race && Y.race.on) || (Y.rr && (Y.rr.on || Y.rr.race || Y.rr.pull)));
+  }
+  function rsTick() { if (rsRacing()) RS.graceT = cNow() + RS.GRACE; if (!COP.seen) RS.clockT = 0; }
+  const rsEase = (x, z) => cNow() < RS.graceT || rsScene(x, z);
+  // does this sighting of you speeding turn into a stop?
+  function rsSpeedStop(mx, mz, mySp, dt) {
+    const lim = inTown(mx, mz) ? 36 : 40;
+    if (mySp <= lim || cNow() < RS.coolT || rsEase(mx, mz)) { RS.clockT = 0; return false; }
+    const t = COP.T, g = RS.lastT != null ? t - RS.lastT : 0; RS.lastT = t; RS.clockT += g > 0 && g < 0.5 ? g : Math.min(dt, 0.1);   // eyes are checked every few frames
+    if (RS.clockT < RS.CLOCK) return false;
+    RS.clockT = 0;
+    if (copRand() > RS.P) { RS.coolT = cNow() + 20; return false; }   // they let that one ride
+    RS.coolT = cNow() + RS.COOL; return true;
+  }
+  // the officer at your window: a clean record pulled for speed often drives off with a warning
+  function rsTicket(st) {
+    if (/^\d+ in a/.test(st.why || '') && !((S.heat || 0) >= 1) && !(S.jail && S.jail.warrant) && copRand() < RS.WARN) {
+      st.step = 'done'; copEnd('👮 "Slow it down out here." Let off with a warning.', 'good'); return;
+    }
+    st.step = 'ticket'; openMenu(copTicketMenu);
+  }
+  // ==== street racing scene: police ease up (end) ====
   function copChase(why) {
     const was = COP.phase; COP.phase = 'chase'; COP.call = null; COP.calls = []; if (COP.warn) COP.warn = null; COP.unseenT = 0; COP.bustT = 0; COP.seen = true; COP.lastSeen = copMe(); COP.chaseT = 0;
     if (COP.stop) { const u = COP.stop.u; if (u) copOfficerGone(u); COP.stop = null; closeMenu(); }
@@ -26004,7 +26049,7 @@ body.phoning #copbar,body.creating #copbar,body.indoors #copbar{display:none}`;
     }
     // patrols cruise the city around you; far ones go home
     for (const u of COP.units.slice()) if (u.mode !== 'park' && Math.hypot(u.x - mx, u.z - mz) > (/^(chase|npcx|scx|scar|perim)$/.test(u.mode) ? 900 : 640) && !(u.mode === 'patrol' && copPeerNear(u.x, u.z, 260) && Math.hypot(u.x - mx, u.z - mz) < 1100)) copKill(u);
-    const patrols = COP.units.filter(u => u.mode === 'patrol').length + copRemNear(mx, mz, 450), want = Math.max(1, (inTown(mx, mz) ? (phone ? 2 : 3) : 1) - ccCut(mx, mz));
+    const patrols = COP.units.filter(u => u.mode === 'patrol').length + copRemNear(mx, mz, 450), want = Math.max(1, (inTown(mx, mz) ? (phone ? 2 : 3) : 1) - ccCut(mx, mz) - (rsScene(mx, mz) ? 1 : 0));
     if (patrols < want && COP.phase !== 'chase') { const e = copEntry(mx, mz, 180, 420); if (e) { const u = copUnit(copRand() < 0.6 ? 'charger' : 'tahoe', e[0], e[1], 0, 'patrol'); copOnRoad(u, e[0], e[1]); } }
   }
   function copRespond(mx, mz, extra) {
@@ -26070,6 +26115,7 @@ body.phoning #copbar,body.creating #copbar,body.indoors #copbar{display:none}`;
     drv.px = drv.x; drv.pz = drv.z;
   }
   function copStep(dt) {
+    try { rsTick(); } catch (e) {}
     if (!HOOD.ready || !S || !worldOn || !driving || inside || ROLL.on || STRIP.on) {   // (the cops hold off while a race is organized on I-20)
     for (const u of COP.units) u.g.visible = false; for (const r of CNET.rem.values()) { r.g.visible = false; if (r.officer) r.officer.P.wrap.visible = false; } if (COP.snd) COP.snd.g.gain.value = 0; if (COP.pill && !COP.pill.hidden) COP.pill.hidden = true; if (S) COP.heat0 = S.heat || 0; return; }
     COP.T += dt; COP.spawnT -= dt;
@@ -26124,12 +26170,12 @@ body.phoning #copbar,body.creating #copbar,body.indoors #copbar{display:none}`;
         const w = COP.units.filter(u => u.sawT === COP.T && u.mode !== 'park')[0] || COP.units.filter(u => u.sawT === COP.T)[0];
         if ((S.heat || 0) >= 2 && w && Math.hypot(w.x - mx, w.z - mz) < (incar ? 60 : 40)) copChase('Units have eyes on a wanted suspect.');
         else if (w && incar && (S.heat || 0) >= 1 && Math.hypot(w.x - mx, w.z - mz) < 60) { if (w.mode === 'park') { w.off = true; w.home && (w.home.units = w.home.units.filter(o => o !== w)); } copNotice(w, 'Your plate came back with a warrant'); }
-        else if (w && incar && mySp > 36 && Math.hypot(w.x - mx, w.z - mz) < 70) { if (w.mode === 'park') { w.off = true; w.home && (w.home.units = w.home.units.filter(o => o !== w)); } copNotice(w, `${Math.round(mySp * 2.237)} in a 45`); }
+        else if (w && incar && Math.hypot(w.x - mx, w.z - mz) < 70 && rsSpeedStop(mx, mz, mySp, dt)) { if (w.mode === 'park') { w.off = true; w.home && (w.home.units = w.home.units.filter(o => o !== w)); } copNotice(w, `${Math.round(mySp * 2.237)} in a ${inTown(mx, mz) ? 45 : 70}`); }
       }
       if (!seen && COP.phase === 'none' && (frame & 3) === 0) {
         const r = [...CNET.rem.values()].find(r => !r.lights && copSees(r, mx, mz, 85));
         if (r && (S.heat || 0) >= 2 && Math.hypot(r.x - mx, r.z - mz) < (incar ? 60 : 40)) { copTake(r); copChase('Units have eyes on a wanted suspect.'); }
-        else if (r && incar && Math.hypot(r.x - mx, r.z - mz) < 60 && ((S.heat || 0) >= 1 || mySp > 36)) copNotice(copTake(r), (S.heat || 0) >= 1 ? 'Your plate came back with a warrant' : `${Math.round(mySp * 2.237)} in a 45`);
+        else if (r && incar && Math.hypot(r.x - mx, r.z - mz) < 60 && ((S.heat || 0) >= 1 || rsSpeedStop(mx, mz, mySp, dt * 4))) copNotice(copTake(r), (S.heat || 0) >= 1 ? 'Your plate came back with a warrant' : `${Math.round(mySp * 2.237)} in a ${inTown(mx, mz) ? 45 : 70}`);
       }
     } else if (COP.phase === 'notice') {
       const u = COP.unitStop; if (!u || u.gone) { COP.phase = 'none'; return; }
@@ -26143,11 +26189,11 @@ body.phoning #copbar,body.creating #copbar,body.indoors #copbar{display:none}`;
     } else if (COP.phase === 'stop') {
       const st = COP.stop, u = st.u; st.t += dt;
       if (Math.hypot(drv.x - st.x, drv.z - st.z) > 4 || (incar && mySp > 3)) { copHeat(1); copChase('Suspect fled a traffic stop.'); }
-      else if (st.step === 'approach' && st.parked) { if (copOfficer(u)) st.step = 'walk'; else { st.step = 'ticket'; openMenu(copTicketMenu); } }
+      else if (st.step === 'approach' && st.parked) { if (copOfficer(u)) st.step = 'walk'; else rsTicket(st); }
       else if (st.step === 'approach' && st.t > 14) { u.x = st.px; u.z = st.pz; u.yaw = st.yaw; u.sp = 0; st.parked = true; }
       else if (st.step === 'walk' && u.officer) {
         const lx = -Math.cos(st.yaw), lz = Math.sin(st.yaw), wx = st.x + lx * 1.55 - Math.sin(st.yaw) * 0.3, wz = st.z + lz * 1.55 - Math.cos(st.yaw) * 0.3;
-        if (copWalk(u.officer, wx, wz, dt, 1.9) < 0.3) { u.officer.yaw = Math.atan2(-(drv.x - u.officer.x), -(drv.z - u.officer.z)); u.officer.P.wrap.rotation.y = u.officer.yaw; st.step = 'ticket'; openMenu(copTicketMenu); }
+        if (copWalk(u.officer, wx, wz, dt, 1.9) < 0.3) { u.officer.yaw = Math.atan2(-(drv.x - u.officer.x), -(drv.z - u.officer.z)); u.officer.P.wrap.rotation.y = u.officer.yaw; rsTicket(st); }
       } else if (st.step === 'ticket' && u.officer) idlePerson(u.officer.P, performance.now() / 1000);
     } else if (COP.phase === 'search' && COP.call) {
       const c = COP.call; c.t += dt; COP.chaseT = (COP.chaseT || 0) + dt;
@@ -28889,7 +28935,7 @@ body.yd-fight #stick,body.yd-fight #walkhint,body.yd-fight #prompt,body.yd-fight
   window.__fleet = { PFL, copPack, copDress, PF_DEPTS, pfDept, pfSpec, pfFleet, pfGen, pfBoard, copK, copFleetKind, copLegacy, pfOk, pfSkipJail, pfNcStep, pfNews };
   // ==== police fleet (end) ====
   // test hooks
-  window.__cops = { copEyes, copWitnesses, copReport, copWitnessCall, gunsOut, CNET, copIn, copRemStep, copTake, step: copStep, populate: copPopulate, COP, COP_KINDS, copUnit, copKill, copChase, copNotice, copEnd, copBusted, copLights, copOnRoad, copPark, copPrecincts, copTicketMenu };
+  window.__cops = { copEyes, copWitnesses, copReport, copWitnessCall, gunsOut, CNET, copIn, copRemStep, copTake, step: copStep, populate: copPopulate, COP, COP_KINDS, copUnit, copKill, copChase, copNotice, copEnd, copBusted, copLights, copOnRoad, copPark, copPrecincts, copTicketMenu, RS, rsScene, rsEase, rsSpeedStop, rsTicket };
   })();
   // ==== police (end) ====
   // ==== realism (begin) ====
@@ -36153,9 +36199,9 @@ void main(){
     const P = c.eb && c.eb.pops; if (P && P.cut && P.co && gas > 0.6) PF.loud += dt * 0.8;
     PF.loud *= Math.exp(-dt / 3); PF.chkT -= dt; if (PF.chkT > 0) return; PF.chkT = 0.5;
     const C = window.__cops, B = document.body.classList; if (!C || PF.loud < 1.5 || Date.now() < PF.tkT || B.contains('strip-on') || B.contains('roll-on')) return;
-    if (C.COP.phase !== 'none') return;
-    const u = C.COP.units.find(u => u.mode !== 'park' && !u.gone && !u.lights && Math.hypot(u.x - drv.x, u.z - drv.z) < 55); if (!u || Math.random() > 0.35) return;
-    PF.tkT = Date.now() + 180000; PF.loud = 0;
+    if (C.COP.phase !== 'none' || (C.rsEase && C.rsEase(drv.x, drv.z))) return;
+    const u = C.COP.units.find(u => u.mode !== 'park' && !u.gone && !u.lights && Math.hypot(u.x - drv.x, u.z - drv.z) < 55); if (!u || Math.random() > 0.2) return;
+    PF.tkT = Date.now() + 300000; PF.loud = 0;
     C.copNotice(u, P && P.cut && P.co ? 'Open exhaust cutouts, way too loud' : 'Loud exhaust, flames out the tailpipe');
   }
   // ---- the buttons: CUTOUT (tap, or U) and 🔥 (hold, or I) ----
