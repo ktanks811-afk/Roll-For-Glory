@@ -40527,6 +40527,508 @@ ${Rd.warn.concat(mxWarn(D, Rd, Sd), Rd.fiH && Rd.fiH.kind !== 'turbo' && Sd.disp
   // ==== real engine bays (end) ====
   window.__px = { pxGarage, pxgItems, PX_CARS, T: id => CARS3D.done[id], PX_FITS, PX_GEO, PXG, PX_SLOTS, PX_FIN, pxCatalog, pxFit, pxBuild, pxInstall, pxRemove, pxSum, pxKey, pxList, pxHome, pxSlot, pxSheet, pxUnder, pxExOf, pxApply, pxBrakes, pxbApply, PXB_SPEC, PXB_G, pxEngOf, pxEngPage, pxDrvOf, pxDrvPage, pxAudio, pxAudOf, pxAudBox, audioBuild: c => audioBuild(c), pxInterior, pxHasInt, pxSteer, pxCabin, pxBelly, pxdCat, pxLand, pxDeck, carData, rowsOf: cat => PARTS.rows.filter(p => p.cat === cat && partFits(p, carOf(S.car.id))), veh: c => vehOf(c, partsKg(c)), kg: c => partsKg(c), myBuild: () => myBuild(), cleanBuild: b => cleanBuild(b) };
   // ==== aftermarket parts (end) ====
+  // ==== texas trunks (begin) ====
+  // Kimari 2026-12-07: "Let's make trunks very customizable like the Texas style". The Houston / Texas slab trunk, done on
+  // every car whose trunk, hatch or liftgate lifts: a pop-trunk motor (the lid rises on its own, slow, on two chrome
+  // actuators, and stands up tall), a fiberglass liner molded to that lid's own underside (suede, candy, chrome, diamond
+  // stitch, carbon or paint matched), a smoked acrylic display panel on it with neon lettering in Old English, script or
+  // block, up to four screens (equalizer, your message, a waving Texas flag), LED strips that run solid, chase, pulse or
+  // hit with the bass, a speaker wall on the sub box (6.5 in. mids, bullet tweeters, LED rings, an etched plexi panel),
+  // and a fifth wheel on the back bumper (wire wheel on a vogue tire, 84 elbows poking, or a chrome or paint matched cover).
+  // Everything is measured off the car's own model (the lid's underside, its hinge, the box in the trunk, the bumper), so
+  // it fits each car. It saves on the car (c.trk), shows in the bay as you pick it, and rides on the online build; when you
+  // pop your trunk, everyone on the server sees it go up.
+  const TK = { fits: new Map(), geo: new Map(), txt: new Map(), dot: null, fl: null, t0: performance.now() };
+  const TK_LIN = { fib: ['Fiberglass, paint matched', 'Molded to the lid, sprayed in your body color', 1400], sue: ['Suede', 'Wrapped in suede', 1800], cnd: ['Candy paint', 'Fiberglass shot in candy over silver base, then clear', 2600],
+    chr: ['Chrome mirror', 'Fiberglass skinned in mirror chrome', 3400], dia: ['Diamond stitch leather', 'Quilted leather, diamond pattern', 3000], cf: ['Carbon fiber', 'Gloss carbon twill', 2900] };
+  const TK_LINC = { sue: [['Black', '#141416'], ['Candy red', '#8e0f18'], ['Royal purple', '#4a1d7a'], ['Baby blue', '#7fb4e0'], ['Bone white', '#e6dfd2'], ['Tan', '#a07a52']],
+    cnd: [['Candy red', '#a00a16'], ['Candy blue', '#0d3fb0'], ['Candy purple', '#5b14a0'], ['Candy green', '#0a7a2e'], ['Candy gold', '#b8860b'], ['Candy orange', '#c8460a'], ['Candy pink', '#c0186a']],
+    dia: [['Black', '#121214'], ['White', '#ece8e0'], ['Red', '#8a0e16'], ['Cognac', '#7a4220']] };
+  const TK_FONTS = { olde: ['Old English', '"UnifrakturMaguntia", "Old English Text MT", serif', 1.0], scr: ['Script', '"Pacifico", "Snell Roundhand", "Brush Script MT", cursive', 0.85], blk: ['Block', '"Archivo Black", "Arial Black", Impact, sans-serif', 0.9], gli: ['Glitch', '"Bungee", Impact, sans-serif', 0.85] };
+  const TK_COLS = [['Neon red', '#ff2433'], ['Ice blue', '#43b8ff'], ['Royal purple', '#a43cff'], ['Toxic green', '#2aff7a'], ['Hot pink', '#ff3fae'], ['Glitch amber', '#ffb636'], ['Cold white', '#eef4ff'], ['Candy gold', '#ffd24a']];
+  const TK_PRESETS = ['MURDA WORTH', 'STOP SIX', '817', 'TEXAS MADE', 'SLAB LIFE', 'CANDY GANG', 'GLITCH', 'H-TOWN', 'TRILL', 'COWTOWN'];
+  const TK_SM = { eq: ['Equalizer', 'Bars that jump with the music'], msg: ['Your message', 'Your lettering scrolling across'], flag: ['Texas flag', 'The Lone Star flag waving'] };
+  const TK_LP = { sol: ['Solid', 'Steady on'], chs: ['Chase', 'Runs around the lid'], pls: ['Pulse', 'Breathes slow'], bas: ['On the bass', 'Hits when the subs hit'] };
+  const TK_FW = { wire: ['Wire wheel on a vogue', 'Chrome wire wheel, knock-off spinner, striped vogue tire', 2400], poke: ['84s poking', 'Chrome elbows sticking straight out the back', 3600], cover: ['Chrome cover', 'A hard chrome continental cover with a medallion', 2100], pcov: ['Paint matched cover', 'The cover sprayed in your body color, chrome ring', 2300] };
+  const TK_VOG = [['Gold and white', '#d4a72c'], ['Red and white', '#c8141c'], ['Blue and white', '#1c4fd0'], ['Purple and white', '#7a2ad0'], ['All white', '#f2f0ea']];
+  const TK_PRICE = { pop: 2800, txt: 1200, retxt: 250, scr: 950, led: 600, wall: 1900, rng: 450, plx: 1100 };
+  const tkHex = s => typeof s === 'string' && /^#[0-9a-f]{6}$/.test(s) ? s : '';
+  const tkTxt = s => typeof s === 'string' ? s.replace(/[^A-Za-z0-9 !&'.#$\-]/g, '').replace(/\s+/g, ' ').trim().slice(0, 18) : '';
+  // what a car wears, checked and filled in; null when its trunk is stock
+  function tkOpts(c) {
+    const t = c && c.trk; if (!t || typeof t !== 'object') return null;
+    const o = { pop: t.pop ? 1 : 0, lin: TK_LIN[t.lin] ? t.lin : '', lc: tkHex(t.lc), txt: tkTxt(t.txt), fnt: TK_FONTS[t.fnt] ? t.fnt : 'olde', tc: tkHex(t.tc) || '#ff2433',
+      sc: clamp(t.sc | 0, 0, 4), sm: TK_SM[t.sm] ? t.sm : 'eq', led: tkHex(t.led), lp: TK_LP[t.lp] ? t.lp : 'sol', wall: t.wall ? 1 : 0, rng: t.rng ? 1 : 0, plx: t.plx ? 1 : 0, fw: TK_FW[t.fw] ? t.fw : '', fwc: tkHex(t.fwc) || '#d4a72c' };
+    return o.pop || o.lin || o.txt || o.sc || o.led || o.wall || o.rng || o.plx || o.fw ? o : null;
+  }
+  const tkSet = (x, ch) => { x.trk = Object.assign({}, x.trk || {}, ch); };
+
+  // ---- fitting: the lid's own underside, its hinge, a display rectangle on it, the struts, the bumper for a fifth wheel ----
+  function tkFit(id) {
+    if (TK.fits.has(id)) return TK.fits.get(id); const T = CARS3D.done[id], F = T && pxFit(id); if (!F) return null;
+    let R = null; try { R = tkMeasure(id, T, F, 0);
+      // a liftgate or hatch stands near upright when shut: measure it open, where its inside faces down like a trunk lid's does
+      if (R && !R.lid && /^(hatch|liftgate|liftback|tailgate)$/.test(R.rear)) { const P = T.panels.find(p => p.name === F.rear), R2 = P && P.open < 0 ? tkMeasure(id, T, F, P.open) : null; if (R2 && R2.lid) { R.lid = R2.lid; R.lid.wall = null; } }
+    } catch (e) { console.warn('trunk fit ' + id, e); }
+    TK.fits.set(id, R); return R;
+  }
+  function tkMeasure(id, T, F, phi) {
+    const R = { id, lid: null, fw: null, rear: F.rear }, P = T.panels.find(p => p.name === F.rear);
+    if (!P || P.axis !== 'z' || !(P.open < 0) || !PX_CARS[id] || PX_CARS[id][0] === 'c8') return R;   // trucks' tailgates drop, the G 63's door swings, the C8's hatch is the engine cover
+    const g = F.g, x0 = F.x0, nx = F.nx, nz = F.nz, N = nx * nz, lu = new Float32Array(N).fill(9), lt = new Float32Array(N).fill(-9), gl = new Uint8Array(N);
+    const M = new THREE.Matrix4().fromArray(P.pm).multiply(new THREE.Matrix4().compose(new THREE.Vector3().fromArray(P.pos), new THREE.Quaternion().setFromEuler(new THREE.Euler(P.rot[0], P.rot[1], P.rot[2] + (phi || 0))), new THREE.Vector3().fromArray(P.scale)));
+    const A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3();
+    const put = (x, y, z, glass) => { const ix = (x - x0) / g | 0, iz = Math.abs(z) / g | 0; if (ix < 0 || ix >= nx || iz >= nz) return; const a = ix * nz + iz; if (glass) { gl[a] = 1; return; } if (y < lu[a]) lu[a] = y; if (y > lt[a]) lt[a] = y; };
+    for (const q of P.parts) { const mt = T.mats[q.mat]; if (mt && mt.isMeshBasicMaterial) continue; const glass = !!(mt && mt.transparent && mt.opacity < 0.9), p = q.geo.attributes.position.array;
+      for (let i = 0; i + 8 < p.length; i += 9) { A.set(p[i], p[i + 1], p[i + 2]).applyMatrix4(M); B.set(p[i + 3], p[i + 4], p[i + 5]).applyMatrix4(M); C.set(p[i + 6], p[i + 7], p[i + 8]).applyMatrix4(M);
+        const L = Math.max(A.distanceTo(B), A.distanceTo(C), B.distanceTo(C)), n = Math.min(50, Math.ceil(L / (g * 0.6)));
+        for (let a = 0; a <= n; a++) for (let b = 0; a + b <= n; b++) { const u = a / n, w = b / n, t = 1 - u - w; put(A.x * t + B.x * u + C.x * w, A.y * t + B.y * u + C.y * w, A.z * t + B.z * u + C.z * w, glass); } } }
+    const hinge = new THREE.Vector3().fromArray(P.pos).applyMatrix4(new THREE.Matrix4().fromArray(P.pm));
+    // ---- the fifth wheel: on the bumper, under the lid's back edge (trunks only) ----
+    if (F.rear === 'trunk' && !phi) { let yl = NaN; for (let ix = 0; ix < nx; ix++) { const v = F.deck[ix * nz]; if (v > -8) { yl = v; break; } }
+      if (yl > 0.6) { let Rt = 0.335, cy = clamp(yl - Rt - 0.04, Rt + 0.14, 0.74); if (cy - Rt < 0.13) Rt = Math.max(0.27, cy - 0.13);
+        const bx = F.back(0, cy - 0.16, cy + 0.12), by = F.back(0.3, cy - 0.32, cy - 0.12); if (bx < 8) R.fw = { x: Math.min(bx, by < 8 ? by : 9) - 0.045, y: cy, R: Rt, yb: F.back(0, 0.1, 0.35) }; } }
+    // ---- the lid: thin metal (not the glass, not the part that wraps down the back), eroded off its edges ----
+    let mask = new Uint8Array(N); for (let a = 0; a < N; a++) mask[a] = lt[a] > -8 && !gl[a] && lt[a] - lu[a] < (phi ? 0.24 : 0.1) ? 1 : 0;
+    const erode = m => { const o = new Uint8Array(N); for (let i = 0; i < nx; i++) for (let k = 0; k < nz; k++) { if (!m[i * nz + k]) continue; let ok = 1; for (const [di, dk] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const ii = i + di, kk = Math.abs(k + dk + (k + dk < 0 ? 1 : 0)) - (k + dk < 0 ? 1 : 0); if (ii < 0 || ii >= nx || kk >= nz || !m[ii * nz + Math.max(0, kk)]) { ok = 0; break; } } o[i * nz + k] = ok; } return o; };
+    mask = erode(erode(mask));
+    let cnt = 0, raw = 0, gls = 0; for (let a = 0; a < N; a++) { cnt += mask[a]; if (lt[a] > -8) raw++; if (gl[a]) gls++; } R.why = `cells ${raw} glass ${gls} kept ${cnt}`; if (cnt * g * g * 2 < 0.22) return R;
+    // the liner's top: just under the lowest bit of the lid around each cell, smoothed, never above it
+    const mn = new Float32Array(N).fill(9); for (let i = 0; i < nx; i++) for (let k = 0; k < nz; k++) { if (!mask[i * nz + k]) continue; let m = 9; for (let di = -1; di <= 1; di++) for (let dk = -1; dk <= 1; dk++) { const ii = i + di, kk = Math.abs(k + dk + (k + dk < 0 ? 1 : 0)) - (k + dk < 0 ? 1 : 0); if (ii < 0 || ii >= nx || kk < 0 || kk >= nz) continue; const v = lu[ii * nz + kk]; if (v < m) m = v; } mn[i * nz + k] = m - 0.005; }
+    let top = mn.slice(); for (let pass = 0; pass < 3; pass++) { const o = top.slice(); for (let i = 0; i < nx; i++) for (let k = 0; k < nz; k++) { const a = i * nz + k; if (!mask[a]) continue; let s = 0, n = 0; for (let di = -1; di <= 1; di++) for (let dk = -1; dk <= 1; dk++) { const ii = i + di, kk = Math.abs(k + dk + (k + dk < 0 ? 1 : 0)) - (k + dk < 0 ? 1 : 0); if (ii < 0 || ii >= nx || kk < 0 || kk >= nz || !mask[ii * nz + kk]) continue; s += top[ii * nz + kk]; n++; } o[a] = Math.min(s / n, mn[a]); } top = o; }
+    // a plane through it (y = a + b x), for the display panel
+    let sx = 0, sy = 0, sxx = 0, sxy = 0, sn = 0; for (let i = 0; i < nx; i++) for (let k = 0; k < nz; k++) if (mask[i * nz + k]) { const x = x0 + (i + 0.5) * g, y = top[i * nz + k]; sx += x; sy += y; sxx += x * x; sxy += x * y; sn++; }
+    const pb = (sn * sxy - sx * sy) / Math.max(1e-9, sn * sxx - sx * sx), pa = (sy - pb * sx) / sn;
+    const wid = i => { let w = 0; for (let k = 0; k < nz; k++) { if (!mask[i * nz + k]) break; w = (k + 1) * g; } return w; };
+    let wmax = 0, imin = nx, imax = -1; for (let i = 0; i < nx; i++) { const w = wid(i); if (w > 0) { imin = Math.min(imin, i); imax = Math.max(imax, i); } wmax = Math.max(wmax, w); }
+    let rect = null;
+    for (let f = 0.8; f > 0.45 && !rect; f -= 0.08) { const hz = wmax * f; let best = [0, -1, -1], run = 0, st = 0;
+      for (let i = 0; i <= nx; i++) { if (i < nx && wid(i) >= hz + 0.02) { if (!run) st = i; run++; if (run > best[0]) best = [run, st, i]; } else run = 0; }
+      if (best[0] * g >= 0.3) rect = { xa: x0 + best[1] * g + 0.04, xb: x0 + (best[2] + 1) * g - 0.04, hz }; }
+    if (!rect) { R.why += ' no rect'; return R; }
+    const TH = 0.014; let off = -9; for (let i = 0; i < nx; i++) { const x = x0 + (i + 0.5) * g; if (x < rect.xa - g || x > rect.xb + g) continue; for (let k = 0; k * g < rect.hz + g; k++) { const a = i * nz + k; if (mask[a]) off = Math.max(off, pa + pb * x - (top[a] - TH)); } }
+    rect.pa = pa; rect.pb = pb; rect.off = off + 0.012;
+    // how far the lid goes up: a trunk stands up a touch past straight; a hatch or liftgate only a little past stock
+    const a0 = Math.atan(pb), stock = -P.open, pop = F.rear === 'trunk' ? clamp(Math.PI / 2 + a0 + 0.06, stock, 1.95) : stock + 0.18;
+    // two actuators: from the trunk wall near the hinge to the lid, a third of the way back
+    const xB = clamp(hinge.x - 0.3, x0 + imin * g + 0.05, x0 + imax * g - 0.05), iB = clamp((xB - x0) / g | 0, 0, nx - 1), zs = Math.max(0.2, wid(iB) - 0.06);
+    let yB = -9; for (let k = 0; k < nz; k++) if (mask[iB * nz + k]) yB = Math.max(yB, top[iB * nz + k]); if (yB < -8) yB = pa + pb * xB;
+    // the trunk floor (the body under the lid, a hand below it) and the room for a speaker wall at the front of the trunk
+    let wall = null; { const fl = []; const mask0 = new Uint8Array(N); for (let a = 0; a < N; a++) mask0[a] = lt[a] > -8 ? 1 : 0; const hi = new Float32Array(N).fill(-9);
+      for (const q of T.body) { const mt = T.mats[q.mat]; if (mt && (mt.transparent || mt.isMeshBasicMaterial)) continue; const pp = q.geo.attributes.position.array;
+        for (let i = 0; i + 8 < pp.length; i += 9) { A.set(pp[i], pp[i + 1], pp[i + 2]); B.set(pp[i + 3], pp[i + 4], pp[i + 5]); C.set(pp[i + 6], pp[i + 7], pp[i + 8]); const L = Math.max(A.distanceTo(B), A.distanceTo(C), B.distanceTo(C)), n = Math.min(40, Math.ceil(L / (g * 0.6)));
+          for (let a = 0; a <= n; a++) for (let b = 0; a + b <= n; b++) { const u = a / n, w = b / n, t = 1 - u - w, x = A.x * t + B.x * u + C.x * w, y = A.y * t + B.y * u + C.y * w, z = A.z * t + B.z * u + C.z * w, ix = (x - x0) / g | 0, iz = Math.abs(z) / g | 0;
+            if (ix < 0 || ix >= nx || iz >= nz) continue; const c = ix * nz + iz; if (mask0[c] && y > 0.12 && y < lu[c] - 0.14 && y > hi[c]) hi[c] = y; } } }
+      for (let a = 0; a < N; a++) if (mask[a] && hi[a] > -8) fl.push(hi[a]); fl.sort((p, q) => p - q);
+      const floor = fl.length > 8 ? fl[fl.length >> 1] : NaN, xf = hinge.x - 0.44, ib = clamp((xf - x0) / g | 0, 0, nx - 1);
+      if (floor > 0.1) { let zw = 0; for (let k = 0; k < nz; k++) { if (!mask0[ib * nz + k]) break; zw = (k + 1) * g; } zw = Math.min(zw * 0.92, F.hw - 0.12) - 0.04; let y1 = 9;
+        for (let i = ib; i < nx && x0 + i * g < xf + 0.3; i++) for (let k = 0; k * g < zw; k++) { const v = lu[i * nz + k]; if (v < 8) y1 = Math.min(y1, v); }
+        y1 -= 0.035; if (y1 - floor > 0.26 && zw > 0.4) wall = { xf, y0: floor + 0.01, y1, zw }; } }
+    R.lid = { inv: M.clone().invert(), phi: phi || 0, wall: phi ? null : wall, mask, top, TH, rect, pop, stock, hinge: [hinge.x, hinge.y], strut: { A: [hinge.x - 0.05, Math.max(0.45, hinge.y - 0.3), zs], B: [xB, yB - 0.03, zs] }, area: cnt * g * g * 2 };
+    return R;
+  }
+
+  // ---- geometry ----
+  const tkK = () => ({ m: new Map(), b(mat, host = 'inner') { const k = mat + '|' + host; let B = this.m.get(k); if (!B) this.m.set(k, B = { t: [], mat, host }); return B; } });
+  // the liner: a slab under the lid's mask, its top on the measured underside
+  function tkLiner(F, L, B) {
+    // rows down the lid, each as wide as the lid is there (smoothed, corners rounded), so the edges run clean instead of stepping cell by cell
+    const { mask, top, TH } = L, g = F.g, nx = F.nx, nz = F.nz, x0 = F.x0, rows = [];
+    for (let i = 0; i < nx; i++) { let w = 0; for (let k = 0; k < nz; k++) { if (!mask[i * nz + k]) break; w = (k + 1) * g; } if (w > g * 2) rows.push([i, w]); else if (rows.length) break; }
+    if (rows.length < 3) return; const n = rows.length, ws = rows.map(r => r[1]);
+    const sm = ws.map((w, i) => { let s = 0, c = 0; for (let d = -2; d <= 2; d++) { const v = ws[i + d]; if (v != null) { s += v; c++; } } return Math.min(w, s / c) - g * 0.35; });
+    const rc = 0.07, len = n * g;
+    const hAt = (i, z) => { const k = clamp(Math.abs(z) / g - 0.5, 0, nz - 1), k0 = Math.floor(k), k1 = Math.min(nz - 1, k0 + 1), u = k - k0, a = mask[i * nz + k0] ? top[i * nz + k0] : NaN, b = mask[i * nz + k1] ? top[i * nz + k1] : a; return isNaN(a) ? b : a * (1 - u) + b * u; };
+    const NS = 26, V = [];
+    for (let r = 0; r < n; r++) { const [i] = rows[r], e = Math.min(r + 0.5, n - r - 0.5) * g, f = e < rc ? Math.max(0.35, Math.sqrt(1 - Math.pow(1 - e / rc, 2))) : 1, w = sm[r] * f, x = x0 + (i + 0.5) * g, R = [];
+      for (let j = 0; j <= NS; j++) { const z = (j / NS * 2 - 1) * w, y = hAt(i, Math.min(Math.abs(z), sm[r] - g * 0.5)); R.push([x, y, z]); } V.push(R); }
+    const up = (r, j) => V[r][j], dn = (r, j) => { const p = V[r][j]; return [p[0], p[1] - TH, p[2]]; }, tris = [];
+    for (let r = 0; r + 1 < n; r++) for (let j = 0; j < NS; j++) {
+      const a = [r, j], b = [r, j + 1], c = [r + 1, j + 1], d = [r + 1, j], U = q => up(q[0], q[1]), D = q => dn(q[0], q[1]);
+      tris.push([U(a), U(b), U(c)], [U(a), U(c), U(d)], [D(a), D(c), D(b)], [D(a), D(d), D(c)]);
+      const edge = (P, Q) => tris.push([U(P), D(P), D(Q)], [U(P), D(Q), U(Q)]);
+      if (r === 0) edge(a, b); if (j === NS - 1) edge(b, c); if (r + 2 === n) edge(c, d); if (j === 0) edge(d, a); }
+    pxSolid(B, tris);
+  }
+  // the display panel's frame: x along the lid (xa = the back edge, which is the top once it's up), z across, d down off the plane
+  const tkP = (r, x, z, d) => [x, r.pa + r.pb * x - r.off - d, z];
+  function tkSlab(B, r, xa, xb, za, zb, d0, d1) { const ring = z => [tkP(r, xa, z, d0), tkP(r, xb, z, d0), tkP(r, xb, z, d1), tkP(r, xa, z, d1)]; pxSweep(B, [ring(za), ring(zb)]); }
+  const tkRR = (xa, xb, za, zb, rc, n = 5) => { const o = [], C = [[xa + rc, zb - rc, Math.PI, 1.5 * Math.PI], [xb - rc, zb - rc, 1.5 * Math.PI, 2 * Math.PI], [xb - rc, za + rc, 0, 0.5 * Math.PI], [xa + rc, za + rc, 0.5 * Math.PI, Math.PI]];
+    for (const [cx, cz, s, e] of C) for (let i = 0; i <= n; i++) { const a = s + (e - s) * i / n; o.push([cx + Math.cos(a) * rc, cz + Math.sin(a) * rc]); } o.push(o[0]); return o; };   // a rounded rectangle, closed
+  // layout on the display: the lettering on top (toward the lid's back edge), the screens under it
+  function tkLayout(r, o) {
+    const L = r.xb - r.xa, W = r.hz * 2, out = { text: null, scr: [] }, n = o.sc, hasT = !!o.txt;
+    if (hasT) { const h = n ? Math.min(L * 0.36, W * 0.24) : Math.min(L * 0.62, W * 0.3), xa = n ? r.xa + 0.03 : (r.xa + r.xb) / 2 - h / 2; out.text = { xa, xb: xa + h, za: -r.hz + 0.04, zb: r.hz - 0.04 }; }
+    if (n) { const ya = hasT ? out.text.xb + 0.03 : r.xa + 0.04, yb = r.xb - 0.04, H = yb - ya, gap = 0.035;
+      if (n === 4) { let w = (W - gap * 3) / 2, h = w * 9 / 16; if (h * 2 + gap > H) { h = (H - gap) / 2; w = h * 16 / 9; } const tot = w * 2 + gap, x1 = ya + (H - h * 2 - gap) / 2;
+        for (let rr = 0; rr < 2; rr++) for (let cc = 0; cc < 2; cc++) out.scr.push({ xa: x1 + rr * (h + gap), xb: x1 + rr * (h + gap) + h, za: -tot / 2 + cc * (w + gap), zb: -tot / 2 + cc * (w + gap) + w }); }
+      else { let w = (W - gap * (n + 1)) / n, h = w * 9 / 16; if (h > H) { h = H; w = h * 16 / 9; } w = Math.min(w, 0.62); h = w * 9 / 16; const tot = n * w + (n - 1) * gap, x1 = ya + (H - h) / 2;
+        for (let i = 0; i < n; i++) out.scr.push({ xa: x1, xb: x1 + h, za: -tot / 2 + i * (w + gap), zb: -tot / 2 + i * (w + gap) + w }); } }
+    return out;
+  }
+  // a flat ribbon along a path (LED strips), with u running along it for the dots; W(i) is the across direction
+  function tkRibbon(A, P, Wd, w, closed) {
+    let u = 0; const pos = A.p, uv = A.uv, idx = A.i; const n0 = pos.length / 3;
+    for (let i = 0; i < P.length; i++) { if (i) u += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1], P[i][2] - P[i - 1][2]) / 0.03; const d = Wd(i);
+      pos.push(P[i][0] - d[0] * w / 2, P[i][1] - d[1] * w / 2, P[i][2] - d[2] * w / 2, P[i][0] + d[0] * w / 2, P[i][1] + d[1] * w / 2, P[i][2] + d[2] * w / 2); uv.push(u, 0, u, 1); }
+    for (let i = 0; i + 1 < P.length; i++) { const a = n0 + i * 2; idx.push(a, a + 1, a + 3, a, a + 3, a + 2); }
+  }
+  function tkRibbonGeo(A) { if (!A.i.length) return null; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(A.p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(A.uv, 2)); g.setIndex(A.i); g.computeBoundingSphere(); g.userData.shared = true; return g; }
+  // a quad on the display (text, a screen): u runs across (+z, the viewer's right), v runs up (toward the lid's back edge)
+  function tkQuad(r, q, d, asp) { const g = new THREE.BufferGeometry(), a = tkP(r, q.xb, q.za, d), b = tkP(r, q.xb, q.zb, d), c = tkP(r, q.xa, q.zb, d), e = tkP(r, q.xa, q.za, d);
+    g.setAttribute('position', new THREE.Float32BufferAttribute([...a, ...b, ...c, ...a, ...c, ...e], 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(tkUV((q.zb - q.za) / (q.xb - q.xa), asp), 2)); g.computeBoundingSphere(); g.userData.shared = true; return g; }
+  // uvs that keep a texture's shape (asp = its width over height) on a quad of shape A: the spare room is the canvas's clear edge
+  function tkUV(A, asp) { let u0 = 0, u1 = 1, v0 = 0, v1 = 1; if (asp) { if (A > asp) { const k = A / asp; u0 = 0.5 - k / 2; u1 = 0.5 + k / 2; } else { const k = asp / A; v0 = 0.5 - k / 2; v1 = 0.5 + k / 2; } } return [u0, v0, u1, v0, u1, v1, u0, v0, u1, v1, u0, v1]; }
+  // the lid: liner, display panel, chrome trim, screen bezels; plus its LED strip and the quads for the lettering and screens
+  function tkLidGeo(id, F, L, o) {
+    const key = `${id}|lid|${o.lin ? 1 : 0}|${o.txt ? 1 : 0}|${o.sc}|${o.led ? 1 : 0}`; if (TK.geo.has(key)) return TK.geo.get(key);
+    const K = tkK(), r = Object.assign({}, L.rect), rib = { p: [], uv: [], i: [] }, out = { solids: [], led: null, text: null, scr: [] };
+    if (o.lin) tkLiner(F, L, K.b('lin', 'rear'));
+    if (!o.lin) r.off -= L.TH;   // no liner: the panel sits up against the lid
+    if (o.txt || o.sc) {
+      const zc = r.hz, D0 = -0.012, D1 = 0.006;
+      tkSlab(K.b('acr', 'rear'), r, r.xa, r.xb, -zc, zc, D0, D1);
+      pxTube(K.b('ch', 'rear'), tkRR(r.xa, r.xb, -zc, zc, 0.03).map(([x, z]) => tkP(r, x, z, D1 - 0.002)), 0.006, 6);
+      if (o.led) { const P = tkRR(r.xa + 0.02, r.xb - 0.02, -zc + 0.02, zc - 0.02, 0.025).map(([x, z]) => tkP(r, x, z, D1 + 0.0015)), C = [(r.xa + r.xb) / 2, 0];
+        tkRibbon(rib, P, i => { const p = P[i], dx = p[0] - C[0], dz = p[2] - C[1], l = Math.hypot(dx, dz) || 1; return [dx / l, 0, dz / l]; }, 0.012); }
+      const lay = tkLayout(r, o);
+      if (lay.text) out.text = tkQuad(r, lay.text, D1 + 0.002, 4);
+      for (const s of lay.scr) { tkSlab(K.b('tb', 'rear'), r, s.xa - 0.014, s.xb + 0.014, s.za - 0.014, s.zb + 0.014, D1 - 0.001, D1 + 0.012); out.scr.push(tkQuad(r, s, D1 + 0.0125)); }
+    }
+    out.solids = [...K.m.values()].filter(B => B.t.length).map(B => ({ geo: pxGeo(B), mat: B.mat, host: B.host })); out.led = tkRibbonGeo(rib);
+    TK.geo.set(key, out); return out;
+  }
+  // the speaker wall on the sub box (faces the back of the car, x down): mids and tweeters in the open board, LED rings, an etched plexi
+  function tkWallGeo(id, F, o, k) {
+    const key = `${id}|wall|${k}|${o.wall}|${o.rng}|${o.plx}|${o.txt ? 1 : 0}|${o.led ? 1 : 0}`; if (TK.geo.has(key)) return TK.geo.get(key);
+    let A = pxAudBox(F, k); const out = { solids: [], led: null, text: null }, K = tkK(), FK = tkFit(id), W = FK && FK.lid && FK.lid.wall;
+    if (!A && !W) { const U = tkUpWall(F, o, k); TK.geo.set(key, U); return U; }
+    if (!A) { if (!o.wall) { TK.geo.set(key, null); return null; } A = tkOwnWall(K, W, k, o); out.own = 1; }
+    const rib = { p: [], uv: [], i: [] }, { baf, amp, cones } = A, xf = baf[0], spk = [];
+    const free = (y, z, r) => { if (y - r < baf[1] + 0.025 || y + r > baf[4] - 0.025 || Math.abs(z) + r > Math.min(-baf[2], baf[5]) - 0.025) return false;
+      for (const c of cones) if (Math.hypot(y - c.p[1], z - c.p[2]) < c.R + r + 0.02) return false;
+      if (amp && y - r < amp[4] + 0.015 && Math.abs(z) - r < Math.max(-amp[2], amp[5])) return false;
+      for (const s of spk) if (Math.hypot(y - s[0], z - s[1]) < s[2] + r + 0.012) return false; return true; };
+    const ringF = (r, d) => i => { const a = i / 40 * Math.PI * 2; return [0, Math.cos(a), Math.sin(a)]; };
+    if (o.wall) {
+      for (const [r, step, kind] of [[0.082, 0.19, 'mid'], [0.036, 0.085, 'tw']]) for (let y = baf[4] - 0.03 - r; y > baf[1] + r; y -= step * 0.5) for (let z = 0; z < 1.2; z += step * 0.5) {
+        for (const s of z ? [1, -1] : [1]) if (free(y, z * s, r)) { spk.push([y, z * s, r]);
+          const c = [xf - 0.002, y, z * s];
+          if (kind === 'mid') { pxTurn(K.b('ch'), c, 0, [[0.004, r + 0.012], [-0.006, r + 0.012], [-0.009, r + 0.006], [-0.006, r]], 28);
+            pxTurn(K.b('cone'), c, 0, [[-0.004, r], [0.012, r * 0.7], [0.028, r * 0.34], [0.03, 0.001]], 24); pxTurn(K.b('ch'), [c[0] + 0.02, y, z * s], 0, [[0, r * 0.3], [-0.012, r * 0.22], [-0.016, r * 0.1], [-0.017, 0.002]], 16);
+            if (o.rng) tkRibbon(rib, Array.from({ length: 41 }, (_, i) => { const a = i / 40 * Math.PI * 2; return [xf - 0.01, y + Math.cos(a) * (r + 0.02), z * s + Math.sin(a) * (r + 0.02)]; }), i => { const a = i / 40 * Math.PI * 2; return [0, Math.cos(a), Math.sin(a)]; }, 0.007); }
+          else { pxTurn(K.b('tb'), c, 0, [[0.003, r + 0.006], [-0.006, r + 0.006], [-0.008, r]], 18); pxTurn(K.b('ch'), [c[0] - 0.008, y, z * s], 0, [[0, r * 0.8], [-0.012, r * 0.75], [-0.03, r * 0.45], [-0.042, r * 0.12], [-0.045, 0.002]], 18); } } }
+    }
+    if (o.rng) for (const c of cones) { const x = c.xf - 0.04, rr = c.R + 0.024;
+      tkRibbon(rib, Array.from({ length: 49 }, (_, i) => { const a = i / 48 * Math.PI * 2; return [x, c.p[1] + Math.cos(a) * rr, c.p[2] + Math.sin(a) * rr]; }), i => { const a = i / 48 * Math.PI * 2; return [0, Math.cos(a), Math.sin(a)]; }, 0.011); }
+    if (o.plx) { const xp = Math.min(...cones.map(c => c.xf)) - 0.08, ya = Math.max(baf[1] + 0.03, amp && amp[0] < xp + 0.02 ? amp[4] + 0.02 : 0), yb = baf[4] - 0.02, zw = Math.min(-baf[2], baf[5]) - 0.02;
+      if (yb - ya > 0.15) { pxBox(K.b('plx'), xp, (ya + yb) / 2, 0, 0.008, yb - ya, zw * 2);
+        for (const s of [-1, 1]) for (const yy of [ya + 0.03, yb - 0.03]) pxTube(K.b('ch'), [[xp + 0.004, yy, s * (zw - 0.03)], [xf - 0.002, yy, s * (zw - 0.03)]], 0.006, 8);   // four chrome standoffs back to the board
+        if (o.led) { const P = tkRR(ya, yb, -zw, zw, 0.02).map(([y, z]) => [xp - 0.005, y, z]); const yc = (ya + yb) / 2; tkRibbon(rib, P, i => { const dy = P[i][1] - yc, dz = P[i][2], l = Math.hypot(dy, dz) || 1; return [0, dy / l, dz / l]; }, 0.008); }
+        if (o.txt) { const h = Math.min((yb - ya) * 0.42, zw * 0.5), y0 = (ya + yb) / 2 - h / 2, g = new THREE.BufferGeometry(), x = xp - 0.0055, za = -zw * 0.85, zb = zw * 0.85;
+          g.setAttribute('position', new THREE.Float32BufferAttribute([x, y0, za, x, y0, zb, x, y0 + h, zb, x, y0, za, x, y0 + h, zb, x, y0 + h, za], 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(tkUV((zb - za) / h, 4), 2)); g.computeBoundingSphere(); g.userData.shared = true; out.text = g; } } }
+    out.solids = [...K.m.values()].filter(B => B.t.length).map(B => ({ geo: pxGeo(B), mat: B.mat, host: B.host })); out.led = tkRibbonGeo(rib);
+    TK.geo.set(key, out); return out;
+  }
+  // our own fiberglass wall across the front of the trunk (for a car whose box we can't build on): the subs you run, in a row or 2 by 2
+  function tkOwnWall(K, W, k, o) {
+    const { xf, y0, y1, zw } = W, H = y1 - y0, D = 0.3, n = k === 'q12' ? 4 : 2, R0 = { t10: 0.127, t12: 0.152, t15: 0.19, q12: 0.152 }[k] || 0.152;
+    pxBox(K.b(o.lin === 'fib' || o.lin === 'cnd' || o.lin === 'chr' || o.lin === 'cf' ? 'lin' : o.lin ? 'lin' : 'carp'), xf + D / 2, y0 + H / 2, 0, D, H, zw * 2);
+    pxTube(K.b('ch'), tkRR(y0 + 0.012, y1 - 0.012, -zw + 0.012, zw - 0.012, 0.03).map(([y, z]) => [xf - 0.004, y, z]), 0.006, 6);
+    const rows = n === 4 && H > R0 * 4 + 0.1 ? 2 : 1, cols = n / rows; let R = Math.min(R0, (H / rows - 0.05) / 2, (zw * 2 / cols - 0.06) / 2);
+    const cones = [], cz0 = -(cols - 1) / 2;
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) { const cy = rows === 2 ? y0 + H * (r ? 0.73 : 0.27) : y0 + H * 0.5, cz = (cz0 + c) * Math.min(zw * 2 / cols, R * 2 + 0.2), cc = [xf, cy, cz];
+      pxTube(K.b('ch'), Array.from({ length: 49 }, (_, i) => { const a = i / 48 * Math.PI * 2; return [xf - 0.004, cy + Math.cos(a) * (R + 0.008), cz + Math.sin(a) * (R + 0.008)]; }), 0.007, 8);
+      pxTurn(K.b('rub'), cc, 0, [[0.004, R], [-0.012, R - 0.013], [0.004, R - 0.026]], 40);
+      pxTurn(K.b('cone'), cc, 0, [[0.004, R - 0.024], [0.05, R * 0.42], [0.075, R * 0.3], [0.078, 0.002]], 36);
+      pxTurn(K.b('ch'), [xf + 0.05, cy, cz], 0, [[0, R * 0.32], [-0.014, R * 0.27], [-0.022, R * 0.14], [-0.024, 0.002]], 24);
+      cones.push({ p: cc, R: R + 0.008, xf: xf - 0.004 }); }
+    return { baf: [xf, y0, -zw, xf + 0.02, y1, zw], amp: null, cones };
+  }
+  // the cones of a box that fires up through the trunk floor: rings lie flat round them; the plexi is a deck over the box
+  function tkUpCones(F, k) { const T = CARS3D.done[F.id], v = T && T.audio && T.audio.subs && T.audio.subs[k]; if (!v || !(v.cones || []).length) return null;
+    const bb = parts => { const b = [9, 9, 9, -9, -9, -9]; for (const g of parts) { const p = g.geo.attributes.position.array; for (let i = 0; i < p.length; i++) { const a = i % 3; if (p[i] < b[a]) b[a] = p[i]; if (p[i] > b[a + 3]) b[a + 3] = p[i]; } } return b; };
+    const C = v.cones.map(c => { const b = bb(c.parts); return { p: c.pos, b, R: Math.max(b[3], b[5], -b[0], -b[2]), up: b[4] - b[1] < Math.min(b[3] - b[0], b[5] - b[2]) }; }); if (!C.every(c => c.up)) return null;
+    const box = bb(v.body); return { C, box }; }
+  function tkUpWall(F, o, k) {
+    const Q = tkUpCones(F, k); if (!Q || !(o.rng || o.plx)) return null; const K = tkK(), rib = { p: [], uv: [], i: [] }, out = { solids: [], led: null, text: null }, { C, box } = Q;
+    const yTop = Math.max(...C.map(c => c.p[1] + c.b[4]));
+    if (o.rng) for (const c of C) { const y = c.p[1] + c.b[4] + 0.006, rr = c.R + 0.022; tkRibbon(rib, Array.from({ length: 49 }, (_, i) => { const a = i / 48 * Math.PI * 2; return [c.p[0] + Math.cos(a) * rr, y, c.p[2] + Math.sin(a) * rr]; }), i => { const a = i / 48 * Math.PI * 2; return [Math.cos(a), 0, Math.sin(a)]; }, 0.012); }
+    if (o.plx) { const xa = Math.min(...C.map(c => c.p[0] - c.R)) - 0.05, xb = Math.max(...C.map(c => c.p[0] + c.R)) + 0.05, zw = Math.max(...C.map(c => Math.abs(c.p[2]) + c.R)) + 0.05, y = yTop + 0.07;
+      pxBox(K.b('plx'), (xa + xb) / 2, y, 0, xb - xa, 0.008, zw * 2);
+      for (const sx of [xa + 0.03, xb - 0.03]) for (const sz of [-1, 1]) pxTube(K.b('ch'), [[sx, y - 0.004, sz * (zw - 0.03)], [sx, yTop - 0.004, sz * (zw - 0.03)]], 0.006, 8);
+      if (o.led) { const P = tkRR(xa, xb, -zw, zw, 0.02).map(([x, z]) => [x, y + 0.005, z]), xc = (xa + xb) / 2; tkRibbon(rib, P, i => { const dx = P[i][0] - xc, dz = P[i][2], l = Math.hypot(dx, dz) || 1; return [dx / l, 0, dz / l]; }, 0.008); }
+      if (o.txt) { const za = -zw * 0.85, zb = zw * 0.85, h = Math.min((xb - xa) * 0.4, zw * 0.45), x0 = (xa + xb) / 2 - h / 2, yy = y + 0.0055, g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.Float32BufferAttribute([x0, yy, za, x0, yy, zb, x0 + h, yy, zb, x0, yy, za, x0 + h, yy, zb, x0 + h, yy, za], 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(tkUV((zb - za) / h, 4), 2)); g.computeBoundingSphere(); g.userData.shared = true; out.text = g; } }
+    out.solids = [...K.m.values()].filter(B => B.t.length).map(B => ({ geo: pxGeo(B), mat: B.mat, host: B.host })); out.led = tkRibbonGeo(rib); out.up = 1; return out;
+  }
+  // a lathe of a closed profile (d along x, r out from the axis) with no caps: a tire, a band of whitewall
+  function tkLathe(B, c, prof, n) { const T = [], m = prof.length, ring = ([d, r]) => { const o = []; for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; o.push([c[0] + d, c[1] + Math.cos(a) * r, c[2] + Math.sin(a) * r]); } return o; }, R = prof.map(ring);
+    for (let p = 0; p < m; p++) { const A = R[p], Bq = R[(p + 1) % m]; for (let i = 0; i < n; i++) { const j = (i + 1) % n; T.push([A[i], A[j], Bq[j]], [A[i], Bq[j], Bq[i]]); } } pxSolid(B, T); }
+  const tkBand = (B, c, d0, d1, r0, r1, n = 48) => tkLathe(B, c, [[d0, r0], [d0, r1], [d1, r1], [d1, r0]], n);
+  // the fifth wheel: tire faces back (x down), its front against the bumper
+  function tkFwGeo(id, W, kind) {
+    const key = `${id}|fw|${kind}`; if (TK.geo.has(key)) return TK.geo.get(key);
+    const K = tkK(), R = W.R, Rr = 0.19, wt = 0.2, xm = W.x - wt / 2, cy = W.y, c = [xm, cy, 0], ch = K.b('ch'), rub = K.b('rub');
+    tkLathe(rub, c, [[0.095, Rr], [0.1, Rr + 0.03], [0.1, R - 0.05], [0.09, R - 0.016], [0.07, R], [-0.07, R], [-0.09, R - 0.016], [-0.1, R - 0.05], [-0.1, Rr + 0.03], [-0.095, Rr]], 48);
+    if (kind === 'cover' || kind === 'pcov') {   // the hard cover: a can over the tire, a chrome face ring, a medallion
+      pxTurn(K.b(kind === 'pcov' ? 'pnt' : 'ch'), c, 0, [[0.09, R + 0.012], [-0.1, R + 0.012], [-0.112, R + 0.004], [-0.118, R - 0.02], [-0.12, 0.0015]], 48);
+      pxTube(ch, Array.from({ length: 49 }, (_, i) => { const a = i / 48 * Math.PI * 2; return [xm - 0.121, cy + Math.cos(a) * R * 0.72, Math.sin(a) * R * 0.72]; }), 0.008, 8);
+      pxTurn(ch, [xm - 0.12, cy, 0], 0, [[0, 0.075], [-0.006, 0.075], [-0.014, 0.06], [-0.018, 0.0015]], 32); pxTurn(K.b('vog'), [xm - 0.138, cy, 0], 0, [[0, 0.045], [-0.002, 0.045], [-0.003, 0.0015]], 28);
+    } else {
+      // the vogue: a white wall with a colored stripe in it
+      tkBand(K.b('wht'), c, -0.1035, -0.099, R - 0.112, R - 0.06);
+      tkBand(K.b('vog'), c, -0.1055, -0.102, R - 0.094, R - 0.08);
+      pxTurn(K.b('tb'), [xm + 0.06, cy, 0], 0, [[0, Rr], [0.012, Rr]], 40); tkBand(ch, c, -0.09, 0.06, Rr - 0.008, Rr);   // the drum behind the spokes, the chrome barrel round them
+      pxTube(ch, Array.from({ length: 49 }, (_, i) => { const a = i / 48 * Math.PI * 2; return [xm - 0.094, cy + Math.cos(a) * (Rr + 0.006), Math.sin(a) * (Rr + 0.006)]; }), 0.012, 8);
+      pxTurn(ch, [xm + 0.05, cy, 0], 0, [[0, 0.06], [-0.05, 0.058], [-0.08, 0.04], [-0.095, 0.03], [-0.1, 0.0015]], 24);
+      for (let i = 0; i < 40; i++) { const a = i / 40 * Math.PI * 2, inner = i % 2, b = a + (i % 4 < 2 ? 0.38 : -0.38), dh = inner ? -0.02 : -0.075, dr = inner ? -0.03 : -0.088;
+        pxTube(ch, [[xm + dh, cy + Math.cos(a) * 0.05, Math.sin(a) * 0.05], [xm + dr, cy + Math.cos(b) * (Rr - 0.004), Math.sin(b) * (Rr - 0.004)]], 0.0026, 5); }
+      // the knock-off: a center nut with two ears
+      pxTurn(ch, [xm - 0.1, cy, 0], 0, [[0, 0.034], [-0.025, 0.03], [-0.03, 0.0015]], 8);
+      for (const s of [1, -1]) pxTube(ch, [[xm - 0.115, cy, 0], [xm - 0.118, cy + s * 0.06, s * 0.012], [xm - 0.112, cy + s * 0.085, s * 0.02]], [0.014, 0.011, 0.006], 8, 0.45);
+      if (kind === 'poke') {   // the elbows: a chrome cone of spokes straight out the back
+        const tip = [xm - 0.36, cy, 0]; for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; pxTube(ch, [[xm - 0.09, cy + Math.cos(a) * 0.12, Math.sin(a) * 0.12], [xm - 0.24, cy + Math.cos(a + 0.18) * 0.05, Math.sin(a + 0.18) * 0.05], [tip[0] + 0.02, cy + Math.cos(a) * 0.012, Math.sin(a) * 0.012]], [0.007, 0.006, 0.004], 6); }
+        pxTurn(ch, tip, 0, [[0.03, 0.018], [0, 0.016], [-0.012, 0.0015]], 14); pxTurn(ch, [xm - 0.09, cy, 0], 0, [[0, 0.135], [-0.015, 0.13], [-0.02, 0.06], [-0.022, 0.0015]], 32); }
+    }
+    // the mount: a chrome platform off the bumper and a bar into the hub
+    const yb = cy - R - 0.018, xb = Math.max(W.x + 0.06, W.yb < 8 ? W.yb + 0.04 : W.x + 0.06);
+    pxPlate(ch, [[xm - wt / 2 - 0.02, yb - 0.012], [xb, yb - 0.012], [xb, yb + 0.012], [xm - wt / 2 - 0.02, yb + 0.012]], 0, 0.5);
+    pxTube(ch, [[xm + 0.05, cy, 0], [W.x + 0.12, cy, 0]], 0.028, 12);
+    for (const s of [-1, 1]) pxTube(ch, [[xm - 0.04, yb, s * 0.22], [xb - 0.01, yb + 0.05, s * 0.22], [xb + 0.06, yb + 0.07, s * 0.22]], 0.012, 8);
+    const out = { solids: [...K.m.values()].filter(B => B.t.length).map(B => ({ geo: pxGeo(B), mat: B.mat, host: B.host })) };
+    TK.geo.set(key, out); return out;
+  }
+
+  // ---- materials ----
+  function tkDot() { if (TK.dot) return TK.dot; const cv = document.createElement('canvas'); cv.width = 64; cv.height = 16; const k = cv.getContext('2d'); k.fillStyle = '#000'; k.fillRect(0, 0, 64, 16);
+    const g = k.createRadialGradient(32, 8, 0, 32, 8, 14); g.addColorStop(0, '#fff'); g.addColorStop(0.35, 'rgba(255,255,255,0.9)'); g.addColorStop(1, 'rgba(255,255,255,0.0)'); k.fillStyle = g; k.fillRect(0, 0, 64, 16);
+    const t = new THREE.CanvasTexture(cv); t.wrapS = THREE.RepeatWrapping; return TK.dot = t; }
+  const TK_MATS = {};
+  function tkShared(key, mk) { return TK_MATS[key] || (TK_MATS[key] = mk()); }
+  function tkMat(key, o, U) {
+    const S_ = x => new THREE.MeshStandardMaterial(x), P_ = x => { const m = new THREE.MeshPhysicalMaterial(x); m.clearcoat = 1; m.clearcoatRoughness = 0.03; return m; };
+    if (key === 'lin') { const c = o.lc;
+      if (o.lin === 'fib') return (U && U.paint) || pxMat('gb');
+      if (o.lin === 'chr') return tkShared('chr', () => S_({ color: lin('#f6f8fa'), metalness: 1, roughness: 0.03 }));
+      if (o.lin === 'cf') return pxMat('cg');
+      if (o.lin === 'sue') return tkShared('sue' + c, () => S_({ color: lin(c || '#141416'), metalness: 0, roughness: 1, map: tkWeave('sue') }));
+      if (o.lin === 'dia') return tkShared('dia' + c, () => S_({ color: lin(c || '#121214'), metalness: 0, roughness: 0.55, map: tkWeave('dia') }));
+      if (o.lin === 'cnd') return tkShared('cnd' + c, () => { const m = P_({ color: lin(c || '#a00a16'), metalness: 0.55, roughness: 0.22 }); return m; }); }
+    if (key === 'acr') return tkShared('acr', () => P_({ color: lin('#050507'), metalness: 0, roughness: 0.06 }));
+    if (key === 'plx') return tkShared('plx', () => { const m = new THREE.MeshPhysicalMaterial({ color: lin('#dfe8f0'), metalness: 0, roughness: 0.03, transparent: true, opacity: 0.16, depthWrite: false }); m.clearcoat = 1; return m; });
+    if (key === 'carp') return tkShared('carp', () => S_({ color: lin('#1a1a1c'), metalness: 0, roughness: 1, map: tkWeave('sue') }));
+    if (key === 'cone') return tkShared('cone', () => S_({ color: lin('#121214'), metalness: 0.1, roughness: 0.78 }));
+    if (key === 'wht') return tkShared('wht', () => S_({ color: lin('#f1efe8'), metalness: 0, roughness: 0.6 }));
+    if (key === 'vog') return tkShared('vog' + o.fwc, () => S_({ color: lin(o.fwc), metalness: 0.2, roughness: 0.4 }));
+    if (key === 'pnt') return (U && U.paint) || pxMat('gb');
+    return pxMat(key, U);
+  }
+  function tkWeave(kind) { return tkShared('tex' + kind, () => { const cv = document.createElement('canvas'); cv.width = cv.height = 128; const k = cv.getContext('2d');
+    if (kind === 'sue') { k.fillStyle = '#d8d8d8'; k.fillRect(0, 0, 128, 128); let s = 9; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647; for (let i = 0; i < 2400; i++) { const v = 200 + rnd() * 55 | 0; k.fillStyle = `rgb(${v},${v},${v})`; k.fillRect(rnd() * 128, rnd() * 128, 1.5, 1.5); } }
+    else { k.fillStyle = '#f0f0f0'; k.fillRect(0, 0, 128, 128); k.strokeStyle = '#7a7a7a'; k.lineWidth = 3; for (const d of [0, 64, 128]) { k.beginPath(); k.moveTo(d - 64, 0); k.lineTo(d + 64, 128); k.stroke(); k.beginPath(); k.moveTo(d + 64, 0); k.lineTo(d - 64, 128); k.stroke(); }
+      k.strokeStyle = 'rgba(255,255,255,0.8)'; k.setLineDash([3, 3]); k.lineWidth = 1; for (const d of [0, 64, 128]) { k.beginPath(); k.moveTo(d - 60, 0); k.lineTo(d + 68, 128); k.stroke(); k.beginPath(); k.moveTo(d + 60, 0); k.lineTo(d - 68, 128); k.stroke(); }
+      const g = k.createRadialGradient(64, 64, 4, 64, 64, 40); g.addColorStop(0, 'rgba(255,255,255,0.35)'); g.addColorStop(1, 'rgba(0,0,0,0.25)'); for (const [x, y] of [[64, 0], [0, 64], [128, 64], [64, 128], [64, 64]]) { k.save(); k.translate(x - 64, y - 64); k.fillStyle = g; k.fillRect(0, 0, 128, 128); k.restore(); } }
+    const t = new THREE.CanvasTexture(cv); t.encoding = THREE.sRGBEncoding; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(kind === 'dia' ? 0.25 : 1, kind === 'dia' ? 0.25 : 1); t.anisotropy = 4; return t; }); }
+  // the lettering: neon in its own color, a white-hot core; cached by text, font and color (a few kept)
+  function tkTextTex(txt, fnt, col) {
+    const key = txt + '|' + fnt + '|' + col; let e = TK.txt.get(key); if (e) { TK.txt.delete(key); TK.txt.set(key, e); return e.t; }
+    const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 256; const t = new THREE.CanvasTexture(cv); t.encoding = THREE.sRGBEncoding; t.anisotropy = 4;
+    e = { t, cv, key, drawn: false }; TK.txt.set(key, e); tkDrawText(e, txt, fnt, col);
+    if (TK.txt.size > 10) { const k0 = TK.txt.keys().next().value, old = TK.txt.get(k0); TK.txt.delete(k0); old.t.dispose(); }
+    try { const fam = TK_FONTS[fnt][1].split(',')[0]; if (document.fonts && document.fonts.load) document.fonts.load(`120px ${fam}`, txt).then(() => { if (TK.txt.get(key) === e) { tkDrawText(e, txt, fnt, col); t.needsUpdate = true; } }).catch(() => {}); } catch (er) {}
+    return t;
+  }
+  function tkDrawText(e, txt, fnt, col) {
+    const k = e.cv.getContext('2d'), W = 1024, H = 256, F = TK_FONTS[fnt]; k.clearRect(0, 0, W, H);
+    let size = 190 * F[2]; k.font = `${size}px ${F[1]}`; const w = k.measureText(txt).width; if (w > W * 0.9) { size *= W * 0.9 / w; k.font = `${size}px ${F[1]}`; }
+    k.textAlign = 'center'; k.textBaseline = 'middle'; const y = H / 2 + (fnt === 'scr' ? -size * 0.08 : size * 0.04);
+    k.shadowColor = col; for (const [b, a] of [[38, 0.9], [18, 1]]) { k.shadowBlur = b; k.globalAlpha = a; k.fillStyle = col; k.fillText(txt, W / 2, y); }
+    k.shadowBlur = 6; k.shadowColor = '#fff'; k.globalAlpha = 1; k.lineWidth = Math.max(2, size * 0.025); k.strokeStyle = 'rgba(255,255,255,0.85)'; k.strokeText(txt, W / 2, y);
+    k.shadowBlur = 0; k.globalAlpha = 1;
+  }
+  // the screens: each its own little canvas, drawn a few times a second while the lid's up and you're close
+  function tkScreenDraw(s, mode, t, o, bass) {
+    const k = s.k, W = 256, H = 144; k.globalAlpha = 1; k.shadowBlur = 0;
+    if (mode === 'flag') { const fl = tkFlag(); k.fillStyle = '#0a0a12'; k.fillRect(0, 0, W, H);
+      for (let x = 0; x < W; x += 4) { const dy = Math.sin(x * 0.045 - t * 4 + s.i) * 6 * (x / W + 0.2), sh = 0.85 + 0.15 * Math.cos(x * 0.045 - t * 4 + s.i); k.globalAlpha = 1; k.drawImage(fl, x * fl.width / W, 0, 4 * fl.width / W, fl.height, x, 12 + dy, 4, H - 24); k.fillStyle = `rgba(0,0,0,${(1 - sh) * 1.6})`; k.fillRect(x, 12 + dy, 4, H - 24); }
+      k.globalAlpha = 1; return; }
+    if (mode === 'msg') { k.fillStyle = '#05050a'; k.fillRect(0, 0, W, H); const F = TK_FONTS[o.fnt], txt = o.txt || 'MURDA WORTH'; k.font = `72px ${F[1]}`; const w = k.measureText(txt).width + 80, x = W - ((t * 70 + s.i * 60) % (w + W));
+      k.textBaseline = 'middle'; k.shadowColor = o.tc; k.shadowBlur = 16; k.fillStyle = o.tc; k.fillText(txt, x, H / 2); k.shadowBlur = 0; k.fillStyle = 'rgba(255,255,255,0.8)'; k.fillText(txt, x, H / 2); return; }
+    // equalizer: 16 bands that ride the bass, peak caps falling slow
+    const g = k.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#0b0814'); g.addColorStop(1, '#16061a'); k.fillStyle = g; k.fillRect(0, 0, W, H);
+    const n = 16, bw = W / n, col = o.led || o.tc; if (!s.pk) s.pk = new Float32Array(n);
+    for (let i = 0; i < n; i++) { const lowk = 1 - i / n, v = clamp(0.15 + bass * lowk * 0.9 + 0.25 * Math.abs(Math.sin(t * (3 + i * 0.7) + i * 1.3 + s.i)) * (0.4 + 0.6 * (1 - lowk)), 0, 1), h = v * (H - 20);
+      const bg = k.createLinearGradient(0, H, 0, H - h); bg.addColorStop(0, col); bg.addColorStop(1, '#ffffff'); k.fillStyle = bg; for (let y = H - 6; y > H - 6 - h; y -= 6) k.fillRect(i * bw + 2, y - 4, bw - 4, 4);
+      s.pk[i] = Math.max(v, s.pk[i] - 0.03); k.fillStyle = '#fff'; k.fillRect(i * bw + 2, H - 10 - s.pk[i] * (H - 20), bw - 4, 2); }
+  }
+  function tkFlag() { if (TK.fl) return TK.fl; const cv = document.createElement('canvas'); cv.width = 300; cv.height = 200; const k = cv.getContext('2d');
+    k.fillStyle = '#002868'; k.fillRect(0, 0, 100, 200); k.fillStyle = '#ffffff'; k.fillRect(100, 0, 200, 100); k.fillStyle = '#bf0a30'; k.fillRect(100, 100, 200, 100);
+    k.fillStyle = '#ffffff'; k.beginPath(); for (let i = 0; i < 10; i++) { const r = i % 2 ? 15 : 37, a = -Math.PI / 2 + i * Math.PI / 5; k.lineTo(50 + Math.cos(a) * r, 100 + Math.sin(a) * r); } k.closePath(); k.fill(); return TK.fl = cv; }
+
+  // ---- on the model ----
+  function tkTear(m) {
+    const U = m.userData, Z = U.tk; if (!Z) return;
+    for (const o of Z.meshes) if (o.parent) o.parent.remove(o);
+    for (const x of Z.own) { try { x.dispose(); } catch (e) {} }
+    if ((Z.amps || Z.box) && U.audio) U.audio.kind = ['', ''];   // the lid amps come back on the next audio refresh
+    const p = Z.panel; if (p && Z.open0 != null) { p.open = Z.open0; delete p.tkRate; if (p.t > 0) p.ratWas = true; }
+    U.tk = null;
+  }
+  function tkApply(m, c) {
+    const U = m.userData; if (!U || !U.inner || !U.panels) return;
+    const id = (m.parent && m.parent.userData && m.parent.userData.carId) || (c && c.id), o = tkOpts(c), ak = c && c.audio && PXA_KIND[c.audio.subs] || '';
+    const key = o && id ? id + JSON.stringify(o) + ak : ''; if ((U.tkKey || '') === key && (!key || U.tk)) return;
+    tkTear(m); U.tkKey = key; if (U.audio && c && c.audio && !U.audio.kind[0]) try { const b = audioBuild(c); setCarAudio(m, b.subs.id, b.doors.id); } catch (e) {}
+    if (!key) return;
+    const FK = tkFit(id), F = pxFit(id); if (!FK || !F) { U.tkKey = ''; return; }
+    const panel = FK.lid || FK.rear ? U.panels[F.rear] : null;
+    const Z = U.tk = { o, meshes: [], own: [], panel, open0: panel ? panel.open : null, leds: [], text: [], lidOnly: [], inOnly: [], scr: [], strut: null, lastT: -1, nt: 0, f: 0 };
+    const add = (geo, mat, host, list) => { const me = new THREE.Mesh(geo, mat); me.castShadow = false; me.userData.tk = 1;
+      if (host === 'rear') { if (!panel) return null; me.matrixAutoUpdate = false; me.matrix.copy(FK.lid ? FK.lid.inv : F.inv.rear); panel.g.add(me); } else U.inner.add(me);
+      Z.meshes.push(me); if (list) list.push(me); return me; };
+    const ledMat = () => { if (Z.ledM) return Z.ledM; const t = tkDot().clone(); t.needsUpdate = true; Z.own.push(t); const mm = new THREE.MeshBasicMaterial({ map: t, color: new THREE.Color(o.led || '#ffffff'), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }); Z.own.push(mm); return Z.ledM = mm; };
+    const txtMat = col => { const mm = new THREE.MeshBasicMaterial({ map: tkTextTex(o.txt, o.fnt, col), transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }); Z.own.push(mm); return mm; };
+    // the motor: the lid goes up farther, slower
+    if (o.pop && panel && FK.lid) { panel.open = -FK.lid.pop; panel.tkRate = 0.55; if (panel.t > 0) panel.ratWas = true;
+      const geo = new THREE.CylinderGeometry(1, 1, 1, 10); geo.translate(0, 0.5, 0); Z.own.push(geo); const S = [];
+      for (const s of [-1, 1]) { const body = new THREE.Mesh(geo, pxMat('tb')), rod = new THREE.Mesh(geo, pxMat('ch')); body.userData.tk = rod.userData.tk = 1; U.inner.add(body); U.inner.add(rod); Z.meshes.push(body, rod); S.push({ s, body, rod }); }
+      Z.strut = { S, A: FK.lid.strut.A, B: new THREE.Vector3(...FK.lid.strut.B), inv: FK.lid.inv.clone() }; }
+    if (panel && FK.lid && (o.lin || o.txt || o.sc)) { const G = tkLidGeo(id, F, FK.lid, o);
+      if (U.audio && U.audio.subs) Z.amps = Object.values(U.audio.subs).map(v => v[1]).filter(Boolean);   // the amps the car's own box hangs on the lid move under the deck
+      for (const q of G.solids) add(q.geo, tkMat(q.mat, o, U), q.host, Z.lidOnly);
+      if (G.led && o.led) add(G.led, ledMat(), 'rear', Z.lidOnly).renderOrder = 3;
+      if (G.text && o.txt) { const me = add(G.text, txtMat(o.tc), 'rear', Z.lidOnly); me.renderOrder = 4; Z.text.push(me); }
+      G.scr.forEach((g, i) => { const cv = document.createElement('canvas'); cv.width = 256; cv.height = 144; const t = new THREE.CanvasTexture(cv); t.encoding = THREE.sRGBEncoding; Z.own.push(t);
+        const mm = new THREE.MeshBasicMaterial({ map: t, toneMapped: false }); Z.own.push(mm); const me = add(g, mm, 'rear', Z.lidOnly); if (me) { Z.scr.push({ k: cv.getContext('2d'), t, i, mode: o.sm }); tkScreenDraw(Z.scr[Z.scr.length - 1], Z.scr[Z.scr.length - 1].mode, 0, o, 0); t.needsUpdate = true; } }); }
+    if (ak && (o.wall || o.rng || o.plx)) { const G = tkWallGeo(id, F, o, ak);
+      if (G) { if (G.own && U.audio && U.audio.subs) Z.box = Object.values(U.audio.subs).map(v => v[0]).filter(Boolean);
+        for (const q of G.solids) add(q.geo, tkMat(q.mat, o, U), q.host, Z.inOnly); if (G.led && (o.led || o.rng)) add(G.led, ledMat(), 'inner', Z.inOnly).renderOrder = 3;
+        if (G.text && o.txt) { const me = add(G.text, txtMat(o.led || o.tc), 'inner', Z.inOnly); me.renderOrder = 4; Z.text.push(me); } } }
+    if (o.fw && FK.fw) { const G = tkFwGeo(id, FK.fw, o.fw); for (const q of G.solids) { const me = add(q.geo, tkMat(q.mat, o, U), q.host); me.castShadow = true; } }
+    if (Z.ledM && !o.led) Z.ledM.color.set(o.tc);   // rings on with no LED color picked: they take the lettering color
+    if (m === KS.model && KS.trash) for (const x of Z.own) KS.trash.push(x);
+    if (U.clod) { const lv = U.clod.lvl; U.clod = null; if (lv) clodSet(m, lv); }
+    tkAnim(m, 0, true);
+  }
+  // each frame (from stepPanels): struts follow the lid, the show lights come on as it opens, screens play
+  const _tkV = new THREE.Vector3(), _tkY = new THREE.Vector3(0, 1, 0), _tkQ = new THREE.Quaternion();
+  function tkAnim(m, dt, force) {
+    const U = m.userData, Z = U && U.tk; if (!Z) return; const p = Z.panel, t = p ? p.t : 0, open = t > 0.01, now = performance.now() / 1000;
+    if (Z.strut && (force || Math.abs(t - Z.lastT) > 1e-4)) { const st = Z.strut, g = p.g; g.updateWorldMatrix(true, false); U.inner.updateWorldMatrix(true, false);
+      for (const q of st.S) { _tkV.set(st.B.x, st.B.y, st.B.z * q.s).applyMatrix4(st.inv).applyMatrix4(g.matrixWorld); U.inner.worldToLocal(_tkV);
+        const A = new THREE.Vector3(st.A[0], st.A[1], st.A[2] * q.s), d = _tkV.clone().sub(A), L = d.length(), dir = d.clone().divideScalar(L || 1); _tkQ.setFromUnitVectors(_tkY, dir);
+        q.body.position.copy(A); q.body.quaternion.copy(_tkQ); q.body.scale.set(0.017, Math.min(0.3, L * 0.7), 0.017);
+        q.rod.position.copy(_tkV); q.rod.quaternion.setFromUnitVectors(_tkY, dir.clone().negate()); q.rod.scale.set(0.009, Math.max(0.05, L - 0.06), 0.009); } }
+    if (Z.amps) for (const g of Z.amps) if (g.visible) g.visible = false;
+    if (Z.box) for (const g of Z.box) if (g.visible) g.visible = false;
+    Z.lastT = t; for (const me of Z.lidOnly) me.visible = open; for (const me of Z.inOnly) me.visible = open;
+    if (!open && !force) return;
+    const o = Z.o, k = t * t * (3 - 2 * t), own = car && car.userData && car.userData.model === m, beat = 0.5 + 0.5 * Math.sin(now * Math.PI * 2 * 1.53);
+    const bass = own && typeof radioBass === 'function' ? radioBass() : Math.pow(beat, 6);
+    Z.bass = Math.max(bass, (Z.bass || 0) - dt * 3);
+    if (Z.ledM) { const lp = o.lp, b = lp === 'pls' ? 0.3 + 0.7 * (0.5 + 0.5 * Math.sin(now * 2.4)) : lp === 'bas' ? 0.22 + Z.bass * 1.1 : 1; Z.ledM.opacity = clamp(b * k, 0, 1); if (lp === 'chs') Z.ledM.map.offset.x = -now * 3; else Z.ledM.map.offset.x = 0; }
+    for (const me of Z.text) me.material.opacity = k * (o.lp === 'bas' ? 0.75 + Z.bass * 0.25 : 1);
+    if (Z.scr.length && open && now - Z.nt > 0.12) { let near = m === KS.model; if (!near) { m.getWorldPosition(_tkV); near = _tkV.distanceTo(camera.position) < 30; }
+      if (near) { Z.nt = now; for (const s of Z.scr) { tkScreenDraw(s, s.mode, now, o, Z.bass); s.t.needsUpdate = true; } } }
+  }
+  const _tkApplyLook = applyLook;
+  applyLook = function (m, c) { const r = _tkApplyLook.apply(this, arguments); try { if (m && m.userData && m.userData.inner && !m.userData.bike) tkApply(m, c); } catch (e) { console.warn('trunk', e); } return r; };
+  // the motor runs the lid slower than a hand does (the panel steps at 1.6 a second; take some of that back first)
+  const _tkStepPanels = stepPanels;
+  stepPanels = function (m, dt) {
+    const Z = m && m.userData && m.userData.tk, p = Z && Z.panel;
+    if (p && p.tkRate && p.t !== p.want) { const s = Math.sign(p.want - p.t); p.t -= s * dt * (1.6 - p.tkRate); }
+    _tkStepPanels(m, dt); if (Z) try { tkAnim(m, dt); } catch (e) { console.warn('trunk anim', e); m.userData.tk = null; }
+  };
+  // weight: the motor, the panel and screens, the wall, the fifth wheel
+  function tkKg(c) { const o = tkOpts(c); if (!o) return 0; return (o.pop ? 9 : 0) + (o.lin ? 6 : 0) + (o.txt || o.sc ? 4 : 0) + o.sc * 3 + (o.wall ? 7 : 0) + (o.plx ? 5 : 0) + (o.fw ? (o.fw === 'poke' ? 38 : 32) : 0); }
+  const _tkPxKg = pxKg; pxKg = function (c) { return _tkPxKg(c) + (c ? tkKg(c) : 0); };
+
+  // ---- online: the trunk rides on your build; your trunk popping rides on your state ----
+  const TK_NET = ['pop', 'lin', 'lc', 'txt', 'fnt', 'tc', 'sc', 'sm', 'led', 'lp', 'wall', 'rng', 'plx', 'fw', 'fwc'];
+  const _tkMy = myBuild; myBuild = function () { const b = _tkMy(), o = S.car && tkOpts(S.car); if (b && o) b.tk = TK_NET.map(k => o[k]); return b; };
+  const _tkClean = cleanBuild; cleanBuild = function (b) { const o = _tkClean(b); if (b && Array.isArray(b.tk) && b.tk.length === TK_NET.length) { const t = {}; TK_NET.forEach((k, i) => { t[k] = b.tk[i]; }); const x = tkOpts({ trk: t }); if (x) o.trk = x; } return o; };
+  const tkOwnOpen = () => { const m = car && car.userData && car.userData.model; return !!(S && S.car && m && panelsOpen(m, 'trunk')); };
+  const TKN = { sent: false };
+  NET_HOOK.state.push(() => { TKN.sent = tkOwnOpen(); return TKN.sent ? { tko: 1 } : {}; });
+  NET_HOOK.urgent.push(() => tkOwnOpen() !== TKN.sent);
+  NET_HOOK.recv.push((p, m) => { if (m.k === 's') p.tko = m.tko === 1; });
+  NET_HOOK.draw.push((p, v, dt) => { const m = v.model; if (!m || !m.userData.panels) return; const want = !!p.tko;
+    if (v.tkW !== want || v.tkM !== m) { v.tkW = want; v.tkM = m; setPanels(m, 'trunk', want); }
+    const pn = Object.entries(m.userData.panels).find(([n]) => panelKind(n) === 'trunk'); if (pn && (pn[1].t !== pn[1].want || pn[1].t > 0)) stepPanels(m, dt || 0.016); });
+  // the Car button says "Pop the trunk" when it has the motor
+  const _tkCarPanel = renderCarPanel;
+  renderCarPanel = function () { _tkCarPanel.apply(this, arguments); try { const o = S && S.car && tkOpts(S.car), el = document.getElementById('carpanel'), b = el && el.querySelector('[data-pk="trunk"]'), m = car && car.userData.model; if (b && o && o.pop) b.textContent = panelsOpen(m, 'trunk') ? 'Close the trunk' : 'Pop the trunk 🎆'; } catch (e) {} };
+
+  // ---- the bay: Texas trunk ----
+  Object.assign(KS_SHOTS, { tklid: { az: 180, el: 6, d: 1.3, ty: 1.15, open: 'trunk' }, tkwall: { az: 180, el: 14, d: 0.62, ty: 0.85, open: 'trunk' }, tkfw: { az: 162, el: 6, d: 0.95, ty: 0.6 } });
+  function tkCam(P) { const FK = tkFit(P.id), L = FK && FK.lid, S0 = KS_SHOTS.tklid, W0 = KS_SHOTS.tkwall, F0 = KS_SHOTS.tkfw;
+    if (L) { const hx = L.hinge[0], hy = L.hinge[1], len = L.rect.xb - L.rect.xa + 0.2, up = (P.trk && P.trk.pop) ? L.pop : L.stock; S0.at = [hx - Math.cos(up) * len * 0.55, hy + Math.sin(up) * len * 0.5 - 0.05, 0]; S0.d = 3.1; S0.abs = 1; S0.el = 4; } else { delete S0.at; delete S0.abs; S0.d = 1.3; }
+    const F = pxFit(P.id), a = P.audio, A = F && a && PXA_KIND[a.subs] && pxAudBox(F, PXA_KIND[a.subs]);
+    const Q = !A && F && a && PXA_KIND[a.subs] && tkUpCones(F, PXA_KIND[a.subs]);
+    if (A) { W0.at = [A.baf[0] - 0.1, (A.baf[1] + A.baf[4]) / 2, 0]; W0.d = F.rear === 'trunk' ? 1.7 : 1.35; W0.abs = 1; W0.el = F.rear === 'trunk' ? 56 : 16; } else if (Q) { W0.at = [(Q.box[0] + Q.box[3]) / 2, Q.box[4], 0]; W0.d = 1.6; W0.abs = 1; W0.el = 48; } else if (FK && FK.lid && FK.lid.wall) { const w = FK.lid.wall; W0.at = [w.xf - 0.1, (w.y0 + w.y1) / 2, 0]; W0.d = 1.6; W0.abs = 1; W0.el = 56; } else { delete W0.at; delete W0.abs; W0.d = 0.62; W0.el = 14; }
+    if (FK && FK.fw) { F0.at = [FK.fw.x - 0.1, FK.fw.y, 0]; F0.d = 1.7; F0.abs = 1; } else { delete F0.at; delete F0.abs; } }
+  const tkRows = [];
+  function tkLine(c) { const o = tkOpts(c); if (!o) return 'Stock trunk · pop trunks, neon lettering, screens, fifth wheels'; const s = []; if (o.pop) s.push('pop trunk'); if (o.txt) s.push(`"${o.txt}"`); if (o.sc) s.push(o.sc + ' screen' + (o.sc > 1 ? 's' : '')); if (o.wall) s.push('speaker wall'); if (o.fw) s.push('fifth wheel'); if (o.lin) s.push(TK_LIN[o.lin][0].toLowerCase()); return s.join(' · ') || 'Lights'; }
+  function tkPage() {
+    const c = S.car, rate = ksRate(), o = tkOpts(c) || {}, FK = tkFit(c.id), L = FK && FK.lid, rows = []; tkCam(c);
+    const noLid = !L ? (FK && FK.rear === 'tailgate' ? 'A tailgate drops: nothing stands up to show' : FK && FK.rear === 'swing' ? 'The back door swings: nothing stands up to show' : 'This lid has nothing to mount to') : '';
+    rows.push({ ic: '🚀', t: o.pop ? 'Pop trunk motor · on' : 'Pop trunk motor', s: noLid || `The lid lifts itself, slow, on two chrome actuators and stands up${FK && FK.rear === 'trunk' ? ' straight' : ''}. Pop it from the Car button`, price: o.pop ? 0 : Math.round(TK_PRICE.pop * rate), on: !!o.pop, off: !!noLid, what: 'Pop trunk motor', cam: 'tklid', fx: x => { tkSet(x, { pop: 1 }); tkCam(x); } });
+    rows.push({ ic: '🎨', t: 'Lid liner', s: noLid || (o.lin ? TK_LIN[o.lin][0] + (o.lc ? '' : '') : 'Bare metal under the lid'), go: tkLinPage, cam: 'tklid', off: !!noLid });
+    rows.push({ ic: '🔤', t: 'Neon lettering', s: noLid || (o.txt ? `"${o.txt}" · ${TK_FONTS[o.fnt][0]}` : 'Your message across the lid, in neon'), go: tkTxtPage, cam: 'tklid', off: !!noLid });
+    rows.push({ ic: '📺', t: 'Screens', s: noLid || (o.sc ? `${o.sc} in the lid · ${TK_SM[o.sm][0]}` : 'TVs in the lid: equalizer, your message, the Texas flag'), go: tkScrPage, cam: 'tklid', off: !!noLid });
+    rows.push({ ic: '💡', t: 'LED lights', s: o.led ? `${(TK_COLS.find(x => x[1] === o.led) || ['Custom'])[0]} · ${TK_LP[o.lp][0]}` : 'Strips around the panel, rings on the speakers', go: tkLedPage, cam: 'tklid' });
+    rows.push({ ic: '🔊', t: 'Speaker wall', s: !(c.audio && c.audio.subs && c.audio.subs !== 'none') ? 'Needs subs in the trunk first (Trunk audio)' : [o.wall && 'mids + tweeters', o.rng && 'LED rings', o.plx && 'etched plexi'].filter(Boolean).join(' · ') || 'Mids, tweeters, LED rings and plexi on your box', go: tkWallPage, cam: 'tkwall' });
+    rows.push({ ic: '🛞', t: 'Fifth wheel', s: !(FK && FK.fw) ? 'Only on a car with a trunk lid over a bumper' : o.fw ? TK_FW[o.fw][0] : 'A continental kit on the back bumper', go: tkFwPage, cam: 'tkfw', off: !(FK && FK.fw) });
+    if (tkOpts(c)) rows.push({ ic: '🧹', t: 'Strip the trunk', s: 'Everything comes out. Back to stock', price: 0, what: 'Trunk back to stock', cam: 'tklid', fx: x => { x.trk = null; } });
+    return { title: 'Texas trunk', sub: tkLine(c), cam: 'tklid', rows };
+  }
+  function tkLinPage() { const c = S.car, rate = ksRate(), o = tkOpts(c) || {}, rows = [];
+    rows.push({ ic: '⭘', t: 'No liner', s: 'Bare metal under the lid', price: 0, on: !o.lin, what: 'Liner out', cam: 'tklid', fx: x => tkSet(x, { lin: '', lc: '' }) });
+    for (const [k, [n, s, pr]] of Object.entries(TK_LIN)) { const cols = TK_LINC[k];
+      if (!cols) rows.push({ ic: k === 'chr' ? '🪞' : k === 'cf' ? '🏁' : '🎨', t: n, s, price: Math.round(pr * rate), on: o.lin === k, what: 'Liner: ' + n, cam: 'tklid', fx: x => tkSet(x, { lin: k, lc: '' }) });
+      else for (const [cn, hex] of cols) rows.push({ sw: hex, t: `${n} · ${cn}`, s, price: Math.round(pr * rate), on: o.lin === k && o.lc === hex, what: `Liner: ${cn} ${n.toLowerCase()}`, cam: 'tklid', fx: x => tkSet(x, { lin: k, lc: hex }) }); }
+    return { title: 'Lid liner', sub: 'Molded to the underside of your lid', cam: 'tklid', rows }; }
+  function tkTxtPage() { const c = S.car, rate = ksRate(), o = tkOpts(c) || {}, rows = [], cost = Math.round((o.txt ? TK_PRICE.retxt : TK_PRICE.txt) * rate);
+    rows.push({ ic: '✏️', t: 'Write your own', s: o.txt ? `Now: "${o.txt}" · up to 18 letters` : 'Up to 18 letters', act: () => { let v = null; try { v = prompt('What should the trunk say? (18 letters max)', o.txt || ''); } catch (e) {} const t = tkTxt(v || ''); if (!t) return; if (t === o.txt) return; if (!spend(cost, 'Trunk lettering')) return; tkSet(S.car, { txt: t }); dragRefresh(S.car); save(); ksFlash('LETTERED'); ksRender(); }, cam: 'tklid' });
+    const name = tkTxt(S.name || ''), list = [...new Set([name, ...TK_PRESETS].filter(Boolean))];
+    for (const t of list) rows.push({ ic: '🔤', t: `"${t}"`, s: o.txt === t ? 'On the lid' : 'Tap to see it', price: cost, on: o.txt === t, what: `Lettering: ${t}`, cam: 'tklid', fx: x => tkSet(x, { txt: t }) });
+    for (const [k, [n]] of Object.entries(TK_FONTS)) rows.push({ ic: k === 'olde' ? '𝔒' : k === 'scr' ? '𝒮' : k === 'blk' ? '🅱' : '◼', t: 'Font: ' + n, s: o.fnt === k ? 'On the lid' : '', price: o.txt ? Math.round(150 * rate) : 0, on: !!o.txt && (o.fnt || 'olde') === k, off: !o.txt, what: 'Lettering font: ' + n, cam: 'tklid', fx: x => tkSet(x, { fnt: k }) });
+    for (const [n, hex] of TK_COLS) rows.push({ sw: hex, t: 'Neon: ' + n, price: o.txt ? Math.round(150 * rate) : 0, on: !!o.txt && o.tc === hex, off: !o.txt, what: 'Lettering color: ' + n, cam: 'tklid', fx: x => tkSet(x, { tc: hex }) });
+    if (o.txt) rows.push({ ic: '↩️', t: 'Take the lettering off', price: 0, what: 'Lettering off', cam: 'tklid', fx: x => tkSet(x, { txt: '' }) });
+    return { title: 'Neon lettering', sub: 'Across the lid, lit when it pops', cam: 'tklid', rows }; }
+  function tkScrPage() { const c = S.car, rate = ksRate(), o = tkOpts(c) || {}, rows = [];
+    for (let n = 0; n <= 4; n++) rows.push({ ic: n ? '📺' : '⭘', t: n ? `${n} screen${n > 1 ? 's' : ''}${n === 4 ? ' (2 by 2)' : ''}` : 'No screens', s: n ? `${n * 15} in. class panels in a black acrylic frame` : 'Take them out', price: n > (o.sc || 0) ? Math.round(TK_PRICE.scr * (n - (o.sc || 0)) * rate) : 0, on: (o.sc || 0) === n, what: n ? `${n} trunk screen${n > 1 ? 's' : ''}` : 'Screens out', cam: 'tklid', fx: x => tkSet(x, { sc: n }) });
+    for (const [k, [n, s]] of Object.entries(TK_SM)) rows.push({ ic: k === 'eq' ? '📊' : k === 'flag' ? '⭐' : '💬', t: 'Playing: ' + n, s, price: 0, on: !!o.sc && (o.sm || 'eq') === k, off: !o.sc, what: 'Screens: ' + n, cam: 'tklid', fx: x => tkSet(x, { sm: k }) });
+    return { title: 'Screens', sub: 'They come on when the lid goes up', cam: 'tklid', rows }; }
+  function tkLedPage() { const c = S.car, rate = ksRate(), o = tkOpts(c) || {}, rows = [];
+    rows.push({ ic: '⭘', t: 'No LEDs', price: 0, on: !o.led, what: 'LEDs off', cam: 'tklid', fx: x => tkSet(x, { led: '' }) });
+    for (const [n, hex] of TK_COLS) rows.push({ sw: hex, t: n, s: 'Around the panel and on the speaker rings', price: o.led ? Math.round(120 * rate) : Math.round(TK_PRICE.led * rate), on: o.led === hex, what: 'Trunk LEDs: ' + n, cam: 'tklid', fx: x => tkSet(x, { led: hex }) });
+    for (const [k, [n, s]] of Object.entries(TK_LP)) rows.push({ ic: k === 'sol' ? '▬' : k === 'chs' ? '🔁' : k === 'pls' ? '💗' : '🔊', t: 'Pattern: ' + n, s, price: 0, on: !!o.led && (o.lp || 'sol') === k, off: !o.led, what: 'LED pattern: ' + n, cam: 'tklid', fx: x => tkSet(x, { lp: k }) });
+    return { title: 'LED lights', sub: 'They light when the lid goes up', cam: 'tklid', rows }; }
+  function tkWallPage() { const c = S.car, rate = ksRate(), o = tkOpts(c) || {}, F = pxFit(c.id), k = c.audio && PXA_KIND[c.audio.subs], A = F && k && pxAudBox(F, k), UP = F && k && !A && tkUpCones(F, k); let need = !k ? 'Needs subs in the trunk first (Trunk audio)' : ''; const rows = [];
+    const tg = (f, n, s, pr, ic) => rows.push({ ic, t: n + (o[f] ? ' · in' : ''), s: need || (o[f] ? 'Pick it to pull it (free)' : s), price: o[f] ? 0 : Math.round(pr * rate), off: !!need, what: o[f] ? n + ' out' : n, cam: 'tkwall', fx: x => tkSet(x, { [f]: o[f] ? 0 : 1 }) });
+    const FK = tkFit(c.id), OWN = !!k && !A && !UP && !!(FK && FK.lid && FK.lid.wall);
+    if (!A && !UP && !OWN && k) need = 'No room for a wall in this trunk';
+    if (UP) rows.push({ ic: '🔈', t: 'Mids & tweeters', s: 'Your subs fire up through the floor: there is no board to fill', off: true });
+    else if (OWN) tg('wall', 'Custom speaker wall', `A fiberglass wall across the trunk: your ${(SUBS.find(x => x.id === c.audio.subs) || SUBS[0]).name} in it, mids and tweeters round them`, TK_PRICE.wall + 1600, '🔈');
+    else tg('wall', 'Mids & tweeters', 'Every open spot on the board filled: 6.5 in. mids in chrome rings, bullet tweeters', TK_PRICE.wall, '🔈');
+    if (OWN && !o.wall) need = need || 'Build the custom speaker wall first';
+    tg('rng', 'LED speaker rings', 'A lit ring round every sub and mid (pick a color under LED lights)', TK_PRICE.rng, '⭕');
+    tg('plx', 'Etched plexi panel', UP ? 'A clear deck over the subs on chrome standoffs, your lettering etched in and edge lit' : 'Clear acrylic on chrome standoffs, your lettering etched in and edge lit', TK_PRICE.plx, '🪟');
+    return { title: 'Speaker wall', sub: need || `On your ${(SUBS.find(x => x.id === c.audio.subs) || SUBS[0]).name}`, cam: 'tkwall', rows }; }
+  function tkFwPage() { const c = S.car, rate = ksRate(), o = tkOpts(c) || {}, rows = [];
+    rows.push({ ic: '⭘', t: 'No fifth wheel', price: 0, on: !o.fw, what: 'Fifth wheel off', cam: 'tkfw', fx: x => tkSet(x, { fw: '' }) });
+    for (const [k, [n, s, pr]] of Object.entries(TK_FW)) rows.push({ ic: k === 'poke' ? '📍' : k === 'wire' ? '🛞' : '⚪', t: n, s, price: Math.round(pr * rate), on: o.fw === k, what: 'Fifth wheel: ' + n, cam: 'tkfw', fx: x => tkSet(x, { fw: k }) });
+    if (o.fw && o.fw !== 'cover' && o.fw !== 'pcov') for (const [n, hex] of TK_VOG) rows.push({ sw: hex, t: 'Vogue stripe: ' + n, price: Math.round(180 * rate), on: o.fwc === hex, what: 'Vogue stripe: ' + n, cam: 'tkfw', fx: x => tkSet(x, { fwc: hex }) });
+    return { title: 'Fifth wheel', sub: 'A continental kit: the spare rides on the back, slab style', cam: 'tkfw', rows }; }
+  const _tkKsHome = ksHome;
+  ksHome = function () { const r = _tkKsHome.apply(this, arguments);
+    try { if (S.car && PX_CARS[S.car.id] && KS.p && (KS.p.type === 'visual' || KS.p.type === 'repair' || KS.p.type === 'perf')) { const i = r.rows.findIndex(x => x.t === 'Trunk audio'); r.rows.splice(i >= 0 ? i + 1 : r.rows.length - 2, 0, { ic: '🎆', t: 'Texas trunk', s: tkLine(S.car), go: tkPage, cam: 'tklid' }); } } catch (e) { console.warn('trunk bay row', e); }
+    return r; };
+  window.__tk = { tkMeasure, shot: k => { KS.shot = ''; ksShot(k); }, TK, tkFit, tkOpts, tkApply, tkPage, tkLinPage, tkTxtPage, tkScrPage, tkLedPage, tkWallPage, tkFwPage, tkCam, tkKg, TK_NET, tkSet };
+  // ==== texas trunks (end) ====
   // ==== unique buildings (begin) ====
   // Every house on the map is its own house now, not one of six designs repeated 11,000 times.
   // A recipe is rolled from the house spot (its size, stories and a hash): the style family (Stop Six shotgun, starter,
