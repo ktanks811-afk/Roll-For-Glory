@@ -10729,6 +10729,7 @@ const ITEM_COL = { axe: '#8a6a42', roping: '#a8885a', tramp: '#2a2a2e', ropeswin
         if (this.mode === 'run') {
           let k = 0, src = 1;
           if (p.fk) { k = p.fk === 2 ? 0.34 : p.fk === 3 ? 0.09 : 0.18; src = 5; }   // the flamethrower kit: a cylinder's spark cut and a plug in the tailpipe
+          else if (p.ts) { k = 0.2; src = 4; }   // the 2-step on a turbo car: retarded spark and the cut bang away in the manifold (2026-12-08)
           else if (popMap) k = pm.r * bm;
           else if (p.cut && p.lf) { k = 0.3 * p.lf; src = 2; }
           else if (p.fc) { k = 0.45; src = 3; }
@@ -11052,7 +11053,7 @@ registerProcessor('mw-engine', MWEngProc);`;
     // the valve: auto opens on load / revs; the Engine Lab can pin it open or shut
     const v = cfg.ex.valved ? (cfg.valve === 2 ? 1 : cfg.valve === 0 ? 0 : (thr > 0.55 || rpm > R.red * 0.55 ? 1 : 0)) : 0;
     S.vk = S.vk == null ? v : S.vk + (v - S.vk) * Math.min(1, dt * 5);
-    return { p: { rpm, map, chg, thr, cut: st.cut ? 1 : 0, dfco, hot: S.hot, spool: S.spool, sc: scK, cold: st.cold || 0, ev: 0, bm, lf: pm && pm.lim ? pm.lfK || 1 : 0, fc: pm && pm.sh && st.fc ? 1 : 0, fk: st.fk ? (pm && pm.fpN) || 1 : 0, als: st.als ? (pm && pm.als) || 1 : 0 }, bov, flutter, vk: S.vk,
+    return { p: { rpm, map, chg, thr, cut: st.cut ? 1 : 0, dfco, hot: S.hot, spool: S.spool, sc: scK, cold: st.cold || 0, ev: 0, bm, lf: pm && pm.lim ? pm.lfK || 1 : 0, fc: pm && pm.sh && st.fc ? 1 : 0, fk: st.fk ? (pm && pm.fpN) || 1 : 0, als: st.als ? (pm && pm.als) || 1 : 0, ts: st.ts ? 1 : 0 }, bov, flutter, vk: S.vk,
       ig: (0.25 + 0.75 * thr) * (st.inCar ? 0.8 : 0.5) * (R.X.kin < 0.02 ? 1.4 : 1), ibf: 500 + 1600 * Math.min(1, rpm / R.red) };
   }
   // every frame: what the engine is doing right now -> the generator; the throttle and load -> the pipes and the intake
@@ -11119,9 +11120,9 @@ registerProcessor('mw-engine', MWEngProc);`;
       const F = stepEngFree(dt, R, gas, on); rpm = F.rpm; cut = F.cut; psi = F.psi || 0; boost = R.boostKind === 'turbo' ? clamp(gas * rpm / (R.red * 0.5), 0, 1) : 1; load = F.load || 0;
     }
     stepEngTemp(dt, c, on && !ev, clamp(load * rpm / Math.max(1, R ? R.red : 6000), 0, 1));
-    const fc = popShiftCut(dt, inCar, gas), als = inCar && typeof NOSI !== 'undefined' && NOSI.als && hasTurbo(c);
+    const fc = popShiftCut(dt, inCar, gas), als = inCar && typeof NOSI !== 'undefined' && NOSI.als && hasTurbo(c), ts = !!(inCar && TIRE.ts && hasTurbo(c));   // (ts: the 2-step spooling a turbo on launch control)
     const fk = pfKitOn(c, inCar, on), thr = Math.max(gas, pfBlip(dt, inCar, gas, c));   // (pops & flames pass 2: the flamethrower button, rev-match blips)
-    const ok = eaFrame(dt, c, { on, rpm, thr, cut, psi, boost, inCar, vol, pan, evRpm: Math.abs(v) * 160, fc, als, fk });
+    const ok = eaFrame(dt, c, { on, rpm, thr, cut, psi, boost, inCar, vol, pan, evRpm: Math.abs(v) * 160, fc, als, fk, ts });
     EA.fc = fc; EA.als = als; EA.fk = fk;
     EA.rpm = rpm; EA.thr = gas; EA.cut = cut; EA.psi = psi; EA.boost = boost;   // (online: other players hear these)
   }
@@ -14835,7 +14836,7 @@ c11|Sauber-Mercedes 5.0 twin turbo V8 (Group C)|v8f|96.5x85|8.5|tt15|720@7000|60
     // as long as a forward gear is in, it catches a car still creeping up to the line, and below it never turns into a
     // line-lock burnout on a drag pack)
     const lcA = !!I.lca && !V.ev && (!gb || gb.g > 0);
-    if (lcA && gas > 0.3 && Math.abs(u) < 2.5) brk = Math.max(brk, 1);
+    if (lcA && gas > 0.05 && Math.abs(u) < 2.5) brk = Math.max(brk, 1);
     // auto hold: stopped with your feet off the pedals, the brakes hold it (no idle creep off a stop)
     if (gas < 0.02 && brk < 0.02 && Math.abs(u) < 0.25) brk = 0.5;
     // line lock (gas + brake holds only the fronts): in a strip's water box anyone can power-brake a burnout; cars with a
@@ -14845,6 +14846,13 @@ c11|Sauber-Mercedes 5.0 twin turbo V8 (Group C)|v8f|96.5x85|8.5|tt15|720@7000|60
     // waits open); launch control (factory or a 2-step) caps the revs at its launch rpm. Let go of the brake to leave
     // (armed with no launch rpm of its own, a clutch car still gets one from the button: dumping it off the limiter just smokes the tires)
     const lcR = P.lc || V.lcRpm || (lcA && (gb || V.tt !== 'tc') ? Math.round(clamp(V.red * 0.45, 2500, 4500) / 100) * 100 : 0), hold = (!gb || lcA) && !V.ev && !lineLock && gas > 0.3 && brk > 0.3 && Math.abs(u) < 0.6; st.lch = hold ? 1 : 0;
+    // (2026-12-08, Kimari: "launch control should work for all cars no matter what rpm it's set at, the car shouldn't
+    // take off without the person telling it to, and it should do a better job spooling turbos". On launch control
+    // (the LAUNCH button, a bought 2-step, the ECU's launch rpm, a factory system) the hold is a transbrake now: the
+    // car is pinned where it sits and the motor is let loose from the wheels, so it sits on whatever launch rpm is set
+    // (a big converter or 1,000 hp no longer drags it off the brakes, and past 0.6 m/s that used to drop the hold and
+    // send it). It goes only when you tap LAUNCH (or let off the brake if you're holding it with the pedal)
+    const lcH = hold && lcR > 0 && (lcA || !!P.lc || !!V.lcRpm); st.lcH = lcH ? 1 : 0;
     // throttle assist (2026-12-07, Kimari: "when I'm driving around and try to turn my car slides like crazy"). The gas
     // button is all or nothing, so every turn taken with it held was a full-throttle turn: the driven tires lit up or the
     // tail stepped past the rear tires' peak and the car swapped ends, even a stock 150 hp Caprice at 20 mph. A real
@@ -14946,16 +14954,20 @@ c11|Sauber-Mercedes 5.0 twin turbo V8 (Group C)|v8f|96.5x85|8.5|tt15|720@7000|60
     // (Phase 4B: how fast it spools comes from the turbo itself: its rotors' energy at this boost over what the turbine can spare at this rpm)
     const fiI = Math.min(P.spT ? P.spT.length - 1 : 0, Math.max(0, Math.round(ne / 100)));
     // (launch retard on the 2-step: late spark, hot exhaust, so the turbo builds boost on the line)
-    if (P.turbo) { const want = Math.max(thr * (P.tModel ? 1 : clamp((re0 - 0.25) / 0.4, 0, 1)), I.als ? 0.92 : 0, hold && lcR && V.lcRet ? clamp(V.lcRet / 20, 0, 0.85) : 0), up = P.spT ? 1 / P.spT[fiI] : (0.4 + 1.3 * re0) / (P.tSize || 1); TIRE.boost += (want - TIRE.boost) * Math.min(1, h * (want > TIRE.boost ? up * (1 + 3 * (TIRE.nx ? TIRE.nx.sp || 0 : 0)) : 4)); }   // the spray's extra exhaust energy spools it sooner
+    // (2026-12-08: every turbo car on launch control runs a 2-step spool now, not only ones with ECU launch retard: the
+    // ECU's retard if you set one, else 12°. Late spark and the cut's raw fuel lighting in the manifold spin the turbo
+    // several times faster than plain revs at that rpm would, so it builds most of its boost sitting on the limiter)
+    const lrE = P.turbo && lcH ? V.lcRet || 12 : 0, lsK = lrE ? 1 + lrE / 4 : 1; st.ts = lrE && alive ? 1 : 0;
+    if (P.turbo) { const want = Math.max(thr * (P.tModel ? 1 : clamp((re0 - 0.25) / 0.4, 0, 1)), I.als ? 0.92 : 0, lrE ? clamp(0.55 + lrE / 40, 0, 0.97) : 0), up = (P.spT ? 1 / P.spT[fiI] : (0.4 + 1.3 * re0) / (P.tSize || 1)) * lsK; TIRE.boost += (want - TIRE.boost) * Math.min(1, h * (want > TIRE.boost ? up * (1 + 3 * (TIRE.nx ? TIRE.nx.sp || 0 : 0)) : 4)); }   // the spray's extra exhaust energy spools it sooner
     // (an engine-model curve already holds how much boost it makes at each rpm; off idle it runs on the motor alone, so
     // the spool lag only takes away the share of the torque that rides on boost at this rpm)
     const tShare = P.turbo ? (P.tModel ? (P.shT ? P.shT[fiI] : P.turbo * clamp((re0 - 0.12) / 0.3, 0, 1)) : P.turbo) : 0;
     let boostK = P.turbo ? 1 - tShare * (1 - TIRE.boost) : 1;
     // launch retard on the 2-step (ECU): late spark, hot exhaust, so the turbo makes the boost of a higher rpm while it
     // sits on the limiter; let go and that boost carries the launch until the revs catch up to it (it bleeds off in about a second)
-    if (P.turbo && V.lcRet && alive) {
-      const Tn = Math.max(1, tqAt(E, ne)), tgt = hold && lcR ? tqAt(E, ne * (1 + V.lcRet / 25)) : 0, cur = TIRE.lcT || 0;
-      TIRE.lcT = tgt > cur ? cur + (tgt - cur) * Math.min(1, h / (P.spT ? P.spT[fiI] : 0.5)) : cur * Math.max(0, 1 - h * 1.1);
+    if (P.turbo && alive && (lrE || TIRE.lcT > 0)) {
+      const Tn = Math.max(1, tqAt(E, ne)), tgt = lrE ? tqAt(E, Math.min(V.red * 0.97, ne * (1 + lrE / 25))) : 0, cur = TIRE.lcT || 0;
+      TIRE.lcT = tgt > cur ? cur + (tgt - cur) * Math.min(1, h * lsK / (P.spT ? P.spT[fiI] : 0.5)) : cur * Math.max(0, 1 - h * 1.1);
       if (TIRE.lcT > Tn) boostK *= Math.min(2, TIRE.lcT / Tn);
     }
     // the intercooler right now: an air-to-air core cools less at a standstill; an air-to-water one soaks heat into its
@@ -15121,6 +15133,7 @@ c11|Sauber-Mercedes 5.0 twin turbo V8 (Group C)|v8f|96.5x85|8.5|tt15|720@7000|60
     let A = 0, Tsrc = 0, Tp = 0, kp = 0, SR = 0;
     const eta = V.eta, Gs = G;
     if (G === 0) { st.lock = false; mode = mode === 'ev' ? 'ev' : 'free'; }
+    if (lcH && mode === 'tc') { st.lock = false; mode = 'free'; }   // transbrake: the motor sits on the launch rpm, off the wheels
     if (mode === 'clutch') {
       // auto clutch: off the line it bites around the launch rpm (2-step if you run one), between shifts it lets go and comes back in
       const stopped = Math.abs(G * wIn) * RPM < V.idle * 1.15;
@@ -15232,7 +15245,8 @@ c11|Sauber-Mercedes 5.0 twin turbo V8 (Group C)|v8f|96.5x85|8.5|tt15|720@7000|60
     if (Math.abs(u) < 0.05 && !gas && brk > 0) { u = 0; v *= 0.5; }
     // holding it on the brake at launch rpm: the braked wheels hold the car still as long as they out-pull the drive
     // (a tire has static grip; without this the low-speed tire model lets it creep through the beams)
-    if (st.lch && Math.abs(u) < 0.1 && FxD < brk * V.brakeTot * (D === 'R' ? V.bias : D === 'F' ? 1 - V.bias : 1) * 0.95) { u = 0; v *= 0.5; }
+    if (lcH) { u = 0; v = 0; r = 0; }   // launch control: nothing moves until you say go
+    else if (st.lch && Math.abs(u) < 0.1 && FxD < brk * V.brakeTot * (D === 'R' ? V.bias : D === 'F' ? 1 - V.bias : 1) * 0.95) { u = 0; v *= 0.5; }
     st.ax = du; st.ay = dv;
 
     // ---- what the rest of the game reads ----
@@ -15248,7 +15262,7 @@ c11|Sauber-Mercedes 5.0 twin turbo V8 (Group C)|v8f|96.5x85|8.5|tt15|720@7000|60
     TIRE.re = V.ev ? 0.12 + 0.88 * Math.min(1, Math.abs(st.we) * RPM / 16000) : Math.max(0, st.we * RPM / V.red);
     TIRE.ax += (du - TIRE.ax) * Math.min(1, h * 6); TIRE.axL = du; TIRE.ay += (dv - TIRE.ay) * Math.min(1, h * 6);
     TIRE.vx = fx * u + lx * v; TIRE.vz = fz * u + lz * v; TIRE.w = r;
-    TIRE.lift = (st.lift[0] + st.lift[1]) / 2; TIRE.bar = st.bar; TIRE.lch = st.lch;
+    TIRE.lift = (st.lift[0] + st.lift[1]) / 2; TIRE.bar = st.bar; TIRE.lch = st.lch; TIRE.ts = st.ts || 0;
     drv.yaw += r * h; drv.v = u;
   }
   // the speed the gearbox input sees (torque-weighted average of the driven wheels), in wheel rad/s
