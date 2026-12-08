@@ -2,6 +2,16 @@
   "about": "Murda Worth SR patch notes (3D game). Newest first. Add a new entry at the top for every update, then run: python3 scripts/patch-notes.py. The id must sort higher than the one below it (YYYY-MM-DD.N).",
   "notes": [
     {
+      "id": "2026-12-08.2",
+      "date": "Dec 8, 2026",
+      "title": "Launch control fixed + 2-step turbo spool",
+      "items": [
+        "Launch control holds every car, automatic or manual, at whatever rpm you set. The car won't creep or take off until you tap LAUNCH.",
+        "Automatics can now launch above converter stall: set 4,500 or 6,000 and it sits right there.",
+        "Turbo cars on launch control run a 2-step: the turbo spools hard on the limiter, you leave with boost, and the pipes crackle and shoot flames."
+      ]
+    },
+    {
       "id": "2026-12-08.1",
       "date": "Dec 8, 2026",
       "title": "Patch notes in the game",

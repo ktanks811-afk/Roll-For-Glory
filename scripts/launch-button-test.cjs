@@ -14,7 +14,7 @@ const CASES = process.env.ONLY ? CASES0.filter((c, i) => process.env.ONLY.split(
   const errs = []; pg.on('pageerror', e => errs.push(String(e.stack || e).slice(0, 600)));
   await pg.route(/cdn\.jsdelivr\.net\/npm\/three@0\.128\.0\/(.*)$/, (r, req) => { const p = req.url().split('three@0.128.0/')[1]; r.fulfill({ path: S + '/npm/node_modules/three/' + p, contentType: 'application/javascript' }); });
   await pg.route(/supabase/, r => r.fulfill({ body: 'export const createClient=()=>({channel:()=>({on(){return this},subscribe(){return this},send(){},track(){} }),from:()=>({select(){return this},eq(){return this},upsert:async()=>({}),insert:async()=>({}),then(f){f({data:[]})}}),auth:{getSession:async()=>({data:{}}),onAuthStateChange(){} } });', contentType: 'application/javascript' }));
-  await pg.goto('http://localhost:8765/index.html?test=1');
+  await pg.goto(`http://localhost:${process.env.PORT || 8765}/index.html?test=1`);
   await pg.waitForFunction(() => window.__map && window.__map.ready, null, { timeout: 180000, polling: 1000 });
   const ev = (f, a) => pg.evaluate(f, a);
   await ev(() => { const M = window.__map; M.S.cash = 1e7; try { M.closeCreator(); } catch (e) {} });
