@@ -2,6 +2,17 @@
   "about": "Murda Worth SR patch notes (3D game). Newest first. Add a new entry at the top for every update, then run: python3 scripts/patch-notes.py. The id must sort higher than the one below it (YYYY-MM-DD.N).",
   "notes": [
     {
+      "id": "2026-12-11.3",
+      "date": "Dec 11, 2026",
+      "title": "Only real cars on the streets",
+      "items": [
+        "Every parked car, highway car, AI driver, car meet, street racer, gang car, city call and cop car is now one of the real detailed models: Mustang, Nova, Challenger, G-Wagon, Maybach, M5, Trackhawk, Copperhead, C7 Z06 and Stinger.",
+        "The 8 early blocky builds (Caprice, Hellcat Charger, Camaro, F-150, C8, TRX, Scat Pack Charger, Tahoe) are off the streets and off Marketplace and the dealers. Each one comes back once it's rebuilt as a real model.",
+        "If you already own one of them, it still works. The cheap box Chevy at Rusty's and in the story stays for now.",
+        "Cops now run real models too: Challenger pursuit cars, Grand Cherokee units and slicktop interceptors."
+      ]
+    },
+    {
       "id": "2026-12-11.2",
       "date": "Dec 11, 2026",
       "title": "Wheel fitment",

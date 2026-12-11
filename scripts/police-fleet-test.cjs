@@ -58,7 +58,7 @@ const log = o => console.log(JSON.stringify(o));
       const a = JSON.stringify(Object.keys(F.PF_DEPTS).map(dk => F.pfFleet(dk).map(K => [K.key, K.id, K.hp, K.lines]))); F.PFL.spec.clear();
       const b = JSON.stringify(Object.keys(F.PF_DEPTS).map(dk => F.pfFleet(dk).map(K => [K.key, K.id, K.hp, K.lines])));
       for (const dk of Object.keys(F.PF_DEPTS)) for (let s = 0; s < 8; s++) for (let g = 0; g < 60; g++) { const K = F.pfSpec(dk, s, F.pfGen(s) + g); seen.add(K.id); F.PFL.spec.delete(K.key); }
-      const all = window.__map.BUILT, miss = all.filter(id => !seen.has(id));
+      const all = (window.__map.REAL_BUILT || window.__map.BUILT), miss = all.filter(id => !seen.has(id));
       const depts = { fw: F.pfDept(600, -150), dallas: F.pfDept(5925, -1637), arl: F.pfDept(4187, 375) };
       return { same: a === b, miss, n: seen.size, fw: now.fw, so: now.so, depts };
     });
@@ -70,7 +70,7 @@ const log = o => console.log(JSON.stringify(o));
 
   if (!ONLY || ONLY.includes('2')) {
     await kill();
-    const ids = (await ev(() => window.__map.BUILT)).filter(id => !process.env.MODELS || new RegExp(process.env.MODELS).test(id));
+    const ids = (await ev(() => window.__map.REAL_BUILT || window.__map.BUILT)).filter(id => !process.env.MODELS || new RegExp(process.env.MODELS).test(id));
     const res = [];
     for (let i = 0; i < ids.length; i++) {
       const id = ids[i]; await kill();
