@@ -2,6 +2,18 @@
   "about": "Murda Worth SR patch notes (3D game). Newest first. Add a new entry at the top for every update, then run: python3 scripts/patch-notes.py. The id must sort higher than the one below it (YYYY-MM-DD.N).",
   "notes": [
     {
+      "id": "2026-12-11.1",
+      "date": "Dec 11, 2026",
+      "title": "Steal cars",
+      "items": [
+        "Walk up to any parked car on the street and tap Steal it (T, or X on a controller). You break the window and hotwire it in a few seconds. Some cars have alarms.",
+        "Walk up on a car driving through the hood and the driver stops. Tap Carjack to pull them out and take it. With your gun out, they don't argue.",
+        "Your own car stays parked right where you left it. Walk back to it and get in whenever you want.",
+        "Stolen cars are hot. Witnesses and the owner call 911, and once it's reported the plate comes back stolen to any cop who runs it. Get caught and it's UUMV, robbery, or aggravated robbery if you had your gun out.",
+        "Take a hot car to Marchetti Salvage to chop it for cash, or pay for a new VIN and plates and keep it for good."
+      ]
+    },
+    {
       "id": "2026-12-08.2",
       "date": "Dec 8, 2026",
       "title": "Launch control fixed + 2-step turbo spool",
