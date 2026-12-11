@@ -2,6 +2,18 @@
   "about": "Murda Worth SR patch notes (3D game). Newest first. Add a new entry at the top for every update, then run: python3 scripts/patch-notes.py. The id must sort higher than the one below it (YYYY-MM-DD.N).",
   "notes": [
     {
+      "id": "2026-12-11.2",
+      "date": "Dec 11, 2026",
+      "title": "Wheel fitment",
+      "items": [
+        "New in the custom bay: Wheel fitment. Slide your rim size, tire height and tire width up or down by scale, on any wheels: factory, forged rims or drag packs.",
+        "Push the front and rear axles out (spacers, then a wide axle and arms) so big tires sit outside the fenders instead of glitching through them.",
+        "The bay checks the fit live and tells you if the tires hit the fenders. Auto fit can push the wheels out or size the tires down until they clear.",
+        "It all drives for real: taller tires gear longer and sit the car higher, wider tires grip a little more and weigh more, and a wider track rolls less in the turns.",
+        "Other players on your server see your fitment too."
+      ]
+    },
+    {
       "id": "2026-12-11.1",
       "date": "Dec 11, 2026",
       "title": "Steal cars",
