@@ -2,6 +2,19 @@
   "about": "Murda Worth SR patch notes (3D game). Newest first. Add a new entry at the top for every update, then run: python3 scripts/patch-notes.py. The id must sort higher than the one below it (YYYY-MM-DD.N).",
   "notes": [
     {
+      "id": "2026-12-11.4",
+      "date": "Dec 11, 2026",
+      "title": "No more invisible walls",
+      "items": [
+        "Houses: you only bump into the house itself now. Side yards, driveways and back yards are open to walk through, and porch posts, rails, fences, AC units, trash bins, chimneys and mailboxes block you like they look.",
+        "Modern houses lost the big invisible box around their whole lot.",
+        "Banks, Vega Kustoms and the rim shops: the solid block over the whole lot is gone. You can walk the parking lot and drive-thru right up to the doors.",
+        "Empty parking spots don't block you anymore: no invisible cars where a car was stolen, where cars were cleared for a car meet, or where a car was taken out of the road.",
+        "Water towers: walk right under the tank between the legs. Gas station canopy posts are solid now.",
+        "Race cars in the Yello Belly pits now block you at their real size instead of a small box in the middle."
+      ]
+    },
+    {
       "id": "2026-12-11.3",
       "date": "Dec 11, 2026",
       "title": "Only real cars on the streets",
