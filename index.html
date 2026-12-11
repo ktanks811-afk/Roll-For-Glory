@@ -1662,6 +1662,13 @@ body.indoors.has-garage:not(.creating):not(.phoning) #garbtn { display: block; }
   const carOf = id => G.cars.find(c => c.id === id) || G.cars[0];
   // only the cars we have built in 3D, one by one; the rest come back as each model is finished
   const BUILT = ['chevrolet_caprice_classic_box_chevy_1986', 'dodge_charger_srt_hellcat_widebody_2020', 'chevrolet_camaro_ss_2016', 'ford_f_150_regular_cab_2021', 'chevrolet_corvette_stingray_c8_2020', 'ram_1500_trx_2021', 'dodge_charger_scat_pack_2015', 'chevrolet_tahoe_2021', 'ford_mustang_gt_2019', 'chevrolet_nova_1972', 'dodge_challenger_rt_scat_pack_widebody_2019', 'mercedes_amg_g63_2019', 'mercedes_maybach_gls600_2021', 'bmw_m5_g90_2025', 'jeep_grand_cherokee_trackhawk_2018', 'dodge_copperhead_1997', 'chevrolet_corvette_z06_c7_2019', 'kia_stinger_gt2_2022'];
+  // REAL-CARS (2026-12-11): the first 8 builds are blocky stand-ins. Nothing the world spawns uses them; each comes back when it's
+  // rebuilt as a real model (take it out of OLD_BOXY). Cars players already own, and the story's box Chevy, keep working.
+  const REAL_FOR = { chevrolet_caprice_classic_box_chevy_1986: 'chevrolet_nova_1972', dodge_charger_srt_hellcat_widebody_2020: 'dodge_challenger_rt_scat_pack_widebody_2019', dodge_charger_scat_pack_2015: 'dodge_challenger_rt_scat_pack_widebody_2019', chevrolet_camaro_ss_2016: 'ford_mustang_gt_2019', chevrolet_corvette_stingray_c8_2020: 'chevrolet_corvette_z06_c7_2019', ford_f_150_regular_cab_2021: 'mercedes_amg_g63_2019', ram_1500_trx_2021: 'jeep_grand_cherokee_trackhawk_2018', chevrolet_tahoe_2021: 'mercedes_maybach_gls600_2021' };
+  const OLD_BOXY = new Set(Object.keys(REAL_FOR));
+  const realCar = id => (OLD_BOXY.has(id) ? REAL_FOR[id] : id);
+  const REAL_BUILT = BUILT.filter(id => !OLD_BOXY.has(id));
+  const sellable = id => !OLD_BOXY.has(id) || id === BUILT[0];   // the cheap box Chevy stays on Marketplace and at Rusty's for now
   function builtCars(all) {
     const by = id => all.find(c => c.id === id);
     const extra = {
@@ -1944,8 +1951,8 @@ body.indoors.has-garage:not(.creating):not(.phoning) #garbtn { display: block; }
   };
   function stateCenter(s) { let sx = 0, sz = 0, n = 0; for (let i = 0; i < DATA.B.length; i += 8) { const k = DATA.kinds[DATA.B[i + 5]]; if ((k === 'tower' || k === 'midrise') && DATA.B[i] >= s.rect.x0 && DATA.B[i] <= s.rect.x1 && DATA.B[i + 1] >= s.rect.z0 && DATA.B[i + 1] <= s.rect.z1) { sx += DATA.B[i]; sz += DATA.B[i + 1]; n++; } } return n ? { x: sx / n, z: sz / n } : { x: s.cx, z: s.cz }; }
   function dealerCars(p) {
-    if (p.makes) return G.cars.filter(c => p.makes.includes(c.make) && c.y >= 2014);
-    return G.cars;
+    if (p.makes) return G.cars.filter(c => p.makes.includes(c.make) && c.y >= 2014 && sellable(c.id));
+    return G.cars.filter(c => sellable(c.id));   // REAL-CARS
   }
   // the menu panel
   let menuFn = null;
@@ -2203,6 +2210,7 @@ body.indoors.has-garage:not(.creating):not(.phoning) #garbtn { display: block; }
   const PK_CARS = [['chevrolet_caprice_classic_box_chevy_1986', 4], ['dodge_charger_scat_pack_2015', 2], ['dodge_charger_srt_hellcat_widebody_2020', 1.5], ['chevrolet_camaro_ss_2016', 2], ['chevrolet_corvette_stingray_c8_2020', 1], ['chevrolet_tahoe_2021', 1.5], ['ford_f_150_regular_cab_2021', 1.5], ['ram_1500_trx_2021', 0.7], ['ford_mustang_gt_2019', 2], ['chevrolet_nova_1972', 1.2], ['dodge_challenger_rt_scat_pack_widebody_2019', 1.6]];
   PK_CARS.push(['bmw_m5_g90_2025', 1.2], ['dodge_copperhead_1997', 0.5], ['chevrolet_corvette_z06_c7_2019', 1], ['kia_stinger_gt2_2022', 1.2]);
   const PK_TRUCKS = [['ford_f_150_regular_cab_2021', 3], ['ram_1500_trx_2021', 2], ['chevrolet_tahoe_2021', 3], ['mercedes_amg_g63_2019', 1.4], ['mercedes_maybach_gls600_2021', 1.2], ['jeep_grand_cherokee_trackhawk_2018', 1.6]];
+  for (const L of [PK_CARS, PK_TRUCKS]) for (const e of L) e[0] = realCar(e[0]);   // REAL-CARS
   const pkPick = (L, h) => { const tot = L.reduce((s, x) => s + x[1], 0); let r = h * tot; for (const [id, w] of L) { if ((r -= w) < 0) return id; } return L[0][0]; };
   // called by the world builder for each parked-car box; false means it isn't car shaped (a rig, a trailer) and keeps its block
   function parkSpot(cx, cz, w, d, h, hex, bi) {
@@ -5092,9 +5100,9 @@ uniform mat3 normalMatrix;
       else for (let i = -2; i <= 0; i++) { const x = i * 7 + 3; rbox(x - 2.4, 0.4, -D / 2 + 0.05, x + 2.4, 3.9, -D / 2 + 0.12, '#8e9298', false); for (let y = 0.6; y < 3.8; y += 0.3) rbox(x - 2.4, y, -D / 2 + 0.12, x + 2.4, y + 0.04, -D / 2 + 0.14, '#6e7278', false); }
       lift(-6, -3.5, S.car ? S.car.color : '#6b6e78', true);
       station(p.type === 'perf' ? 'Your car on the lift: engine' : p.type === 'rims' ? 'Your car on the lift: wheels' : 'Your car on the lift', -6, -0.6, () => p.type === 'perf' ? MENUS.engine(p) : p.type === 'rims' ? MENUS.rims(p) : p.type === 'chop' ? MENUS.chop(p) : MENUS.repair(p), 2.6);
-      if (p.type === 'perf') { rbox(1.5, 0, -6, 4.5, 0.25, -1, '#2a2a2e'); roomCar(3, -3.5, 0, PAINTS[Math.floor(rnd() * PAINTS.length)][1], 0.25, BUILT[Math.floor(rnd() * BUILT.length)]); station('Dyno', 3, -0.4, () => MENUS.dyno(p)); }
+      if (p.type === 'perf') { rbox(1.5, 0, -6, 4.5, 0.25, -1, '#2a2a2e'); roomCar(3, -3.5, 0, PAINTS[Math.floor(rnd() * PAINTS.length)][1], 0.25, REAL_BUILT[Math.floor(rnd() * REAL_BUILT.length)]); station('Dyno', 3, -0.4, () => MENUS.dyno(p)); }
       else if (p.type === 'rims') { lift(3, -3.5, PAINTS[Math.floor(rnd() * PAINTS.length)][1], false); }
-      else if (p.type === 'visual') { station('Rims', 1.5, 3.2, () => MENUS.rims(p)); glassWall(0.5, -8.6, 0.56, -1.2, 3.4); glassWall(7.4, -8.6, 7.46, -1.2, 3.4); roomCar(4, -5, 0, PAINTS[Math.floor(rnd() * PAINTS.length)][1], 0, BUILT[Math.floor(rnd() * BUILT.length)]); station('Paint booth', 4, -0.4, () => MENUS.paint(p), 2.6); }
+      else if (p.type === 'visual') { station('Rims', 1.5, 3.2, () => MENUS.rims(p)); glassWall(0.5, -8.6, 0.56, -1.2, 3.4); glassWall(7.4, -8.6, 7.46, -1.2, 3.4); roomCar(4, -5, 0, PAINTS[Math.floor(rnd() * PAINTS.length)][1], 0, REAL_BUILT[Math.floor(rnd() * REAL_BUILT.length)]); station('Paint booth', 4, -0.4, () => MENUS.paint(p), 2.6); }
       else { lift(3, -3.5, PAINTS[Math.floor(rnd() * PAINTS.length)][1], false); }
       if (p.type !== 'rims') for (let i = 0; i < 4; i++) rbox(-W / 2 + 0.2, 0, -4 + i * 1.8, -W / 2 + 0.9, 1.1, -2.6 + i * 1.8, i % 2 ? '#c8341e' : '#1f4fa8');
       counter(W / 2 - 6, 2.5, W / 2 - 1, 3.3, '#3a3d44'); station('Service desk', W / 2 - 3.5, 4.4, () => p.type === 'perf' ? MENUS.engine(p) : p.type === 'visual' ? MENUS.paint(p) : p.type === 'rims' ? MENUS.rims(p) : p.type === 'chop' ? MENUS.chop(p) : MENUS.repair(p));
@@ -12214,7 +12222,7 @@ body.lc-ok #lcbtn,body.lay-edit #lcbtn{display:block}body.roll-on #lcbtn,body.st
   function mkListings() {
     if (S.market && S.market.day === S.day && S.market.list.length) return S.market.list;
     let seed = S.day * 7919 + 13; const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    const list = [], ids = G.cars.map(c => c.id);
+    const list = [], ids = G.cars.map(c => c.id).filter(sellable);   // REAL-CARS
     // a couple of cheap box Chevys always, so a first car is in reach
     const pool = [ids[0], ids[0], ...ids, ...ids.slice(1).filter(() => R() < 0.6)];
     pool.forEach((id, i) => {
@@ -17372,16 +17380,16 @@ c11|Sauber-Mercedes 5.0 twin turbo V8 (Group C)|v8f|96.5x85|8.5|tt15|720@7000|60
   // your car runs the same physics as on the street (drag pack, suspension and wheelies included); the racer in the
   // other lane runs a known ET. Pull in at a drag strip in your car to race.
   const RACERS3D = [
-    ['Lil Ray', 'Box Fresh', 'chevrolet_caprice_classic_box_chevy_1986', '#8a1c1c', 16.4, 0, 3],
-    ['Dee', 'Soccer Mom', 'chevrolet_tahoe_2021', '#1c1c1e', 14.9, 0, 4],
-    ['Big Chuy', 'Northside', 'ford_f_150_regular_cab_2021', '#e8e8e8', 14.2, 5, 6],
-    ['Tasha', 'Go Mango', 'dodge_charger_scat_pack_2015', '#ff7a1a', 12.5, 12, 8],
-    ['Smoke', 'Polk St', 'chevrolet_camaro_ss_2016', '#2a59c2', 12.3, 20, 10],
-    ['Bubba', 'Lifted', 'ram_1500_trx_2021', '#5a5f66', 12.4, 35, 14],
-    ['Kev', 'Mid Engine', 'chevrolet_corvette_stingray_c8_2020', '#c8161d', 11.3, 50, 18],
-    ['Mook', 'Stop Six', 'dodge_charger_srt_hellcat_widebody_2020', '#4a1e7a', 11.4, 75, 24],
-    ['Pooh', 'Slick Pack', 'dodge_charger_srt_hellcat_widebody_2020', '#0c0c0f', 10.8, 110, 32],
-    ['Menscer Mike', 'Pro Mod', 'dodge_charger_srt_hellcat_widebody_2020', '#d8a93a', 9.6, 160, 45],
+    ['Lil Ray', 'Box Fresh', 'chevrolet_nova_1972', '#8a1c1c', 16.4, 0, 3],
+    ['Dee', 'Soccer Mom', 'mercedes_maybach_gls600_2021', '#1c1c1e', 14.9, 0, 4],
+    ['Big Chuy', 'Northside', 'mercedes_amg_g63_2019', '#e8e8e8', 14.2, 5, 6],
+    ['Tasha', 'Go Mango', 'dodge_challenger_rt_scat_pack_widebody_2019', '#ff7a1a', 12.5, 12, 8],
+    ['Smoke', 'Polk St', 'ford_mustang_gt_2019', '#2a59c2', 12.3, 20, 10],
+    ['Bubba', 'Lifted', 'jeep_grand_cherokee_trackhawk_2018', '#5a5f66', 12.4, 35, 14],
+    ['Kev', 'Mid Engine', 'chevrolet_corvette_z06_c7_2019', '#c8161d', 11.3, 50, 18],
+    ['Mook', 'Stop Six', 'dodge_challenger_rt_scat_pack_widebody_2019', '#4a1e7a', 11.4, 75, 24],
+    ['Pooh', 'Slick Pack', 'dodge_challenger_rt_scat_pack_widebody_2019', '#0c0c0f', 10.8, 110, 32],
+    ['Menscer Mike', 'Pro Mod', 'dodge_challenger_rt_scat_pack_widebody_2019', '#d8a93a', 9.6, 160, 45],
   ].map(([name, nick, id, color, et, need, rep], i) => ({ name, nick, id, color, et, need, rep, wager: 250 * (i + 1) }));
   const SPLITS = [[18.29, '60 ft'], [100.58, '330 ft'], [201.17, '1/8 mile'], [304.8, '1000 ft'], [402.34, '1/4 mile']];
   const STRIP = { on: false, scene: null, cam: null, bulbs: null, me: null, opp: null, el: null };
@@ -17524,16 +17532,16 @@ c11|Sauber-Mercedes 5.0 twin turbo V8 (Group C)|v8f|96.5x85|8.5|tt15|720@7000|60
   // [name, nick, car, paint, build, rep needed, skill 0..1]
   // build: mods, engK (motor work past the bolt-ons), tuning parts + preset, forged rims, drag pack
   const STREET3D = [
-    ['Junebug', 'Stop Six', 'chevrolet_caprice_classic_box_chevy_1986', '#2b6e3a', { mods: ['intake'], rims: ['hs1', 'chrome', 15, 'gold'] }, 0, 0.3],
-    ['Keisha', 'Tahoe Tuesday', 'chevrolet_tahoe_2021', '#ece9e2', { mods: ['intake', 'tune'], rims: ['sb2', 'black', 26] }, 0, 0.45],
-    ['Lil Pete', 'Northside', 'ford_f_150_regular_cab_2021', '#1f4fa8', { mods: ['intake', 'tune', 'hot'], tparts: ['ecu'], preset: 'Street', rims: ['ac4', 'milled', 22] }, 3, 0.5],
-    ['Ghost', 'Riverside', 'dodge_charger_scat_pack_2015', '#121214', { mods: ['intake', 'tune', 'nitrous'], tparts: ['ecu', 'gears'], preset: 'Street', rims: ['pm2', 'gun', 22] }, 8, 0.55],
-    ['Twin', 'Polytechnic', 'chevrolet_camaro_ss_2016', '#e8651a', { mods: ['intake', 'tune', 'hot', 'nitrous'], tparts: ['ecu', 'e85', 'gears'], preset: 'Street', rims: ['st5', 'black', 20] }, 15, 0.6],
-    ['Big Dre', 'Lifted', 'ram_1500_trx_2021', '#4a4e54', { mods: ['intake', 'tune', 'hot'], tparts: ['ecu', 'e85'], preset: 'Street', rims: ['ld1', 'chrome', 24] }, 25, 0.6],
-    ['Nita', 'Mid Engine', 'chevrolet_corvette_stingray_c8_2020', '#7ac224', { mods: ['intake', 'tune', 'hot', 'nitrous'], tparts: ['ecu', 'e85', 'gears', 'coils'], preset: 'Grip', rims: ['ty3', 'gold', 20] }, 40, 0.7],
-    ['Rell', 'Hellcat Rell', 'dodge_charger_srt_hellcat_widebody_2020', '#5a2a8a', { mods: ['intake', 'tune', 'hot'], tparts: ['ecu', 'e85', 'gears', 'coils', 'diff'], preset: 'Drag', drag: 'nitto', rims: ['hw2', 'blkgold', 22] }, 60, 0.75],
-    ['Yung Glitch', 'Glitch Wheel Co.', 'dodge_charger_srt_hellcat_widebody_2020', '#b3121b', { engK: 1.18, mods: ['intake', 'tune', 'hot', 'nitrous'], tparts: ['ecu', 'c16', 'gears', 'coils', 'diff'], preset: 'Drag', drag: 'rts' }, 90, 0.85],
-    ['Unc', 'Cowtown Legend', 'chevrolet_camaro_ss_2016', '#c9a23a', { engK: 1.9, mods: ['intake', 'tune', 'hot', 'turbo'], tparts: ['ecu', 'c16', 'gears', 'coils', 'diff'], preset: 'Drag', drag: 'vser' }, 130, 0.95],
+    ['Junebug', 'Stop Six', 'chevrolet_nova_1972', '#2b6e3a', { mods: ['intake'], rims: ['hs1', 'chrome', 15, 'gold'] }, 0, 0.3],
+    ['Keisha', 'Tahoe Tuesday', 'mercedes_maybach_gls600_2021', '#ece9e2', { mods: ['intake', 'tune'], rims: ['sb2', 'black', 26] }, 0, 0.45],
+    ['Lil Pete', 'Northside', 'mercedes_amg_g63_2019', '#1f4fa8', { mods: ['intake', 'tune', 'hot'], tparts: ['ecu'], preset: 'Street', rims: ['ac4', 'milled', 22] }, 3, 0.5],
+    ['Ghost', 'Riverside', 'dodge_challenger_rt_scat_pack_widebody_2019', '#121214', { mods: ['intake', 'tune', 'nitrous'], tparts: ['ecu', 'gears'], preset: 'Street', rims: ['pm2', 'gun', 22] }, 8, 0.55],
+    ['Twin', 'Polytechnic', 'ford_mustang_gt_2019', '#e8651a', { mods: ['intake', 'tune', 'hot', 'nitrous'], tparts: ['ecu', 'e85', 'gears'], preset: 'Street', rims: ['st5', 'black', 20] }, 15, 0.6],
+    ['Big Dre', 'Lifted', 'jeep_grand_cherokee_trackhawk_2018', '#4a4e54', { mods: ['intake', 'tune', 'hot'], tparts: ['ecu', 'e85'], preset: 'Street', rims: ['ld1', 'chrome', 24] }, 25, 0.6],
+    ['Nita', 'Mid Engine', 'chevrolet_corvette_z06_c7_2019', '#7ac224', { mods: ['intake', 'tune', 'hot', 'nitrous'], tparts: ['ecu', 'e85', 'gears', 'coils'], preset: 'Grip', rims: ['ty3', 'gold', 20] }, 40, 0.7],
+    ['Rell', 'Hellcat Rell', 'dodge_challenger_rt_scat_pack_widebody_2019', '#5a2a8a', { mods: ['intake', 'tune', 'hot'], tparts: ['ecu', 'e85', 'gears', 'coils', 'diff'], preset: 'Drag', drag: 'nitto', rims: ['hw2', 'blkgold', 22] }, 60, 0.75],
+    ['Yung Glitch', 'Glitch Wheel Co.', 'dodge_challenger_rt_scat_pack_widebody_2019', '#b3121b', { engK: 1.18, mods: ['intake', 'tune', 'hot', 'nitrous'], tparts: ['ecu', 'c16', 'gears', 'coils', 'diff'], preset: 'Drag', drag: 'rts' }, 90, 0.85],
+    ['Unc', 'Cowtown Legend', 'ford_mustang_gt_2019', '#c9a23a', { engK: 1.9, mods: ['intake', 'tune', 'hot', 'turbo'], tparts: ['ecu', 'c16', 'gears', 'coils', 'diff'], preset: 'Drag', drag: 'vser' }, 130, 0.95],
   ].map(([name, nick, id, color, b, need, skill], i) => ({ name, nick, id, color, b, need, skill, rep: [2, 3, 4, 5, 7, 9, 12, 16, 22, 30][i], wager: [150, 250, 400, 600, 900, 1200, 1600, 2200, 3000, 4000][i] }));
   // the racer's actual car: a car like yours, with their parts on it
   function racerCar(r) {
@@ -19026,7 +19034,10 @@ body.hd-on #hdiag{display:grid}#hdiag span{color:#7d848c}#hdiag b{color:#f2efe6;
   function model3d(id, m3) {
     if (m3 && BUILT.includes(m3)) return m3;
     if (BUILT.includes(id)) return id;
-    for (const [k, v] of Object.entries(TO_2D)) if (v === id) return k;
+    for (const [k, v] of Object.entries(TO_2D)) if (v === id) return realCar(k);
+    return realCar(model3dGuess(id));   // REAL-CARS
+  }
+  function model3dGuess(id) {
     const s = String(id || '');
     if (/trx|raptor|tundra|ram_|_ram|silverado|sierra|f_150|f_250|f_350|titan|tacoma|ranger|colorado|cybertruck|rivian_r1t|truck/.test(s)) return /trx|raptor|trx/.test(s) ? 'ram_1500_trx_2021' : 'ford_f_150_regular_cab_2021';
     if (/g63|g_63|g_class|g_wagon|g550|g_550|g500/.test(s)) return 'mercedes_amg_g63_2019';
@@ -20054,7 +20065,7 @@ body.phoning #ridepill,body.creating #ridepill{display:none}body.riding #em-btn,
     let sd = hHash(key) || 1; const R = () => (sd = (sd * 16807) % 2147483647) / 2147483647; R();
     const a = R_FIRST[Math.floor(R() * R_FIRST.length)], w = R_WORDS[Math.floor(R() * R_WORDS.length)], sh = R_SHAPES[Math.floor(R() * R_SHAPES.length)];
     const name = sh.map(p => p === 'a' ? a : p === 'w' ? w : p).join('').slice(0, 16);
-    const racer = STREET3D[Math.floor(R() * 7)], id = BUILT[Math.floor(R() * BUILT.length)], color = PAINTS[Math.floor(R() * PAINTS.length)][1];
+    const racer = STREET3D[Math.floor(R() * 7)], id = REAL_BUILT[Math.floor(R() * REAL_BUILT.length)], color = PAINTS[Math.floor(R() * PAINTS.length)][1];
     return { key, name, temper: R(), skill: 0.3 + R() * 0.5, look: Math.floor(R() * 8), r: { name, nick: 'Regular', id, color, b: racer.b, need: 0, skill: 0.3 + R() * 0.5, rep: 3 + Math.floor(R() * 6), wager: [250, 400, 600, 900][Math.floor(R() * 4)] } };
   }
   function hReg(key, opts) {
@@ -20809,7 +20820,7 @@ body.phoning #hoodpill,body.creating #hoodpill,body.indoors #hoodpill{display:no
   // a car the set rides in, with a shooter who climbs up on the door (the hang-out poses) when it's time
   function wCarEnt(id, gid, d) {
     const B = hBase(gid, [0, 1, 2].includes(d.v) ? d.v : 0); if (!B) return null;
-    const carId = BUILT.includes(d.c) ? d.c : BUILT[0], color = /^#[0-9a-fA-F]{6}$/.test(d.col) ? d.col : '#18181c';
+    const carId = realCar(BUILT.includes(d.c) ? d.c : REAL_BUILT[0]), color = /^#[0-9a-fA-F]{6}$/.test(d.col) ? d.col : '#18181c';
     const e = hEnt({ id, desc: d, kind: 'member', gang: gid, blk: null, slider: true, wcar: true, name: nName(d.n, 'Shooter'), gunId: d.gn === 'arp' ? 'arp' : 'g19', inCar: true, mode: 'war', carId, color, wo: 0, wseat: 0, wy: 0, hp: 130 });
     hDress(e, hClone(B)); hLabel(e); e.root0 = e.view.P.root.position.clone();
     e.slot = lodCar(putCar(e.g, carId, color, m => { m.position.y = 0; e.model = m; try { applyMotor(m); } catch (er) {} }));
@@ -20852,7 +20863,7 @@ body.phoning #hoodpill,body.creating #hoodpill,body.indoors #hoodpill{display:no
     const ev = { id: ++WAR.seq, kind, b, atk, def, t: 0, ents: [], phase: 'in', x: b.corner.x, z: b.corner.z, shots: 0, called: false, hot: false, sayT: 0, lines: 0, d0: 0, a0: 0 };
     if (kind === 'slide') {
       const a = hRnd() * Math.PI * 2, name = H_NICKS[(hHash(atk) + WAR.seq * 7) % H_NICKS.length];
-      const d = { k: 'wcar', g: hToNet(atk), n: name, gn: hRnd() < 0.5 ? 'arp' : 'g19', v: WAR.seq % 3, c: BUILT[Math.floor(hRnd() * BUILT.length)], col: hRnd() < 0.35 ? hColor(atk) : hPick(W_CARS) };
+      const d = { k: 'wcar', g: hToNet(atk), n: name, gn: hRnd() < 0.5 ? 'arp' : 'g19', v: WAR.seq % 3, c: REAL_BUILT[Math.floor(hRnd() * REAL_BUILT.length)], col: hRnd() < 0.35 ? hColor(atk) : hPick(W_CARS) };
       const e = wCarEnt(hXid('w'), atk, d); if (!e) return null;
       Object.assign(e, { own: 'me', ct: hNow(), war: { ev, role: 'car', t: 0, st: 0 }, want: 17, sp: 12, shotT: 0.4 });
       let ok = false;
@@ -21182,9 +21193,9 @@ body.phoning #hoodpill,body.creating #hoodpill,body.indoors #hoodpill{display:no
   // Memory: every car goes through putCar + lodCar (the iPhone model freeing still works), and a meet only uses a few different
   // models (3 on a phone), so a full lot costs about as much as three hero cars.
   const MT = { slotMs: 15 * 60000, live: null, lots: {}, told: {}, chip: null, chipKey: '', arrived: null, lastSlot: -1 };
-  const MT_CAP = phone ? { cars: 10, models: 3, fans: 4 } : { cars: 16, models: 6, fans: 7 };
+  const MT_CAP = phone ? { cars: 10, models: 2, fans: 4 } : { cars: 16, models: 6, fans: 7 };
   // the lighter models first on a phone (their files are a quarter of the newest hero cars')
-  const MT_LIGHT = ['chevrolet_caprice_classic_box_chevy_1986', 'chevrolet_camaro_ss_2016', 'dodge_charger_scat_pack_2015', 'dodge_charger_srt_hellcat_widebody_2020', 'chevrolet_corvette_stingray_c8_2020', 'ford_f_150_regular_cab_2021', 'chevrolet_tahoe_2021', 'ram_1500_trx_2021', 'ford_mustang_gt_2019'];
+  const MT_LIGHT = ['ford_mustang_gt_2019', 'chevrolet_nova_1972', 'mercedes_amg_g63_2019', 'dodge_challenger_rt_scat_pack_widebody_2019'];   // REAL-CARS
   const MT_TRUCK = /tahoe|f_150|ram_1500|g63|gls600|trackhawk/;
   const mtSlot = () => Math.floor(hNow() / MT.slotMs);
   const mtRegion = p => p.city || p.state || 'fw';
@@ -21259,7 +21270,7 @@ body.phoning #hoodpill,body.creating #hoodpill,body.indoors #hoodpill{display:no
   }
   function mtPeople(p, slot) {
     const lot = mtLot(p), R = mtRand(HNET.seed + ':meetcars:' + slot + ':' + p.id), tier = p.tier || 2;
-    const pool = (phone ? MT_LIGHT : BUILT).slice(); for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+    const pool = (phone ? MT_LIGHT : REAL_BUILT).slice(); for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
     // a mix: mostly cars, a truck or two
     const models = []; for (const id of pool) { if (models.length >= MT_CAP.models) break; if (MT_TRUCK.test(id) && models.filter(m => MT_TRUCK.test(m)).length >= (phone ? 1 : 2)) continue; models.push(id); }
     const nCars = Math.min(MT_CAP.cars, lot.slots.length), out = [];
@@ -21290,7 +21301,7 @@ body.phoning #hoodpill,body.creating #hoodpill,body.indoors #hoodpill{display:no
       if (e.model) dress(e.model); else { const wait = () => { if (e.gone) return; if (e.model) dress(e.model); else setTimeout(wait, 400); }; setTimeout(wait, 400); }
     } else {
       const P = crowdPerson(pr.look + 3 + o.k); if (!P) return null;
-      e = hEnt({ id, kind: 'reg', key: id, name: pr.name, pr, mode: 'hang', at: M.p.id, meet: M, mk: o, fan: true, carId: M.ppl.out[o.k % Math.max(1, M.ppl.out.filter(q => q.car).length)].id || BUILT[0] });
+      e = hEnt({ id, kind: 'reg', key: id, name: pr.name, pr, mode: 'hang', at: M.p.id, meet: M, mk: o, fan: true, carId: M.ppl.out[o.k % Math.max(1, M.ppl.out.filter(q => q.car).length)].id || REAL_BUILT[0] });
       hDress(e, P); hLabel(e);
     }
     // where they start: by their car's door, or already standing with their group
@@ -25563,9 +25574,9 @@ body.walking:not(.indoors):not(.boating):not(.phoning).near-boats #boatbtn{displ
   // follows every panel), a lightbar with LED modules, push bar, spotlight, antennas and grille/deck strobes.
   // Then cops drive the roads: patrols, units parked at the precincts, traffic stops, pursuits, searches and busts.
   const COP_KINDS = {
-    charger: { id: 'dodge_charger_scat_pack_2015', liv: 'bw', bar: true, name: 'Charger Pursuit', unit: 'Charger' },
-    tahoe: { id: 'chevrolet_tahoe_2021', liv: 'bw', bar: true, name: 'Tahoe PPV', unit: 'Tahoe' },
-    hellcat: { id: 'dodge_charger_srt_hellcat_widebody_2020', liv: 'slick', bar: false, name: 'Hellcat interceptor', unit: 'Interceptor' },
+    charger: { id: 'dodge_challenger_rt_scat_pack_widebody_2019', liv: 'bw', bar: true, name: 'Charger Pursuit', unit: 'Charger' },
+    tahoe: { id: 'jeep_grand_cherokee_trackhawk_2018', liv: 'bw', bar: true, name: 'Grand Cherokee PPV', unit: 'Jeep' },
+    hellcat: { id: 'dodge_challenger_rt_scat_pack_widebody_2019', liv: 'slick', bar: false, name: 'Hellcat interceptor', unit: 'Interceptor' },
   };
   const COP = { units: [], phase: 'none', pullT: 0, stillT: 0, stop: null, seenT: 0, unseenT: 0, bustT: 0, coolT: 0, spawnT: 0, last: 0, heat0: null, seen: false, lastSeen: null,
     shape: {}, seq: 101, pill: null, pillKey: '', snd: null, gunT: 0, ramT: 0, said: 0, officerBase: null, officerQ: false, T: 0, ready: false,
@@ -28211,7 +28222,7 @@ body.yd-fight #stick,body.yd-fight #walkhint,body.yd-fight #prompt,body.yd-fight
     dist: { w: 18, units: 1, dur: [90, 170], travel: [40, 95], name: 'a disturbance' },
   };
   const CC_KL = Object.keys(CC_KINDS), CC_WT = CC_KL.reduce((s, k) => s + CC_KINDS[k].w, 0);
-  const CC_CARS = ['chevrolet_caprice_classic_box_chevy_1986', 'ford_f_150_regular_cab_2021', 'chevrolet_camaro_ss_2016', 'chevrolet_tahoe_2021', 'dodge_charger_scat_pack_2015', 'ford_mustang_gt_2019', 'chevrolet_nova_1972', 'kia_stinger_gt2_2022'];
+  const CC_CARS = ['ford_mustang_gt_2019', 'chevrolet_nova_1972', 'mercedes_amg_g63_2019', 'dodge_challenger_rt_scat_pack_widebody_2019', 'kia_stinger_gt2_2022', 'bmw_m5_g90_2025', 'jeep_grand_cherokee_trackhawk_2018', 'mercedes_maybach_gls600_2021'];   // REAL-CARS
   const CC_COLS = ['#1c1d21', '#e9e9e6', '#8b1018', '#23395d', '#5b5f66', '#2f4a2f', '#c9a227', '#6b3fa0', '#b9bcc1', '#7a4a22'];
   const ccH = (...a) => { let h = 2166136261; for (const v of a) { h ^= (v | 0) + 0x9e3779b9 + (h << 6) + (h >>> 2); h = Math.imul(h, 16777619) >>> 0; } return h; };
   const ccR = (h, k) => (ccH(h, k) % 100000) / 100000;   // the same 0..1 on every screen
@@ -28780,7 +28791,9 @@ body.yd-fight #stick,body.yd-fight #walkhint,body.yd-fight #prompt,body.yd-fight
     void st; PFL.cell.set(ck, d); return d;
   }
   const pfGen = slot => Math.floor((hNow() + slot * PF_GEN_MS / 8) / PF_GEN_MS);
-  const pfModels = () => BUILT.filter(id => !/hayabusa/.test(id));
+  const pfModels = () => REAL_BUILT.filter(id => !/hayabusa/.test(id));
+  // REAL-CARS: a department's Charger/Tahoe/F-150 favorites carry over to the real models closest to them
+  const PF_FAV_REAL = { charger: 'challenger', tahoe: 'trackhawk', f_150: 'g63', ram_1500: 'trackhawk', camaro: 'mustang', c8: 'z06' };
   // ---------- one car: the model, the paint, the livery and the department's build on it ----------
   function pfSpec(dk, slot, gen) {
     const key = `${dk}.${slot}.${gen}`; let K = PFL.spec.get(key); if (K) return K;
@@ -28788,7 +28801,7 @@ body.yd-fight #stick,body.yd-fight #walkhint,body.yd-fight #prompt,body.yd-fight
     const R = pfRand(`${dk}:${slot}:${life}`), B = pfRand(`${dk}:${slot}:${gen}:build`);
     // the car: the department's favorites come up more, but any car a player can own can end up a cop car
     let pool = pfModels().filter(id => role === 'int' || !PF_NOBAR.test(id));
-    const w = pool.map(id => { let v = 1; for (const [k, x] of Object.entries(D[8])) if (id.includes(k)) v = x; return v; });
+    const w = pool.map(id => { let v = 1; for (const [k, x] of Object.entries(D[8])) if (id.includes(k) || (PF_FAV_REAL[k] && id.includes(PF_FAV_REAL[k]))) v = Math.max(v, x); return v; });
     let t = R() * w.reduce((a, b) => a + b, 0), id = pool[0]; for (let i = 0; i < pool.length; i++) { t -= w[i]; if (t <= 0) { id = pool[i]; break; } }
     const tall = PF_TALL.test(id), liv = role === 'pat' ? 'bw' : role === 'slick' ? (R() < 0.5 ? 'bw' : 'slick') : (PF_NOBAR.test(id) || R() < 0.55 ? 'none' : 'slick');
     const paint = liv === 'bw' ? D[3] : liv === 'slick' ? '#0d0e11' : pfPick(R, PF_CIVIL);
@@ -32254,7 +32267,7 @@ body.yd-fight #stick,body.yd-fight #walkhint,body.yd-fight #prompt,body.yd-fight
   // Cars and trucks cruise 60-75, keep their lane, follow at a safe gap, slow down behind you and change lanes to get by.
   // Hit one and it's a wreck (body damage, the speed scrubs off). When a roll race is lined up the eastbound side is
   // shut down for the run: no traffic gets on ahead of the racers until the race is over. Westbound keeps moving.
-  const HT = { cars: [], meshes: null, lights: null, N: phone ? 10 : 18, ids: ['chevrolet_caprice_classic_box_chevy_1986', 'chevrolet_tahoe_2021', 'ford_f_150_regular_cab_2021', 'dodge_charger_scat_pack_2015', 'chevrolet_camaro_ss_2016', 'ram_1500_trx_2021'], bb: {}, seq: 0, hitT: 0 };
+  const HT = { cars: [], meshes: null, lights: null, N: phone ? 10 : 18, ids: ['ford_mustang_gt_2019', 'chevrolet_nova_1972', 'mercedes_amg_g63_2019', 'dodge_challenger_rt_scat_pack_widebody_2019', 'jeep_grand_cherokee_trackhawk_2018', 'kia_stinger_gt2_2022', 'bmw_m5_g90_2025'], bb: {}, seq: 0, hitT: 0 };
   const HT_COLS = ['#f2f2ee', '#141416', '#7a7d84', '#a8aab0', '#8a1c1c', '#2a3a5a', '#3a3f4a', '#c8c0b0', '#1f3a6a', '#5a5f66'];
   const htLaneZ = (dir, k) => dir > 0 ? HW.lanes[k] : 2 * HW.z - HW.lanes[k];
   function htMeshes() {
@@ -32289,7 +32302,7 @@ body.yd-fight #stick,body.yd-fight #walkhint,body.yd-fight #prompt,body.yd-fight
       HT.seq++;
       if (x < HW.x0 + 20 || x > HW.x1 - 20 || htClosed(dir, x)) continue;
       const z = htLaneZ(dir, k); if (HT.cars.some(c => c.dir === dir && Math.abs(c.z - z) < 2 && Math.abs(c.x - x) < 45)) continue;
-      const id = HT.ids[Math.floor(hash(HT.seq * 4.3) * HT.ids.length)], truck = /tahoe|f_150|ram/.test(id);
+      const id = HT.ids[Math.floor(hash(HT.seq * 4.3) * HT.ids.length)], truck = /tahoe|f_150|ram|g63|gls600|trackhawk/.test(id);
       const vT = (k === 2 ? 26 : k === 1 ? 29 : 32) + hash(HT.seq * 6.1) * 3 - (truck ? 1.5 : 0);   // right lane slower, the left lane moving
       const hl = HT.bb[id] ? (HT.bb[id].max.z - HT.bb[id].min.z) / 2 : 2.5;
       HT.cars.push({ id, dir, k, x, z, v: vT, vT, hl, col: lin(HT_COLS[Math.floor(hash(HT.seq * 8.9) * HT_COLS.length)]), lc: 0 });
@@ -33417,18 +33430,18 @@ body.yd-fight #stick,body.yd-fight #walkhint,body.yd-fight #prompt,body.yd-fight
   const EV_PACK = tire => (DRAG_PACKS.filter(k => (k.tire === 'slick') === (tire === 'slick'))[1] || DRAG_PACKS.find(k => (k.tire === 'slick') === (tire === 'slick')) || DRAG_PACKS[0]).id;
   const EV_POOL = [
     ['Tay Money', 'Eastside', 'ford_mustang_gt_2019', '#1a3f8a', { mods: ['intake', 'tune'], preset: 'Street' }, 0.45],
-    ['Slim', 'Southside', 'dodge_charger_srt_hellcat_widebody_2020', '#e8e4da', { mods: ['intake'], preset: 'Street' }, 0.5],
+    ['Slim', 'Southside', 'dodge_challenger_rt_scat_pack_widebody_2019', '#e8e4da', { mods: ['intake'], preset: 'Street' }, 0.5],
     ['Vee', 'Arlington', 'dodge_challenger_rt_scat_pack_widebody_2019', '#7d8a8a', { mods: ['intake', 'tune'], preset: 'Street' }, 0.4],
     ['Boogie', 'Westover Hills', 'mercedes_amg_g63_2019', '#141416', { mods: ['tune'] }, 0.35],
-    ['Pooh', 'Haltom City', 'ram_1500_trx_2021', '#c8161d', { engK: 1.22, mods: ['intake', 'tune', 'hot'], tparts: ['ecu'], preset: 'Street' }, 0.5],
+    ['Pooh', 'Haltom City', 'jeep_grand_cherokee_trackhawk_2018', '#c8161d', { engK: 1.22, mods: ['intake', 'tune', 'hot'], tparts: ['ecu'], preset: 'Street' }, 0.5],
     ['Smoke', 'Grand Prairie', 'dodge_challenger_rt_scat_pack_widebody_2019', '#2a2a2e', { mods: ['intake', 'tune', 'hot'], tparts: ['ecu', 'gears'], preset: 'Drag', drag: 'radial' }, 0.55],
     ['Dee', 'Dallas', 'chevrolet_nova_1972', '#f0c419', { engK: 1.7, mods: ['intake', 'tune', 'hot'], tparts: ['ecu', 'gears', 'coils'], preset: 'Drag', drag: 'radial' }, 0.6],
-    ['Big Lo', 'Oak Cliff', 'chevrolet_caprice_classic_box_chevy_1986', '#5a2a8a', { engK: 2.1, mods: ['intake', 'tune', 'hot', 'nitrous'], tparts: ['ecu', 'gears', 'coils', 'diff'], preset: 'Drag', drag: 'radial' }, 0.55],
-    ['Lupe', 'North Side', 'chevrolet_camaro_ss_2016', '#2a59c2', { mods: ['intake', 'tune', 'hot'], tparts: ['ecu', 'e85', 'gears'], preset: 'Drag', drag: 'radial' }, 0.65],
+    ['Big Lo', 'Oak Cliff', 'chevrolet_nova_1972', '#5a2a8a', { engK: 2.1, mods: ['intake', 'tune', 'hot', 'nitrous'], tparts: ['ecu', 'gears', 'coils', 'diff'], preset: 'Drag', drag: 'radial' }, 0.55],
+    ['Lupe', 'North Side', 'ford_mustang_gt_2019', '#2a59c2', { mods: ['intake', 'tune', 'hot'], tparts: ['ecu', 'e85', 'gears'], preset: 'Drag', drag: 'radial' }, 0.65],
     ['Marco', 'Irving', 'ford_mustang_gt_2019', '#ff7a1a', { engK: 1.45, mods: ['intake', 'tune', 'hot', 'turbo'], tparts: ['ecu', 'e85', 'gears', 'diff'], preset: 'Drag', drag: 'radial' }, 0.7],
-    ['Nae Nae', 'Everman', 'dodge_charger_scat_pack_2015', '#e83a8a', { mods: ['intake', 'tune', 'hot', 'nitrous'], tparts: ['ecu', 'gears'], preset: 'Drag', drag: 'radial' }, 0.5],
-    ['Tre', 'Mansfield', 'chevrolet_corvette_stingray_c8_2020', '#f2f2ee', { mods: ['intake', 'tune', 'hot'], tparts: ['ecu', 'e85', 'gears'], preset: 'Drag', drag: 'radial' }, 0.75],
-    ['J-Rock', 'Duncanville', 'dodge_charger_srt_hellcat_widebody_2020', '#1f6a3a', { engK: 1.35, mods: ['intake', 'tune', 'hot'], tparts: ['ecu', 'c16', 'gears', 'coils', 'diff'], preset: 'Drag', drag: 'slick' }, 0.8],
+    ['Nae Nae', 'Everman', 'dodge_challenger_rt_scat_pack_widebody_2019', '#e83a8a', { mods: ['intake', 'tune', 'hot', 'nitrous'], tparts: ['ecu', 'gears'], preset: 'Drag', drag: 'radial' }, 0.5],
+    ['Tre', 'Mansfield', 'chevrolet_corvette_z06_c7_2019', '#f2f2ee', { mods: ['intake', 'tune', 'hot'], tparts: ['ecu', 'e85', 'gears'], preset: 'Drag', drag: 'radial' }, 0.75],
+    ['J-Rock', 'Duncanville', 'dodge_challenger_rt_scat_pack_widebody_2019', '#1f6a3a', { engK: 1.35, mods: ['intake', 'tune', 'hot'], tparts: ['ecu', 'c16', 'gears', 'coils', 'diff'], preset: 'Drag', drag: 'slick' }, 0.8],
     ['Ky', 'Lancaster', 'chevrolet_nova_1972', '#c9a23a', { engK: 2.6, mods: ['intake', 'tune', 'hot', 'turbo'], tparts: ['ecu', 'c16', 'gears', 'coils', 'diff'], preset: 'Drag', drag: 'slick' }, 0.85],
   ].map(([name, nick, id, color, b, skill]) => { if (b.drag) b.drag = EV_PACK(b.drag); return { name, nick, id, color, b, need: 0, skill, rep: 2 + Math.round(skill * 8), wager: 200, pool: true }; });
   const EV_ALL = () => STREET3D.concat(EV_POOL);
@@ -44280,7 +44293,7 @@ body.lay-edit #dst { pointer-events: none; }
   }
   setTimeout(() => { if (window.__map) Object.assign(window.__map, { LFX, carPanel: renderCarPanel }); }, 0);
   window.__map = { ELAB: { XENG, XENG_BY, SWL, genMotor, swVis, THREE, EL, EL_TABS, elOpen, elGo, elInstall, elDraft, elOverlay, swRender, CRATES, ENG_DB, engMigrate, crateCfg, LAB, PT_CATS }, PRO: { PRO, PRO_SHOPS, PRO_STYLE, PRO_PKG, proTuneMake, proTuneJob, proPlan, proRoll, proDrop, proFinish, proPickup, proReady, proResultMenu, proPlanMenu }, HUDX: { HUDX, hudOpt, hudSet, hudxFrame, hudDiag }, PCAT: { PC, PC_BY, partOpt, pcOf, pcOpen, pcRender, pcBuy, pcFits, pcPreview, pcClose, susOf, susSquat, susPlant, tunePose, SUS_CATS, PCL, LCB, lcbTap, ENG_CATS, ENG_PARTS, engBuild, engFuel, engFuelHp, exhSnd, ENG_STOCK_BUILD }, DMG: { DMG, dmgStep, wrOf, wrGet, wrPerf, engDead, dmgOpen, dmgRender, dmgSet, repairCosts, partFix, ENGT, MENUS, DHL }, ECU: { ecuOpen, ecuRender, ecuOf, ecuFull, ecuEdit, ECL, ECU_N }, FI: { fiOpen, fiRender, fiAt, fiHw, fiTabAt, IC: FI_IC, FIL }, NX: { nxSpec, nxConf, nxSteady, nxState, nxPhys, nxOpen, nxRender, nxLb, nxPsi, nxTofPsi, nxJet, KITS: NX_KITS, NOSI }, CLOD, clodStep, GBX, gbShift, gbMode, drvS: () => drv, carObj: () => car, cam: () => camera, rnd: () => renderer, scn: () => scene, carLive, BLINK,
-    ready: false, CARS3D, BUILT, syncCarModel, MEM, memStep, gps: () => GPS, districtAt, engOf, engModel, engDefOf, ENG_DB, carHp, carPerf, EA, ENGLAB, LAB, labOpen, labClose, ENGT, ENGFREE, eaCfgOf, stepEngFree, vehOf, tuneRun, PK, stepParked, openMenu, openParts, PARTS, PART_BY_ID, partsSpec, engineLoad, putPart, ROLL, STREET3D, racerCar, perfOf, STRIP, WHEELIE, SURF, dragPerf, driveFx, stripOpen, stripClose, stepStrip, DRAG_PACKS, HS, LM, FOB, openTune, tuneRun, tunePerf, TUNE_PRESETS, rimRefresh, applyRims, MENUS, FORGED, rimPic, rimPicDraw, RIMPIC, SPIN, RIMUI, fobPress, TIRE, physStep, stepDrive, SKID, SMOKE, physReset, carPerf, PEOPLE, animPerson, idlePerson, FX, putCar, setCarAudio, stepPanels, applyMotor, swapMotor, ENGS, setTime, flyTo, startDrive, stopDrive, setPin, drv, keys, hold,
+    ready: false, CARS3D, BUILT, REAL_BUILT, OLD_BOXY, realCar, syncCarModel, MEM, memStep, gps: () => GPS, districtAt, engOf, engModel, engDefOf, ENG_DB, carHp, carPerf, EA, ENGLAB, LAB, labOpen, labClose, ENGT, ENGFREE, eaCfgOf, stepEngFree, vehOf, tuneRun, PK, stepParked, openMenu, openParts, PARTS, PART_BY_ID, partsSpec, engineLoad, putPart, ROLL, STREET3D, racerCar, perfOf, STRIP, WHEELIE, SURF, dragPerf, driveFx, stripOpen, stripClose, stepStrip, DRAG_PACKS, HS, LM, FOB, openTune, tuneRun, tunePerf, TUNE_PRESETS, rimRefresh, applyRims, MENUS, FORGED, rimPic, rimPicDraw, RIMPIC, SPIN, RIMUI, fobPress, TIRE, physStep, stepDrive, SKID, SMOKE, physReset, carPerf, PEOPLE, animPerson, idlePerson, FX, putCar, setCarAudio, stepPanels, applyMotor, swapMotor, ENGS, setTime, flyTo, startDrive, stopDrive, setPin, drv, keys, hold,
     view(cx, cy, cz, tx, tz) { fly = null; controls.target.set(tx, 0, tz); camera.position.set(cx, cy, cz); controls.update(); },
     snap(cx, cy, cz, tx, ty, tz) { camera.position.set(cx, cy, cz); camera.lookAt(tx, ty, tz); renderer.render(scene, camera); return renderer.domElement.toDataURL('image/jpeg', 0.88); },
     vis() { const o = {}; for (const b of buckets.values()) if (b.group) { const k = b.layer + (b.group.visible ? '+' : '-'); o[k] = (o[k] || 0) + 1; } o.cam = camera.position.toArray().map(Math.round); o.car = [drv.x, drv.z]; return o; },
@@ -52740,7 +52753,7 @@ body.phoning #lopill,body.creating #lopill{display:none}
       // the first night call: a Hollis car on the side of I-30
       text('earl', 'Night call. Dealer car broke down on I-30 by the Beach St exit. Hollis job. You want to ride on this one');
       const wx = 2900, wz = -1333;
-      let wreck = null; try { wreck = putCar(scene, 'dodge_charger_scat_pack_2015', '#0b0b0d'); wreck.position.set(wx, 0, wz); wreck.rotation.y = Math.PI / 2 + 0.08; } catch (e) {}
+      let wreck = null; try { wreck = putCar(scene, realCar('dodge_charger_scat_pack_2015'), '#0b0b0d'); wreck.position.set(wx, 0, wz); wreck.rotation.y = Math.PI / 2 + 0.08; } catch (e) {}
       setTime('night');
       await reach(wx, wz + 12, 18, 'Broken-down dealer car (I-30)', { obj: 'Drive to the broken-down Hollis car on I-30' });
       let i = 0;
@@ -57941,7 +57954,7 @@ body.phoning #lopill,body.creating #lopill{display:none}
   // haven't seen yet. While playing: checks patch-notes.json on the server, and when a newer update is out, a banner offers to save
   // and reload into it. Phone → Settings → Patch notes shows them all. Test hook window.__pn.
   (function () {
-    const PN_LOCAL = /*PN_DATA*/[{"id": "2026-12-11.2", "date": "Dec 11, 2026", "title": "Wheel fitment", "items": ["New in the custom bay: Wheel fitment. Slide your rim size, tire height and tire width up or down by scale, on any wheels: factory, forged rims or drag packs.", "Push the front and rear axles out (spacers, then a wide axle and arms) so big tires sit outside the fenders instead of glitching through them.", "The bay checks the fit live and tells you if the tires hit the fenders. Auto fit can push the wheels out or size the tires down until they clear.", "It all drives for real: taller tires gear longer and sit the car higher, wider tires grip a little more and weigh more, and a wider track rolls less in the turns.", "Other players on your server see your fitment too."]}, {"id": "2026-12-11.1", "date": "Dec 11, 2026", "title": "Steal cars", "items": ["Walk up to any parked car on the street and tap Steal it (T, or X on a controller). You break the window and hotwire it in a few seconds. Some cars have alarms.", "Walk up on a car driving through the hood and the driver stops. Tap Carjack to pull them out and take it. With your gun out, they don't argue.", "Your own car stays parked right where you left it. Walk back to it and get in whenever you want.", "Stolen cars are hot. Witnesses and the owner call 911, and once it's reported the plate comes back stolen to any cop who runs it. Get caught and it's UUMV, robbery, or aggravated robbery if you had your gun out.", "Take a hot car to Marchetti Salvage to chop it for cash, or pay for a new VIN and plates and keep it for good."]}, {"id": "2026-12-08.2", "date": "Dec 8, 2026", "title": "Launch control fixed + 2-step turbo spool", "items": ["Launch control holds every car, automatic or manual, at whatever rpm you set. The car won't creep or take off until you tap LAUNCH.", "Automatics can now launch above converter stall: set 4,500 or 6,000 and it sits right there.", "Turbo cars on launch control run a 2-step: the turbo spools hard on the limiter, you leave with boost, and the pipes crackle and shoot flames."]}, {"id": "2026-12-08.1", "date": "Dec 8, 2026", "title": "Patch notes in the game", "items": ["A What's new card pops up the first time you open the game after an update.", "If an update drops while you're playing, a banner up top lets you jump into it. Your game saves first.", "Read every update any time: Phone → Settings → Patch notes."]}, {"id": "2026-12-07.1", "date": "Dec 7, 2026", "title": "Texas trunks + cops ease up on racing", "items": ["Texas trunk at the paint shops: pop trunk motor, candy liner, neon Old English lettering, lid screens, LED chase lights, custom speaker wall with rings and plexi, and a fifth wheel.", "Pop the trunk from the car button and show it off. Other players see it online.", "Police ease up on the street racing scene: race spots count as a scene, a grace period after a race, and warnings before a chase.", "Everyday turns hold now. Throttle and steering assist keep you from spinning out holding the gas. Turn it off in Settings → Throttle assist to drift."]}, {"id": "2026-12-06.1", "date": "Dec 6, 2026", "title": "Police fleet", "items": ["Any car in the game can be a cop car. 10 departments build their own fleets, with new stages every few hours.", "No-chase law: cops won't chase you past 100 mph.", "You can pay to skip jail time."]}, {"id": "2026-12-01.1", "date": "Dec 1, 2026", "title": "Engine upgrades, real engine bays, wheelies", "items": ["Machine shop: overbore, stroker cranks, head work, flow bench, degree the cam, rotary porting.", "Engine break-in, oiling, cooling, datalogs, a build planner, saved engine builds with share codes, pump gas grades, heat soak, knock you can hear, boost leaks and cylinder deactivation.", "Pop the hood and every car shows its own real motor.", "Physics wheelies with wheelie bars and bumper drag. No-prep radials hook on the plain street.", "Prenups for marriages.", "Settings → Lag meter and Send lag report so lag on your phone gets fixed."]}, {"id": "2026-11-30.1", "date": "Nov 30, 2026", "title": "Ranch life, pops & flames, LAUNCH fixed", "items": ["Ranch activities: bull riding, roping, trap shooting, archery, batting cage, driving range, basketball, cornhole, horseshoes, axe throwing, zip line, rope swing, trampoline, pool and hot tub, home gym.", "Ranch goods: hog pen, bee yard and honey, peach and pecan orchard, farm stand, deer feeder and blind.", "ECU Pops & flames: burbles, crackles, bangs, flamethrower kits, limiter flames and meet flame-offs.", "Drag tires hook on the street, no-prep radial packs, and the LAUNCH button works every time.", "Characters move better and the darkest skin tones read right in dim light."]}]/*PN_DATA_END*/;
+    const PN_LOCAL = /*PN_DATA*/[{"id": "2026-12-11.3", "date": "Dec 11, 2026", "title": "Only real cars on the streets", "items": ["Every parked car, highway car, AI driver, car meet, street racer, gang car, city call and cop car is now one of the real detailed models: Mustang, Nova, Challenger, G-Wagon, Maybach, M5, Trackhawk, Copperhead, C7 Z06 and Stinger.", "The 8 early blocky builds (Caprice, Hellcat Charger, Camaro, F-150, C8, TRX, Scat Pack Charger, Tahoe) are off the streets and off Marketplace and the dealers. Each one comes back once it's rebuilt as a real model.", "If you already own one of them, it still works. The cheap box Chevy at Rusty's and in the story stays for now.", "Cops now run real models too: Challenger pursuit cars, Grand Cherokee units and slicktop interceptors."]}, {"id": "2026-12-11.2", "date": "Dec 11, 2026", "title": "Wheel fitment", "items": ["New in the custom bay: Wheel fitment. Slide your rim size, tire height and tire width up or down by scale, on any wheels: factory, forged rims or drag packs.", "Push the front and rear axles out (spacers, then a wide axle and arms) so big tires sit outside the fenders instead of glitching through them.", "The bay checks the fit live and tells you if the tires hit the fenders. Auto fit can push the wheels out or size the tires down until they clear.", "It all drives for real: taller tires gear longer and sit the car higher, wider tires grip a little more and weigh more, and a wider track rolls less in the turns.", "Other players on your server see your fitment too."]}, {"id": "2026-12-11.1", "date": "Dec 11, 2026", "title": "Steal cars", "items": ["Walk up to any parked car on the street and tap Steal it (T, or X on a controller). You break the window and hotwire it in a few seconds. Some cars have alarms.", "Walk up on a car driving through the hood and the driver stops. Tap Carjack to pull them out and take it. With your gun out, they don't argue.", "Your own car stays parked right where you left it. Walk back to it and get in whenever you want.", "Stolen cars are hot. Witnesses and the owner call 911, and once it's reported the plate comes back stolen to any cop who runs it. Get caught and it's UUMV, robbery, or aggravated robbery if you had your gun out.", "Take a hot car to Marchetti Salvage to chop it for cash, or pay for a new VIN and plates and keep it for good."]}, {"id": "2026-12-08.2", "date": "Dec 8, 2026", "title": "Launch control fixed + 2-step turbo spool", "items": ["Launch control holds every car, automatic or manual, at whatever rpm you set. The car won't creep or take off until you tap LAUNCH.", "Automatics can now launch above converter stall: set 4,500 or 6,000 and it sits right there.", "Turbo cars on launch control run a 2-step: the turbo spools hard on the limiter, you leave with boost, and the pipes crackle and shoot flames."]}, {"id": "2026-12-08.1", "date": "Dec 8, 2026", "title": "Patch notes in the game", "items": ["A What's new card pops up the first time you open the game after an update.", "If an update drops while you're playing, a banner up top lets you jump into it. Your game saves first.", "Read every update any time: Phone → Settings → Patch notes."]}, {"id": "2026-12-07.1", "date": "Dec 7, 2026", "title": "Texas trunks + cops ease up on racing", "items": ["Texas trunk at the paint shops: pop trunk motor, candy liner, neon Old English lettering, lid screens, LED chase lights, custom speaker wall with rings and plexi, and a fifth wheel.", "Pop the trunk from the car button and show it off. Other players see it online.", "Police ease up on the street racing scene: race spots count as a scene, a grace period after a race, and warnings before a chase.", "Everyday turns hold now. Throttle and steering assist keep you from spinning out holding the gas. Turn it off in Settings → Throttle assist to drift."]}, {"id": "2026-12-06.1", "date": "Dec 6, 2026", "title": "Police fleet", "items": ["Any car in the game can be a cop car. 10 departments build their own fleets, with new stages every few hours.", "No-chase law: cops won't chase you past 100 mph.", "You can pay to skip jail time."]}, {"id": "2026-12-01.1", "date": "Dec 1, 2026", "title": "Engine upgrades, real engine bays, wheelies", "items": ["Machine shop: overbore, stroker cranks, head work, flow bench, degree the cam, rotary porting.", "Engine break-in, oiling, cooling, datalogs, a build planner, saved engine builds with share codes, pump gas grades, heat soak, knock you can hear, boost leaks and cylinder deactivation.", "Pop the hood and every car shows its own real motor.", "Physics wheelies with wheelie bars and bumper drag. No-prep radials hook on the plain street.", "Prenups for marriages.", "Settings → Lag meter and Send lag report so lag on your phone gets fixed."]}, {"id": "2026-11-30.1", "date": "Nov 30, 2026", "title": "Ranch life, pops & flames, LAUNCH fixed", "items": ["Ranch activities: bull riding, roping, trap shooting, archery, batting cage, driving range, basketball, cornhole, horseshoes, axe throwing, zip line, rope swing, trampoline, pool and hot tub, home gym.", "Ranch goods: hog pen, bee yard and honey, peach and pecan orchard, farm stand, deer feeder and blind.", "ECU Pops & flames: burbles, crackles, bangs, flamethrower kits, limiter flames and meet flame-offs.", "Drag tires hook on the street, no-prep radial packs, and the LAUNCH button works every time.", "Characters move better and the darkest skin tones read right in dim light."]}]/*PN_DATA_END*/;
     if (!PN_LOCAL.length) return;
     const KEY = 'mw3d.patchSeen', SNOOZE = 'mw3d.patchLater', BUILD = PN_LOCAL[0].id;
     const TEST = /[?&]test=1/.test(location.search) && !/[?&]patch=1/.test(location.search);
