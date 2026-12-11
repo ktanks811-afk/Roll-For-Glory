@@ -939,11 +939,13 @@ body.indoors.has-garage:not(.creating):not(.phoning) #garbtn { display: block; }
     const x1 = x0 + w, z1 = z0 + d, cx = x0 + w / 2, cz = z0 + d / 2, hs = hash(bi + 1), hs2 = hash(bi * 7 + 3);
     if (HOME.skipB(ex)) return;   // your home: the real house goes here instead (_home.js)
     let bso = null; if (!NO_SOLID.has(kind) && kind !== 'parked') { bso = { x0, z0, x1, z1 }; solids.add(bso, x0, z0, x1, z1); }
-    if (LM.byB.has(i)) return;   // one of our banks or shops stands here (_landmarks.js)
+    if (LM.byB.has(i)) { LM.byB.get(i).so = bso; return; }   // one of our banks or shops stands here (_landmarks.js); WALLS: its block is cut to the design once it loads
     if (kind === 'parked') {
-      solids.add({ x0, z0, x1, z1, park: 1 }, x0, z0, x1, z1);
+      const pso = { x0, z0, x1, z1, park: 1 }; solids.add(pso, x0, z0, x1, z1);
       // car-sized ones become our real cars (_parked.js); big rigs and trailers keep a block
+      PK.dropped = false; const pn0 = PK.spots.length;
       if (!parkSpot(cx, cz, w, d, h, hex, bi)) inst('near', 'car', cx, cz, [cx, 0.1, cz, w > d ? Math.PI / 2 : 0, Math.min(w, d), h, Math.max(w, d), hex]);
+      if (PK.dropped) solids.del(pso); else pso.sp = PK.spots.slice(pn0);   // WALLS: no car drawn there (it stood in the road), so nothing to bump into
       return;
     }
     const layer = FAR_KINDS.has(kind) ? 'far' : NEAR_KINDS.has(kind) ? 'near' : 'mid';
@@ -998,7 +1000,8 @@ body.indoors.has-garage:not(.creating):not(.phoning) #garbtn { display: block; }
       case 'dome': { const r = circ(cx, cz, w / 2, d / 2, 32); prism(A('plain'), null, r, 0, h * 0.35, c, null, 6, 6); dome(A('plain'), cx, cz, Math.min(w, d) / 2, h * 0.65, h * 0.35, lin('#d8dadc'), 32, 8); addSign(x0, z0, x1, z1, h * 0.35, ex, false); break; }
       case 'watertower': {
         const lg = lin('#8a8c90'), s = Math.min(w, d) / 2, top = h * 0.68;
-        for (const [ax, az] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const lx = cx + ax * s * 0.55, lz = cz + az * s * 0.55; prism(A('plain'), null, R4(lx - 0.3, lz - 0.3, lx + 0.3, lz + 0.3), 0, top, lg, null, 4, 4); }
+        if (bso) solids.del(bso);   // WALLS: only the four legs stand on the ground; walk right under the tank
+        for (const [ax, az] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const lx = cx + ax * s * 0.55, lz = cz + az * s * 0.55; solids.add({ x0: lx - 0.3, z0: lz - 0.3, x1: lx + 0.3, z1: lz + 0.3, h: top, k: 'watertower' }, lx - 0.3, lz - 0.3, lx + 0.3, lz + 0.3); prism(A('plain'), null, R4(lx - 0.3, lz - 0.3, lx + 0.3, lz + 0.3), 0, top, lg, null, 4, 4); }
         const r = circ(cx, cz, s, s, 18); prism(A('plain'), null, r, top, h * 0.9, c, null, 4, 4); dome(A('plain'), cx, cz, s, h * 0.1, h * 0.9, c, 18, 4);
         break;
       }
@@ -1006,7 +1009,7 @@ body.indoors.has-garage:not(.creating):not(.phoning) #garbtn { display: block; }
       case 'rock': { const top = scaleRing(ring, 0.8); loft(A('plain'), ring, 0, top, h, c, 6, 6); cap(A('plain'), top, h, lin(hex, 1.1)); break; }
       case 'canopy': {
         const pc = lin('#d8d8d8');
-        for (const [ax, az] of [[0.2, 0.25], [0.8, 0.25], [0.2, 0.75], [0.8, 0.75]]) { const px = x0 + w * ax, pz = z0 + d * az; prism(A('plain'), null, R4(px - 0.25, pz - 0.25, px + 0.25, pz + 0.25), 0, h - 0.9, pc, null, 4, 4); }
+        for (const [ax, az] of [[0.2, 0.25], [0.8, 0.25], [0.2, 0.75], [0.8, 0.75]]) { const px = x0 + w * ax, pz = z0 + d * az; solids.add({ x0: px - 0.25, z0: pz - 0.25, x1: px + 0.25, z1: pz + 0.25, h: h - 0.9, k: 'canopy' }, px - 0.25, pz - 0.25, px + 0.25, pz + 0.25); prism(A('plain'), null, R4(px - 0.25, pz - 0.25, px + 0.25, pz + 0.25), 0, h - 0.9, pc, null, 4, 4); }
         prism(A('plain'), A('plain'), ring, h - 0.9, h, lin(hex), lin('#e8e8e8'), 4, 4);
         quad(A('plain'), [x0, h - 0.9, z1], [x0, h - 0.9, z0], [x1, h - 0.9, z0], [x1, h - 0.9, z1], [0, 0], [0, 1], [1, 1], [1, 0], lin('#fff8e8', 1.4));
         break;
@@ -1438,7 +1441,56 @@ body.indoors.has-garage:not(.creating):not(.phoning) #garbtn { display: block; }
         }
       }
       LM.data = J; HS.dirty = true;
+      try { lmSolids(J, dec); } catch (e) { console.warn('lmSolids', e); }
     }).catch(() => {});
+  }
+  // WALLS (2026-12-11): a bank or shop used to be solid over its whole lot, parking and drive-thru included. Now the
+  // solid is what the design really stands on: everything drawn between knee and head height, plus whatever it closes in.
+  function lmSolids(J, dec) {
+    const CELL = 0.4, foot = {};
+    for (const [id, d] of Object.entries(J.designs)) {
+      if (!LM.spots.some(S => S.key === id && S.so)) continue;
+      let mnx = 1e9, mnz = 1e9, mxx = -1e9, mxz = -1e9; const tris = [];
+      for (const m of d.mats) { const p = new Int16Array(dec(m.p)); for (let i = 0; i + 8 < m.count * 3; i += 9) { const t = []; for (let k = 0; k < 9; k++) t.push(p[i + k] / 100); if (Math.max(t[1], t[4], t[7]) < 0.6 || Math.min(t[1], t[4], t[7]) > 1.8) continue; tris.push(t); for (const k of [0, 3, 6]) { mnx = Math.min(mnx, t[k]); mxx = Math.max(mxx, t[k]); mnz = Math.min(mnz, t[k + 2]); mxz = Math.max(mxz, t[k + 2]); } } }
+      if (!tris.length) { foot[id] = []; continue; }
+      mnx -= 2 * CELL; mnz -= 2 * CELL; const W = Math.ceil((mxx - mnx) / CELL) + 3, H = Math.ceil((mxz - mnz) / CELL) + 3, occ = new Uint8Array(W * H);
+      for (const t of tris) {   // sample the part of the triangle between 0.2 and 1.9 m up
+        const L = Math.max(Math.hypot(t[3] - t[0], t[4] - t[1], t[5] - t[2]), Math.hypot(t[6] - t[0], t[7] - t[1], t[8] - t[2]), Math.hypot(t[6] - t[3], t[7] - t[4], t[8] - t[5])), n = Math.min(400, Math.ceil(L / (CELL * 0.5)));
+        for (let a = 0; a <= n; a++) for (let b = 0; a + b <= n; b++) { const u = a / n, v = b / n, w = 1 - u - v, y = t[1] * w + t[4] * u + t[7] * v; if (y < 0.2 || y > 1.9) continue; const x = t[0] * w + t[3] * u + t[6] * v, z = t[2] * w + t[5] * u + t[8] * v; occ[Math.floor((z - mnz) / CELL) * W + Math.floor((x - mnx) / CELL)] = 1; }
+      }
+      // closed in: flood from the edge through cells at least one cell clear of anything drawn (doorways don't let it in)
+      const near = i => { const x = i % W, z = (i / W) | 0; for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) { const xx = x + dx, zz = z + dz; if (xx >= 0 && zz >= 0 && xx < W && zz < H && occ[zz * W + xx]) return true; } return false; };
+      const out = new Uint8Array(W * H), q = [];
+      for (let x = 0; x < W; x++) for (const z of [0, H - 1]) { const i = z * W + x; if (!out[i] && !near(i)) { out[i] = 1; q.push(i); } }
+      for (let z = 0; z < H; z++) for (const x of [0, W - 1]) { const i = z * W + x; if (!out[i] && !near(i)) { out[i] = 1; q.push(i); } }
+      while (q.length) { const i = q.pop(), x = i % W, z = (i / W) | 0; for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const xx = x + dx, zz = z + dz; if (xx < 0 || zz < 0 || xx >= W || zz >= H) continue; const j = zz * W + xx; if (!out[j] && !near(j)) { out[j] = 1; q.push(j); } } }
+      // the edge band the flood couldn't touch (one cell round what's drawn) is open unless it's drawn or boxed in
+      const solid = new Uint8Array(W * H);
+      for (let i = 0; i < W * H; i++) { if (occ[i]) { solid[i] = 1; continue; } if (out[i]) continue; const x = i % W, z = (i / W) | 0; let open = false; for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const xx = x + dx, zz = z + dz; if (xx >= 0 && zz >= 0 && xx < W && zz < H && out[zz * W + xx]) { open = true; break; } } if (!open) solid[i] = 1; }
+      // merge into rectangles: runs along x, grown down z while the run repeats
+      const rs = [], used = new Uint8Array(W * H);
+      for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) {
+        const i = z * W + x; if (!solid[i] || used[i]) continue;
+        let x1 = x; while (x1 + 1 < W && solid[z * W + x1 + 1] && !used[z * W + x1 + 1]) x1++;
+        let z1 = z; for (;;) { const zz = z1 + 1; if (zz >= H) break; let ok = true; for (let xx = x; xx <= x1; xx++) if (!solid[zz * W + xx] || used[zz * W + xx]) { ok = false; break; } if (!ok) break; z1 = zz; }
+        for (let zz = z; zz <= z1; zz++) for (let xx = x; xx <= x1; xx++) used[zz * W + xx] = 1;
+        rs.push([mnx + x * CELL, mnz + z * CELL, mnx + (x1 + 1) * CELL, mnz + (z1 + 1) * CELL]);
+      }
+      foot[id] = rs;
+    }
+    LM.foot = foot; let n = 0;
+    for (const S of LM.spots) {
+      const rs = foot[S.key], L = LM.det[S.key]; if (!rs || !S.so || !L) continue;
+      const k = Math.max(0.6, Math.min(1.4, Math.min(S.lw / L.d.w, S.ld / L.d.d))), cs = Math.cos(S.ry), sn = Math.sin(S.ry), h = S.so.h || 12;
+      solids.del(S.so); S.rs = [];
+      for (const [a, b, c, e] of rs) {
+        const P = [[a, b], [c, b], [a, e], [c, e]].map(([x, z]) => [S.cx + (x * cs + z * sn) * k, S.cz + (-x * sn + z * cs) * k]);
+        const o = { x0: Math.min(...P.map(p => p[0])), z0: Math.min(...P.map(p => p[1])), x1: Math.max(...P.map(p => p[0])), z1: Math.max(...P.map(p => p[1])), h, k: 'landmark' };
+        solids.add(o, o.x0, o.z0, o.x1, o.z1); S.rs.push(o); n++;
+      }
+      S.so = null;
+    }
+    LM.solidN = n;
   }
   // shown near the camera (an HQ tower from much further away), refreshed with the houses
   function stepLandmarks(cp) {
@@ -2205,6 +2257,9 @@ body.indoors.has-garage:not(.creating):not(.phoning) #garbtn { display: block; }
   // ---------- parked cars: every car on the map is one of the cars we built by hand ----------
   // cars/parked.json holds each car's outside cut down for distance (lite, tiny); cars/<id>.ext.json is the full outside, loaded for cars close by
   const PK = { spots: [], grid: new Map(), types: {}, data: null, cls: null, lastX: 1e9, lastZ: 0, lastY: 0, lastQ: new THREE.Quaternion(), dirty: true };
+  // WALLS: a parked-car box only counts while its car is drawn (not stolen, not cleared for a car meet, not gone online)
+  const pkOff = b => !!(b.stolenOut || (b.sp && b.sp.length && b.sp.every(q => q.gone || (PK.skip && PK.skip(q)))));
+  window.__walls = { pkOff, PK, LM, solids, walks };   // scripts/walls-test.cjs
   const PK_CELL = 100;
   // what tends to be parked where: cars in normal spots, trucks and SUVs in the long ones
   const PK_CARS = [['chevrolet_caprice_classic_box_chevy_1986', 4], ['dodge_charger_scat_pack_2015', 2], ['dodge_charger_srt_hellcat_widebody_2020', 1.5], ['chevrolet_camaro_ss_2016', 2], ['chevrolet_corvette_stingray_c8_2020', 1], ['chevrolet_tahoe_2021', 1.5], ['ford_f_150_regular_cab_2021', 1.5], ['ram_1500_trx_2021', 0.7], ['ford_mustang_gt_2019', 2], ['chevrolet_nova_1972', 1.2], ['dodge_challenger_rt_scat_pack_widebody_2019', 1.6]];
@@ -25479,8 +25534,8 @@ body.walking:not(.indoors):not(.boating):not(.phoning).near-boats #boatbtn{displ
       const x0 = B[i], z0 = B[i + 1], w = B[i + 2], d = B[i + 3], h = B[i + 4], hex = D.colors[B[i + 6]], ex = B[i + 7] >= 0 ? D.extras[B[i + 7]] : null, x1 = x0 + w, z1 = z0 + d;
       if (kind === 'landmark' && h >= 14) return false;   // tall landmarks keep their office facade
       if (HOME.skipB(ex)) return true;
-      solids.add({ x0, z0, x1, z1 }, x0, z0, x1, z1);
-      if (LM.byB.has(i)) return true;   // one of our banks or shops stands here (_landmarks.js)
+      const so = { x0, z0, x1, z1 }; solids.add(so, x0, z0, x1, z1);
+      if (LM.byB.has(i)) { LM.byB.get(i).so = so; return true; }   // one of our banks or shops stands here (_landmarks.js)
       switch (kind) {
         case 'store': case 'landmark': store(kind === 'landmark' ? 'far' : 'far', x0, z0, x1, z1, h, hex, bi, ex, kind === 'store' && !(ex && ex.loc)); addSign(x0, z0, x1, z1, h, ex, false); break;
         case 'warehouse': warehouse(x0, z0, x1, z1, h, hex, bi, ex); addSign(x0, z0, x1, z1, h, ex, false); break;
@@ -30623,7 +30678,7 @@ body.yd-fight #stick,body.yd-fight #walkhint,body.yd-fight #prompt,body.yd-fight
   };
   const _stParkSpot = parkSpot;
   parkSpot = function (cx, cz, w, d, h, hex, bi) {
-    if (roadIn(cx - w / 2 + 0.3, cz - d / 2 + 0.3, cx + w / 2 - 0.3, cz + d / 2 - 0.3, 0)) { ST.stats.parkedDropped = (ST.stats.parkedDropped || 0) + 1; return true; }
+    if (roadIn(cx - w / 2 + 0.3, cz - d / 2 + 0.3, cx + w / 2 - 0.3, cz + d / 2 - 0.3, 0)) { ST.stats.parkedDropped = (ST.stats.parkedDropped || 0) + 1; PK.dropped = true; return true; }
     return _stParkSpot.apply(this, arguments);
   };
 
@@ -31165,7 +31220,7 @@ body.yd-fight #stick,body.yd-fight #walkhint,body.yd-fight #prompt,body.yd-fight
   function pkPut(x, z, yaw, h, truck) {
     const id = pkPick(truck ? PK_TRUCKS : PK_CARS, h), s = { x, z, yaw, id, col: lin(YB_PAINT[Math.floor(hash(h * 91.7) * YB_PAINT.length)]) };
     PK.spots.push(s); const key = Math.floor(x / PK_CELL) * 100003 + Math.floor(z / PK_CELL); let l = PK.grid.get(key); if (!l) PK.grid.set(key, l = []); l.push(s);
-    solid(x - 1.0, z - 1.0, x + 1.0, z + 1.0);
+    const ax = Math.abs(Math.sin(yaw)) > 0.7, hx = ax ? 2.3 : 1.0, hz = ax ? 1.0 : 2.3, o = { x0: x - hx, z0: z - hz, x1: x + hx, z1: z + hz, park: 1, h: 1.5, sp: [s] }; solids.add(o, o.x0, o.z0, o.x1, o.z1);   // WALLS: the car's own size, gone with the car
   }
   // an enclosed race trailer (or an open car hauler), its long side along z
   function trailer(x, z, len, open, col, h) {
@@ -41763,19 +41818,35 @@ ${Rd.warn.concat(mxWarn(D, Rd, Sd), Rd.fiH && Rd.fiH.kind !== 'turbo' && Sd.disp
       const cs = Math.cos(H.ry), sn = Math.sin(H.ry);
       const wr = (x0, z0, x1, z1) => { const P = [[x0, z0], [x1, z0], [x0, z1], [x1, z1]].map(([x, z]) => [H.cx + x * cs + z * sn, H.cz - x * sn + z * cs]); return { x0: Math.min(P[0][0], P[1][0], P[2][0], P[3][0]), z0: Math.min(P[0][1], P[1][1], P[2][1], P[3][1]), x1: Math.max(P[0][0], P[1][0], P[2][0], P[3][0]), z1: Math.max(P[0][1], P[1][1], P[2][1], P[3][1]) }; };
       for (const [x0, z0, x1, z1, y] of W) { const r = wr(x0, z0, x1, z1); r.y = y + 0.04; walks.add(r, r.x0, r.z0, r.x1, r.z1); }
+      for (const [a, b] of o.rails) H.hb.push([a, o.railZ - 0.06, b, o.railZ + 0.06, 1.1]);   // rails block you (WALLS: solids go in with the rest in uqSolids)
+    }
+    // WALLS (2026-12-11): you only bump into what's drawn. The lot's block solid is swapped for one box per piece you can
+    // see (body, wing, garage, chimney, AC, bins, porch posts, rails, fences, mailbox). The whole lot stays solid for cars
+    // only (walk flag), so driving is the same as before, but on foot the side yards, driveways and back yards are open.
+    function uqSolids(H, o) {
+      if (A === SINK || H.solidDone) return; H.solidDone = true;
+      const cs = Math.cos(H.ry), sn = Math.sin(H.ry);
+      const wr = (x0, z0, x1, z1) => { const P = [[x0, z0], [x1, z0], [x0, z1], [x1, z1]].map(([x, z]) => [H.cx + x * cs + z * sn, H.cz - x * sn + z * cs]); return { x0: Math.min(P[0][0], P[1][0], P[2][0], P[3][0]), z0: Math.min(P[0][1], P[1][1], P[2][1], P[3][1]), x1: Math.max(P[0][0], P[1][0], P[2][0], P[3][0]), z1: Math.max(P[0][1], P[1][1], P[2][1], P[3][1]) }; };
       const lot = wr(-o.lw / 2, -o.ld / 2, o.lw / 2, o.ld / 2), near = (a, b) => Math.abs(a - b) < 0.06;
       const old = solids.at(H.cx, H.cz).find(b => !b.walk && !b.park && near(b.x0, lot.x0) && near(b.z0, lot.z0) && near(b.x1, lot.x1) && near(b.z1, lot.z1));
       if (!old) return;
       solids.del(old);
-      const add = (r, ex) => { if (ex) Object.assign(r, ex); solids.add(r, r.x0, r.z0, r.x1, r.z1); };
-      add(wr(-o.lw / 2, o.pzF, o.lw / 2, o.ld / 2));
-      add(wr(-o.lw / 2, -o.ld / 2, o.lw / 2, o.pzF), { walk: 1 });
-      if (o.wing) add(wr(o.wing[0], o.wing[2], o.wing[1], o.pzF));
-      if (o.gar && o.gar[2] < o.pzF) add(wr(o.gar[0], o.gar[2], o.gar[1], o.pzF));
-      for (const [a, b] of o.rails) add(wr(a, o.railZ - 0.06, b, o.railZ + 0.06), { h: 1.1 });
+      const add = (r, ex) => { Object.assign(r, ex); solids.add(r, r.x0, r.z0, r.x1, r.z1); };
+      add(lot, { walk: 1, k: 'lot' });   // cars only
+      // diagonal houses: a rotated box's outline is bigger than the box, so cut long thin runs into short pieces
+      for (const [x0, z0, x1, z1, h] of H.hb) {
+        if (x1 - x0 < 0.02 || z1 - z0 < 0.02) continue;
+        const diag = Math.abs(cs * sn) > 0.05, L = Math.max(x1 - x0, z1 - z0), n = diag && L > 1.6 && Math.min(x1 - x0, z1 - z0) < 0.6 ? Math.ceil(L / 0.8) : 1;
+        for (let k = 0; k < n; k++) {
+          const a = k / n, b = (k + 1) / n, along = x1 - x0 >= z1 - z0;
+          add(along ? wr(x0 + (x1 - x0) * a, z0, x0 + (x1 - x0) * b, z1) : wr(x0, z0 + (z1 - z0) * a, x1, z0 + (z1 - z0) * b), { k: 'house', h });
+        }
+      }
+      H.hb = null;
     }
     function buildHouse(H) {
       const Rc = recipe(H), { lw, ld, fam } = Rc, ox = Rc.off;
+      const HB = H.hb = [];   // WALLS: what you bump into, house frame [x0, z0, x1, z1, h]
       // the porch sits inside the lot: the body steps back by the porch depth
       const pd = Rc.porch === 'full' || Rc.porch === 'wrap' ? 2.4 : Rc.porch === 'grand' ? 3.2 : Rc.porch === 'canopy' ? 0 : 1.7;
       const bw = Rc.bw, hasWing = !!Rc.wing && bw > 11, pdE = hasWing ? Math.max(0, pd - 1.6) : pd;
@@ -41798,7 +41869,7 @@ ${Rd.warn.concat(mxWarn(D, Rd, Sd), Rd.fiH && Rd.fiH.kind !== 'turbo' && Sd.disp
       if (fam === 'modern') {
         const yb = Rc.fh, h1 = Rc.storyH;
         // ground floor + garage under, upper floors cantilever out over the front
-        const F1 = boxFaces(x0, z0 + 0.8, x1, z1);
+        const F1 = boxFaces(x0, z0 + 0.8, x1, z1); HB.push([x0, z0 + 0.8, x1, z1, Rc.fh + Rc.storyH * Rc.floors + 1]);
         F1.forEach((F, i) => { fWall(F, 0, F.L, 0, yb, T.conc, lin('#8a8780'), 0, 0.03); fWall(F, 0, F.L, yb, yb + h1, i === 0 && Rc.accent === 'glass' ? T.glass : Rc.wallTile, i === 0 && Rc.accent === 'glass' ? lin('#ffffff') : Rc.wc); if (i !== 0 || Rc.accent !== 'glass') windowsOn(F, yb, 1, Rc, i === 0 ? [[doorT - 1.6, doorT + 1.6, 0], [L - 6.4, L, 0]] : null, i !== 0); });
         fWall(F1[0], L - 6.0, L - 0.6, yb, yb + 2.3, T.garage, Rc.garC, 0, 0.03);
         const sh = (Rc.r4 - 0.5) * 2.5, ux0 = Math.max(x0 - 0.6, x0 + sh), ux1 = Math.min(x1 + 0.6, x1 + sh), up = Rc.floors - 1, yU = yb + h1;
@@ -41811,10 +41882,10 @@ ${Rd.warn.concat(mxWarn(D, Rd, Sd), Rd.fiH && Rd.fiH.kind !== 'turbo' && Sd.disp
         fWall(F1[0], doorT - 0.55, doorT + 0.55, yb, yb + 2.3, T.door, Rc.doorC, 0, 0.03);
       } else {
         // a front gable wing pushes forward on one side (cross gable)
-        topY = mass(x0, z0 + (wingOn ? 1.6 : 0), x1, z1, Rc, { floors: Rc.floors, skip, accentWall: Rc.r2 > 0.75 ? 1 : -1 });
+        topY = mass(x0, z0 + (wingOn ? 1.6 : 0), x1, z1, Rc, { floors: Rc.floors, skip, accentWall: Rc.r2 > 0.75 ? 1 : -1 }); HB.push([x0, z0 + (wingOn ? 1.6 : 0), x1, z1, topY]);
         if (wingOn) {
           const wx0 = Rc.wing > 0 ? x1 - ww : x0, wx1 = wx0 + ww;
-          mass(wx0, z0, wx1, z0 + Math.min(7, bd * 0.6), Rc, { floors: Rc.floors, alongX: false, roof: Rc.rType === 'hip' ? 'hip' : 'gable', noAccent: true, gableTile: Rc.accent && Rc.r5 < 0.6 && Rc.accent !== 'brick' ? Rc.acTile : null, gableC: Rc.accent && Rc.r5 < 0.6 && Rc.accent !== 'brick' ? Rc.acc : null, skip: [] });
+          HB.push([wx0, z0, wx1, z0 + Math.min(7, bd * 0.6), topY]); mass(wx0, z0, wx1, z0 + Math.min(7, bd * 0.6), Rc, { floors: Rc.floors, alongX: false, roof: Rc.rType === 'hip' ? 'hip' : 'gable', noAccent: true, gableTile: Rc.accent && Rc.r5 < 0.6 && Rc.accent !== 'brick' ? Rc.acTile : null, gableC: Rc.accent && Rc.r5 < 0.6 && Rc.accent !== 'brick' ? Rc.acc : null, skip: [] });
         }
       }
       const doorFace = fam === 'modern' ? null : face(x1, wingOn ? z0 + 1.6 : z0, -1, 0, L);
@@ -41832,7 +41903,7 @@ ${Rd.warn.concat(mxWarn(D, Rd, Sd), Rd.fiH && Rd.fiH.kind !== 'turbo' && Sd.disp
         let slabR = null; const rails = [];
         const pz0 = doorFace.pz - pd, pzF = doorFace.pz;
         const pc = Rc.fh > 0.4 ? shade('#a08060', 1) : lin('#a8a49a');
-        const posts = (xs, yTop) => { for (const x of xs) sbox(x - 0.09, pz0 + 0.05, x + 0.09, pz0 + 0.23, yF, yTop, fam === 'craftsman' ? Rc.acTile || T.conc : T.conc, fam === 'craftsman' && Rc.acc ? Rc.acc : Rc.trim); };
+        const posts = (xs0, yTop) => { const xs = xs0.map(x => x > ax - 0.15 && x < bx + 0.15 ? (x - ax < bx - x ? ax - 0.15 : bx + 0.15) : x); for (const x of xs) HB.push([x - 0.09, pz0 + 0.05, x + 0.09, pz0 + 0.23, yTop]); for (const x of xs) sbox(x - 0.09, pz0 + 0.05, x + 0.09, pz0 + 0.23, yF, yTop, fam === 'craftsman' ? Rc.acTile || T.conc : T.conc, fam === 'craftsman' && Rc.acc ? Rc.acc : Rc.trim); };
         const ax = doorFace.px - dt1 - 0.8, bx = doorFace.px - dt0 + 0.8;   // around the door (x runs right to left on the front face)
         if (Rc.porch === 'full' || Rc.porch === 'wrap' || Rc.porch === 'grand') {
           const px0 = Rc.porch === 'grand' ? Math.max(x0 + 0.5, ax - 2.5) : x0 + (wingOn && Rc.wing < 0 ? ww : 0), px1 = Rc.porch === 'grand' ? Math.min(x1 - 0.5, bx + 2.5) : x1 - (wingOn && Rc.wing > 0 ? ww : 0);
@@ -41869,7 +41940,7 @@ ${Rd.warn.concat(mxWarn(D, Rd, Sd), Rd.fiH && Rd.fiH.kind !== 'turbo' && Sd.disp
       let drive = null;
       if (garW > 0) {
         const gz0 = Math.max(-ld / 2, front + (fam === 'estate' ? -0.5 : Rc.r5 < 0.5 ? -1.2 : 0.5)), gz1 = Math.min(z1, gz0 + 7);
-        const gF = boxFaces(gx0, gz0, gx1, gz1), gh = 2.9;
+        const gF = boxFaces(gx0, gz0, gx1, gz1), gh = 2.9; HB.push([gx0, gz0, gx1, gz1, gh + 1.5]);
         gF.forEach((F, i) => { fWall(F, 0, F.L, 0, 0.15, T.conc, lin('#8a8780'), 0, 0.03); fWall(F, 0, F.L, 0.15, gh, Rc.wallTile, Rc.wc); });
         const doors = Rc.garage === 'three' ? 3 : Rc.garage === 'two' && Rc.r6 < 0.4 ? 2 : 1, gw = (gx1 - gx0);
         if (doors === 1) fWall(gF[0], gw * 0.08, gw * 0.92, 0.02, 2.2, Rc.garTile, Rc.garC, 0, 0.03);
@@ -41880,25 +41951,26 @@ ${Rd.warn.concat(mxWarn(D, Rd, Sd), Rd.fiH && Rd.fiH.kind !== 'turbo' && Sd.disp
       } else if (Rc.garage === 'carport') {
         const cw = 3.4, cx0 = Rc.gSide > 0 ? Math.min(lw / 2 - cw - 0.1, x1 + 0.2) : Math.max(-lw / 2 + 0.1, x0 - cw - 0.2), cx1 = cx0 + cw;
         const cz0 = Math.max(-ld / 2, front - 0.5), cz1 = front + Math.min(6, bd - 0.5);
+        for (const [x, z] of [[cx0 + 0.1, cz0 + 0.1], [cx1 - 0.1, cz0 + 0.1], [cx0 + 0.1, cz1 - 0.1], [cx1 - 0.1, cz1 - 0.1]]) HB.push([x - 0.06, z - 0.06, x + 0.06, z + 0.06, 2.4]);
         for (const [x, z] of [[cx0 + 0.1, cz0 + 0.1], [cx1 - 0.1, cz0 + 0.1], [cx0 + 0.1, cz1 - 0.1], [cx1 - 0.1, cz1 - 0.1]]) sbox(x - 0.06, z - 0.06, x + 0.06, z + 0.06, 0, 2.4, T.conc, lin('#d0d0cc'));
         roof(cx0, cz0, cx1, cz1, 2.4, { noEnds: true, type: 'shed', pitch: 0.06, ov: 0.1, tile: T.metalRoof, rc: lin(Rc.r6 < 0.5 ? '#c8c8c4' : '#6a6a68'), wallTile: T.conc, wc: Rc.trim, trim: lin('#d0d0cc') });
         drive = [cx0 + 0.3, cx1 - 0.3, cz1];
       } else if (Rc.garage === 'under') drive = [x1 - 6.2, x1 - 0.4, z0 + 0.8];
       else if (Rc.garage === 'detached' && lw > 14) {
         const dx0 = Rc.gSide > 0 ? lw / 2 - 6.4 : -lw / 2, dx1 = dx0 + 6.2, dz0 = z1 - 6.5, dz1 = z1 + 0.5;
-        if (dx1 < x0 - 0.5 || dx0 > x1 + 0.5) { mass(dx0, dz0, dx1, dz1, Rc, { floors: 1, noWin: true, alongX: true, roof: 'gable' }); fWall(face(dx1, dz0, -1, 0, 6.2), 0.5, 5.7, Rc.fh, Rc.fh + 2.2, Rc.garTile, Rc.garC, 0, 0.03); drive = [dx0 + 0.4, dx1 - 0.4, dz0]; }
+        if (dx1 < x0 - 0.5 || dx0 > x1 + 0.5) { HB.push([dx0, dz0, dx1, dz1, Rc.fh + Rc.storyH + 1.5]); mass(dx0, dz0, dx1, dz1, Rc, { floors: 1, noWin: true, alongX: true, roof: 'gable' }); fWall(face(dx1, dz0, -1, 0, 6.2), 0.5, 5.7, Rc.fh, Rc.fh + 2.2, Rc.garTile, Rc.garC, 0, 0.03); drive = [dx0 + 0.4, dx1 - 0.4, dz0]; }
       } else if (fam !== 'modern' && Rc.r5 < 0.55) drive = Rc.gSide > 0 ? [Math.min(x1 + 0.4, lw / 2 - 3.2), Math.min(x1 + 3.4, lw / 2 + 0.6), z1 - 2] : [Math.max(x0 - 3.4, -lw / 2 - 0.6), Math.max(x0 - 0.4, -lw / 2 + 3.2), z1 - 2];
       // chimney on an end wall (or through the roof on hips)
       if (Rc.chimney && fam !== 'modern') {
         const cxw = Rc.chimney > 0 ? x1 + 0.05 : x0 - 0.75, cz = (z0 + z1) / 2 + (Rc.r6 - 0.5) * bd * 0.4, ct = topY + 0.9;
-        sbox(cxw, cz - 0.7, cxw + 0.7, cz + 0.7, 0, ct, Rc.accent === 'stone' || Rc.r6 < 0.4 ? T.stone : T.brick, Rc.accent === 'stone' || Rc.r6 < 0.4 ? shade(pick(STONE, Rc.r3), 1) : shade(pick(BRICK, Rc.r2), 1));
+        HB.push([cxw, cz - 0.7, cxw + 0.7, cz + 0.7, ct]); sbox(cxw, cz - 0.7, cxw + 0.7, cz + 0.7, 0, ct, Rc.accent === 'stone' || Rc.r6 < 0.4 ? T.stone : T.brick, Rc.accent === 'stone' || Rc.r6 < 0.4 ? shade(pick(STONE, Rc.r3), 1) : shade(pick(BRICK, Rc.r2), 1));
         sbox(cxw - 0.06, cz - 0.76, cxw + 0.76, cz + 0.76, ct, ct + 0.12, T.conc, lin('#8a8a84'));
       }
       // a blue tarp over a bad patch of roof
       if (Rc.tarp && Rc.rType !== 'flat') { const yy = Rc.fh + Rc.floors * Rc.storyH, sl = Rc.rType === 'gableZ'; const tx = sl ? (x0 + x1) / 2 + (Rc.r2 < 0.5 ? -1 : 1) * (x1 - x0) / 4 : ox + (Rc.r2 - 0.5) * bw * 0.4, tz = sl ? z0 + bd * 0.4 : z0 + bd * 0.25, rs = Math.min((sl ? x1 - x0 : z1 - z0) / 2 * Rc.pitch, 6.5); const yy2 = yy + rs * 0.55 + 0.06;
         q4([tx - 1.6, yy2 - (sl ? 0 : 0.5), tz - (sl ? 1.6 : 0.9)], [tx + 1.6, yy2 - (sl ? 0 : 0.5), tz - (sl ? 1.6 : 0.9)], [tx + 1.6, yy2 + (sl ? 0 : 0.5), tz + (sl ? 1.6 : 0.9)], [tx - 1.6, yy2 + (sl ? 0 : 0.5), tz + (sl ? 1.6 : 0.9)], ...dUV(T.tarp), lin('#ffffff'), [0, 1, 0]); }
       // AC condenser by the side wall
-      { const sx = Rc.gSide > 0 ? x0 - 1.0 : x1 + 0.2, sz = z1 - 2 - Rc.r4 * 2; sbox(sx, sz, sx + 0.8, sz + 0.8, 0, 0.75, T.metalRoof, lin('#c8c8c0')); }
+      { const sx = Rc.gSide > 0 ? x0 - 1.0 : x1 + 0.2, sz = z1 - 2 - Rc.r4 * 2; HB.push([sx, sz, sx + 0.8, sz + 0.8, 0.75]); sbox(sx, sz, sx + 0.8, sz + 0.8, 0, 0.75, T.metalRoof, lin('#c8c8c0')); }
       // ---------- the yard: driveway, front walk, mailbox, fences, bins ----------
       const gap = H.gap != null ? H.gap : 6, ze = -ld / 2 - gap - 0.4;   // the curb, in the house frame
       if (drive && gap < 30) { flatQ(drive[0], ze, drive[1], drive[2], 0.03, T.conc, shade('#b8b4aa', 1 - Rc.wear * 0.15)); }
@@ -41906,7 +41978,7 @@ ${Rd.warn.concat(mxWarn(D, Rd, Sd), Rd.fiH && Rd.fiH.kind !== 'turbo' && Sd.disp
       if (fam !== 'modern' && gap < 30 && doorFace) { const wx = doorFace.px - doorT; flatQ(wx - 0.55, ze + (Rc.r6 < 0.5 ? 0 : 1.2), wx + 0.55, doorFace.pz - pd + 0.05, 0.025, T.conc, lin('#b0aca2')); }
       void yb2;
       // mailbox at the curb by the drive (or the walk)
-      if (gap < 30) { const mx = drive ? (drive[0] < 0 ? drive[1] + 0.5 : drive[0] - 0.5) : ox + 1.5, mz = ze + 0.5; if (Rc.r3 < 0.35 && fam !== 'shotgun') { sbox(mx - 0.25, mz - 0.25, mx + 0.25, mz + 0.25, 0, 1.15, T.brick, shade(pick(BRICK, Rc.r1), 1)); } else sbox(mx - 0.04, mz - 0.04, mx + 0.04, mz + 0.04, 0, 1.0, T.wood, lin('#6a5a48')); sbox(mx - 0.12, mz - 0.25, mx + 0.12, mz + 0.25, Rc.r3 < 0.35 && fam !== 'shotgun' ? 0.75 : 1.0, (Rc.r3 < 0.35 && fam !== 'shotgun' ? 0.75 : 1.0) + 0.22, T.metalRoof, lin(pick(['#2a2a2a', '#d8d8d0', '#3a4a6a', '#5a5a5a'], Rc.r2))); }
+      if (gap < 30) { const mx = drive ? (drive[0] < 0 ? drive[1] + 0.5 : drive[0] - 0.5) : ox + 1.5, mz = ze + 0.5; HB.push([mx - 0.2, mz - 0.25, mx + 0.2, mz + 0.25, 1.2]); if (Rc.r3 < 0.35 && fam !== 'shotgun') { sbox(mx - 0.25, mz - 0.25, mx + 0.25, mz + 0.25, 0, 1.15, T.brick, shade(pick(BRICK, Rc.r1), 1)); } else sbox(mx - 0.04, mz - 0.04, mx + 0.04, mz + 0.04, 0, 1.0, T.wood, lin('#6a5a48')); sbox(mx - 0.12, mz - 0.25, mx + 0.12, mz + 0.25, Rc.r3 < 0.35 && fam !== 'shotgun' ? 0.75 : 1.0, (Rc.r3 < 0.35 && fam !== 'shotgun' ? 0.75 : 1.0) + 0.22, T.metalRoof, lin(pick(['#2a2a2a', '#d8d8d0', '#3a4a6a', '#5a5a5a'], Rc.r2))); }
       // front fence along the curb side of the yard
       if (Rc.fence && gap > 2.5 && gap < 30) {
         const fz = ze + 0.9, hx = lw / 2 + 0.6, gaps = [];
@@ -41918,6 +41990,7 @@ ${Rd.warn.concat(mxWarn(D, Rd, Sd), Rd.fiH && Rd.fiH.kind !== 'turbo' && Sd.disp
         const fh2 = Rc.fence === 'chain' ? 1.2 : Rc.fence === 'iron' ? 1.5 : 0.95;
         for (const [a, b] of runs) {
           if (b - a < 0.3) continue;
+          HB.push([a, fz - 0.05, b, fz + 0.05, fh2]);
           if (Rc.fence === 'chain') { slab(a, fz, b, fz, 0, fh2, 0.02, T.chain, lin('#ffffff')); for (let x = a; x <= b + 0.01; x += Math.max(1.5, (b - a) / Math.ceil((b - a) / 2.4))) sbox(x - 0.03, fz - 0.03, x + 0.03, fz + 0.03, 0, fh2 + 0.05, T.metalRoof, lin('#9a9ea2')); slab(a, fz, b, fz, fh2 - 0.04, fh2 + 0.02, 0.05, T.metalRoof, lin('#9a9ea2')); }
           else if (Rc.fence === 'iron') { for (let x = a; x <= b; x += 0.16) sbox(x - 0.012, fz - 0.012, x + 0.012, fz + 0.012, 0.3, fh2, T.conc, lin('#1a1a1a'), false); slab(a, fz, b, fz, 0, 0.3, 0.25, T.stone, shade(pick(STONE, Rc.r1), 1)); slab(a, fz, b, fz, fh2 - 0.25, fh2 - 0.2, 0.03, T.conc, lin('#1a1a1a')); }
           else { for (let x = a + 0.05; x <= b - 0.04; x += 0.16) sbox(x - 0.04, fz - 0.012, x + 0.04, fz + 0.012, 0, fh2, T.wood, Rc.trim, true); slab(a, fz + 0.03, b, fz + 0.03, 0.3, 0.38, 0.03, T.wood, Rc.trim); slab(a, fz + 0.03, b, fz + 0.03, 0.7, 0.78, 0.03, T.wood, Rc.trim); }
@@ -41926,10 +41999,12 @@ ${Rd.warn.concat(mxWarn(D, Rd, Sd), Rd.fiH && Rd.fiH.kind !== 'turbo' && Sd.disp
       // a wooden privacy fence around the back yard
       if (Rc.privacy) {
         const bz = z1 + Math.min(6, ld / 2 + 2), hx = lw / 2 + 0.4, zf = z1 - bd * 0.3, fc = shade(pick(['#8a6a4a', '#a07a52', '#6e5640', '#9a8a70'], Rc.r4), 1 - Rc.wear * 0.25, Rc.wear * 0.4);
+        HB.push([-hx, bz - 0.05, hx, bz + 0.05, 1.85], [-hx - 0.05, zf, -hx + 0.05, bz, 1.85], [hx - 0.05, zf, hx + 0.05, bz, 1.85]);
         slab(-hx, bz, hx, bz, 0, 1.85, 0.05, T.wood, fc); slab(-hx, zf, -hx, bz, 0, 1.85, 0.05, T.wood, fc); slab(hx, zf, hx, bz, 0, 1.85, 0.05, T.wood, fc);
       }
       // trash + recycling bins by the side
-      { const bx = Rc.gSide > 0 ? x1 + 0.3 : x0 - 1.3, bz = front + 1 + Rc.r1 * 2, c1 = lin(pick(['#2a4a2a', '#2a2a2c', '#1e3a5a'], Rc.r5)); sbox(bx, bz, bx + 0.6, bz + 0.7, 0, 1.05, T.panel, c1); if (Rc.r6 < 0.6) sbox(bx, bz + 0.85, bx + 0.6, bz + 1.55, 0, 1.05, T.panel, lin('#1e4a8a')); }
+      { const bx = Rc.gSide > 0 ? x1 + 0.3 : x0 - 1.3, bz = front + 1 + Rc.r1 * 2, c1 = lin(pick(['#2a4a2a', '#2a2a2c', '#1e3a5a'], Rc.r5)); sbox(bx, bz, bx + 0.6, bz + 0.7, 0, 1.05, T.panel, c1); HB.push([bx, bz, bx + 0.6, bz + 0.7, 1.05]); if (Rc.r6 < 0.6) { sbox(bx, bz + 0.85, bx + 0.6, bz + 1.55, 0, 1.05, T.panel, lin('#1e4a8a')); HB.push([bx, bz + 0.85, bx + 0.6, bz + 1.55, 1.05]); } }
+      uqSolids(H, { lw, ld });   // WALLS
     }
 
     // ================= the cells: built near the camera, a few per frame, freed when far =================
@@ -42721,7 +42796,7 @@ ${Rd.warn.concat(mxWarn(D, Rd, Sd), Rd.fiH && Rd.fiH.kind !== 'turbo' && Sd.disp
     let best = null, bestObj = null;
     const take = (r, obj) => { if (r && (!best || r.d > best.d)) { best = r; bestObj = obj; } };
     for (const b of _list) {
-      if (b.stolenOut) continue;   // STEAL-CARS
+      if (pkOff(b)) continue;   // STEAL-CARS; WALLS: no car drawn there
       if (A.x + R < b.x0 || A.x - R > b.x1 || A.z + R < b.z0 || A.z - R > b.z1) continue;
       take(crBoxBox(A, { x: (b.x0 + b.x1) / 2, z: (b.z0 + b.z1) / 2, ax: [1, 0], az: [0, 1], hw: (b.x1 - b.x0) / 2, hl: (b.z1 - b.z0) / 2 }), { kind: b.park ? 'parked' : b.rail ? 'rail' : 'wall', b });
     }
@@ -43660,7 +43735,7 @@ ${Rd.warn.concat(mxWarn(D, Rd, Sd), Rd.fiH && Rd.fiH.kind !== 'turbo' && Sd.disp
     if (Math.hypot(vx, vz) > 0.03) {
       let nx = foot.x + vx * dt, nz = foot.z + vz * dt; const R = 0.35;
       for (const b of solids.at(nx, nz)) {
-        if (b.walk || b.stolenOut) continue;   // porch strips: solid for cars, you walk on them (MOVES); a stolen car's empty spot (STEAL-CARS)
+        if (b.walk || pkOff(b)) continue;   // porch strips: solid for cars, you walk on them (MOVES); an empty parking spot (STEAL-CARS, WALLS)
         if (nx > b.x0 - R && nx < b.x1 + R && nz > b.z0 - R && nz < b.z1 + R) { const pl = nx - (b.x0 - R), pr = b.x1 + R - nx, pt = nz - (b.z0 - R), pb = b.z1 + R - nz, m = Math.min(pl, pr, pt, pb); if (m === pl) nx = b.x0 - R; else if (m === pr) nx = b.x1 + R; else if (m === pt) nz = b.z0 - R; else nz = b.z1 + R; }
       }
       // the parked car is in the way too
@@ -45208,6 +45283,7 @@ body.lay-edit #dst { pointer-events: none; }
     for (let s = t0; s < best.t + 10; s += 9) {
       for (const b of solids.at(O.x + D.x * s, O.z + D.z * s)) {
         if (seen.has(b)) continue; seen.add(b);
+        if (b.walk || pkOff(b)) continue;   // cars-only lot boxes and porch strips: nothing there to hit (WALLS)
         const carB = isCarBox(b);
         if (carB) {
           // parked cars: test in the box's own frame with the long side along z
@@ -46074,7 +46150,7 @@ body.g-armed #walkhint { display: none !important; }
   function mvFree(x, z) {   // walls and houses you can't walk into (porch strips flagged walk are fine)
     const R = 0.35;
     for (const b of solids.at(x, z)) {
-      if (b.walk || !(x > b.x0 - R && x < b.x1 + R && z > b.z0 - R && z < b.z1 + R)) continue;
+      if (b.walk || pkOff(b) || !(x > b.x0 - R && x < b.x1 + R && z > b.z0 - R && z < b.z1 + R)) continue;
       const pl = x - (b.x0 - R), pr = b.x1 + R - x, pt = z - (b.z0 - R), pb = b.z1 + R - z, m = Math.min(pl, pr, pt, pb);
       if (m === pl) x = b.x0 - R; else if (m === pr) x = b.x1 + R; else if (m === pt) z = b.z0 - R; else z = b.z1 + R;
     }
@@ -57954,7 +58030,7 @@ body.phoning #lopill,body.creating #lopill{display:none}
   // haven't seen yet. While playing: checks patch-notes.json on the server, and when a newer update is out, a banner offers to save
   // and reload into it. Phone → Settings → Patch notes shows them all. Test hook window.__pn.
   (function () {
-    const PN_LOCAL = /*PN_DATA*/[{"id": "2026-12-11.3", "date": "Dec 11, 2026", "title": "Only real cars on the streets", "items": ["Every parked car, highway car, AI driver, car meet, street racer, gang car, city call and cop car is now one of the real detailed models: Mustang, Nova, Challenger, G-Wagon, Maybach, M5, Trackhawk, Copperhead, C7 Z06 and Stinger.", "The 8 early blocky builds (Caprice, Hellcat Charger, Camaro, F-150, C8, TRX, Scat Pack Charger, Tahoe) are off the streets and off Marketplace and the dealers. Each one comes back once it's rebuilt as a real model.", "If you already own one of them, it still works. The cheap box Chevy at Rusty's and in the story stays for now.", "Cops now run real models too: Challenger pursuit cars, Grand Cherokee units and slicktop interceptors."]}, {"id": "2026-12-11.2", "date": "Dec 11, 2026", "title": "Wheel fitment", "items": ["New in the custom bay: Wheel fitment. Slide your rim size, tire height and tire width up or down by scale, on any wheels: factory, forged rims or drag packs.", "Push the front and rear axles out (spacers, then a wide axle and arms) so big tires sit outside the fenders instead of glitching through them.", "The bay checks the fit live and tells you if the tires hit the fenders. Auto fit can push the wheels out or size the tires down until they clear.", "It all drives for real: taller tires gear longer and sit the car higher, wider tires grip a little more and weigh more, and a wider track rolls less in the turns.", "Other players on your server see your fitment too."]}, {"id": "2026-12-11.1", "date": "Dec 11, 2026", "title": "Steal cars", "items": ["Walk up to any parked car on the street and tap Steal it (T, or X on a controller). You break the window and hotwire it in a few seconds. Some cars have alarms.", "Walk up on a car driving through the hood and the driver stops. Tap Carjack to pull them out and take it. With your gun out, they don't argue.", "Your own car stays parked right where you left it. Walk back to it and get in whenever you want.", "Stolen cars are hot. Witnesses and the owner call 911, and once it's reported the plate comes back stolen to any cop who runs it. Get caught and it's UUMV, robbery, or aggravated robbery if you had your gun out.", "Take a hot car to Marchetti Salvage to chop it for cash, or pay for a new VIN and plates and keep it for good."]}, {"id": "2026-12-08.2", "date": "Dec 8, 2026", "title": "Launch control fixed + 2-step turbo spool", "items": ["Launch control holds every car, automatic or manual, at whatever rpm you set. The car won't creep or take off until you tap LAUNCH.", "Automatics can now launch above converter stall: set 4,500 or 6,000 and it sits right there.", "Turbo cars on launch control run a 2-step: the turbo spools hard on the limiter, you leave with boost, and the pipes crackle and shoot flames."]}, {"id": "2026-12-08.1", "date": "Dec 8, 2026", "title": "Patch notes in the game", "items": ["A What's new card pops up the first time you open the game after an update.", "If an update drops while you're playing, a banner up top lets you jump into it. Your game saves first.", "Read every update any time: Phone → Settings → Patch notes."]}, {"id": "2026-12-07.1", "date": "Dec 7, 2026", "title": "Texas trunks + cops ease up on racing", "items": ["Texas trunk at the paint shops: pop trunk motor, candy liner, neon Old English lettering, lid screens, LED chase lights, custom speaker wall with rings and plexi, and a fifth wheel.", "Pop the trunk from the car button and show it off. Other players see it online.", "Police ease up on the street racing scene: race spots count as a scene, a grace period after a race, and warnings before a chase.", "Everyday turns hold now. Throttle and steering assist keep you from spinning out holding the gas. Turn it off in Settings → Throttle assist to drift."]}, {"id": "2026-12-06.1", "date": "Dec 6, 2026", "title": "Police fleet", "items": ["Any car in the game can be a cop car. 10 departments build their own fleets, with new stages every few hours.", "No-chase law: cops won't chase you past 100 mph.", "You can pay to skip jail time."]}, {"id": "2026-12-01.1", "date": "Dec 1, 2026", "title": "Engine upgrades, real engine bays, wheelies", "items": ["Machine shop: overbore, stroker cranks, head work, flow bench, degree the cam, rotary porting.", "Engine break-in, oiling, cooling, datalogs, a build planner, saved engine builds with share codes, pump gas grades, heat soak, knock you can hear, boost leaks and cylinder deactivation.", "Pop the hood and every car shows its own real motor.", "Physics wheelies with wheelie bars and bumper drag. No-prep radials hook on the plain street.", "Prenups for marriages.", "Settings → Lag meter and Send lag report so lag on your phone gets fixed."]}, {"id": "2026-11-30.1", "date": "Nov 30, 2026", "title": "Ranch life, pops & flames, LAUNCH fixed", "items": ["Ranch activities: bull riding, roping, trap shooting, archery, batting cage, driving range, basketball, cornhole, horseshoes, axe throwing, zip line, rope swing, trampoline, pool and hot tub, home gym.", "Ranch goods: hog pen, bee yard and honey, peach and pecan orchard, farm stand, deer feeder and blind.", "ECU Pops & flames: burbles, crackles, bangs, flamethrower kits, limiter flames and meet flame-offs.", "Drag tires hook on the street, no-prep radial packs, and the LAUNCH button works every time.", "Characters move better and the darkest skin tones read right in dim light."]}]/*PN_DATA_END*/;
+    const PN_LOCAL = /*PN_DATA*/[{"id": "2026-12-11.4", "date": "Dec 11, 2026", "title": "No more invisible walls", "items": ["Houses: you only bump into the house itself now. Side yards, driveways and back yards are open to walk through, and porch posts, rails, fences, AC units, trash bins, chimneys and mailboxes block you like they look.", "Modern houses lost the big invisible box around their whole lot.", "Banks, Vega Kustoms and the rim shops: the solid block over the whole lot is gone. You can walk the parking lot and drive-thru right up to the doors.", "Empty parking spots don't block you anymore: no invisible cars where a car was stolen, where cars were cleared for a car meet, or where a car was taken out of the road.", "Water towers: walk right under the tank between the legs. Gas station canopy posts are solid now.", "Race cars in the Yello Belly pits now block you at their real size instead of a small box in the middle."]}, {"id": "2026-12-11.3", "date": "Dec 11, 2026", "title": "Only real cars on the streets", "items": ["Every parked car, highway car, AI driver, car meet, street racer, gang car, city call and cop car is now one of the real detailed models: Mustang, Nova, Challenger, G-Wagon, Maybach, M5, Trackhawk, Copperhead, C7 Z06 and Stinger.", "The 8 early blocky builds (Caprice, Hellcat Charger, Camaro, F-150, C8, TRX, Scat Pack Charger, Tahoe) are off the streets and off Marketplace and the dealers. Each one comes back once it's rebuilt as a real model.", "If you already own one of them, it still works. The cheap box Chevy at Rusty's and in the story stays for now.", "Cops now run real models too: Challenger pursuit cars, Grand Cherokee units and slicktop interceptors."]}, {"id": "2026-12-11.2", "date": "Dec 11, 2026", "title": "Wheel fitment", "items": ["New in the custom bay: Wheel fitment. Slide your rim size, tire height and tire width up or down by scale, on any wheels: factory, forged rims or drag packs.", "Push the front and rear axles out (spacers, then a wide axle and arms) so big tires sit outside the fenders instead of glitching through them.", "The bay checks the fit live and tells you if the tires hit the fenders. Auto fit can push the wheels out or size the tires down until they clear.", "It all drives for real: taller tires gear longer and sit the car higher, wider tires grip a little more and weigh more, and a wider track rolls less in the turns.", "Other players on your server see your fitment too."]}, {"id": "2026-12-11.1", "date": "Dec 11, 2026", "title": "Steal cars", "items": ["Walk up to any parked car on the street and tap Steal it (T, or X on a controller). You break the window and hotwire it in a few seconds. Some cars have alarms.", "Walk up on a car driving through the hood and the driver stops. Tap Carjack to pull them out and take it. With your gun out, they don't argue.", "Your own car stays parked right where you left it. Walk back to it and get in whenever you want.", "Stolen cars are hot. Witnesses and the owner call 911, and once it's reported the plate comes back stolen to any cop who runs it. Get caught and it's UUMV, robbery, or aggravated robbery if you had your gun out.", "Take a hot car to Marchetti Salvage to chop it for cash, or pay for a new VIN and plates and keep it for good."]}, {"id": "2026-12-08.2", "date": "Dec 8, 2026", "title": "Launch control fixed + 2-step turbo spool", "items": ["Launch control holds every car, automatic or manual, at whatever rpm you set. The car won't creep or take off until you tap LAUNCH.", "Automatics can now launch above converter stall: set 4,500 or 6,000 and it sits right there.", "Turbo cars on launch control run a 2-step: the turbo spools hard on the limiter, you leave with boost, and the pipes crackle and shoot flames."]}, {"id": "2026-12-08.1", "date": "Dec 8, 2026", "title": "Patch notes in the game", "items": ["A What's new card pops up the first time you open the game after an update.", "If an update drops while you're playing, a banner up top lets you jump into it. Your game saves first.", "Read every update any time: Phone → Settings → Patch notes."]}, {"id": "2026-12-07.1", "date": "Dec 7, 2026", "title": "Texas trunks + cops ease up on racing", "items": ["Texas trunk at the paint shops: pop trunk motor, candy liner, neon Old English lettering, lid screens, LED chase lights, custom speaker wall with rings and plexi, and a fifth wheel.", "Pop the trunk from the car button and show it off. Other players see it online.", "Police ease up on the street racing scene: race spots count as a scene, a grace period after a race, and warnings before a chase.", "Everyday turns hold now. Throttle and steering assist keep you from spinning out holding the gas. Turn it off in Settings → Throttle assist to drift."]}, {"id": "2026-12-06.1", "date": "Dec 6, 2026", "title": "Police fleet", "items": ["Any car in the game can be a cop car. 10 departments build their own fleets, with new stages every few hours.", "No-chase law: cops won't chase you past 100 mph.", "You can pay to skip jail time."]}, {"id": "2026-12-01.1", "date": "Dec 1, 2026", "title": "Engine upgrades, real engine bays, wheelies", "items": ["Machine shop: overbore, stroker cranks, head work, flow bench, degree the cam, rotary porting.", "Engine break-in, oiling, cooling, datalogs, a build planner, saved engine builds with share codes, pump gas grades, heat soak, knock you can hear, boost leaks and cylinder deactivation.", "Pop the hood and every car shows its own real motor.", "Physics wheelies with wheelie bars and bumper drag. No-prep radials hook on the plain street.", "Prenups for marriages.", "Settings → Lag meter and Send lag report so lag on your phone gets fixed."]}, {"id": "2026-11-30.1", "date": "Nov 30, 2026", "title": "Ranch life, pops & flames, LAUNCH fixed", "items": ["Ranch activities: bull riding, roping, trap shooting, archery, batting cage, driving range, basketball, cornhole, horseshoes, axe throwing, zip line, rope swing, trampoline, pool and hot tub, home gym.", "Ranch goods: hog pen, bee yard and honey, peach and pecan orchard, farm stand, deer feeder and blind.", "ECU Pops & flames: burbles, crackles, bangs, flamethrower kits, limiter flames and meet flame-offs.", "Drag tires hook on the street, no-prep radial packs, and the LAUNCH button works every time.", "Characters move better and the darkest skin tones read right in dim light."]}]/*PN_DATA_END*/;
     if (!PN_LOCAL.length) return;
     const KEY = 'mw3d.patchSeen', SNOOZE = 'mw3d.patchLater', BUILD = PN_LOCAL[0].id;
     const TEST = /[?&]test=1/.test(location.search) && !/[?&]patch=1/.test(location.search);
