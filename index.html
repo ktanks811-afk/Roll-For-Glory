@@ -14623,7 +14623,7 @@ c11|Sauber-Mercedes 5.0 twin turbo V8 (Group C)|v8f|96.5x85|8.5|tt15|720@7000|60
     return o;
   }
   function vehOf(c, kg) {
-    const m = carOf(c.id), red0 = gbRed(c), t = tuneOf(c), k = dragFix(c), dl = partLv(c, 'diff'), key = [c.id, kg, red0, JSON.stringify(c.tune || 0), JSON.stringify(c.drag || 0), (c.tparts || []).join(), JSON.stringify(c.parts || 0), Math.round(c.cond.tires / 5), c.swap ? c.swap.hp : 0, c.eng || '', c.engX || '', JSON.stringify(c.eb || 0), JSON.stringify(c.mods || 0), JSON.stringify(c.sus || 0), c.xd || '', c.st || '', c.tx || '', c.mr || '', c.kits && c.kits.z07 ? 1 : 0, c.dr || '', c.dm || '', JSON.stringify(c.rims || 0), c.tubs || 0, pxKey(c)].join('|');
+    const m = carOf(c.id), red0 = gbRed(c), t = tuneOf(c), k = dragFix(c), dl = partLv(c, 'diff'), key = [c.id, kg, red0, JSON.stringify(c.tune || 0), JSON.stringify(c.drag || 0), (c.tparts || []).join(), JSON.stringify(c.parts || 0), Math.round(c.cond.tires / 5), c.swap ? c.swap.hp : 0, c.eng || '', c.engX || '', JSON.stringify(c.eb || 0), JSON.stringify(c.mods || 0), JSON.stringify(c.sus || 0), c.xd || '', c.st || '', c.tx || '', c.mr || '', c.kits && c.kits.z07 ? 1 : 0, c.dr || '', c.dm || '', JSON.stringify(c.rims || 0), c.tubs || 0, pxKey(c), fitKey(c)].join('|');
     let V = VEH_CACHE.get(key); if (V) return V;
     const sp = vspecVar(c, vspecOf(c.id, m, red0)), E = Object.assign({}, sp.eng), tr = sp.tr, geo = sp.geo, su = sp.susp, ti = sp.tire;
     // the engine as it's built (Phase 2): its own torque curve, redline, idle and rotating inertia from the engine model
@@ -14640,9 +14640,11 @@ c11|Sauber-Mercedes 5.0 twin turbo V8 (Group C)|v8f|96.5x85|8.5|tt15|720@7000|60
     const SO = susOf(c), mass = kg + 80, L = geo.wb, rhF = tuneKnob(c, t, 'rhF') / 100 + SO.rh, rhR = tuneKnob(c, t, 'rhR') / 100 + SO.rh;   // Phase 5A: catalog suspension parts (SO)
     // wheels and tires (2026-11-08): the rim size you run (street rims) or the rear drag tire size (drag pack)
     const RP = !k ? rimPhys(c, ti.rf, ti.rr, ti.mwt) : null, DT = k ? DRAG_TIRE(c.drag.size) : null;
-    const rF = k ? ti.rf * 1.02 : RP ? RP.rF : ti.rf, rR = DT ? DT.dia * 0.0127 : k ? Math.max(ti.rr, 0.37) : RP ? RP.rR : ti.rr;   // drag radials and slicks are taller (28-34.5 in)
+    const FT = fitOf(c);   // wheel fitment (2026-12-11): rim size, tire height and width, axle width, all by scale
+    const rF = (k ? ti.rf * 1.02 : RP ? RP.rF : ti.rf) * FT.t, rR = (DT ? DT.dia * 0.0127 : k ? Math.max(ti.rr, 0.37) : RP ? RP.rR : ti.rr) * FT.t;   // drag radials and slicks are taller (28-34.5 in)
     const wRef = Math.max(ti.wr, 300), wK = DT ? DT.w / wRef : 1;   // a drag tire's tread vs the old fixed drag tire (or the stock width)
-    const mwF = k ? 12 : RP ? RP.mwF : ti.mwt, mwR = DT ? 25 * wK ** 0.7 * (rR / 0.37) ** 1.2 : k ? 25 : RP ? RP.mwR : ti.mwt, iK = RP ? RP.iK : 0.62;
+    const fkg = FT.on ? FT.t ** 1.6 * FT.w ** 0.7 : 1, rkg = FT.on ? (FT.r - 1) * 9 : 0;   // a taller, wider tire weighs more; a bigger rim adds a few kilos
+    const mwF = Math.max(7, (k ? 12 : RP ? RP.mwF : ti.mwt) * fkg + rkg), mwR = Math.max(7, (DT ? 25 * wK ** 0.7 * (rR / FT.t / 0.37) ** 1.2 : k ? 25 : RP ? RP.mwR : ti.mwt) * fkg + rkg), iK = clamp((RP ? RP.iK : 0.62) + (FT.r / FT.t - 1) * 0.12, 0.55, 0.8);
     const hUp = Math.max(0, ((rF - ti.rf) + (rR - ti.rr)) / 2);   // bigger tires put the whole car (and its CG) higher
     const h = Math.max(0.25, geo.h + (rhF + rhR) / 2 * 0.85 + hUp), b = geo.fw * L, a = L - b;   // a: CG to front axle, b: CG to rear axle
     // a swapped motor comes with the rear gear and converter to suit it (in the swap kit): one that revs twice as high as the car's own
@@ -14661,12 +14663,14 @@ c11|Sauber-Mercedes 5.0 twin turbo V8 (Group C)|v8f|96.5x85|8.5|tt15|720@7000|60
     const tF0 = TIRES[k ? 'skinny' : ti.f], tR0 = TIRES[k ? (TIRES[k.tire] ? k.tire : 'radial') : ti.r];
     // sidewall: a rubber-band tire on a big rim answers the wheel quicker (smaller slip angle to its peak); a tall one is softer
     const apT = (T, kk) => { if (Math.abs(kk - 1) < 0.002) return T; const o = Object.assign({}, T, { ap: T.ap * kk }); o.tap = Math.tan(o.ap); return o; };
-    const tF = RP ? apT(tF0, RP.apF) : tF0, tR = RP ? apT(tR0, RP.apR) : tR0;
+    const apS = FT.on ? clamp(1 - (FT.r / FT.t - 1) * 0.35, 0.9, 1.1) : 1;   // more rim, less sidewall: the tire answers quicker
+    const tF = apT(RP ? apT(tF0, RP.apF) : tF0, apS), tR = apT(RP ? apT(tR0, RP.apR) : tR0, apS);
     const psiF = t.psiF, psiR = t.psiR, wear = 0.82 + 0.18 * clamp(c.cond.tires / 100, 0, 1);
     const psiK = (T, p) => T.tT ? 1 - ((p - 16) / 22) ** 2 * 0.3 : 1 - ((p - 32) / 22) ** 2 * 0.25;
     // a wider drag tire: more rubber on the road (mu up with the contact patch) and less grip lost to load (Fn below);
     // a tall sidewall wrinkles and hooks a little better, a thin one skates a little more
-    const muF = tF0.mu * psiK(tF0, psiF) * wear, muR = tR0.mu * psiK(tR0, psiR) * wear * wK ** 0.25 * (RP ? RP.hook : 1);
+    const wMu = FT.on ? clamp(FT.w, 0.7, 1.5) ** 0.22 : 1;   // more tread on the road, a little more grip (and the reverse)
+    const muF = tF0.mu * psiK(tF0, psiF) * wear * wMu, muR = tR0.mu * psiK(tR0, psiR) * wear * wK ** 0.25 * (RP ? RP.hook : 1) * wMu;
     // ---- drivetrain ----
     // M xDrive modes (cars that have them): 2WD sends everything to the back, 4WD Sport most of it
     // Selec-Track (cars that have it) sets the front share of the torque by mode
@@ -14685,9 +14689,9 @@ c11|Sauber-Mercedes 5.0 twin turbo V8 (Group C)|v8f|96.5x85|8.5|tt15|720@7000|60
     const stall = Math.max((tr.stall || 0) * clamp(swG, 0.75, 2.5) + (d && d.conv && tr.type === 'tc' ? [500, 1000, 1600][d.stall == null ? 1 : d.stall] : 0), cvP), tqStall = stall ? tqAt(E, stall) : 1;
     // launch control from the factory (where the car has it) or the drag tune's launch rpm; the brakes have to hold it
     const lc0 = LC_FACTORY[c.id] || (d && d.twostep ? 1500 : 0), lcRpm = lc0 ? Math.max(1000, lc0 + (d ? [0, -300, 300, 600][d.lcr || 0] : 0)) : 0;
-    V = { key, sp, id: c.id, m: mass, kg, L, a, b, h, tf: geo.tf, tr: geo.tr, Iz: mass * a * b, Iyy: mass * 0.88 * (0.42 * L) ** 2, Ixx: mass * 0.88 * (0.38 * (geo.tf + geo.tr) / 2) ** 2 + mass * 0.1 * h * h,
+    V = { key, sp, id: c.id, m: mass, kg, L, a, b, h, tf: geo.tf + FT.f * 2, tr: geo.tr + FT.b * 2, Iz: mass * a * b, Iyy: mass * 0.88 * (0.42 * L) ** 2, Ixx: mass * 0.88 * (0.38 * (geo.tf + geo.tr) / 2) ** 2 + mass * 0.1 * h * h,
       ms: mass * 0.88, hrcF: Math.max(0.01, geo.hrcF + rhF * 0.7), hrcR: Math.max(0.01, geo.hrcR + rhR * 0.7), AS: geo.as + Math.max(d && d.bars ? [0.15, 0.3, 0.5][d.asT == null ? 1 : d.asT] : 0, SO.as), AD: geo.ad, lcRpm,
-      wx: [a, a, -b, -b], wy: [geo.tf / 2, -geo.tf / 2, geo.tr / 2, -geo.tr / 2], R: [rF, rF, rR, rR], Iw: [mwF * rF * rF * iK, mwF * rF * rF * iK, mwR * rR * rR * iK, mwR * rR * rR * iK],
+      wx: [a, a, -b, -b], wy: [geo.tf / 2 + FT.f, -geo.tf / 2 - FT.f, geo.tr / 2 + FT.b, -geo.tr / 2 - FT.b], R: [rF, rF, rR, rR], Iw: [mwF * rF * rF * iK, mwF * rF * rF * iK, mwR * rR * rR * iK, mwR * rR * rR * iK],
       T: [tF, tF, tR, tR], mu: [muF, muF, muR, muR], Fn: (() => { const wF = k ? 120 : ti.wf, wR = k ? wRef : ti.wr, wa = (wF + wR) / 2; return [wF, wF, wR * wK, wR * wK].map(w => mass * G9 / 4 * w / wa); })(), cam: [camF, camF, camR, camR], toe: [-toeF, toeF, -toeR, toeR],
       ks: [kF, kF, kR, kR], cB: [cBF, cBF, cBR, cBR], cR: [cRF, cRF, cRR, cRR], arb: [arbF, arbR], travC: [0.08 + rhF * 0.9, 0.08 + rhF * 0.9, 0.09 + rhR * 0.9, 0.09 + rhR * 0.9].map(x => Math.max(0.015, x)), travE: 0.11,
       drive: D, s, split, diff, lock, center: sp.center || 0.4, eta: (tr.type === 'tc' ? 0.89 : 0.91) - (D === 'A' ? 0.03 : 0),
@@ -16139,7 +16143,7 @@ c11|Sauber-Mercedes 5.0 twin turbo V8 (Group C)|v8f|96.5x85|8.5|tt15|720@7000|60
   }
   // put a car's rims on its model (drag packs win: their wheels own the corners while they're on)
   const rimLive = new Set();
-  function applyRims(m, c) { applyRims0(m, c); if (m && m.userData.wheels) wheelLift(m); }
+  function applyRims(m, c) { applyRims0(m, c); if (m && m.userData.wheels) { fitWheels(m, c); wheelLift(m); } }
   function applyRims0(m, c) {
     if (!m || !m.userData.wheels) return;
     rimLive.add(m); m.userData.rimCar = c;
@@ -16147,11 +16151,11 @@ c11|Sauber-Mercedes 5.0 twin turbo V8 (Group C)|v8f|96.5x85|8.5|tt15|720@7000|60
     const r = rimOf(c), want = r ? [c.rims.id, c.rims.fin, c.rims.dia, tireOf(c)].join('|') : '';
     if ((U.rimKey || '') === want) return; U.rimKey = want;
     for (const w of U.wheels) {
-      const st = w.userData.stock || (w.userData.stock = { kids: w.children.slice(), scale: w.scale.clone() });
+      fitReset(w); const st = w.userData.stock || (w.userData.stock = { kids: w.children.slice(), scale: w.scale.clone() });
       for (const o of w.children.slice()) w.remove(o);
-      if (!r) { st.kids.forEach(o => w.add(o)); w.scale.copy(st.scale); delete w.userData.rv; continue; }
+      if (!r) { st.kids.forEach(o => w.add(o)); w.scale.copy(st.scale); delete w.userData.rv; delete w.userData.ri; continue; }
       const tr = st.scale.x, rv = rimTireR(c.rims.dia, tr), g = rimWheel(c.rims.id, c.rims.fin, c.rims.dia, rv, tireOf(c));
-      w.userData.rv = rv > tr + 1e-4 ? rv : 0;
+      w.userData.rv = rv > tr + 1e-4 ? rv : 0; w.userData.ri = Math.min(0.9, c.rims.dia * 0.0127 / rv);
       w.scale.set(1, 1, 1); if (w.position.z < 0) g.rotation.y = Math.PI; w.add(g);
       const sg = g.getObjectByName('spinner'); if (sg) SPIN.add({ w, g, s: sg, sgn: g.rotation.y ? -1 : 1, th: w.rotation.z, om: 0, ph: 0 });
     }
@@ -17232,15 +17236,15 @@ c11|Sauber-Mercedes 5.0 twin turbo V8 (Group C)|v8f|96.5x85|8.5|tt15|720@7000|60
     const U = m.userData, want = dragKey(c); if ((U.dragKey || '') === want) return applyRims(m, c); U.dragKey = want;
     const k = dragPack(c), xs = U.wheels.map(w => w.position.x), mid = (Math.max(...xs) + Math.min(...xs)) / 2;
     for (const w of U.wheels) {
-      const st = w.userData.stock || (w.userData.stock = { kids: w.children.slice(), scale: w.scale.clone() });
+      fitReset(w); const st = w.userData.stock || (w.userData.stock = { kids: w.children.slice(), scale: w.scale.clone() });
       for (const o of w.children.slice()) w.remove(o);
-      if (!k) { st.kids.forEach(o => w.add(o)); w.scale.copy(st.scale); delete w.userData.rv; continue; }
+      if (!k) { st.kids.forEach(o => w.add(o)); w.scale.copy(st.scale); delete w.userData.rv; delete w.userData.ri; continue; }
       const front = w.position.x > mid, tr0 = st.scale.x, stockW = st.scale.z * 0.7, d = c.drag, TT = DRAG_TIRE(d.size);
       // rears: the real size (radius from how tall it is, width from the tread); fronts keep the skinny on the stock radius
       const tr = front || !TT ? tr0 : TT.dia * 0.0127, f17 = front && dragRim(d.front).f17;
       const width = front ? (f17 ? 0.14 : 0.12) : TT ? Math.max(0.24, TT.w / 1000 * 1.02) : clamp(stockW * 1.06, 0.27, 0.36);
       const Ri = clamp((f17 ? 0.216 : TT && TT.id === 's345' ? 0.203 : 0.19) / tr, 0.4, 0.66);   // 15 in rims (17 in V-Series fronts, 16 in under the 34.5s), tall sidewalls
-      w.scale.set(tr, tr, width / 0.7); w.userData.rv = front ? 0 : tr;
+      w.scale.set(tr, tr, width / 0.7); w.userData.rv = front ? 0 : tr; w.userData.ri = Ri;
       const hold = DRAGW.wheel(front ? d.front : d.rim, d.fin, front ? 'front' : k.tire === 'slick' ? 'slick' : 'radial', !front && d.bead, Ri, front ? k.fl : k.tl);
       // left-side wheels face the other way; skinnies sit tucked in behind the fender; wide rears grow inward into the tubs
       if (w.position.z < 0) hold.rotation.y = Math.PI;
@@ -34807,7 +34811,7 @@ float wxN( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2
   const ksTintOf = c => (c && c.tintL != null ? c.tintL : c && c.tint ? 20 : 0);
   // the preview car: your car with its own copy of everything the bay can change (the rest is shared, read only)
   const ksCopy = c => Object.assign({}, c, { rims: c.rims ? Object.assign({}, c.rims) : c.rims, look: Object.assign({}, c.look || {}), kits: Object.assign({}, c.kits || {}),
-    tune: Object.assign({}, c.tune || {}), tparts: (c.tparts || []).slice(), drag: c.drag, px: Object.assign({}, c.px || {}) });
+    tune: Object.assign({}, c.tune || {}), tparts: (c.tparts || []).slice(), drag: c.drag, px: Object.assign({}, c.px || {}), fit: c.fit ? Object.assign({}, c.fit) : c.fit });
 
   // ---- tint and underglow on every model of a car (yours on the street, in the bay, in the garage) ----
   const KS_NEON_MATS = new Map(); let KS_NEON_GEO = null, KS_NEON_TEX = null;
@@ -34948,6 +34952,8 @@ float wxN( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2
     rows.push({ ic: '🪟', t: 'Window tint', s: KS_TINT.find(x => x[0] === ksTintOf(c))[1], go: ksTintPage, cam: 'side' });
     rows.push({ ic: '💡', t: 'Underglow', s: c.neon ? (KS_NEON.find(x => x[1] === c.neon) || ['Custom'])[0] : 'None', go: ksNeonPage, cam: 'low' });
     rows.push({ ic: '⬇️', t: 'Stance', s: 'Ride height on coilovers', go: ksStance, cam: 'stance' });
+    FIT.d = null; FIT.res = null;
+    rows.push({ ic: '📏', t: 'Wheel fitment', s: fitKey(c) ? (() => { const F = fitOf(c); return `Rims ${Math.round(F.r * 100)}% · tires ${Math.round(F.t * 100)}% tall, ${Math.round(F.w * 100)}% wide · axles +${Math.round(F.f * 1000)}/+${Math.round(F.b * 1000)} mm`; })() : 'Rim and tire size by scale, push the axles out so tires clear the fenders', go: fitPage, cam: 'wheel' });
     if (LOOK_CARS.has(c.id)) rows.push({ ic: '🏁', t: 'Body, brakes & interior', s: 'Kits, calipers, leather, ambient light', go: ksBody, cam: 'rear' });
     if (typeof pxHas === 'function' && pxHas(c) && (typeof pxHasExt !== 'function' || pxHasExt(c))) rows.push({ ic: '🧩', t: 'Aero & body parts', s: c.px && Object.keys(c.px).length ? `${Object.keys(c.px).length} bolted on · splitters, wings, scoops and more` : 'Splitters, skirts, diffusers, wings, scoops: cut for this car', go: pxHome, cam: 'overview' });
     if (typeof pxHasInt === 'function' && pxHasInt(c)) rows.push({ ic: '🎡', t: 'Interior parts', s: 'Steering wheels, roll bars and cages: made for this cabin', go: pxInterior, cam: 'inside' });
@@ -35084,6 +35090,8 @@ body.ks-on > *:not(#stage):not(#ks):not(#toast):not(#menu):not(#englab):not(#par
 #ks .ks-row .tx b { display: block; font-size: 16px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #ks .ks-row .tx span { display: block; font-size: 13px; color: #a89fb2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       .ks-row.sel .tx span { white-space: normal; }
+#ks .ks-row.rg { cursor: default; padding-top: 7px; padding-bottom: 7px; }
+#ks .ks-row.rg input[type=range] { display: block; width: 100%; margin: 6px 0 0; height: 28px; accent-color: #ffb636; touch-action: pan-x; }
 #ks .ks-row .pr { flex: 0 0 auto; font-weight: 700; font-size: 16px; color: #ffb636; }
 #ks .ks-row .pr.on { color: #7ee08a; font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; }
 #ks .ks-row .pr.go { color: #a89fb2; font-size: 22px; }
@@ -35112,7 +35120,8 @@ body.ks-on > *:not(#stage):not(#ks):not(#toast):not(#menu):not(#englab):not(#par
 <div class="ks-hint">Drag to look around</div><div class="ks-skip">Tap to skip</div><div class="ks-flash"></div>`;
     document.body.appendChild(el);
     const q = s => el.querySelector(s);
-    q('.ks-list').addEventListener('click', e => { const b = e.target.closest('.ks-row'); if (!b) return; const i = +b.dataset.i; if (i === KS.sel || KS.rows[i].go || KS.rows[i].act) { KS.sel = i; ksActivate(); } else ksSelect(i); });
+    q('.ks-list').addEventListener('input', e => { const t = e.target; if (t.tagName === 'INPUT' && t.type === 'range') fitSlide(+t.dataset.i, +t.value); });
+    q('.ks-list').addEventListener('click', e => { const b = e.target.closest('.ks-row'); if (!b) return; const i = +b.dataset.i; if (KS.rows[i] && KS.rows[i].rng) { if (i !== KS.sel) ksSelect(i); return; } if (i === KS.sel || KS.rows[i].go || KS.rows[i].act) { KS.sel = i; ksActivate(); } else ksSelect(i); });
     q('.ks-back').addEventListener('click', ksBack); q('.ks-buy').addEventListener('click', ksActivate);
     // drag the empty part of the screen to orbit; pinch or the mouse wheel to zoom; a tap during the intro skips it
     const T = q('.ks-touch');
@@ -35129,6 +35138,7 @@ body.ks-on > *:not(#stage):not(#ks):not(#toast):not(#menu):not(#englab):not(#par
       if (k === 'ArrowUp' || k === 'KeyW') ksMove(-1); else if (k === 'ArrowDown' || k === 'KeyS') ksMove(1);
       else if (k === 'Enter' || k === 'Space' || k === 'KeyE') { if (KS.phase === 'menu') ksActivate(); else ksSkip(); }
       else if (k === 'Escape' || k === 'Backspace') ksBack();
+      else if ((k === 'ArrowLeft' || k === 'ArrowRight') && KS.rows[KS.sel] && KS.rows[KS.sel].rng) fitNudge(k === 'ArrowLeft' ? -1 : 1);
       else if (k === 'ArrowLeft' || k === 'KeyA') { KS.uAz += 0.35; KS.idle = 0; } else if (k === 'ArrowRight' || k === 'KeyD') { KS.uAz -= 0.35; KS.idle = 0; }
       else if (k === 'PageUp' || k === 'KeyQ') ksCat(-1); else if (k === 'PageDown' || k === 'KeyR') ksCat(1);
       else used = false;
@@ -35148,6 +35158,7 @@ body.ks-on > *:not(#stage):not(#ks):not(#toast):not(#menu):not(#englab):not(#par
     list.innerHTML = KS.rows.map((r, i) => {
       const vis = r.img ? `<img class="rp${r.img.u ? ' on' : ''}" data-rp="${esc(r.img.k)}" src="${r.img.u || RIMPIC_BLANK}" alt="">` : r.sw ? `<i class="sw" style="background:${esc(r.sw)}"></i>` : `<span class="ic">${r.ic || '•'}</span>`;
       const pr = r.on ? '<span class="pr on">✓ On</span>' : r.go ? `<span class="pr go">${r.tag ? `<small style="font-size:13px;color:#ffb636">${esc(r.tag)}</small> ` : ''}›</span>` : r.pick || r.act ? '' : r.gain ? `<span class="pr">+${money(r.gain)}</span>` : r.price != null ? `<span class="pr">${r.price ? money(r.price) : 'Free'}</span>` : '';
+      if (r.rng) return `<div role="button" class="ks-row rg${i === KS.sel ? ' sel' : ''}" data-i="${i}">${vis}<span class="tx"><b>${esc(r.t)}</b><span>${esc(r.s || '')}</span><input type="range" min="${r.rng.min}" max="${r.rng.max}" step="${r.rng.step}" value="${r.rng.v}" data-i="${i}"></span></div>`;
       return `<button class="ks-row${i === KS.sel ? ' sel' : ''}${r.off ? ' off' : ''}" data-i="${i}">${vis}<span class="tx"><b>${esc(r.t)}</b>${r.s ? `<span>${esc(r.s)}</span>` : ''}</span>${pr}</button>`;
     }).join('');
     list.scrollTop = keep; ksSelect(KS.sel, true);
@@ -35173,7 +35184,7 @@ body.ks-on > *:not(#stage):not(#ks):not(#toast):not(#menu):not(#englab):not(#par
   function ksPreview() {
     if (!S.car || !KS.model) return; const r = KS.rows[KS.sel], P = ksCopy(S.car);
     if (r && !r.off) { if (r.pv) r.pv(P); else if (r.fx && !r.on) r.fx(P); }
-    KS.P = P; ksApplyModel(P);
+    KS.P = P; ksApplyModel(P); if (KS.page && KS.page.fit) fitRecheck();
   }
   function ksApplyModel(P) {
     const m = KS.model; if (!m || !P) return;
@@ -35233,7 +35244,7 @@ body.ks-on > *:not(#stage):not(#ks):not(#toast):not(#menu):not(#englab):not(#par
     try { if (S.car) dragRefresh(S.car); } catch (e) {}
     save(); refreshStats(); showCard(null);
   }
-  const ksKey = () => { const c = S.car; return c ? JSON.stringify([c.id, c.color, c.matte, c.rims, c.drag, c.tint, c.tintL, c.neon, c.kits, c.look, c.tune && [c.tune.rhF, c.tune.rhR], c.tparts, c.subs, c.doors, c.audio, c.engX, c.px, c.eb && [c.eb.hdr, c.eb.cats, c.eb.exh, c.eb.intake, c.eb.power, c.eb.icool, c.eb.cool, c.eb.oil, c.eb.meth], c.parts && [c.parts.brakes, c.parts.transmission, c.parts.diff]]) : ''; };
+  const ksKey = () => { const c = S.car; return c ? JSON.stringify([c.id, c.color, c.matte, c.rims, c.drag, c.tint, c.tintL, c.neon, c.kits, c.look, c.tune && [c.tune.rhF, c.tune.rhR], c.fit, c.tparts, c.subs, c.doors, c.audio, c.engX, c.px, c.eb && [c.eb.hdr, c.eb.cats, c.eb.exh, c.eb.intake, c.eb.power, c.eb.icool, c.eb.cool, c.eb.oil, c.eb.meth], c.parts && [c.parts.brakes, c.parts.transmission, c.parts.diff]]) : ''; };
   const ksEase = t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
   const _ksA = new THREE.Vector3(), _ksB = new THREE.Vector3(), _ksW = new THREE.Vector3();
   function ksStep(dt) {
@@ -35276,7 +35287,7 @@ body.ks-on > *:not(#stage):not(#ks):not(#toast):not(#menu):not(#englab):not(#par
       if (S0.at) { tx = R.position.x + fx * S0.at[0] + rx * S0.at[2]; tz = R.position.z + fz * S0.at[0] + rz * S0.at[2]; ty = S0.at[1] + 0.08 + (KS.lift || 0); }   // a point in the car's own frame
       let az = S0.az * Math.PI / 180;
       if (S0.wheel && U) {   // the front wheel on the side the shot looks from
-        let best = null, bs = -1e9; for (const w of U.wheels) { w.getWorldPosition(_ksW); const s = (_ksW.x - tx) * fx + (_ksW.z - tz) * fz + ((_ksW.x - tx) * rx + (_ksW.z - tz) * rz) * 0.3; if (s > bs) { bs = s; best = _ksW.clone(); } }
+        let best = null, bs = -1e9; for (const w of U.wheels) { w.getWorldPosition(_ksW); const s = ((_ksW.x - tx) * fx + (_ksW.z - tz) * fz) * (S0.wheel === 2 ? -1 : 1) + ((_ksW.x - tx) * rx + (_ksW.z - tz) * rz) * 0.3; if (s > bs) { bs = s; best = _ksW.clone(); } }
         if (best) { tx = best.x; tz = best.z; ty = best.y; }
       }
       az += KS.uAz; const el = clamp(S0.el * Math.PI / 180 + KS.uEl, S0.lift ? -0.6 : -0.05, 1.25), d = (S0.abs ? S0.d : S0.d * len) * KS.zoom * (asp < 0.8 ? 1.25 : 1);
@@ -35305,6 +35316,8 @@ body.ks-on > *:not(#stage):not(#ks):not(#toast):not(#menu):not(#englab):not(#par
     if (now.a && !pr.a) { if (KS.phase === 'menu') ksActivate(); else ksSkip(); }
     if (now.b && !pr.b) ksBack();
     if (now.lb && !pr.lb) ksCat(-1); if (now.rb && !pr.rb) ksCat(1);
+    const ax0 = p.axes[0] || 0, lr = b(14) || ax0 < -0.6 ? -1 : b(15) || ax0 > 0.6 ? 1 : 0;
+    if (lr && KS.rows[KS.sel] && KS.rows[KS.sel].rng) { if (!KS.padLR) { fitNudge(lr); KS.padLRt = 0.38; } else { KS.padLRt -= dt; if (KS.padLRt <= 0) { fitNudge(lr); KS.padLRt = 0.06; } } } KS.padLR = lr;
     const dir = now.up ? -1 : now.dn ? 1 : 0;
     if (dir) { if (!(pr.up || pr.dn)) { ksMove(dir); KS.padRep = 0.38; } else { KS.padRep -= dt; if (KS.padRep <= 0) { ksMove(dir); KS.padRep = 0.11; } } }
     const rx = p.axes[2] || 0, ry = p.axes[3] || 0;
@@ -35328,6 +35341,223 @@ body.ks-on > *:not(#stage):not(#ks):not(#toast):not(#menu):not(#englab):not(#par
   };
   window.__ks = { KS, KS_SHOTS, ksOpen, ksSkip, ksLeave, ksActivate, ksMove, ksSelect, ksBack, ksCat, ksHome, ksPaint, ksWheels, ksTintPage, ksNeonPage, ksStance, ksBody, ksShop, ksCan, ksTintOf, places: () => DATA.P, gpu: () => Object.assign({}, renderer.info.memory) };
   // ==== drive-in custom bay (end) ====
+  // ==== wheel fitment (begin) ====
+  // Wheel fitment (2026-12-11): every car's wheels by scale. Rim size, tire height and tire width are three sliders
+  // (the rim grows inside the tire, the sidewall gives or takes the difference), and the front and rear axles can be
+  // pushed out (spacers, then wide axles / arms) so a big tire sits outside the fender instead of through it. A fit
+  // check reads the car's own body around each wheel and says where the tire hits, and Auto fit can push the axles
+  // out or shrink the tires until it clears. The physics reads the same numbers: tire radius (gearing, ride height,
+  // CG), wheel weight and inertia, sidewall response, tread grip, and the track width (load transfer, roll).
+  // State: c.fit = { r, t, w, f, b } (rim scale, tire height scale, tire width scale, extra track per side front/rear in m).
+  const FIT_LIM = { r: [0.8, 1.25, 0.01], t: [0.85, 1.25, 0.01], w: [0.8, 1.4, 0.01], f: [-0.03, 0.15, 0.005], b: [-0.03, 0.15, 0.005] };
+  const FIT_DEF = { r: 1, t: 1, w: 1, f: 0, b: 0 };
+  const fitQ = (k, v) => { const [a, b2, st] = FIT_LIM[k]; v = clamp(+v || 0, a, b2); return Math.round(v / st) * st; };
+  function fitOf(c) {
+    const F = c && c.fit, o = { r: 1, t: 1, w: 1, f: 0, b: 0, on: false }; if (!F || typeof F !== 'object') return o;
+    for (const k of Object.keys(FIT_DEF)) if (typeof F[k] === 'number' && isFinite(F[k])) o[k] = clamp(F[k], FIT_LIM[k][0], FIT_LIM[k][1]);
+    o.on = Object.keys(FIT_DEF).some(k => Math.abs(o[k] - FIT_DEF[k]) > 1e-4); return o;
+  }
+  function fitKey(c) { const F = fitOf(c); return F.on ? [F.r, F.t, F.w, F.f, F.b].map(v => +v.toFixed(3)).join(',') : ''; }
+  const fitClean = F => { const o = {}; for (const k of Object.keys(FIT_DEF)) { const v = fitQ(k, F[k] != null ? F[k] : FIT_DEF[k]); if (Math.abs(v - FIT_DEF[k]) > 1e-4) o[k] = +v.toFixed(3); } return Object.keys(o).length ? o : null; };
+  // a builder (rims, drag pack) just rebuilt this wheel: forget what fitment did to the old one
+  function fitReset(w) {
+    const u = w.userData; for (const ms of u.fitMs || []) { if (ms.userData.fitG) { ms.geometry = ms.userData.g0; ms.userData.fitG.dispose(); ms.userData.fitG = null; } }
+    u.fitMs = []; u.fitF = null; u.fitRo = null;
+  }
+  const _fM = new THREE.Matrix4(), _fI = new THREE.Matrix4(), _fV = new THREE.Vector3(), _fN = new THREE.Vector3(), _fN2 = new THREE.Vector3();
+  const fitIsRubber = mt => mt && !Array.isArray(mt) && mt.color && (mt.metalness == null || mt.metalness <= 0.15) && (mt.roughness == null || mt.roughness >= 0.7) && (mt.color.r + mt.color.g + mt.color.b) / 3 < 0.06;
+  function fitMeshes(w) {   // the wheel's own meshes (not the brake rotors and calipers hung on it), with their matrix in the wheel's frame
+    const out = [], walk = (o, M) => { for (const k of o.children) { if (k.userData.pxb) continue; k.updateMatrix(); const Mk = M.clone().multiply(k.matrix); if (k.isMesh && !k.isInstancedMesh && k.geometry && k.geometry.attributes.position) out.push({ ms: k, M: Mk }); walk(k, Mk); } };
+    walk(w, new THREE.Matrix4()); return out;
+  }
+  // how big the tire and the rim are in the wheel's own frame (before the wheel's scale)
+  function fitMeasure(w, list) {
+    const u = w.userData; let ro = 0, rubMin = 1e9, zMin = 1e9, zMax = -1e9;
+    const rubs = [];   // the tire: dark, rough, not metal, and a ring (nothing near the hub, unlike a center cap or lug nuts)
+    for (const { ms, M } of list) { const g = ms.userData.g0 || ms.geometry, P = g.attributes.position, rub = u.ri == null && fitIsRubber(ms.material); let mn = 1e9;
+      for (let i = 0; i < P.count; i++) { _fV.set(P.getX(i), P.getY(i), P.getZ(i)).applyMatrix4(M); const r = Math.hypot(_fV.x, _fV.y); if (r > ro) ro = r; if (r < mn) mn = r; if (_fV.z < zMin) zMin = _fV.z; if (_fV.z > zMax) zMax = _fV.z; }
+      if (rub) rubs.push(mn); }
+    for (const mn of rubs) if (mn > ro * 0.4 && mn < rubMin) rubMin = mn;
+    u.fitRo = ro || 1; u.fitRim = u.ri != null ? u.ri * u.fitRo : rubMin < 1e8 && rubMin < ro * 0.95 ? rubMin : 0; u.fitZ = [zMin, zMax];
+  }
+  function fitEnsure(w) { if (w.userData.fitRo == null) fitMeasure(w, fitMeshes(w)); }
+  // radial remap of one mesh: inside the rim everything scales by k (the rim gets bigger or smaller), the tire's
+  // rubber squeezes or stretches between the new rim edge and the tire's outer edge (which the wheel scale handles)
+  function fitRemap(ms, M, rim, ro, k) {
+    const g0 = ms.userData.g0 || (ms.userData.g0 = ms.geometry), P0 = g0.attributes.position, g = g0.clone(), P = g.attributes.position, Mi = _fI.copy(M).invert(), rimK = rim * k, sk = (ro - rimK) / Math.max(1e-4, ro - rim);
+    for (let i = 0; i < P0.count; i++) { _fV.set(P0.getX(i), P0.getY(i), P0.getZ(i)).applyMatrix4(M); const r = Math.hypot(_fV.x, _fV.y); if (r > 1e-6) { const r2 = r < rim ? r * k : rimK + (r - rim) * sk, f = r2 / r; _fV.x *= f; _fV.y *= f; } _fV.applyMatrix4(Mi); P.setXYZ(i, _fV.x, _fV.y, _fV.z); }
+    P.needsUpdate = true; g.computeVertexNormals(); g.computeBoundingSphere(); g.computeBoundingBox();
+    if (ms.userData.fitG) ms.userData.fitG.dispose(); ms.userData.fitG = g; ms.geometry = g;
+  }
+  // put c.fit on a model's wheels (called after the rims / drag pack builders; safe to call again and again)
+  function fitWheels(m, c) {
+    const U = m && m.userData; if (!U || !U.wheels || !U.wheels.length) return;
+    const F = fitOf(c), xs = U.wheels.map(w => w.userData.px0 != null ? w.userData.px0 : w.position.x), mid = (Math.max(...xs) + Math.min(...xs)) / 2, two = U.wheels.length < 3 || U.bike;
+    U.wheels.forEach((w, i) => {
+      const u = w.userData; if (!F.on && !u.fitF && u.pzS == null) return;   // never fitted: leave the wheel alone
+      if (!u.stock) u.stock = { kids: w.children.slice(), scale: w.scale.clone() };
+      // undo the last fit (unless a builder rebuilt this wheel since, which leaves it clean)
+      if (u.fitF) { w.scale.x /= u.fitF.t; w.scale.y /= u.fitF.t; w.scale.z /= u.fitF.w; u.rv = u.fitRv; }
+      else u.fitRv = u.rv;
+      const list = fitMeshes(w); if (u.fitRo == null) fitMeasure(w, list);
+      // the rim inside the tire: k scales it (keep at least a thin sidewall, 7% of the tire)
+      const t = F.t, k = u.fitRim ? Math.min(F.r / t, 0.93 * u.fitRo / u.fitRim) : 1, want = Math.abs(k - 1) > 1e-3;
+      for (const { ms, M } of list) { if (want) fitRemap(ms, M, u.fitRim, u.fitRo, k); else if (ms.userData.fitG) { ms.geometry = ms.userData.g0; ms.userData.fitG.dispose(); ms.userData.fitG = null; } }
+      u.fitMs = list.map(e => e.ms).filter(ms => ms.userData.fitG);
+      w.scale.x *= t; w.scale.y *= t; w.scale.z *= F.w; u.fitF = { t, w: F.w }; u.fitK = k;
+      const base = u.fitRv || u.stock.scale.x, R = base * t; u.rv = Math.abs(R - u.stock.scale.x) > 1e-4 ? R : 0;
+      // the axle: each side moves out by the extra track (front or rear)
+      if (u.pzS == null) u.pzS = u.pz0 != null ? u.pz0 : w.position.z;
+      if (u.px0 == null) { u.px0 = w.position.x; }
+      const s = Math.abs(u.pzS) > 0.08 && !two ? Math.sign(u.pzS) : 0, z = u.pzS + s * (xs[i] > mid ? F.f : F.b);
+      u.pz0 = z; w.position.z = z;
+    });
+    fitPxb(m);
+  }
+  // the brake rotors and calipers (hung on the wheel, sized for the factory tire) grow with the tire, not the width
+  function fitPxb(m) {
+    const U = m && m.userData; if (!U || !U.wheels) return;
+    for (const w of U.wheels) { const t = w.userData.fitF ? w.userData.fitF.t : 1; for (const o of w.children) if (o.userData.pxb) o.scale.set(t / w.scale.x, t / w.scale.y, 1 / w.scale.z); }
+  }
+  // ---- the fit check: does the tire go through the body? ----
+  // The body around each wheel (everything on the model that isn't a wheel), sampled every 2 cm, in the wheel's frame.
+  function fitBody(m) {
+    const U = m.userData, W = U.wheels, inW = new Set(); W.forEach(w => w.traverse(o => inW.add(o)));
+    m.updateMatrixWorld(true);
+    const xs = W.map(w => w.userData.px0 != null ? w.userData.px0 : w.position.x), mid = (Math.max(...xs) + Math.min(...xs)) / 2;
+    const groups = new Map();   // wheels by parent frame
+    W.forEach((w, i) => { fitEnsure(w); const u = w.userData, P = w.parent; if (!P) return; const zS = u.pzS != null ? u.pzS : w.position.z, R0 = u.fitRo * w.scale.x / (u.fitF ? u.fitF.t : 1) * 1.32;
+      if (!groups.has(P)) groups.set(P, { inv: new THREE.Matrix4().copy(P.matrixWorld).invert(), W: [] });
+      groups.get(P).W.push({ w, i, front: xs[i] > mid, cx: xs[i], cy: w.position.y, s: Math.sign(zS) || 1, zS: Math.abs(zS), R0, pts: [] }); });
+    const A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(), M = new THREE.Matrix4(), NM = new THREE.Matrix3(), g = 0.02;
+    m.traverseVisible(o => {
+      if (!o.isMesh || o.isInstancedMesh || inW.has(o) || !o.geometry || !o.geometry.attributes.position) return;
+      let p = o; while (p && p !== m) { if (p.name === 'wheelieBars' || (p.userData && p.userData.pxb)) return; p = p.parent; }
+      const mt = Array.isArray(o.material) ? o.material[0] : o.material; if (mt && (mt.blending === THREE.AdditiveBlending || (mt.transparent && mt.opacity < 0.3))) return;
+      const P = o.geometry.attributes.position, NA = o.geometry.attributes.normal, I = o.geometry.index, n = I ? I.count : P.count;
+      for (const G of groups.values()) {
+        M.copy(G.inv).multiply(o.matrixWorld); NM.getNormalMatrix(M);
+        for (let t = 0; t + 2 < n; t += 3) {
+          const ia = I ? I.getX(t) : t, ib = I ? I.getX(t + 1) : t + 1, ic = I ? I.getX(t + 2) : t + 2;
+          A.set(P.getX(ia), P.getY(ia), P.getZ(ia)).applyMatrix4(M); B.set(P.getX(ib), P.getY(ib), P.getZ(ib)).applyMatrix4(M); C.set(P.getX(ic), P.getY(ic), P.getZ(ic)).applyMatrix4(M);
+          // a wall that faces sideways (the inner wheel well, a flat body side) runs alongside the tire: the tire passing
+          // it is hidden. Only surfaces that wrap round the tread (fender tops, arch lips, bumpers) show a tire through them.
+          if (NA) _fN.set(NA.getX(ia) + NA.getX(ib) + NA.getX(ic), NA.getY(ia) + NA.getY(ib) + NA.getY(ic), NA.getZ(ia) + NA.getZ(ib) + NA.getZ(ic)).applyMatrix3(NM); else _fN.subVectors(B, A).cross(_fN2.subVectors(C, A));
+          const nl = _fN.length(); if (nl < 1e-9 || Math.abs(_fN.z) / nl > 0.72) continue; _fN.multiplyScalar(1 / nl);
+          for (const H of G.W) {
+            const x0 = Math.min(A.x, B.x, C.x), x1 = Math.max(A.x, B.x, C.x); if (x1 < H.cx - H.R0 || x0 > H.cx + H.R0) continue;
+            const y0 = Math.min(A.y, B.y, C.y), y1 = Math.max(A.y, B.y, C.y); if (y1 < H.cy - H.R0 || y0 > H.cy + H.R0) continue;
+            const l0 = Math.min(A.z * H.s, B.z * H.s, C.z * H.s), l1 = Math.max(A.z * H.s, B.z * H.s, C.z * H.s); if (l1 < H.zS - 0.45 || l0 > H.zS + 0.6) continue;
+            const L = Math.max(A.distanceTo(B), A.distanceTo(C), B.distanceTo(C)), k = Math.min(40, Math.ceil(L / g));
+            for (let a = 0; a <= k; a++) for (let b = 0; a + b <= k; b++) { const uu = a / k, vv = b / k, ww = 1 - uu - vv;
+              const x = A.x * ww + B.x * uu + C.x * vv, y = A.y * ww + B.y * uu + C.y * vv, l = (A.z * ww + B.z * uu + C.z * vv) * H.s, d = Math.hypot(x - H.cx, y - H.cy);
+              // and only the skin that faces away from the wheel (a fender, a bumper): the inside of the wheel well faces the
+              // tire, and a tire through that is still hidden under the fender
+              if (d < H.R0 && d > 1e-4 && y > H.cy - 0.3 && l > H.zS - 0.45 && l < H.zS + 0.6 && (_fN.x * (x - H.cx) + _fN.y * (y - H.cy)) / d > 0.15) H.pts.push(x, y, l); }
+          }
+        }
+      }
+    });
+    const out = []; for (const G of groups.values()) for (const H of G.W) out.push({ i: H.i, front: H.front, p: Float32Array.from(H.pts) });   // x, y, out-from-centre
+    return out;
+  }
+  // per axle: how far the tire goes into the body now (mm), how far out each side must go to clear it, and how big the
+  // tire can be where it is. Only the rubber and the rim lip count (brakes and hubs inside the rim don't).
+  function fitCheck(m) {
+    const U = m && m.userData; if (!U || !U.wheels || U.wheels.length < 4 || U.bike) return null;
+    const key = m.uuid + '|' + (KS.key || '') + '|' + (U.pxKey || ''); if (!U.fitBody || U.fitBodyK !== key) { U.fitBody = fitBody(m); U.fitBodyK = key; }
+    const res = { front: { push: 0, rFit: 9, hit: 0 }, rear: { push: 0, rFit: 9, hit: 0 } };
+    for (const H of U.fitBody) {
+      const w = U.wheels[H.i]; fitEnsure(w); const u = w.userData, R = (u.fitRo || 1) * w.scale.x, rimR = u.fitRim ? Math.min(R * 0.93, u.fitRim * (u.fitK || 1) * w.scale.x) : R * 0.62;
+      const z0 = u.fitZ ? u.fitZ[0] * w.scale.z : -0.12, z1 = u.fitZ ? u.fitZ[1] * w.scale.z : 0.12, zc = Math.abs(w.position.z), s = Math.sign(w.position.z) || 1;
+      // the tire's inner and outer faces, measured out from the car's centre line
+      const lIn = zc + Math.min(z0 * s, z1 * s), lOut = zc + Math.max(z0 * s, z1 * s), A = H.front ? res.front : res.rear, dMin = Math.max(rimR * 1.02, R * 0.8), L = [], D = [];
+      // only the tread band counts: inside it, the rim and sidewall hide whatever the body has there (brakes, struts)
+      const cx = u.px0 != null ? u.px0 : w.position.x, cy = w.position.y;   // where the wheel is now (the body sits on the tires, so it moves)
+      for (let j = 0; j < H.p.length; j += 3) { const d = Math.hypot(H.p[j] - cx, H.p[j + 1] - cy), l = H.p[j + 2]; if (H.p[j + 1] < cy - 0.02 || d > R + 0.006 || d < dMin || l < lIn + 0.004) continue; L.push(l - lIn + 0.012); if (l <= lOut) D.push(d); }
+      if (L.length >= 10) {   // a few stray points (a thin edge) don't count; take the 95th percentile so one odd triangle can't decide it
+        L.sort((a, b) => a - b); A.push = Math.max(A.push, L[Math.floor(L.length * 0.95)]);
+        if (D.length >= 10) { D.sort((a, b) => a - b); const d5 = D[Math.floor(D.length * 0.05)]; A.hit = Math.max(A.hit, R - d5); A.rFit = Math.min(A.rFit, (d5 - 0.01) / R); }
+      }
+    }
+    return res;
+  }
+  // ---- the bay page ----
+  const FIT = { d: null, last: 0, timer: 0, res: null };
+  const fitPrice = (c, d) => { const F = fitOf(c), rate = ksRate(); let p = 0;
+    if (Math.abs(d.t - F.t) > 1e-3 || Math.abs(d.w - F.w) > 1e-3) p += 880; if (Math.abs(d.r - F.r) > 1e-3) p += 1600;
+    for (const k of ['f', 'b']) if (Math.abs(d[k] - F[k]) > 1e-4) p += Math.abs(d[k]) <= 0.025 ? 260 : 2400;
+    return Math.round(p * rate); };
+  function fitWheelInfo() {   // sizes for the labels, read off the bay model (stock rim size, tire height and width)
+    const m = KS.model, W = m && m.userData.wheels; if (!W || !W.length) return null;
+    const xs = W.map(w => w.position.x), mid = (Math.max(...xs) + Math.min(...xs)) / 2, pick = f => W.find(w => (w.position.x > mid) === f) || W[0];
+    const one = w => { fitEnsure(w); const u = w.userData, F = u.fitF || { t: 1, w: 1 }, sx = w.scale.x / F.t, sw = w.scale.z / F.w;
+      return { R: (u.fitRo || 1) * sx, rim: u.fitRim ? u.fitRim * sx : 0, wd: u.fitZ ? (u.fitZ[1] - u.fitZ[0]) * sw : 0.25 }; };
+    return { f: one(pick(true)), b: one(pick(false)) };
+  }
+  function fitPage() {
+    const c = S.car, d = FIT.d || (FIT.d = Object.assign({}, FIT_DEF, fitOf(c))), I = fitWheelInfo(), r = rimOf(c), rows = [];
+    delete d.on;
+    const inch = m2 => (m2 / 0.0254).toFixed(1), pv = P => { P.fit = fitClean(d); };
+    const rimTxt = () => c.drag ? `${Math.round(d.r * 100)}% · ${(15 * d.r).toFixed(1)} in drag rims` : r ? `${Math.round(d.r * 100)}% · ${(c.rims.dia * d.r).toFixed(1)} in ${r.name}` : I && I.b.rim ? `${Math.round(d.r * 100)}% · ${inch(I.b.rim * 2 * d.r)} in factory wheels` : `${Math.round(d.r * 100)}%`;
+    const tireTxt = () => I ? `${Math.round(d.t * 100)}% · ${inch(I.b.R * 2 * d.t)} in tall${Math.abs(I.f.R - I.b.R) > 0.01 ? ` (fronts ${inch(I.f.R * 2 * d.t)} in)` : ''}` : `${Math.round(d.t * 100)}%`;
+    const widTxt = () => I ? `${Math.round(d.w * 100)}% · ${Math.round(I.b.wd * d.w * 1000)} mm of tire${Math.abs(I.f.wd - I.b.wd) > 0.01 ? ` (fronts ${Math.round(I.f.wd * d.w * 1000)} mm)` : ''}` : `${Math.round(d.w * 100)}%`;
+    const trkTxt = v => `${v >= 0 ? '+' : ''}${Math.round(v * 1000)} mm a side · ${v === 0 ? 'factory' : v < 0 ? 'tucked in (thin hubs)' : v <= 0.025 ? 'wheel spacers' : 'wide axle + arms'}`;
+    const cost = fitPrice(c, d), same = fitKey({ fit: fitClean(d) }) === fitKey(c);
+    const buy = { price: cost, on: same, what: 'Wheel fitment', fx: x => { x.fit = fitClean(d); }, pv };
+    const rng = (k, t, ic, txt, note) => ({ ic, t, s: txt(d[k]), rng: { k, min: FIT_LIM[k][0], max: FIT_LIM[k][1], step: FIT_LIM[k][2], v: d[k], txt }, note, ...buy, cam: k === 'f' || k === 'b' ? 'fitfront' : 'wheel' });
+    rows.push(rng('r', 'Rim size', '⭕', () => rimTxt()));
+    rows.push(rng('t', 'Tire height', '🛞', () => tireTxt()));
+    rows.push(rng('w', 'Tire width', '↔️', () => widTxt()));
+    rows.push(Object.assign(rng('f', 'Front axle width', '⬅️', trkTxt), { cam: 'fitfront' }));
+    rows.push(Object.assign(rng('b', 'Rear axle width', '➡️', trkTxt), { cam: 'fitrear' }));
+    rows.push({ ic: '🧲', t: 'Auto fit: push the wheels out', s: 'Moves each axle out just far enough that the tires clear the fenders', act: () => fitAuto('push'), pv, cam: 'fitfront' });
+    rows.push({ ic: '🎯', t: 'Auto fit: size the tires to fit', s: 'Shrinks the tires (and the rims if it has to) until they fit in the wheel wells', act: () => fitAuto('size'), pv, cam: 'wheel' });
+    rows.push({ ic: '↩️', t: 'Back to factory fitment', s: 'Factory rim and tire size, factory track', act: () => { FIT.d = Object.assign({}, FIT_DEF); ksRender(); }, pv: P => { P.fit = null; }, cam: 'wheel' });
+    rows.push({ ic: '✅', t: same ? 'This is on your car' : 'Install this fitment', s: same ? 'Move a slider to try something else' : `Tires, rims and axles as set above`, ...buy });
+    const st = FIT.res ? fitStatus(FIT.res) : 'Checking the fit…';
+    return { title: 'Wheel fitment', sub: st, cam: 'wheel', rows, fit: true };
+  }
+  function fitStatus(R) {
+    const one = (n, A) => A.push < 0.004 ? '' : `${n} tires hit the fenders (push out ${Math.round(A.push * 1000)} mm a side${A.rFit < 1 ? ` or shrink them to ${Math.round(A.rFit * 100)}%` : ''})`;
+    const s = [one('Front', R.front), one('Rear', R.rear)].filter(Boolean); return s.length ? '⚠️ ' + s.join(' · ') : '✓ Clears the body all the way round';
+  }
+  // re-check after the preview changes (a moment later, so dragging a slider stays smooth)
+  function fitRecheck() {
+    clearTimeout(FIT.timer); FIT.timer = setTimeout(() => { if (!KS.on || !KS.model || !KS.page || !KS.page.fit) return;
+      try { FIT.res = fitCheck(KS.model); } catch (e) { console.warn('fit check: ' + e.message); FIT.res = null; }
+      const el = KS.ui && KS.ui.querySelector('.ks-subt'); if (el) el.textContent = FIT.res ? fitStatus(FIT.res) : 'Fit check not available for this one'; }, 260);
+  }
+  function fitAuto(mode) {
+    const m = KS.model; if (!m) return; const d = FIT.d;
+    for (let n = 0; n < 4; n++) {   // apply, check, adjust: pushing out can find a fender lip further out, so go round a few times
+      const P = ksCopy(S.car); P.fit = fitClean(d); ksApplyModel(P); const R = fitCheck(m); if (!R) break; FIT.res = R; let moved = false;
+      if (mode === 'push') { for (const [k, A] of [['f', R.front], ['b', R.rear]]) if (A.push >= 0.004) { const v = fitQ(k, d[k] + A.push + 0.004); if (v > d[k] + 1e-4) { d[k] = v; moved = true; } } }
+      else for (const A of [R.front, R.rear]) if (A.push >= 0.004 && A.rFit < 1) { const t = fitQ('t', Math.floor(d.t * A.rFit * 100) / 100); if (t < d.t - 1e-4) { d.t = t; moved = true; } if (d.r > d.t) { d.r = fitQ('r', d.t); } }
+      if (!moved) break;
+    }
+    const left = FIT.res && (FIT.res.front.push >= 0.004 || FIT.res.rear.push >= 0.004);
+    toast(left ? (mode === 'push' ? 'Pushed out as far as the axles go. Still rubs: try smaller tires too.' : 'Smallest tire that still makes sense. Still rubs: push the axles out too.') : 'Fits clean. Tap Install to put it on.', left ? '' : 'good');
+    ksRender();
+  }
+  function fitSlide(i, v) {
+    const r = KS.rows[i]; if (!r || !r.rng) return; const k = r.rng.k, d = FIT.d; d[k] = fitQ(k, v);
+    // a rim can't be bigger than its tire: the tire grows with it
+    const I = fitWheelInfo(); if (I && (k === 'r' || k === 't')) { const ri = Math.max(I.f.rim / I.f.R || 0, I.b.rim / I.b.R || 0); if (ri > 0) { if (k === 'r' && d.r * ri > d.t * 0.93) d.t = fitQ('t', Math.ceil(d.r * ri / 0.93 * 100) / 100); if (k === 't' && d.r * ri > d.t * 0.93) d.r = fitQ('r', Math.floor(d.t * 0.93 / ri * 100) / 100); } }
+    const el = KS.ui.querySelectorAll('.ks-row'); KS.rows.forEach((row, j) => { if (row.rng) { const e = el[j] && el[j].querySelector('.tx span'); if (e) e.textContent = row.rng.txt(d[row.rng.k]); const inp = el[j] && el[j].querySelector('input'); if (inp && j !== i) inp.value = d[row.rng.k]; } });
+    if (KS.sel !== i) ksSelect(i, true);
+    const now = performance.now(); if (now - FIT.last > 60) { FIT.last = now; ksPreview(); } else { clearTimeout(FIT.pv); FIT.pv = setTimeout(() => { FIT.last = performance.now(); ksPreview(); }, 70); }
+    const cost = fitPrice(S.car, d), buy = KS.ui.querySelector('.ks-buy'); buy.disabled = fitKey({ fit: fitClean(d) }) === fitKey(S.car);
+    buy.innerHTML = '<kbd>A</kbd>' + (buy.disabled ? 'On your car' : cost ? 'Buy ' + money(cost) : 'Do it');
+    KS.rows.forEach(row => { if (row.fx && row.what === 'Wheel fitment') { row.price = cost; row.on = buy.disabled; } });
+  }
+  function fitNudge(dir) { const r = KS.rows[KS.sel]; if (!r || !r.rng) return false; fitSlide(KS.sel, FIT.d[r.rng.k] + dir * r.rng.step); const inp = KS.ui.querySelectorAll('.ks-row')[KS.sel]; const e = inp && inp.querySelector('input'); if (e) e.value = FIT.d[r.rng.k]; return true; }
+  Object.assign(KS_SHOTS, { fitfront: { az: 30, el: 6, d: 2.3, wheel: 1, abs: 1 }, fitrear: { az: 148, el: 6, d: 2.3, wheel: 2, abs: 1 } });
+  // ---- online: other players see your fitment ----
+  const _fitMy = myBuild; myBuild = function () { const b = _fitMy(), c = S.car; if (b && c) { const F = fitOf(c); if (F.on) b.fw = [F.r, F.t, F.w, F.f, F.b].map(v => +v.toFixed(3)); } return b; };
+  const _fitClean = cleanBuild; cleanBuild = function (b) { const o = _fitClean(b); if (o && b && Array.isArray(b.fw) && b.fw.length === 5 && b.fw.every(v => typeof v === 'number' && isFinite(v))) { const f = fitClean({ r: b.fw[0], t: b.fw[1], w: b.fw[2], f: b.fw[3], b: b.fw[4] }); if (f) o.fit = f; } return o; };
+  window.__fit = { fitBody, packs: DRAG_PACKS, dragSizeFor, myBuild: () => myBuild(), cleanBuild: b => cleanBuild(b), FIT, FIT_LIM, fitOf, fitKey, fitClean, fitWheels, fitCheck, fitPage, fitAuto, fitSlide, fitNudge, fitStatus, vehOf: c => vehOf(c, partsKg(c)) };
+  // ==== wheel fitment (end) ====
   // ==== dyno cell (begin) ====
   // Kimari 2026-11-26: "enhance the engine building and car things". The shop Dyno used to roll a random number. Now it's a
   // real chassis dyno cell at every performance shop: your own car rolls onto the drums and gets strapped down, you make
@@ -39539,7 +39769,7 @@ ${Rd.warn.concat(mxWarn(D, Rd, Sd), Rd.fiH && Rd.fiH.kind !== 'turbo' && Sd.disp
     U.pxbFit = fit;
   }
   const _pxbRims = applyRims;
-  applyRims = function (m, c) { _pxbRims(m, c); try { if (PX_ON && m && m.userData && m.userData.inner) pxbApply(m, c); } catch (e) { console.warn('parts brakes', e); } };
+  applyRims = function (m, c) { _pxbRims(m, c); try { if (PX_ON && m && m.userData && m.userData.inner) pxbApply(m, c); fitPxb(m); } catch (e) { console.warn('parts brakes', e); } };
   const pxbKg = c => { const s = PXB_SPEC[pxbId(c)]; return s ? s.kg : 0; };
 
   // ---- the bay: Brakes ----
@@ -57711,7 +57941,7 @@ body.phoning #lopill,body.creating #lopill{display:none}
   // haven't seen yet. While playing: checks patch-notes.json on the server, and when a newer update is out, a banner offers to save
   // and reload into it. Phone → Settings → Patch notes shows them all. Test hook window.__pn.
   (function () {
-    const PN_LOCAL = /*PN_DATA*/[{"id": "2026-12-11.1", "date": "Dec 11, 2026", "title": "Steal cars", "items": ["Walk up to any parked car on the street and tap Steal it (T, or X on a controller). You break the window and hotwire it in a few seconds. Some cars have alarms.", "Walk up on a car driving through the hood and the driver stops. Tap Carjack to pull them out and take it. With your gun out, they don't argue.", "Your own car stays parked right where you left it. Walk back to it and get in whenever you want.", "Stolen cars are hot. Witnesses and the owner call 911, and once it's reported the plate comes back stolen to any cop who runs it. Get caught and it's UUMV, robbery, or aggravated robbery if you had your gun out.", "Take a hot car to Marchetti Salvage to chop it for cash, or pay for a new VIN and plates and keep it for good."]}, {"id": "2026-12-08.2", "date": "Dec 8, 2026", "title": "Launch control fixed + 2-step turbo spool", "items": ["Launch control holds every car, automatic or manual, at whatever rpm you set. The car won't creep or take off until you tap LAUNCH.", "Automatics can now launch above converter stall: set 4,500 or 6,000 and it sits right there.", "Turbo cars on launch control run a 2-step: the turbo spools hard on the limiter, you leave with boost, and the pipes crackle and shoot flames."]}, {"id": "2026-12-08.1", "date": "Dec 8, 2026", "title": "Patch notes in the game", "items": ["A What's new card pops up the first time you open the game after an update.", "If an update drops while you're playing, a banner up top lets you jump into it. Your game saves first.", "Read every update any time: Phone → Settings → Patch notes."]}, {"id": "2026-12-07.1", "date": "Dec 7, 2026", "title": "Texas trunks + cops ease up on racing", "items": ["Texas trunk at the paint shops: pop trunk motor, candy liner, neon Old English lettering, lid screens, LED chase lights, custom speaker wall with rings and plexi, and a fifth wheel.", "Pop the trunk from the car button and show it off. Other players see it online.", "Police ease up on the street racing scene: race spots count as a scene, a grace period after a race, and warnings before a chase.", "Everyday turns hold now. Throttle and steering assist keep you from spinning out holding the gas. Turn it off in Settings → Throttle assist to drift."]}, {"id": "2026-12-06.1", "date": "Dec 6, 2026", "title": "Police fleet", "items": ["Any car in the game can be a cop car. 10 departments build their own fleets, with new stages every few hours.", "No-chase law: cops won't chase you past 100 mph.", "You can pay to skip jail time."]}, {"id": "2026-12-01.1", "date": "Dec 1, 2026", "title": "Engine upgrades, real engine bays, wheelies", "items": ["Machine shop: overbore, stroker cranks, head work, flow bench, degree the cam, rotary porting.", "Engine break-in, oiling, cooling, datalogs, a build planner, saved engine builds with share codes, pump gas grades, heat soak, knock you can hear, boost leaks and cylinder deactivation.", "Pop the hood and every car shows its own real motor.", "Physics wheelies with wheelie bars and bumper drag. No-prep radials hook on the plain street.", "Prenups for marriages.", "Settings → Lag meter and Send lag report so lag on your phone gets fixed."]}, {"id": "2026-11-30.1", "date": "Nov 30, 2026", "title": "Ranch life, pops & flames, LAUNCH fixed", "items": ["Ranch activities: bull riding, roping, trap shooting, archery, batting cage, driving range, basketball, cornhole, horseshoes, axe throwing, zip line, rope swing, trampoline, pool and hot tub, home gym.", "Ranch goods: hog pen, bee yard and honey, peach and pecan orchard, farm stand, deer feeder and blind.", "ECU Pops & flames: burbles, crackles, bangs, flamethrower kits, limiter flames and meet flame-offs.", "Drag tires hook on the street, no-prep radial packs, and the LAUNCH button works every time.", "Characters move better and the darkest skin tones read right in dim light."]}]/*PN_DATA_END*/;
+    const PN_LOCAL = /*PN_DATA*/[{"id": "2026-12-11.2", "date": "Dec 11, 2026", "title": "Wheel fitment", "items": ["New in the custom bay: Wheel fitment. Slide your rim size, tire height and tire width up or down by scale, on any wheels: factory, forged rims or drag packs.", "Push the front and rear axles out (spacers, then a wide axle and arms) so big tires sit outside the fenders instead of glitching through them.", "The bay checks the fit live and tells you if the tires hit the fenders. Auto fit can push the wheels out or size the tires down until they clear.", "It all drives for real: taller tires gear longer and sit the car higher, wider tires grip a little more and weigh more, and a wider track rolls less in the turns.", "Other players on your server see your fitment too."]}, {"id": "2026-12-11.1", "date": "Dec 11, 2026", "title": "Steal cars", "items": ["Walk up to any parked car on the street and tap Steal it (T, or X on a controller). You break the window and hotwire it in a few seconds. Some cars have alarms.", "Walk up on a car driving through the hood and the driver stops. Tap Carjack to pull them out and take it. With your gun out, they don't argue.", "Your own car stays parked right where you left it. Walk back to it and get in whenever you want.", "Stolen cars are hot. Witnesses and the owner call 911, and once it's reported the plate comes back stolen to any cop who runs it. Get caught and it's UUMV, robbery, or aggravated robbery if you had your gun out.", "Take a hot car to Marchetti Salvage to chop it for cash, or pay for a new VIN and plates and keep it for good."]}, {"id": "2026-12-08.2", "date": "Dec 8, 2026", "title": "Launch control fixed + 2-step turbo spool", "items": ["Launch control holds every car, automatic or manual, at whatever rpm you set. The car won't creep or take off until you tap LAUNCH.", "Automatics can now launch above converter stall: set 4,500 or 6,000 and it sits right there.", "Turbo cars on launch control run a 2-step: the turbo spools hard on the limiter, you leave with boost, and the pipes crackle and shoot flames."]}, {"id": "2026-12-08.1", "date": "Dec 8, 2026", "title": "Patch notes in the game", "items": ["A What's new card pops up the first time you open the game after an update.", "If an update drops while you're playing, a banner up top lets you jump into it. Your game saves first.", "Read every update any time: Phone → Settings → Patch notes."]}, {"id": "2026-12-07.1", "date": "Dec 7, 2026", "title": "Texas trunks + cops ease up on racing", "items": ["Texas trunk at the paint shops: pop trunk motor, candy liner, neon Old English lettering, lid screens, LED chase lights, custom speaker wall with rings and plexi, and a fifth wheel.", "Pop the trunk from the car button and show it off. Other players see it online.", "Police ease up on the street racing scene: race spots count as a scene, a grace period after a race, and warnings before a chase.", "Everyday turns hold now. Throttle and steering assist keep you from spinning out holding the gas. Turn it off in Settings → Throttle assist to drift."]}, {"id": "2026-12-06.1", "date": "Dec 6, 2026", "title": "Police fleet", "items": ["Any car in the game can be a cop car. 10 departments build their own fleets, with new stages every few hours.", "No-chase law: cops won't chase you past 100 mph.", "You can pay to skip jail time."]}, {"id": "2026-12-01.1", "date": "Dec 1, 2026", "title": "Engine upgrades, real engine bays, wheelies", "items": ["Machine shop: overbore, stroker cranks, head work, flow bench, degree the cam, rotary porting.", "Engine break-in, oiling, cooling, datalogs, a build planner, saved engine builds with share codes, pump gas grades, heat soak, knock you can hear, boost leaks and cylinder deactivation.", "Pop the hood and every car shows its own real motor.", "Physics wheelies with wheelie bars and bumper drag. No-prep radials hook on the plain street.", "Prenups for marriages.", "Settings → Lag meter and Send lag report so lag on your phone gets fixed."]}, {"id": "2026-11-30.1", "date": "Nov 30, 2026", "title": "Ranch life, pops & flames, LAUNCH fixed", "items": ["Ranch activities: bull riding, roping, trap shooting, archery, batting cage, driving range, basketball, cornhole, horseshoes, axe throwing, zip line, rope swing, trampoline, pool and hot tub, home gym.", "Ranch goods: hog pen, bee yard and honey, peach and pecan orchard, farm stand, deer feeder and blind.", "ECU Pops & flames: burbles, crackles, bangs, flamethrower kits, limiter flames and meet flame-offs.", "Drag tires hook on the street, no-prep radial packs, and the LAUNCH button works every time.", "Characters move better and the darkest skin tones read right in dim light."]}]/*PN_DATA_END*/;
     if (!PN_LOCAL.length) return;
     const KEY = 'mw3d.patchSeen', SNOOZE = 'mw3d.patchLater', BUILD = PN_LOCAL[0].id;
     const TEST = /[?&]test=1/.test(location.search) && !/[?&]patch=1/.test(location.search);
