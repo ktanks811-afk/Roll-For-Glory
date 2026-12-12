@@ -2,6 +2,16 @@
   "about": "Murda Worth SR patch notes (3D game). Newest first. Add a new entry at the top for every update, then run: python3 scripts/patch-notes.py. The id must sort higher than the one below it (YYYY-MM-DD.N).",
   "notes": [
     {
+      "id": "2026-12-12.1",
+      "date": "Dec 12, 2026",
+      "title": "Android: no more pop-up menu when you hold Gas",
+      "items": [
+        "On Android phones (like Pixel), holding Gas, Brake, steering, E-brake, NOS or any hold button no longer pops up the browser menu (Back, Reload, Print, Share). The pedal stays held as long as your thumb is on it.",
+        "Holding your finger on the game screen to look around doesn't open that menu either.",
+        "Text boxes still let you long-press to paste, and you can still long-press a photo in photo mode to save it."
+      ]
+    },
+    {
       "id": "2026-12-11.4",
       "date": "Dec 11, 2026",
       "title": "No more invisible walls",
