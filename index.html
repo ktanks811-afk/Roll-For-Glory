@@ -3494,11 +3494,13 @@ const withTimeout=(p,ms=12000)=>Promise.race([p,new Promise((_,r)=>setTimeout(()
 
 // ---------- backend: Supabase (when the game runs on its own website) ----------
 function supabaseBackend(){
-  let sb=null,uid=null;
+  let sb=null,uid=null,ch=null;const sentAt=Date.now()-60e3,sent=new Set(),rtFeats=[];
   const lib=()=>window.supabase?Promise.resolve():new Promise((res,rej)=>{const s=document.createElement('script');s.src=SB_LIB;s.onload=res;s.onerror=()=>rej(new Error('Could not reach the online service.'));document.head.appendChild(s)});
   const chk=r=>{if(r.error)throw new Error(/fetch|network/i.test(r.error.message)?'Could not reach the online service.':r.error.message);return r.data};
   return{kind:'supabase',needsLogin:true,
-    async init(){await lib();sb=window.supabase.createClient(SB_URL,SB_KEY);const{data}=await sb.auth.getSession();uid=data.session?.user?.id||null;return uid},
+    async init(){await lib();sb=window.supabase.createClient(SB_URL,SB_KEY);const{data}=await sb.auth.getSession();uid=data.session?.user?.id||null;this.rt();return uid},
+    // [ONL3] live feats travel over a Supabase Realtime broadcast channel (no tables needed); everyone online sees them at once
+    rt(){try{ch=sb.channel('shard-live',{config:{broadcast:{self:false}}});ch.on('broadcast',{event:'feat'},({payload:f})=>{if(!f||typeof f!=='object')return;const x={name:String(f.name||'').slice(0,16),k:String(f.k||''),label:String(f.label||'').slice(0,80),at:Math.min(Date.now(),+f.at||Date.now())};if(!x.name||!/^(boss|drop|daily|weekly)$/.test(x.k))return;rtFeats.unshift(x);rtFeats.length=Math.min(rtFeats.length,30);dispatchEvent(new CustomEvent('sb:remotefeat',{detail:x}))}).subscribe()}catch(e){}},
     async signUp(email,pw){const d=chk(await sb.auth.signUp({email,password:pw,options:{emailRedirectTo:location.origin+location.pathname}}));if(!d.session)return'confirm';uid=d.user.id;return uid},
     async signIn(email,pw){const d=chk(await sb.auth.signInWithPassword({email,password:pw}));uid=d.user.id;return uid},
     async signOut(){await sb.auth.signOut();uid=null},
@@ -3507,9 +3509,10 @@ function supabaseBackend(){
     async pull(){const d=chk(await sb.from('shard_saves').select('data,updated_at').eq('user_id',uid).maybeSingle());return d?{data:d.data,at:Date.parse(d.updated_at)}:null},
     async push(data){chk(await sb.from('shard_saves').upsert({user_id:uid,data}))},
     async liveFeed(){const f=await sb.from('shard_feats').select('hero_name,kind,label,at').order('at',{ascending:false}).limit(15);if(!f.error)return f.data.map(r=>({name:r.hero_name,k:r.kind,label:r.label,at:Date.parse(r.at)}));
-      const r=chk(await sb.from('shard_scores').select('hero_name,level,boss_kills,updated_at').order('updated_at',{ascending:false}).limit(10));return r.map(x=>({name:x.hero_name,k:'lvl',label:`reached level ${x.level}${x.boss_kills?' with '+x.boss_kills+' boss kills':''}`,at:Date.parse(x.updated_at)}))},
-    async dailyBoard(day){const r=await sb.from('shard_daily').select('user_id,hero_name,pts').eq('day',day).order('pts',{ascending:false}).limit(20);if(r.error)return null;return r.data.map(x=>({id:x.user_id,name:x.hero_name,pts:x.pts}))},
-    async postLive(){/* Supabase: the server reads .live from the cloud save */},
+      const r=chk(await sb.from('shard_scores').select('hero_name,level,boss_kills,updated_at').order('updated_at',{ascending:false}).limit(10));return [...rtFeats,...r.map(x=>({name:x.hero_name,k:'lvl',label:`reached level ${x.level}${x.boss_kills?' with '+x.boss_kills+' boss kills':''}`,at:Date.parse(x.updated_at)}))].sort((a,b)=>b.at-a.at).slice(0,15)},
+    async dailyBoard(day){const r=await sb.from('shard_daily').select('user_id,hero_name,pts').eq('day',day).order('pts',{ascending:false}).limit(20);
+      if(r.error){/* no points table: rank heroes who played today by level */const q=chk(await sb.from('shard_scores').select('user_id,hero_name,level,boss_kills,updated_at').gte('updated_at',new Date(day*864e5).toISOString()).order('level',{ascending:false}).order('boss_kills',{ascending:false}).limit(20));return q.map(x=>({id:x.user_id,name:x.hero_name,lvl:x.level,bk:x.boss_kills}))}return r.data.map(x=>({id:x.user_id,name:x.hero_name,pts:x.pts}))},
+    async postLive(L){/* points ride in the cloud save; new feats are broadcast live */if(!ch||!O.name)return;let n=0;for(const f of (L.feats||[])){const key=f.at+'|'+f.label;if(f.at<sentAt||sent.has(key)||Date.now()-f.at>10*60e3||n>=3)continue;sent.add(key);n++;try{await ch.send({type:'broadcast',event:'feat',payload:{name:O.name,k:f.k,label:f.label,at:f.at}})}catch(e){}}},
     async board(){return chk(await sb.from('shard_scores').select('user_id,hero_name,level,xp,boss_kills,best_item').order('level',{ascending:false}).order('boss_kills',{ascending:false}).order('xp',{ascending:false}).limit(25)).map(r=>({id:r.user_id,name:r.hero_name,level:r.level,bk:r.boss_kills,best:r.best_item}))},
     get uid(){return uid}};
 }
@@ -3732,6 +3735,7 @@ let seen=Date.now(),feedCache=[];
 async function pollFeed(){const O=window.ShardOnline;if(!O||!O.B||!O.B.liveFeed||O.state==='error'||O.state==='loading'||O.state==='off')return;
   try{const f=await O.B.liveFeed();feedCache=f;const mine=O.name;const fresh=f.filter(x=>x.at>seen&&x.name!==mine&&x.k!=='lvl');if(fresh.length&&!onTitle())flash(`${fresh[0].name} ${fresh[0].label}`);seen=Math.max(seen,...f.map(x=>x.at||0))}catch(e){}}
 setInterval(pollFeed,45000);setTimeout(pollFeed,5000);
+addEventListener('sb:remotefeat',e=>{const f=e.detail;if(f&&!onTitle()&&f.name!==(window.ShardOnline||{}).name)flash(`${f.name} ${f.label}`)});
 
 // ---------- UI ----------
 const onTitle=()=>!$('#title').hidden;
@@ -3758,8 +3762,8 @@ function dlg(...kids){const d=$('#onl'),pp=d.querySelector('.pp');pp.replaceChil
 async function showDaily(){const O=window.ShardOnline;dlg(el('h2',{textContent:'Daily leaderboard'}),el('p',{textContent:'Loading…'}));
   let rows=null;try{rows=O&&O.B&&O.B.dailyBoard?await O.B.dailyBoard(L.day):null}catch(e){}
   if(!rows){dlg(el('h2',{textContent:'Daily leaderboard'}),el('p',{textContent:`Your score today: ${L.pts} points. The shared daily board turns on once online scoring is enabled.`}));return}
-  const ol=el('ol');for(const r of rows)ol.append(el('li',{className:O.B&&r.id===O.B.uid?'me':''},el('span',{textContent:r.name}),el('small',{textContent:r.pts+' pts'})));
-  dlg(el('h2',{textContent:'Daily leaderboard'}),el('p',{textContent:rows.length?`Today’s points. Yours: ${L.pts}. Resets in ${left()}.`:`No scores yet today. Yours: ${L.pts}.`}),ol)}
+  const byLvl=rows.length&&rows[0].pts==null;const ol=el('ol');for(const r of rows)ol.append(el('li',{className:O.B&&r.id===O.B.uid?'me':''},el('span',{textContent:r.name}),el('small',{textContent:byLvl?`Lv ${r.lvl}${r.bk?' · '+r.bk+' boss':''}`:r.pts+' pts'})));
+  dlg(el('h2',{textContent:'Daily leaderboard'}),el('p',{textContent:byLvl?`Heroes who played today, ranked by level. Your challenge points: ${L.pts}. Resets in ${left()}.`:rows.length?`Today’s points. Yours: ${L.pts}. Resets in ${left()}.`:`No scores yet today. Yours: ${L.pts}.`}),ol)}
 async function showFeed(){dlg(el('h2',{textContent:'Player feed'}),el('p',{textContent:'Loading…'}));await pollFeed();
   const ol=el('ol',{className:'feed'});const ago=t=>{const s=Math.max(0,(Date.now()-t)/1000|0);return s<60?'now':s<3600?(s/60|0)+'m':s<86400?(s/3600|0)+'h':(s/86400|0)+'d'};
   for(const f of feedCache)ol.append(el('li',{},el('span',{textContent:`${f.name} ${f.label}`}),el('small',{textContent:ago(f.at)})));
