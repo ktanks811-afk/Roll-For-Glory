@@ -46,7 +46,8 @@ const NAME_RE=/^[A-Za-z0-9 _-]{3,16}$/;
 const parse=s=>{try{return JSON.parse(s)}catch(e){return null}};
 // [MERGE] world progress (island, quests, fog) lives in its own key; carry it inside the cloud save as .world
 const WKEY='shardborn.world.v1';
-function localStr(){const d=parse(ls.get(SKEY));if(!d)return null;const w=parse(ls.get(WKEY));if(w)d.world=w;return JSON.stringify(d)}
+const LKEY='shardborn.live.v1';/*[ONL3] daily/weekly challenge state rides along in the cloud save as .live*/
+function localStr(){const d=parse(ls.get(SKEY));if(!d)return null;const w=parse(ls.get(WKEY));if(w)d.world=w;const lv=parse(ls.get(LKEY));if(lv)d.live=lv;return JSON.stringify(d)}
 const summary=d=>d?`Level ${d.lvl|0} · ${(d.inv||[]).length} weapons${d.bk?' · '+d.bk+' boss kills':''}`:'nothing';
 const ago=t=>{const s=Math.max(0,(Date.now()-t)/1000|0);return s<60?'just now':s<3600?(s/60|0)+'m ago':s<86400?(s/3600|0)+'h ago':(s/86400|0)+'d ago'};
 const bestItem=d=>Math.max(1,...((d&&d.inv)||[]).map(i=>Math.min(99,i.l|0)));
@@ -66,6 +67,10 @@ function supabaseBackend(){
     async setName(n){const r=await sb.from('shard_profiles').upsert({user_id:uid,hero_name:n});if(r.error)throw new Error(r.error.code==='23505'?'That hero name is taken.':r.error.message)},
     async pull(){const d=chk(await sb.from('shard_saves').select('data,updated_at').eq('user_id',uid).maybeSingle());return d?{data:d.data,at:Date.parse(d.updated_at)}:null},
     async push(data){chk(await sb.from('shard_saves').upsert({user_id:uid,data}))},
+    async liveFeed(){const f=await sb.from('shard_feats').select('hero_name,kind,label,at').order('at',{ascending:false}).limit(15);if(!f.error)return f.data.map(r=>({name:r.hero_name,k:r.kind,label:r.label,at:Date.parse(r.at)}));
+      const r=chk(await sb.from('shard_scores').select('hero_name,level,boss_kills,updated_at').order('updated_at',{ascending:false}).limit(10));return r.map(x=>({name:x.hero_name,k:'lvl',label:`reached level ${x.level}${x.boss_kills?' with '+x.boss_kills+' boss kills':''}`,at:Date.parse(x.updated_at)}))},
+    async dailyBoard(day){const r=await sb.from('shard_daily').select('user_id,hero_name,pts').eq('day',day).order('pts',{ascending:false}).limit(20);if(r.error)return null;return r.data.map(x=>({id:x.user_id,name:x.hero_name,pts:x.pts}))},
+    async postLive(){/* Supabase: the server reads .live from the cloud save */},
     async board(){return chk(await sb.from('shard_scores').select('user_id,hero_name,level,xp,boss_kills,best_item').order('level',{ascending:false}).order('boss_kills',{ascending:false}).order('xp',{ascending:false}).limit(25)).map(r=>({id:r.user_id,name:r.hero_name,level:r.level,bk:r.boss_kills,best:r.best_item}))},
     get uid(){return uid}};
 }
@@ -80,6 +85,9 @@ function artifactBackend(){
     async pull(){const s=await db.doc(`data/users/${uid}/save`).get();if(!s.exists)return null;const v=s.data();return{data:parse(v.json),at:v.at||0}},
     async push(data){await db.doc(`data/users/${uid}/save`).set({json:JSON.stringify(data),at:Date.now()});this._last=data;await this.pushBoard()},
     async pushBoard(){const n=O.name,d=this._last;if(!n||!d)return;try{await db.doc('board/'+uid).set({name:n,level:Math.min(50,d.lvl|0),xp:Math.max(0,d.xp|0),bk:d.bk|0,best:bestItem(d),at:Date.now()})}catch(e){/* viewers without write access just skip the board */}},
+    async postLive(L){const n=O.name;if(!n)return;try{await db.doc('daily/'+uid).set({name:n,day:L.day,pts:L.pts|0,at:Date.now()});await db.doc('feats/'+uid).set({name:n,list:(L.feats||[]).slice(-6)})}catch(e){}},
+    async liveFeed(){const q=await db.collection('feats').limit(80).get();const out=[];for(const s of q.docs){const v=s.data();for(const f of (v.list||[]))out.push({name:v.name,k:f.k,label:f.label,at:f.at})}return out.sort((a,b)=>b.at-a.at).slice(0,15)},
+    async dailyBoard(day){const q=await db.collection('daily').where('day','==',day).limit(100).get();return q.docs.map(s=>({id:s.id,...s.data()})).sort((a,b)=>b.pts-a.pts).slice(0,20)},
     async board(){const q=await db.collection('board').orderBy('level','desc').limit(60).get();return q.docs.map(s=>({id:s.id,...s.data()})).sort((a,b)=>b.level-a.level||b.bk-a.bk||b.xp-a.xp).slice(0,25)},
     get uid(){return uid}};
 }
@@ -87,7 +95,7 @@ function artifactBackend(){
 const isArt=()=>!!(window.claude&&window.claude.use);
 let inArtifact=isArt(),B=inArtifact?artifactBackend():supabaseBackend();
 const O={state:'off',name:null,err:'',lastPush:0,meta:parse(ls.get(MKEY))||{}};
-window.ShardOnline=O;
+window.ShardOnline=O;Object.defineProperty(O,'B',{get:()=>B});
 
 // ---------- UI ----------
 const bar=document.createElement('div');bar.id='onl-bar';
@@ -146,7 +154,7 @@ async function showBoard(){
 }
 
 // ---------- sync ----------
-function writeLocal(data){data=Object.assign({},data);if(data.world){ls.set(WKEY,JSON.stringify(data.world))}else{try{localStorage.removeItem(WKEY)}catch(e){}}delete data.world;ls.set(SKEY,JSON.stringify(data));const p=$('#play');if(p)p.textContent='Continue'}
+function writeLocal(data){data=Object.assign({},data);if(data.live){const cur=parse(ls.get(LKEY));if(!cur||(data.live.day|0)>=(cur.day|0))ls.set(LKEY,JSON.stringify(data.live))}delete data.live;if(data.world){ls.set(WKEY,JSON.stringify(data.world))}else{try{localStorage.removeItem(WKEY)}catch(e){}}delete data.world;ls.set(SKEY,JSON.stringify(data));const p=$('#play');if(p)p.textContent='Continue'}
 async function sync(force){
   if(O.state!=='in'||!O.name&&!force)return;
   const s=localStr();if(!s)return;
@@ -180,6 +188,144 @@ setInterval(()=>{if(onTitle()&&O.state==='in')renderBar()},30000);
 renderBar();
 // the artifact bridge arrives after first script run; give it a moment
 boot();
+}
+</script>
+<!-- [ONL3] Shardborn Live: world modifier of the day, daily + weekly challenges, daily leaderboard, feed of other players' feats.
+     Same for every player at the same moment: everything is seeded from the UTC date, so it needs no server.
+     Game hooks it listens to (tagged [ONL] in the game script): window events sb:kill, sb:loot, sb:die, and window.ShardMod multipliers. -->
+<style>
+#live{margin:14px auto 0;max-width:560px;text-align:left;background:rgba(16,12,40,.6);border:1px solid rgba(190,170,255,.18);border-radius:12px;padding:10px 12px;font-size:13.5px;color:#e6defe}
+#live h3{margin:0;font:900 15px Cinzel,serif;color:#ffd166;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+#live h3 small{font:500 12px Rubik,sans-serif;color:#9d92c6}
+#live .mod{margin:4px 0 8px;color:#cfc4ff}
+#live .mod b{color:#fff}
+.lch{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:center;padding:3px 0}
+.lch i{grid-column:1/-1;display:block;height:4px;border-radius:2px;background:rgba(255,255,255,.1);overflow:hidden}
+.lch i u{display:block;height:100%;background:#ffd166;text-decoration:none}
+.lch.done span{color:#2bd67b}.lch.done i u{background:#2bd67b}
+.lch small{color:#bdb2e6;font-size:12px}
+#live .lb{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+#live .lb button{min-height:40px;padding:0 14px;border-radius:10px;background:rgba(255,255,255,.07);border:1px solid rgba(220,210,255,.25);color:#e6defe;font-size:13px}
+#livep{position:fixed;right:12px;top:200px;width:min(300px,80vw);z-index:4;padding:10px 12px;font-size:13px;pointer-events:auto}
+#livep h3{margin:0 0 4px;font:900 14px Cinzel,serif;color:#ffd166}
+#livebtn{margin-top:5px;margin-left:4px;background:none;border:1px solid #ffd16688;border-radius:8px;font-size:11px;padding:4px 8px;color:#ffd166;min-height:28px}
+.feed li span{white-space:normal}
+@media(max-width:720px){#livep{top:auto;bottom:240px;right:8px}}
+@media(max-height:520px){#livep{top:8px;bottom:auto;right:auto;left:50%;transform:translateX(-50%);max-height:calc(100vh - 16px);overflow:auto}}/*[MERGE] keep the power buttons free in landscape*/
+#livep{cursor:pointer}
+</style>
+<div id="livep" class="panel" hidden aria-live="polite"></div>
+<script>
+{
+const $=s=>document.querySelector(s);
+const LKEY='shardborn.live.v1';
+const ls={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+const parse=s=>{try{return JSON.parse(s)}catch(e){return null}};
+const el=(t,p,...k)=>{const e=document.createElement(t);Object.assign(e,p||{});for(const c of k)e.append(c);return e};
+const DAY=864e5,dayNow=()=>Math.floor(Date.now()/DAY),weekOf=d=>Math.floor((d+3)/7); // weeks start Monday 00:00 UTC
+const rng=seed=>{let a=seed>>>0;return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}};
+const sb=()=>window.__sb;
+
+// ---------- world modifier of the day ----------
+const MODS=[
+  {n:'Blood Moon',d:'Enemies hit 30% harder, but drop 50% more loot.',v:{edmg:1.3,loot:1.5}},
+  {n:'Swift Winds',d:'Enemies move 20% faster. You earn 25% more XP.',v:{espd:1.2,xp:1.25}},
+  {n:'Shard Storm',d:'Every kill drops double shards.',v:{shards:2}},
+  {n:'Glass Cannon',d:'You deal 40% more damage and take 40% more.',v:{pdmg:1.4,ptake:1.4}},
+  {n:'Ironhide Day',d:'Enemies have 60% more health. +40% XP, +30% loot.',v:{ehp:1.6,xp:1.4,loot:1.3}},
+  {n:'Calm Skies',d:'Enemies hit 20% softer. A good day to explore.',v:{edmg:.8}},
+  {n:'Fortune’s Favor',d:'Loot drops 60% more often.',v:{loot:1.6}},
+  {n:'Scholar’s Moon',d:'+50% XP, but enemies have 15% more health.',v:{xp:1.5,ehp:1.15}},
+];
+const modFor=d=>MODS[Math.floor(rng(d*7919+11)()*MODS.length)];
+
+// ---------- challenges ----------
+const KIND={husk:'Hollow Husks',spitter:'Shardlings',brute:'Rift Brutes'};
+const BOSSN={boss:'the Riftwarden',boss2:'Skarn',boss3:'Vaelith',keeper:'the Vault Keeper'};
+const RN=['Common','Uncommon','Rare','Epic','Legendary','Mythic'];
+function dailyFor(d){const r=rng(d*104729+3),pool=[
+  ()=>{const n=25+Math.floor(r()*8)*5;return{t:'kill',n,txt:`Defeat ${n} enemies`}},
+  ()=>{const k=Object.keys(KIND)[Math.floor(r()*3)],n=8+Math.floor(r()*8);return{t:'kind',k,n,txt:`Defeat ${n} ${KIND[k]}`}},
+  ()=>{const n=3+Math.floor(r()*4);return{t:'elite',n,txt:`Defeat ${n} elite enemies`}},
+  ()=>{const q=2+(r()<.35?1:0);return{t:'rar',q,n:1,txt:`Find a ${RN[q]} or better item`}},
+  ()=>{const n=60+Math.floor(r()*10)*10;return{t:'shards',n,txt:`Collect ${n} shards`}},
+  ()=>({t:'boss',n:1,txt:'Defeat any boss'}),
+];const out=[],used=new Set();while(out.length<3){const i=Math.floor(r()*pool.length);if(used.has(i))continue;used.add(i);out.push(pool[i]())}return out}
+function weeklyFor(w){const r=rng(w*15485863+5),pool=[
+  {t:'kill',n:400,txt:'Defeat 400 enemies'},{t:'elite',n:40,txt:'Defeat 40 elite enemies'},{t:'boss',n:3,txt:'Defeat 3 bosses'},
+  {t:'rar',q:4,n:1,txt:'Find a Legendary or better item'},{t:'shards',n:1200,txt:'Collect 1,200 shards'}];
+  const a=Math.floor(r()*pool.length);let b=Math.floor(r()*(pool.length-1));if(b>=a)b++;return[pool[a],pool[b]]}
+
+// ---------- state ----------
+let L=null;
+function fresh(d){return{day:d,week:weekOf(d),dp:[0,0,0],dd:[0,0,0],wp:[0,0],wd:[0,0],pts:0,kills:0,feats:[]}}
+function load(){const d=dayNow();let s=parse(ls.get(LKEY));if(!s||typeof s!=='object')s=fresh(d);
+  if(s.week!==weekOf(d)){s.wp=[0,0];s.wd=[0,0];s.week=weekOf(d)}
+  if(s.day!==d){const keep=s.feats||[];const w={wp:s.wp,wd:s.wd,week:s.week};s=Object.assign(fresh(d),w,{feats:keep.slice(-6)})}
+  for(const k of['dp','dd'])if(!Array.isArray(s[k])||s[k].length!==3)s[k]=[0,0,0];for(const k of['wp','wd'])if(!Array.isArray(s[k])||s[k].length!==2)s[k]=[0,0];
+  return s}
+function store(){ls.set(LKEY,JSON.stringify(L))}
+L=load();
+const today=()=>({mod:modFor(L.day),d:dailyFor(L.day),w:weeklyFor(L.week)});
+window.ShardMod=today().mod.v;
+window.ShardLive={get state(){return L},today,MODS,modFor,dailyFor,weeklyFor};
+
+function reward(isWeek,c){const S=sb();if(!S)return;const lv=(S.p&&S.p.lvl)||1,xp=Math.round((isWeek?300:60)*lv),sh=isWeek?250:40;
+  try{S.gainXP(xp);S.p.shards=(S.p.shards|0)+sh;lastSh=S.p.shards|0;S.save&&S.save()}catch(e){}
+  L.pts+=isWeek?0:100;flash(`${isWeek?'Weekly':'Daily'} challenge done: ${c.txt}. +${xp} XP, +${sh} shards`)}
+function feat(k,label){L.feats.push({k,label,at:Date.now()});L.feats=L.feats.slice(-6);postSoon()}
+function bump(match,amt){const T=today();let changed=false;
+  T.d.forEach((c,i)=>{if(L.dd[i]||!match(c))return;L.dp[i]=Math.min(c.n,L.dp[i]+amt(c));changed=true;if(L.dp[i]>=c.n){L.dd[i]=1;reward(false,c);if(L.dd.every(x=>x)){L.pts+=150;feat('daily','finished all of today’s challenges')}}});
+  T.w.forEach((c,i)=>{if(L.wd[i]||!match(c))return;L.wp[i]=Math.min(c.n,L.wp[i]+amt(c));changed=true;if(L.wp[i]>=c.n){L.wd[i]=1;reward(true,c);feat('weekly','finished a weekly challenge')}});
+  if(changed){store();renderAll()}}
+function rollover(){if(L.day!==dayNow()){L=load();store();window.ShardMod=today().mod.v;renderAll()}}
+
+addEventListener('sb:kill',e=>{rollover();const x=e.detail||{};L.kills++;L.pts+=x.boss?50:x.elite?5:1;
+  bump(c=>c.t==='kill'||(c.t==='kind'&&c.k===x.kind)||(c.t==='elite'&&x.elite)||(c.t==='boss'&&x.boss),()=>1);
+  if(x.boss)feat('boss','defeated '+(BOSSN[x.kind]||'a boss'));store()});
+addEventListener('sb:loot',e=>{const r=(e.detail||{}).r|0;bump(c=>c.t==='rar'&&r>=c.q,()=>1);if(r>=5)feat('drop','found a Mythic: '+String((e.detail||{}).nm||'item').slice(0,40));else if(r===4&&!L.feats.some(f=>f.k==='drop'&&f.at>L.day*DAY))feat('drop','found a Legendary: '+String((e.detail||{}).nm||'item').slice(0,40))});
+let lastSh=null;setInterval(()=>{const S=sb();if(!S||!S.p)return;const v=S.p.shards|0;if(lastSh!==null&&v>lastSh&&!onTitle())bump(c=>c.t==='shards',()=>v-lastSh);lastSh=v},1000);
+
+// ---------- sharing (daily board + feed) ----------
+let postT=0;function postSoon(){clearTimeout(postT);postT=setTimeout(()=>{const O=window.ShardOnline;if(O&&O.state==='in'&&O.B&&O.B.postLive)O.B.postLive(L).catch(()=>{})},4000)}
+setInterval(()=>{if(L.pts)postSoon()},60000);
+let seen=Date.now(),feedCache=[];
+async function pollFeed(){const O=window.ShardOnline;if(!O||!O.B||!O.B.liveFeed||O.state==='error'||O.state==='loading'||O.state==='off')return;
+  try{const f=await O.B.liveFeed();feedCache=f;const mine=O.name;const fresh=f.filter(x=>x.at>seen&&x.name!==mine&&x.k!=='lvl');if(fresh.length&&!onTitle())flash(`${fresh[0].name} ${fresh[0].label}`);seen=Math.max(seen,...f.map(x=>x.at||0))}catch(e){}}
+setInterval(pollFeed,45000);setTimeout(pollFeed,5000);
+
+// ---------- UI ----------
+const onTitle=()=>!$('#title').hidden;
+const chip=$('#onl-chip');let chipT=0;function flash(t){if(!chip)return;chip.textContent=t;chip.classList.add('on');clearTimeout(chipT);chipT=setTimeout(()=>chip.classList.remove('on'),3600)}
+const left=()=>{const ms=DAY-(Date.now()%DAY),h=ms/36e5|0,m=(ms/6e4|0)%60;return`${h}h ${m}m`};
+function chList(T){const f=el('div');T.d.forEach((c,i)=>f.append(row(c,L.dp[i],L.dd[i])));const w=el('div',{className:'lch'},el('small',{textContent:'This week'}));f.append(w);T.w.forEach((c,i)=>f.append(row(c,L.wp[i],L.wd[i])));return f}
+function row(c,v,d){return el('div',{className:'lch'+(d?' done':'')},el('span',{textContent:(d?'✓ ':'')+c.txt}),el('small',{textContent:`${Math.min(v,c.n)}/${c.n}`}),el('i',{},el('u',{style:`width:${Math.min(100,v/c.n*100)}%`})))}
+const card=el('div',{id:'live'});const tt=$('#title .tt');tt.insertBefore(card,tt.querySelector('.ctl'));
+function renderCard(){const T=today();card.replaceChildren(el('h3',{},'Today on the islands',el('small',{textContent:'new challenges in '+left()})),
+  el('p',{className:'mod'},el('b',{textContent:T.mod.n+': '}),T.mod.d),chList(T),
+  el('div',{className:'lb'},el('button',{textContent:'Daily leaderboard',onclick:showDaily}),el('button',{textContent:'Player feed',onclick:showFeed})))}
+const panel=$('#livep');panel.addEventListener('click',()=>{panel.hidden=true});/*[MERGE] tap to close*/
+function renderPanel(){if(panel.hidden)return;const T=today();panel.replaceChildren(el('h3',{textContent:T.mod.n}),el('p',{className:'mod',style:'margin:0 0 6px;color:#cfc4ff',textContent:T.mod.d}),chList(T))}
+function renderAll(){renderCard();renderPanel()}
+function togglePanel(){panel.hidden=!panel.hidden;const mb=$('#mapbox');if(!panel.hidden&&mb&&innerWidth>720)panel.style.top=Math.round(mb.getBoundingClientRect().bottom+8)+'px';else panel.style.top='';/*[MERGE] sit below the map box*/renderPanel()}
+addEventListener('keydown',e=>{if((e.key==='j'||e.key==='J')&&!onTitle()&&!/INPUT|TEXTAREA/.test(document.activeElement&&document.activeElement.tagName||''))togglePanel()});
+{const mb=$('#mapbox');if(mb){const b=el('button',{id:'livebtn',textContent:'Daily',title:'Daily challenges (J)',onclick:togglePanel});mb.append(b)}}
+// announce the modifier when a run starts
+new MutationObserver(()=>{lastSh=null;if(!onTitle()){rollover();const T=today();setTimeout(()=>flash(`Today: ${T.mod.n}. ${T.mod.d}`),2600)}}).observe($('#title'),{attributes:true,attributeFilter:['hidden']});
+setInterval(()=>{rollover();if(onTitle())renderCard()},30000);
+
+// dialogs reuse the online module's modal
+function dlg(...kids){const d=$('#onl'),pp=d.querySelector('.pp');pp.replaceChildren(...kids,el('div',{className:'row'},el('button',{className:'ghost',textContent:'Close',onclick:()=>{d.hidden=true}})));d.hidden=false}
+async function showDaily(){const O=window.ShardOnline;dlg(el('h2',{textContent:'Daily leaderboard'}),el('p',{textContent:'Loading…'}));
+  let rows=null;try{rows=O&&O.B&&O.B.dailyBoard?await O.B.dailyBoard(L.day):null}catch(e){}
+  if(!rows){dlg(el('h2',{textContent:'Daily leaderboard'}),el('p',{textContent:`Your score today: ${L.pts} points. The shared daily board turns on once online scoring is enabled.`}));return}
+  const ol=el('ol');for(const r of rows)ol.append(el('li',{className:O.B&&r.id===O.B.uid?'me':''},el('span',{textContent:r.name}),el('small',{textContent:r.pts+' pts'})));
+  dlg(el('h2',{textContent:'Daily leaderboard'}),el('p',{textContent:rows.length?`Today’s points. Yours: ${L.pts}. Resets in ${left()}.`:`No scores yet today. Yours: ${L.pts}.`}),ol)}
+async function showFeed(){dlg(el('h2',{textContent:'Player feed'}),el('p',{textContent:'Loading…'}));await pollFeed();
+  const ol=el('ol',{className:'feed'});const ago=t=>{const s=Math.max(0,(Date.now()-t)/1000|0);return s<60?'now':s<3600?(s/60|0)+'m':s<86400?(s/3600|0)+'h':(s/86400|0)+'d'};
+  for(const f of feedCache)ol.append(el('li',{},el('span',{textContent:`${f.name} ${f.label}`}),el('small',{textContent:ago(f.at)})));
+  dlg(el('h2',{textContent:'Player feed'}),el('p',{textContent:feedCache.length?'Recent feats from heroes across the islands.':'Nothing yet. Beat a boss to be the first.'}),ol)}
+renderCard();
 }
 </script>
 <!-- ===== end Shardborn Online module ===== -->
