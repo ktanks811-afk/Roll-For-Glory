@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Shardborn</title>
-<meta name="claude:search" content="Shardborn is a playable browser action RPG set across three floating sky islands (Shardveil, Stormreach and icy Frostfall) linked by Skygates, with the hub town of Dawnhold and a dungeon below it. The world is alive with rift invasions, meteor showers, roaming world bosses, caravan escorts and three warring enemy factions, and enemies fight as squads that flank, heal, call for help and adapt to how you play. You fight with melee combos, bows and parries, level up shard powers, forge weapons, trade in town, take daily and weekly challenges, and clear the Sunken Vault. It has generated weapons and armor, day and night, weather, music and touch controls.">
+<meta name="claude:search" content="Shardborn is a playable browser action RPG set across three floating sky islands (Shardveil, Stormreach and icy Frostfall) linked by Skygates, with the hub town of Dawnhold and a dungeon below it. The world is alive with rift invasions, meteor showers, roaming world bosses, caravan escorts and three warring enemy factions, and enemies fight as squads that flank, heal, call for help and adapt to how you play. You fight with melee combos, bows and parries, level up shard powers, forge weapons, trade in town, take daily and weekly challenges, and clear the Sunken Vault. Fill the Shard Surge meter to transform with Shard Ascension, a charged power-up with three glowing tiers, and unlock anime-style powers like Blink Strike, the Shard Cannon beam, Mirror Shades copies and the Shard Sphere. It has generated weapons and armor, day and night, weather, music and touch controls.">
 <!-- [MOB] install to home screen (PWA) -->
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#120d2e">
@@ -139,6 +139,15 @@ body.touch #stickzone{display:block;left:0;bottom:0;width:50%;height:62%;pointer
 /* [GP] round 2: 4th slot, skills button, forge prompt, skill tree, forge */
 .slot.empty{opacity:.55}
 body.touch #s3{right:176px;bottom:84px;width:50px;height:50px}
+/* [GP] round 4: Shard Surge bar + Ascend button */
+#lvl{grid-row:span 4}#sg{height:5px}#sg i{width:0;background:linear-gradient(90deg,#ff9a3c,#ffd84a,#fff3b0);transition:width .15s}
+#sg.rdy i{box-shadow:0 0 8px #ffd84a;animation:sgp 1s ease-in-out infinite alternate}@keyframes sgp{to{filter:brightness(1.35)}}
+#sg.on i{background:linear-gradient(90deg,var(--ac,#ffd84a),#fff)}
+#asc .cd{background:conic-gradient(rgba(6,4,20,.72) var(--p,100%),transparent 0)}
+#asc.rdy{box-shadow:0 0 14px #ffd84a;border-color:#ffe9a0}#asc.on{box-shadow:0 0 20px var(--ac,#ffd84a);border-color:#fff}
+#asc.ch{transform:scale(1.08)}body.touch #asc.ch{transform:scale(1.08)}
+body.touch #asc{right:176px;bottom:150px;width:50px;height:50px}
+@media(prefers-reduced-motion:reduce){#sg.rdy i{animation:none}}
 #skbtn{left:12px;bottom:86px;pointer-events:auto;min-height:36px;padding:0 12px;border-radius:12px;font:800 13px Rubik,sans-serif;color:#ffe9b8}
 #skbtn kbd{font:700 10px Rubik,sans-serif;border:1px solid #ffd16666;border-radius:5px;padding:0 4px;margin-left:4px}
 #skbtn em{font-style:normal;margin-left:6px;background:#ffd166;color:#2a1300;border-radius:9px;padding:0 6px;font-size:11px}
@@ -150,7 +159,7 @@ body.touch #forgepill{bottom:auto;top:200px}
 .skh{display:flex;align-items:center;gap:10px}.skh h2{flex:1;margin:0;font:900 24px Cinzel,serif}.skh h2 small{display:block;font:700 13px Rubik,sans-serif;color:#ffd166}
 .skh button{min-height:40px}
 .skn{margin:6px 0 12px;font-size:13.5px;color:#bdb2e6}
-#skt{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+#skt{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}/*[GP] 6 branches*/
 .br{display:flex;flex-direction:column;align-items:stretch}.br h4{margin:0 0 6px;font:900 16px Cinzel,serif;text-align:center}
 .lnk{display:block;width:3px;height:16px;margin:0 auto;background:rgba(190,170,255,.35)}
 .nd{border:2px solid color-mix(in srgb,var(--c) 45%,transparent);border-radius:12px;padding:10px;background:rgba(10,6,30,.7);font-size:13px}
@@ -410,6 +419,7 @@ body.touch #stickzone{z-index:0}
     <div class="bar" id="hp"><i></i><b></b></div>
     <div class="bar" id="en"><i></i><b></b></div>
     <div class="bar" id="xp"><i></i></div>
+    <div class="bar" id="sg" title="Shard Surge: fills as you fight. Hold V to Ascend."><i></i></div><!-- [GP] round 4 -->
   </div>
   <div id="obj" class="panel"></div>
   <div id="evt" class="panel" hidden></div><!-- [WORLD] world events + faction tally -->
@@ -428,6 +438,7 @@ body.touch #stickzone{z-index:0}
     <button class="slot" id="s1" style="--c:#ffe45c" aria-label="Storm Dash"><svg viewBox="0 0 40 40"><path d="M24 2L8 23h10l-4 15 18-22H22z" fill="#ffe45c" stroke="#fff6b8" stroke-width="1.5" stroke-linejoin="round"/></svg><span class="k">E</span><span class="cs">25</span><span class="cd"></span></button>
     <button class="slot" id="s2" style="--c:#7fe0ff" aria-label="Frost Volley"><svg viewBox="0 0 40 40"><path d="M20 2l5 17-5 5-5-5z" fill="#bff3ff"/><path d="M5 12l11 9-1 6-6-2z" fill="#7fe0ff"/><path d="M35 12l-4 13-6 2-1-6z" fill="#7fe0ff"/><path d="M20 26v12" stroke="#7fe0ff" stroke-width="3" stroke-linecap="round"/></svg><span class="k">R</span><span class="cs">35</span><span class="cd"></span></button>
     <button class="slot" id="s3" style="--c:rgba(190,170,255,.25)" aria-label="Empty power slot"><span class="k">F</span><span class="cs">+</span><span class="cd"></span></button>
+    <button class="slot" id="asc" style="--c:#ffd84a" aria-label="Shard Ascension, hold to charge"><svg viewBox="0 0 40 40"><path d="M20 3c3 7 10 9 10 19a10 10 0 0 1-20 0c0-6 4-8 4-13 3 2 4 5 4 8 2-4 2-9 2-14z" fill="#ffd84a" stroke="#fff3b0" stroke-width="1.5"/><path d="M20 20l4 6-4 7-4-7z" fill="#fff8de"/></svg><span class="k">V</span><span class="cd"></span></button><!-- [GP] round 4 -->
     <button class="slot" id="sd" style="--c:#cfc4ff" aria-label="Dodge"><svg viewBox="0 0 40 40"><path d="M5 30c9 0 14-16 28-16" stroke="#e6defe" stroke-width="3.5" fill="none" stroke-linecap="round"/><path d="M27 8l8 6-9 5" stroke="#e6defe" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="k">Space</span><span class="cd"></span></button>
     <button class="slot" id="atk" aria-label="Attack"><svg viewBox="0 0 40 40"><path d="M33 3h4v4L17 27l-4-4z" fill="#eef3ff" stroke="#8fb2ff" stroke-width="1.5"/><path d="M9 21l10 10" stroke="#ffd166" stroke-width="4" stroke-linecap="round"/><path d="M12 28l-7 7" stroke="#9a6a3a" stroke-width="4" stroke-linecap="round"/></svg></button>
   </div>
@@ -530,6 +541,7 @@ body.touch #stickzone{z-index:0}
     <kbd>W A S D</kbd><span>Move</span><kbd>Mouse</kbd><span>Aim, click to attack. Every 3rd hit in a chain is a finisher.</span>
     <kbd>Q · E · R · F</kbd><span>Your four shard powers (set them in the skill tree)</span><kbd>Space</kbd><span>Dodge roll (right click works too). Dodge just as a hit lands to parry.</span>
     <kbd>F or T</kbd><span>Talk to townsfolk when one is near (F casts your 4th power otherwise)</span>
+    <kbd>V (hold)</kbd><span>Shard Ascension: fill the gold Surge bar by fighting, then hold V to power up. Hold longer for higher tiers.</span>
     <kbd>K</kbd><span>Skill tree</span><kbd>G</kbd><span>Forge, when standing by an anvil</span>
     <kbd>I</kbd><span>Bag: weapons and armor</span><kbd>M</kbd><span>World map and quests</span>
     <kbd>P</kbd><span>Pick a level-up perk</span><kbd>N</kbd><span>Sound on, music off, all off</span><kbd>Esc</kbd><span>Pause menu and settings</span>
@@ -1058,9 +1070,14 @@ const SPW=[
   {n:'Void Rift',c:'#c07bff',cost:40,cd:10,lv:8,d:(m,r)=>`Open a rift at your aim that drags foes in and hits for ${xp_(.45*m)} every half second for 3s.`},
   {n:'Radiant Mend',c:'#ffd166',cost:35,cd:14,lv:3,d:(m,r)=>`Heal ${pct(.25+.05*(r-1))} of max HP over 3 seconds.`},
   {n:'Meteor',c:'#ff7b2e',cost:50,cd:12,lv:10,d:(m,r)=>`Call a meteor at your aim for ${xp_(4*m)} damage in a wide circle, burning foes.`},
+  // [GP] round 4: Ascendant + Shade branches
+  {n:'Blink Strike',c:'#ffd84a',cost:30,cd:6,lv:4,d:(m,r)=>`Blink between up to ${3+(r>=3?1:0)+(r>=5?1:0)} foes in a flash, striking each for ${xp_(1.7*m)} weapon damage.`},
+  {n:'Shard Cannon',c:'#7ff3ff',cost:45,cd:9,lv:9,d:(m,r)=>`Charge for a moment, then fire a beam you can steer, dealing ${xp_(3.85*m)} weapon damage to everything in its path.`},
+  {n:'Mirror Shades',c:'#b48cff',cost:40,cd:16,lv:6,d:(m,r)=>`Summon ${2+(r>=3?1:0)+(r>=5?1:0)} shade copies of yourself for 8 seconds. Each strike deals ${xp_(.6*m)} weapon damage.`},
+  {n:'Shard Sphere',c:'#d2b4ff',cost:40,cd:8,lv:12,d:(m,r)=>`Throw a spinning shard sphere that drags foes in and grinds them for ${xp_(.4*m)} several times, then bursts for ${xp_(2.2*m)}.`},
 ];
-const SPW_SVG=['<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="8" fill="#ffd27a"/><circle cx="20" cy="20" r="4" fill="#fff4d6"/><path d="M20 2v8M20 30v8M2 20h8M30 20h8M7 7l6 6M27 27l6 6M33 7l-6 6M13 27l-6 6" stroke="#ff7b2e" stroke-width="3.2" stroke-linecap="round"/></svg>','<svg viewBox="0 0 40 40"><path d="M24 2L8 23h10l-4 15 18-22H22z" fill="#ffe45c" stroke="#fff6b8" stroke-width="1.5" stroke-linejoin="round"/></svg>','<svg viewBox="0 0 40 40"><path d="M20 2l5 17-5 5-5-5z" fill="#bff3ff"/><path d="M5 12l11 9-1 6-6-2z" fill="#7fe0ff"/><path d="M35 12l-4 13-6 2-1-6z" fill="#7fe0ff"/><path d="M20 26v12" stroke="#7fe0ff" stroke-width="3" stroke-linecap="round"/></svg>','<svg viewBox="0 0 40 40"><path d="M20 3l14 6v10c0 9-6 15-14 18C12 34 6 28 6 19V9z" fill="#bff3ff" stroke="#7fe0ff" stroke-width="2.5"/><path d="M20 9v22M12 15h16" stroke="#7fe0ff" stroke-width="2"/></svg>','<svg viewBox="0 0 40 40"><path d="M4 8l10 7-4 6 12 4-4 6 18 5" stroke="#ffe45c" stroke-width="3.5" fill="none" stroke-linejoin="round" stroke-linecap="round"/><circle cx="4" cy="8" r="3" fill="#fff6b8"/><circle cx="36" cy="36" r="3" fill="#fff6b8"/></svg>','<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="14" fill="#2a1450" stroke="#c07bff" stroke-width="2.5"/><path d="M20 8a12 12 0 0 1 10 14M20 32a12 12 0 0 1-10-14" stroke="#e2c8ff" stroke-width="2.5" fill="none" stroke-linecap="round"/><circle cx="20" cy="20" r="4" fill="#c07bff"/></svg>','<svg viewBox="0 0 40 40"><path d="M20 34s-13-8-13-17a7 7 0 0 1 13-4 7 7 0 0 1 13 4c0 9-13 17-13 17z" fill="#fff3b0" stroke="#ffd166" stroke-width="2"/><path d="M20 13v12M14 19h12" stroke="#d98a12" stroke-width="3" stroke-linecap="round"/></svg>','<svg viewBox="0 0 40 40"><path d="M3 3l17 17" stroke="#ffd27a" stroke-width="3" stroke-linecap="round"/><path d="M10 2l12 13M2 10l13 12" stroke="#ff7b2e" stroke-width="2" stroke-linecap="round"/><circle cx="26" cy="26" r="9" fill="#ff7b2e"/><circle cx="24" cy="24" r="4" fill="#ffe6b0"/></svg>'];
-const BRANCHES=[{n:'Ember',c:'#ff7b2e',ids:[0,7]},{n:'Storm',c:'#ffe45c',ids:[1,4]},{n:'Frost',c:'#7fe0ff',ids:[2,3]},{n:'Spirit',c:'#ffd166',ids:[6,5]}];
+const SPW_SVG=['<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="8" fill="#ffd27a"/><circle cx="20" cy="20" r="4" fill="#fff4d6"/><path d="M20 2v8M20 30v8M2 20h8M30 20h8M7 7l6 6M27 27l6 6M33 7l-6 6M13 27l-6 6" stroke="#ff7b2e" stroke-width="3.2" stroke-linecap="round"/></svg>','<svg viewBox="0 0 40 40"><path d="M24 2L8 23h10l-4 15 18-22H22z" fill="#ffe45c" stroke="#fff6b8" stroke-width="1.5" stroke-linejoin="round"/></svg>','<svg viewBox="0 0 40 40"><path d="M20 2l5 17-5 5-5-5z" fill="#bff3ff"/><path d="M5 12l11 9-1 6-6-2z" fill="#7fe0ff"/><path d="M35 12l-4 13-6 2-1-6z" fill="#7fe0ff"/><path d="M20 26v12" stroke="#7fe0ff" stroke-width="3" stroke-linecap="round"/></svg>','<svg viewBox="0 0 40 40"><path d="M20 3l14 6v10c0 9-6 15-14 18C12 34 6 28 6 19V9z" fill="#bff3ff" stroke="#7fe0ff" stroke-width="2.5"/><path d="M20 9v22M12 15h16" stroke="#7fe0ff" stroke-width="2"/></svg>','<svg viewBox="0 0 40 40"><path d="M4 8l10 7-4 6 12 4-4 6 18 5" stroke="#ffe45c" stroke-width="3.5" fill="none" stroke-linejoin="round" stroke-linecap="round"/><circle cx="4" cy="8" r="3" fill="#fff6b8"/><circle cx="36" cy="36" r="3" fill="#fff6b8"/></svg>','<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="14" fill="#2a1450" stroke="#c07bff" stroke-width="2.5"/><path d="M20 8a12 12 0 0 1 10 14M20 32a12 12 0 0 1-10-14" stroke="#e2c8ff" stroke-width="2.5" fill="none" stroke-linecap="round"/><circle cx="20" cy="20" r="4" fill="#c07bff"/></svg>','<svg viewBox="0 0 40 40"><path d="M20 34s-13-8-13-17a7 7 0 0 1 13-4 7 7 0 0 1 13 4c0 9-13 17-13 17z" fill="#fff3b0" stroke="#ffd166" stroke-width="2"/><path d="M20 13v12M14 19h12" stroke="#d98a12" stroke-width="3" stroke-linecap="round"/></svg>','<svg viewBox="0 0 40 40"><path d="M3 3l17 17" stroke="#ffd27a" stroke-width="3" stroke-linecap="round"/><path d="M10 2l12 13M2 10l13 12" stroke="#ff7b2e" stroke-width="2" stroke-linecap="round"/><circle cx="26" cy="26" r="9" fill="#ff7b2e"/><circle cx="24" cy="24" r="4" fill="#ffe6b0"/></svg>','<svg viewBox="0 0 40 40"><path d="M4 31l10-8 6 6 14-21" stroke="#fff3b0" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M27 7h7v7" stroke="#ffd84a" stroke-width="3.5" fill="none" stroke-linecap="round"/><circle cx="5" cy="31" r="3" fill="#ffd84a"/></svg>','<svg viewBox="0 0 40 40"><path d="M13 14h25v12H13z" fill="#7ff3ff" opacity=".55"/><path d="M13 18h25v4H13z" fill="#fff"/><circle cx="10" cy="20" r="8" fill="#bff9ff"/><circle cx="10" cy="20" r="4" fill="#fff"/></svg>','<svg viewBox="0 0 40 40"><g fill="#b48cff" opacity=".6"><circle cx="9" cy="13" r="4"/><path d="M4 32c0-7 2-12 5-12s5 5 5 12z"/><circle cx="31" cy="13" r="4"/><path d="M26 32c0-7 2-12 5-12s5 5 5 12z"/></g><circle cx="20" cy="10" r="5" fill="#e6d8ff"/><path d="M13 35c0-9 3-15 7-15s7 6 7 15z" fill="#e6d8ff"/></svg>','<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="15" fill="none" stroke="#c9a8ff" stroke-width="2.5" stroke-dasharray="6 4"/><path d="M20 8l8 12-8 12-8-12z" fill="#efe4ff" stroke="#b48cff" stroke-width="2"/></svg>'/*[GP] round 4*/];
+const BRANCHES=[{n:'Ember',c:'#ff7b2e',ids:[0,7]},{n:'Storm',c:'#ffe45c',ids:[1,4]},{n:'Frost',c:'#7fe0ff',ids:[2,3]},{n:'Spirit',c:'#ffd166',ids:[6,5]},{n:'Ascendant',c:'#ffd84a',ids:[8,9]},{n:'Shade',c:'#b48cff',ids:[10,11]}];/*[GP] round 4*/
 const SKMAX=5,PKEYS='QERF';
 const mOf=r=>1+.2*(Math.max(1,r)-1),cdOf=(id,r)=>SPW[id].cd*(1-.06*(Math.max(1,r)-1));
 const parentOf=id=>{for(const b of BRANCHES)if(b.ids[1]===id)return b.ids[0];return -1};
@@ -1069,7 +1086,7 @@ let prifts=[],pmeteors=[],skOpen=false,forgeOpen=false,slotKey='';
 function renderSlots(){slotKey=p.load.join();for(let i=0;i<4;i++){const el=$('#s'+i);if(!el)continue;const id=p.load[i];
   if(id<0){el.style.setProperty('--c','rgba(190,170,255,.25)');el.setAttribute('aria-label','Empty power slot');el.innerHTML=`<span class="k">${PKEYS[i]}</span><span class="cs">+</span><span class="cd"></span>`;el.classList.add('empty');continue}
   el.classList.remove('empty');el.style.setProperty('--c',SPW[id].c);el.setAttribute('aria-label',SPW[id].n);el.innerHTML=`${SPW_SVG[id]}<span class="k">${PKEYS[i]}</span><span class="cs">${SPW[id].cost}</span><span class="cd"></span>`}}
-function loadGP2(s){const d=s&&s.sk;p.sk=[1,1,1,0,0,0,0,0];p.load=[0,1,2,-1];p.sp=Math.max(0,p.lvl-1);
+function loadGP2(s){const d=s&&s.sk;p.sk=SPW.map((_,i)=>i<3?1:0);p.load=[0,1,2,-1];p.sp=Math.max(0,p.lvl-1);
   if(d&&Array.isArray(d.r)){p.sk=SPW.map((P,i)=>clamp(d.r[i]|0,i<3?1:0,SKMAX));p.sp=clamp(d.sp|0,0,99);
     if(Array.isArray(d.ld))p.load=[0,1,2,3].map(i=>{const v=d.ld[i];return Number.isInteger(v)&&v>=0&&v<SPW.length&&p.sk[v]>0&&d.ld.indexOf(v)===i?v:-1})}
   p.shards=clamp((s&&s.sh)|0,0,1e7);p.pcd=SPW.map(()=>0);renderSlots()}
@@ -1087,8 +1104,9 @@ function castPower(id,r){if(id===0||id===5||id===7)GPA.a+=3;else if(id===2)GPA.r
     sfx('crit');shake(3)}
   else if(id===5){const d=Math.min(260,Math.max(60,Math.hypot((cam.x+(mouse.x-SW/2)/zoom)-p.x,(cam.y+(mouse.y-SH/2)/zoom)-p.y)||200)),a=p.aim;prifts.push({x:p.x+Math.cos(a)*(usingTouch?160:d),y:p.y+Math.sin(a)*(usingTouch?160:d),t:0,dur:3,tick:.2,pw});sfx('boss')}
   else if(id===6){p.mendT=3;p.mendR=maxHp()*(.25+.05*(r-1))/3;ring(p.x,p.y-10,8,60,.5,'#ffd166',6);sfx('level')}
+  else if(id>=8)gpAnimeCast(id,r,pw);/*[GP] round 4*/
   else{const d=usingTouch?200:Math.min(300,Math.hypot((cam.x+(mouse.x-SW/2)/zoom)-p.x,(cam.y+(mouse.y-SH/2)/zoom)-p.y)),a=p.aim;pmeteors.push({x:p.x+Math.cos(a)*d,y:p.y+Math.sin(a)*d,t:0,dur:.9,r:120,pw});sfx('charge')}}
-function gpUpdate(dt){for(let i=0;i<p.pcd.length;i++)p.pcd[i]=Math.max(0,p.pcd[i]-dt);
+function gpUpdate(dt){const cdm=ASC.cdm();for(let i=0;i<p.pcd.length;i++)p.pcd[i]=Math.max(0,p.pcd[i]-dt*cdm);ASC.update(dt);gpAnimeUpdate(dt);/*[GP] round 4*/
   if(p.shieldT>0){p.shieldT-=dt;if(p.shieldT<=0)p.shield=0}
   if(p.mendT>0){p.mendT-=dt;heal(p.mendR*dt);if(R()<dt*14)part(p.x+rnd(-14,14),p.y-rnd(0,30),0,-50,.7,'#ffd166',3,'g')}
   for(const q of prifts){q.t+=dt;q.tick-=dt;for(const e of enemies){if(e.dead||e.boss||e.prop)continue;const d=dist(e,q);if(d<170&&d>8){const k=Math.min(1,(170-d)/170+.3);moveEnt(e,(q.x-e.x)/d*150*k*dt,(q.y-e.y)/d*150*k*dt)}}
@@ -1105,13 +1123,148 @@ function drawGpGround(){for(const q of prifts){const k=1-q.t/q.dur;ctx.save();ct
 // top layer: falling meteor, shield bubble, riposte glow
 function drawGpTop(){for(const m of pmeteors){const k=m.t/m.dur,h=(1-k)*520;drawGlow(m.x+h*.5,m.y-h-10,40,'#ff7b2e',.9);drawGlow(m.x+h*.5,m.y-h-10,18,'#fff3b0',1)}
   if(p.shield>0&&!p.dead){const a=.35+Math.sin(t*6)*.1;ctx.strokeStyle=hexA('#bff3ff',a+.3);ctx.lineWidth=2.5;ctx.beginPath();ctx.ellipse(p.x,p.y-16,26,30,0,0,TAU);ctx.stroke();drawGlow(p.x,p.y-16,34,'#7fe0ff',a)}
+  gpAnimeTop();/*[GP] round 4*/
   if(t<p.ripT&&!p.dead){drawGlow(p.x,p.y-16,30,'#fff3b0',.5+Math.sin(t*20)*.2);ctx.strokeStyle=hexA('#fff3b0',.8);ctx.lineWidth=2;ctx.beginPath();ctx.arc(p.x,p.y-16,22+Math.sin(t*12)*2,0,TAU);ctx.stroke()}}
+
+
+// =================== [GP] round 4: Shard Ascension + anime-style shard powers ===================
+// Shard Surge (p.surge, 0-100) fills as you fight: hits, kills, parries and taking damage. Hold V (or the flame button)
+// to charge: every 0.65s of charging climbs a tier, up to the highest one your Surge and level allow, then you ASCEND
+// with a shockwave. While ascended you hit harder, move faster, take less damage, powers cost less and recharge faster,
+// and the Surge drains. Press V again to power down early. Tiers: 1 Shard (gold), 2 Radiant (cyan, lvl 8), 3 Apex (pink, lvl 16).
+const ASC=(()=>{
+  const T=[null,
+    {n:'Shard Ascension',need:35,lv:1,c:'#ffd84a',c2:'#fff3b0',dm:.3,sp:.12,tk:.1,cm:.25,cdr:.15,dr:3.5},
+    {n:'Radiant Ascension',need:65,lv:8,c:'#7ff3ff',c2:'#eaffff',dm:.6,sp:.2,tk:.2,cm:.4,cdr:.3,dr:5},
+    {n:'Apex Ascension',need:100,lv:16,c:'#ff7bf0',c2:'#ffe0fb',dm:1,sp:.28,tk:.3,cm:.55,cdr:.5,dr:7}];
+  const CH=.65,st={tier:0,ch:0,ct:0,from:0,exh:0,hud:''};let hint=0,sgEl=null,sgI=null,btn=null;
+  const sv=()=>p.surge||0;
+  function maxT(){let m=0;for(let i=1;i<=3;i++)if(p.lvl>=T[i].lv&&sv()>=T[i].need)m=i;return m}
+  function gain(v){if(!p||p.dead||state!=='play')return;const o=sv();p.surge=Math.min(100,o+v*(st.tier?.3:1));
+    if(!hint&&!st.tier&&o<T[1].need&&p.surge>=T[1].need){hint=1;toast(`<b>Shard Surge ready!</b> ${usingTouch?'Hold the flame button':'Hold V'} to Ascend.`,'#ffd84a')}}
+  function press(){if(p.dead||state!=='play'||st.ch)return;const m=maxT();
+    if(m>st.tier){st.ch=1;st.ct=0;st.from=st.tier;sfx('charge');return}
+    if(st.tier){end(true);return}
+    toast(`Shard Surge ${Math.floor(sv())} / ${T[1].need}. Land hits to fill it.`,'#ffd84a')}
+  function release(){if(!st.ch)return;st.ch=0;const k=Math.min(maxT(),st.from+Math.floor(st.ct/CH));if(k>st.tier)ascend(k);else if(!st.tier)toast('Hold longer to Ascend','#ffd84a')}
+  function ascend(k){const S=PS(),pw=S.dmg*lvlB()*(1+S.powerDmg),D=T[k];st.tier=k;st.exh=0;
+    ring(p.x,p.y,10,200+k*40,.55,D.c,16);ring(p.x,p.y,10,140,.4,'#ffffff',6);burst(p.x,p.y-16,50+k*20,D.c,420,5,'g');burst(p.x,p.y-16,20,D.c2,260,3,'g');
+    for(const e of enemies){if(e.dead)continue;if(dist(e,p)>180+k*30+e.r)continue;if(e.prop){gpArm(e,.2);continue}const a=Math.atan2(e.y-p.y,e.x-p.x);hitEnemy(e,pw*(1+k*.5),{kb:380+k*60,a,noCrit:1});if(!e.dead)e.stun=Math.max(e.stun||0,e.boss?.2:.8)}
+    shake(10+k*3);hitStop=.12;try{DYN.slow(.3,.45)}catch(_){}try{AS.flash(.18,D.c)}catch(_){}sfx('boss');sfx('nova');
+    banner(D.n,k===3?'Your shard burns at its peak':k===2?'Power crackles through you':'Your shard awakens')}
+  function end(manual){if(!st.tier)return;st.tier=0;st.exh=manual?0:2.5;ring(p.x,p.y,10,90,.4,'#cfc4ff',5);burst(p.x,p.y-16,20,'#cfc4ff',160,3,'g');
+    if(!manual)toast('Your Ascension fades. Catch your breath.','#cfc4ff')}
+  function reset(){st.tier=0;st.ch=0;st.exh=0}
+  function update(dt){if(st.exh>0)st.exh-=dt;
+    if(p.dead){st.ch=0;st.tier=0}
+    else{
+      if(st.ch){st.ct+=dt;const m=maxT(),k=st.from+Math.floor(st.ct/CH),k0=st.from+Math.floor((st.ct-dt)/CH);
+        if(m<=st.tier)st.ch=0;
+        else{const c=T[Math.min(3,Math.max(1,k+1))].c;shake(Math.min(5,1+st.ct*3));
+          if(k>k0&&k>=1&&k<=m){sfx('charge');ring(p.x,p.y,8,60+k*25,.3,T[k].c,6)}/*[MERGE] k can be 0 from float rounding on the first frame*/
+          if(R()<dt*50){const a=R()*TAU,rr=rnd(30,90);part(p.x+Math.cos(a)*rr,p.y+Math.sin(a)*rr*.5,-Math.cos(a)*rr*2,-Math.sin(a)*rr-40,.45,R()<.5?c:'#ffffff',rnd(2,4),'g')}
+          if(R()<dt*12)part(p.x+rnd(-40,40),p.y+rnd(-6,6),0,-rnd(60,140),.6,'#bcae9a',rnd(2,4),'d');
+          if(k>=m)release()}}
+      if(st.tier){const D=T[st.tier];p.surge=Math.max(0,sv()-D.dr*dt);if(p.surge<=0)end(false);
+        if(R()<dt*(20+st.tier*10))part(p.x+rnd(-16,16),p.y-rnd(0,30),rnd(-20,20),-rnd(80,160),rnd(.3,.6),R()<.6?D.c:D.c2,rnd(2,4),'g');
+        if(st.tier>=2&&R()<dt*(st.tier===3?5:3)){const a=R()*TAU,l=rnd(20,40);bolt({x:p.x+rnd(-8,8),y:p.y-rnd(6,30)},{x:p.x+Math.cos(a)*l,y:p.y-16+Math.sin(a)*l},st.tier===3?'#ffb8f5':'#bff9ff')}}}
+    // HUD: Surge bar + flame button
+    if(!sgEl){sgEl=$('#sg');sgI=$('#sg i');btn=$('#asc');if(btn&&!btn._b){btn._b=1;btn.addEventListener('pointerdown',e=>{e.preventDefault();try{btn.setPointerCapture(e.pointerId)}catch(_){}press()});
+      ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>btn.addEventListener(ev,release))}}
+    if(!sgEl)return;const rdy=maxT()>st.tier,key=`${Math.round(sv())}|${st.tier}|${st.ch}|${rdy}`;if(key===st.hud)return;st.hud=key;
+    const ac=st.tier?T[st.tier].c:'#ffd84a';sgI.style.width=sv()+'%';sgEl.classList.toggle('rdy',rdy&&!st.tier);sgEl.classList.toggle('on',!!st.tier);sgEl.style.setProperty('--ac',ac);
+    if(btn){btn.style.setProperty('--p',(100-Math.min(100,sv()/T[1].need*100))+'%');btn.classList.toggle('rdy',rdy);btn.classList.toggle('on',!!st.tier);btn.classList.toggle('ch',!!st.ch);btn.style.setProperty('--ac',ac);
+      btn.setAttribute('aria-label',st.tier?T[st.tier].n+' active, press to power down':'Shard Ascension, hold to charge')}}
+  // flames: back half drawn behind the hero, front half in front
+  function flame(bx,by,h,w,c,a,ph){ctx.fillStyle=hexA(c,a);ctx.beginPath();ctx.moveTo(bx-w,by);ctx.quadraticCurveTo(bx-w*.9,by-h*.55,bx+Math.sin(t*9+ph)*w*.7,by-h);ctx.quadraticCurveTo(bx+w*.9,by-h*.55,bx+w,by);ctx.closePath();ctx.fill()}
+  function aura(front){const k=st.tier||(st.ch?Math.min(3,st.from+1):0);if(!k||p.dead)return;const D=T[k],g=st.tier?1:.45+.55*Math.min(1,(st.ct%CH)/CH),x=p.x,y=p.y;
+    ctx.save();ctx.globalCompositeOperation='lighter';
+    if(!front){ctx.save();ctx.translate(x,y);ctx.scale(1,.42);drawGlow(0,0,(60+k*14)*g,D.c,.5);ctx.restore();drawGlow(x,y-20,(36+k*8)*g,D.c,.35)}
+    const N=9+k*3;for(let i=0;i<N;i++){const a=i/N*TAU+t*.6,sn=Math.sin(a);if((sn>0)!==!!front)continue;
+      const bx=x+Math.cos(a)*(13+k*2),by=y-2+sn*5,h=(30+k*11)*g*(.7+.3*Math.sin(t*11+i*1.7)),w=5+k;
+      flame(bx,by,h,w,D.c,.32,i*2.1);flame(bx,by-2,h*.6,w*.5,D.c2,.42,i*2.1+1)}
+    if(front&&k===3){for(let i=0;i<6;i++){const a=t*2.4+i/6*TAU,ox=x+Math.cos(a)*30,oy=y-22+Math.sin(a)*12;ctx.fillStyle=hexA(Math.sin(a)>0?'#ffe0fb':'#ff7bf0',.85);ctx.beginPath();ctx.moveTo(ox,oy-6);ctx.lineTo(ox+3,oy);ctx.lineTo(ox,oy+6);ctx.lineTo(ox-3,oy);ctx.closePath();ctx.fill()}}
+    ctx.restore()}
+  return{press,release,gain,update,aura,reset,end,T,st,maxT,get tier(){return st.tier},
+    dm:()=>st.tier?1+T[st.tier].dm:1,tk:()=>st.tier?1-T[st.tier].tk:1,cm:()=>st.tier?1-T[st.tier].cm:1,cdm:()=>st.tier?1+T[st.tier].cdr:1,enb:()=>st.tier?4+st.tier*3:0,
+    sp:()=>st.ch?.15:(pbeam?.2:1)*(st.tier?1+T[st.tier].sp:1)*(st.exh>0?.8:1)}})();
+// ---- new powers 8-11 ----
+let pclones=[],porbs=[],pblink=null,pbeam=null,ptrails=[];
+function gpAnimeCast(id,r,pw){const asc=ASC.tier;
+  if(id===8){GPA.m+=3;const n=3+(r>=3?1:0)+(r>=5?1:0),list=[],used=new Set();let from=p;
+    for(let i=0;i<n;i++){let best=null,bd=1e9;for(const e of enemies){if(e.dead||e.prop||used.has(e))continue;const d=dist(e,from);if(d>(i?260:320))continue;const sc=d+(i?0:Math.abs(angDiff(p.aim,Math.atan2(e.y-p.y,e.x-p.x)))*80);if(sc<bd){bd=sc;best=e}}if(!best)break;used.add(best);list.push(best);from=best}
+    ring(p.x,p.y,6,50,.25,'#fff3b0',5);sfx('dash');
+    if(!list.length){const ox=p.x,oy=p.y;moveEnt(p,Math.cos(p.aim)*200,Math.sin(p.aim)*200);ptrails.push({x1:ox,y1:oy,x2:p.x,y2:p.y,t:0});p.iT=Math.max(p.iT,.25);return}
+    pblink={list,i:0,t:0,pw:pw*(asc?1.2:1)};p.iT=Math.max(p.iT,.25+.1*list.length)}
+  else if(id===9){GPA.r+=3;pbeam={st:'charge',t:0,a:p.aim,tick:0,n:0,pw,w:26+(asc?14:0)+(r>=5?6:0),L:560};sfx('charge')}
+  else if(id===10){GPA.m+=2;const n=2+(r>=3?1:0)+(r>=5?1:0);
+    for(let i=0;i<n;i++){const a=i/n*TAU+p.face;let x=p.x+Math.cos(a)*42,y=p.y+Math.sin(a)*42;if(!isLand(x,y)){x=p.x;y=p.y}
+      pclones.push({_d:11,x,y,i,n,face:p.face,walk:0,moving:false,t:0,life:8,cd:.25+i*.12,sw:0,pw:pw*.6});ring(x,y,6,46,.35,'#b48cff',5);burst(x,y-16,16,'#b48cff',160,3,'g')}
+    while(pclones.length>8)pclones.shift();sfx('boss');shake(4)}
+  else if(id===11){GPA.a+=3;porbs.push({st:'form',t:0,x:p.x,y:p.y,a:p.aim,r:32+r*3+(asc?10:0),pw,tick:0,spin:0});sfx('charge')}}
+function segD(px,py,x1,y1,x2,y2){const dx=x2-x1,dy=y2-y1,l=dx*dx+dy*dy||1,k=clamp(((px-x1)*dx+(py-y1)*dy)/l,0,1);return Math.hypot(px-x1-dx*k,py-y1-dy*k)}
+function gpAnimeUpdate(dt){
+  for(const q of ptrails)q.t+=dt;ptrails=ptrails.filter(q=>q.t<.35);
+  if(p.dead){pblink=null;pbeam=null}
+  if(pblink){const b=pblink;b.t-=dt;if(b.t<=0){b.t=.09;const e=b.list[b.i++];
+      if(e&&!e.dead){const ox=p.x,oy=p.y,a=Math.atan2(e.y-p.y,e.x-p.x),tx=e.x+Math.cos(a)*(e.r+20),ty=e.y+Math.sin(a)*(e.r+20);moveEnt(p,tx-p.x,ty-p.y);p.face=a+Math.PI;p.kx=p.ky=0;
+        ptrails.push({x1:ox,y1:oy,x2:p.x,y2:p.y,t:0});hitEnemy(e,b.pw*1.7,{kb:160,a});if(!e.dead)e.stun=Math.max(e.stun||0,e.boss?.1:.45);
+        fx.push({k:'spark',x:e.x,y:e.y-e.r*.6,a:a+Math.PI/2,t:0,dur:.2,s:1.8,c:'#fff3b0'});ring(e.x,e.y,6,e.r*2.4,.22,'#ffd84a',4);sfx('crit');shake(4);hitStop=Math.max(hitStop,.035)}
+      if(b.i>=b.list.length){pblink=null;ring(p.x,p.y,8,90,.3,'#ffd84a',6);burst(p.x,p.y-16,18,'#fff3b0',220,3,'g')}}}
+  if(pbeam){const b=pbeam;b.t+=dt;if(p.roll){pbeam=null}else{
+    b.a+=clamp(angDiff(b.a,p.aim),-1.6*dt,1.6*dt);p.face=b.a;const ox=p.x+Math.cos(b.a)*22,oy=p.y-14+Math.sin(b.a)*22;
+    if(b.st==='charge'){if(R()<dt*60){const a=R()*TAU,rr=rnd(26,60);part(ox+Math.cos(a)*rr,oy+Math.sin(a)*rr,-Math.cos(a)*rr*3,-Math.sin(a)*rr*3,.3,R()<.5?'#7ff3ff':'#ffffff',rnd(2,4),'g')}
+      if(b.t>=.5){b.st='fire';b.t=0;shake(8);sfx('nova');sfx('boss');try{DYN.punch(4)}catch(_){}}}
+    else{shake(2.5);b.tick-=dt;const ex=p.x+Math.cos(b.a)*b.L,ey=p.y+Math.sin(b.a)*b.L;
+      if(b.tick<=0){b.tick=.1;b.n++;for(const e of enemies){if(e.dead)continue;if(segD(e.x,e.y,p.x,p.y,ex,ey)>b.w*.5+e.r)continue;if(e.prop){gpArm(e,.2);continue}hitEnemy(e,b.pw*.55,{kb:70,a:b.a,noCrit:b.n%2});if(!e.dead&&e.slow!==undefined)e.slow=Math.max(e.slow||0,.3)}}
+      if(R()<dt*80){const k=R();part(lerp(ox,ex,k),lerp(oy,ey-14,k)+rnd(-8,8),Math.cos(b.a+Math.PI/2)*rnd(-90,90),Math.sin(b.a+Math.PI/2)*rnd(-90,90),.3,R()<.5?'#7ff3ff':'#ffffff',rnd(2,4),'g')}
+      if(b.t>=.75){pbeam=null;ring(ex,ey,8,60,.3,'#7ff3ff',5)}}}}
+  for(const c of pclones){c.t+=dt;c.sw=Math.max(0,c.sw-dt);let tg=null,bd=380;for(const e of enemies){if(e.dead||e.prop)continue;const d=dist(e,c);if(d<bd){bd=d;tg=e}}
+    c.moving=false;
+    if(tg){const a=Math.atan2(tg.y-c.y,tg.x-c.x);c.face=a;if(bd>tg.r+26){moveEnt(c,Math.cos(a)*250*dt,Math.sin(a)*250*dt);c.moving=true}
+      else{c.cd-=dt;if(c.cd<=0){c.cd=.55;c.sw=.18;hitEnemy(tg,c.pw,{kb:110,a});fx.push({k:'spark',x:tg.x,y:tg.y-tg.r*.6,a:a+Math.PI/2,t:0,dur:.14,s:1.2,c:'#d2b4ff'});sfx('swing')}}}
+    else{const a=c.i/c.n*TAU+t*.4,tx=p.x+Math.cos(a)*50,ty=p.y+Math.sin(a)*50,d=Math.hypot(tx-c.x,ty-c.y);if(d>14){const b=Math.atan2(ty-c.y,tx-c.x);moveEnt(c,Math.cos(b)*Math.min(d*4,260)*dt,Math.sin(b)*Math.min(d*4,260)*dt);c.face=b;c.moving=d>30}}
+    if(c.moving)c.walk+=dt;
+    if(c.t>=c.life||p.dead){c.dead=1;burst(c.x,c.y-16,14,'#b48cff',150,3,'g');ring(c.x,c.y,6,40,.3,'#b48cff',4)}}
+  pclones=pclones.filter(c=>!c.dead);
+  for(const o of porbs){o.t+=dt;o.spin+=dt*14;
+    if(o.st==='form'){o.a=p.aim;o.x=p.x+Math.cos(o.a)*30;o.y=p.y+Math.sin(o.a)*30;if(o.t>=.35){o.st='fly';o.t=0;sfx('volley')}continue}
+    const nx=o.x+Math.cos(o.a)*300*dt,ny=o.y+Math.sin(o.a)*300*dt;let boom=o.t>=1.3||!isLand(nx,ny);o.x=nx;o.y=ny;
+    for(const e of enemies){if(e.dead||e.prop||e.boss)continue;const d=dist(e,o);if(d<o.r*2.2&&d>6)moveEnt(e,(o.x-e.x)/d*160*dt,(o.y-e.y)/d*160*dt)}
+    o.tick-=dt;if(o.tick<=0){o.tick=.12;for(const e of enemies){if(e.dead||dist(e,o)>o.r+e.r)continue;if(e.prop){boom=true;continue}hitEnemy(e,o.pw*.4,{kb:0,noCrit:1})}}
+    if(R()<dt*40){const a=R()*TAU;part(o.x+Math.cos(a)*o.r,o.y-18+Math.sin(a)*o.r*.8,-Math.sin(a)*120,Math.cos(a)*120,.3,R()<.5?'#d2b4ff':'#ffffff',rnd(2,3),'g')}
+    if(boom){o.done=1;for(const e of enemies){if(e.dead||dist(e,o)>110+e.r)continue;if(e.prop){gpArm(e,.15);continue}hitEnemy(e,o.pw*2.2,{kb:320,a:Math.atan2(e.y-o.y,e.x-o.x)})}
+      ring(o.x,o.y,10,130,.45,'#b48cff',12);ring(o.x,o.y,10,90,.35,'#ffffff',5);burst(o.x,o.y-18,40,'#d2b4ff',360,4,'g');shake(9);sfx('slam')}}
+  porbs=porbs.filter(o=>!o.done)}
+// shade copies: original violet silhouettes of the hero
+function gpDrawClone(c){const a=clamp(Math.min(c.t/.2,(c.life-c.t)/.4),0,1);if(a<=0)return;const bob=c.moving?Math.abs(Math.sin(c.walk*10))*2:0,sx=Math.cos(c.face)>=0?1:-1,x=c.x,y=c.y-bob,lg=c.moving?Math.sin(c.walk*10)*4:0;
+  ell(c.x,c.y+2,12,4.5,`rgba(20,0,40,${.3*a})`);
+  ctx.globalCompositeOperation='lighter';drawGlow(x,y-18,30,'#7a4dff',.4*a);ctx.globalCompositeOperation='source-over';
+  ctx.globalAlpha=a*.85;ctx.fillStyle='#2a1650';ctx.fillRect(x-6+lg*.5,y-10,4,10);ctx.fillRect(x+2-lg*.5,y-10,4,10);
+  ctx.fillStyle='#4b2a8c';ctx.beginPath();ctx.moveTo(x-sx*4,y-30);ctx.quadraticCurveTo(x-sx*16,y-14,x-sx*12+Math.sin(t*8+c.i)*2,y-4);ctx.lineTo(x-sx*2,y-12);ctx.fill();
+  ctx.fillStyle='#6a44c8';ctx.beginPath();ctx.ellipse(x,y-20,9,12,0,0,TAU);ctx.fill();ctx.fillStyle='#8a66e8';circ(x,y-35,8,'#8a66e8');
+  ctx.fillStyle='#f4ecff';ctx.fillRect(x+sx*2,y-37,2.4,2.4);ctx.fillRect(x+sx*5.5,y-37,2.4,2.4);
+  ctx.save();ctx.translate(x+sx*6,y-20);ctx.rotate(c.face+(c.sw>0?(c.sw/.18-.5)*-2.2:.6));ctx.strokeStyle='#e6d8ff';ctx.lineWidth=3;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(4,0);ctx.lineTo(30,0);ctx.stroke();ctx.restore();
+  if(c.sw>0){ctx.strokeStyle=hexA('#d2b4ff',c.sw/.18);ctx.lineWidth=4;ctx.beginPath();ctx.arc(x,y-18,34,c.face-1,c.face+1);ctx.stroke()}
+  ctx.globalAlpha=1}
+// top layer (additive): blink trails, beam, spheres
+function gpAnimeTop(){
+  for(const q of ptrails){const k=1-q.t/.35;ctx.strokeStyle=hexA('#ffd84a',.7*k);ctx.lineWidth=10*k+1;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(q.x1,q.y1-16);ctx.lineTo(q.x2,q.y2-16);ctx.stroke();ctx.strokeStyle=hexA('#ffffff',.8*k);ctx.lineWidth=3*k+.5;ctx.stroke();drawGlow(q.x1,q.y1-16,22,'#ffd84a',.5*k)}
+  if(pbeam&&!p.dead){const b=pbeam,ox=p.x+Math.cos(b.a)*22,oy=p.y-14+Math.sin(b.a)*22;
+    if(b.st==='charge'){const k=b.t/.5;drawGlow(ox,oy,14+k*36,'#7ff3ff',.9);drawGlow(ox,oy,6+k*14,'#ffffff',1)}
+    else{const ex=ox+Math.cos(b.a)*b.L,ey=oy+Math.sin(b.a)*b.L,f=Math.min(1,b.t/.06)*Math.min(1,(.75-b.t)/.12),w=b.w*(1+.12*Math.sin(t*50))*f;ctx.lineCap='round';
+      for(const[c,m,al]of[['#1f9fff',1.5,.35],['#7ff3ff',1,.6],['#bff9ff',.55,.85],['#ffffff',.25,1]]){ctx.strokeStyle=hexA(c,al);ctx.lineWidth=Math.max(1,w*m);ctx.beginPath();ctx.moveTo(ox,oy);ctx.lineTo(ex,ey);ctx.stroke()}
+      drawGlow(ox,oy,w*1.4,'#7ff3ff',.8);drawGlow(ex,ey,w*1.6,'#7ff3ff',.7);drawGlow(ox,oy,w*.7,'#ffffff',.9)}}
+  for(const o of porbs){const g=o.st==='form'?Math.min(1,o.t/.35):1,r=o.r*g,x=o.x,y=o.y-18;drawGlow(x,y,r*1.8,'#7a4dff',.55);drawGlow(x,y,r*.9,'#d2b4ff',.6);
+    ctx.lineWidth=2.5;for(let i=0;i<3;i++){ctx.strokeStyle=hexA(i?'#d2b4ff':'#ffffff',.75);ctx.save();ctx.translate(x,y);ctx.rotate(o.spin*(i%2?-1:1)+i);ctx.scale(1,.45+i*.2);ctx.beginPath();ctx.arc(0,0,r*(.75+i*.12),0,Math.PI*1.3);ctx.stroke();ctx.restore()}
+    ctx.save();ctx.translate(x,y);ctx.rotate(o.spin*.5);ctx.fillStyle='#f6efff';ctx.beginPath();ctx.moveTo(0,-r*.45);ctx.lineTo(r*.3,0);ctx.lineTo(0,r*.45);ctx.lineTo(-r*.3,0);ctx.closePath();ctx.fill();ctx.restore();
+    for(let i=0;i<5;i++){const a=o.spin*.7+i/5*TAU;circ(x+Math.cos(a)*r*1.05,y+Math.sin(a)*r*.5,2.6,'#e6d8ff')}}}
 
 // ---- dodge-parry: getting hit in the first PARRY_WIN seconds of a dodge is a PARRY: no damage, slow-mo,
 // dodge cooldown refunded, +15 energy, nearby attackers stunned, enemy shots reflected back, and your next attack
 // within 1.6s is a guaranteed crit "Riposte" for x1.5 damage. ----
 const PARRY_WIN=.16;
-function parry(o){if(t-(p.lastParry||-9)<.08){if(o.q)reflectShot(o.q);return}p.lastParry=t;p.ripT=t+1.6;GPA.d+=2;p.dodgeCd=0;p.en=Math.min(100,p.en+15);hitStop=.22;
+function parry(o){if(t-(p.lastParry||-9)<.08){if(o.q)reflectShot(o.q);return}p.lastParry=t;ASC.gain(12);p.ripT=t+1.6;GPA.d+=2;p.dodgeCd=0;p.en=Math.min(100,p.en+15);hitStop=.22;
   ring(p.x,p.y-10,8,110,.35,'#fff3b0',8);burst(p.x,p.y-14,22,'#fff3b0',260,3,'g');addText(p.x,p.y-58,'Parry!','#fff3b0',22,true);sfx('parry');try{AS.flash(.08,'#fff6d8')}catch(e){}
   for(const e of enemies){if(e.dead)continue;if(dist(e,p)<e.r+p.r+70){if(!e.boss){e.stun=Math.max(e.stun,.9);e.st=''}}}
   if(o.q)reflectShot(o.q);p.parries=(p.parries||0)+1;if(p.parries===1)toast('<b>Parry!</b> Attack now for a guaranteed critical Riposte.','#fff3b0')}
@@ -1902,7 +2055,7 @@ function hitEnemy(e,base,o={}){if(e.dead)return 0;if(e.prop){gpArm(e,.45);return
   let blocked=false;if(EDEF[e.kind].guard&&!(e.gb>0)&&o.a!==undefined){
     if(o.fin){e.gb=2.2;e.stun=Math.max(e.stun,.6);e.st='';addText(e.x,e.y-e.r*2.8,'Guard break!','#7fe8ff',16,true);ring(e.x,e.y-e.r*.6,8,e.r*2.6,.35,'#7fe8ff',6);sfx('crit')}
     else if(Math.abs(angDiff(e.face,o.a+Math.PI))<1.05)blocked=true}
-  let d=Math.max(1,Math.round(base*(crit?S.critDmg:1)*rnd(.9,1.1)*comboMult()*armorDmgMult()*(rip?1.5:1)*(blocked?.25:1)*MODV('pdmg')));/*[ONL]*/d=gpAbsorb(e,d);/*[GP] shielded elites*/e.hp-=d;e.flash=.12;e.hitT=blocked?.06:.16;if(!e.boss)aggro(e);
+  let d=Math.max(1,Math.round(base*(crit?S.critDmg:1)*rnd(.9,1.1)*comboMult()*armorDmgMult()*(rip?1.5:1)*(blocked?.25:1)*MODV('pdmg')*ASC.dm()));/*[ONL]*/d=gpAbsorb(e,d);/*[GP] shielded elites*/e.hp-=d;ASC.gain(o.noCrit?.4:1.2);/*[GP] round 4 Surge*/e.flash=.12;e.hitT=blocked?.06:.16;if(!e.boss)aggro(e);
   addText(e.x+rnd(-8,8),e.y-e.r*1.8-6,d,blocked?'#9fb3d6':crit?'#ffe14d':'#ffffff',Math.round((crit?25:17)*(o.fin?1.2:1)),crit||o.fin);
   if(blocked)addText(e.x,e.y-e.r*2.8,'Blocked','#9fb3d6',12);
   if(o.kb){const k=o.kb/e.mass*(blocked?.3:1);e.kx+=Math.cos(o.a)*k;e.ky+=Math.sin(o.a)*k}
@@ -1943,15 +2096,15 @@ function tryAttack(){const S=PS();if(p.atkCd>0||p.roll||p.dash||p.dead)return;
   if(any)GPA.m++;/*[GP] style*/if(any&&t<p.ripT)p.ripT=0;/*[GP] riposte is spent by the swing that lands it*/
   if(any){hitStop=Math.min(.13,.03+S.cd*.05+(fin?.05:0));shake((fin?6:2.5)+S.cd*3);
     if(fin)ring(p.x+Math.cos(a)*reach*.55,p.y-12+Math.sin(a)*reach*.55,6,reach*.6,.25,S.el!=='none'?S.elC:'#ffe9a8',5)}}
-function hurtPlayer(d,o={}){if(!p.dead&&p.roll&&p.roll.t<PARRY_WIN){parry(o);return}/*[GP] dodge-parry*/if(p.dead||p.iT>0||p.roll||p.dash)return;d=Math.max(1,Math.round(armorMitigate(d,o)*(1+PS().take)*MODV('ptake'))/*[ONL]*/);/*[ARM] armor + resists*/
+function hurtPlayer(d,o={}){if(!p.dead&&p.roll&&p.roll.t<PARRY_WIN){parry(o);return}/*[GP] dodge-parry*/if(p.dead||p.iT>0||p.roll||p.dash)return;ASC.gain(4);d=Math.max(1,Math.round(armorMitigate(d,o)*(1+PS().take)*MODV('ptake')*ASC.tk())/*[ONL]*//*[GP] Ascension armor*/);/*[ARM] armor + resists*/
   if(p.shield>0){const ab=Math.min(p.shield,d);p.shield-=ab;d-=ab;addText(p.x,p.y-48,'-'+ab,'#bff3ff',13);if(d<=0){p.iT=.25;burst(p.x,p.y-16,8,'#bff3ff',140,3,'g');return}}/*[GP] Shard Barrier*/p.hp-=d;p.iT=.35;p.sinceHit=0;RL.knockP(d);/*[RL]*/p.combo=0;/* [GP] getting hit breaks your combo */
   addText(p.x,p.y-38,d,'#ff4d6d',19);shake(6);hurtF=.35;sfx('hurt');burst(p.x,p.y-14,8,'#ff4d6d',160,2.5,'s');if(p.hp<=0)die()}
 function die(){p.dead=true;ONL('die');/*[ONL]*/RL.down();/*[RL] ragdoll*/p.hp=0;p.sw=null;p.roll=null;p.dash=null;burst(p.x,p.y-14,40,'#7fe0ff',260,3.5,'g');sfx('die');
   for(const e of enemies){e.aggro=false;e.ret=true}setTimeout(()=>{if(p.dead)$('#dead').hidden=false},900)}
-function respawn(){$('#dead').hidden=true;p.dead=false;p.x=SPAWN.x;p.y=SPAWN.y+70;p.hp=maxHp();p.en=100;p.iT=1.5;p.kx=p.ky=p.vx=p.vy=0;/*[RL]*/cam.x=p.x;cam.y=p.y;ring(p.x,p.y,10,120,.6,'#7fe0ff');save()}
+function respawn(){$('#dead').hidden=true;p.dead=false;ASC.reset();pclones=[];porbs=[];p.x=SPAWN.x;p.y=SPAWN.y+70;p.hp=maxHp();p.en=100;p.iT=1.5;p.kx=p.ky=p.vx=p.vy=0;/*[RL]*/cam.x=p.x;cam.y=p.y;ring(p.x,p.y,10,120,.6,'#7fe0ff');save()}
 // [GP] cast(slot) now reads the equipped power from p.load; effects live in castPower()
-function cast(i){if(p.dead||state!=='play'||bagOpen||skOpen||forgeOpen)return;const id=p.load[i];if(id==null||id<0){if(i===3)toast('Equip a 4th power in the skill tree (K)','#ffd166');return}const P=SPW[id],r=p.sk[id];if(!r||p.pcd[id]>0)return;if(p.en<P.cost){toast('Not enough energy','#2fb8ff');return}
-  p.en-=P.cost;p.pcd[id]=cdOf(id,r);castPower(id,r)}
+function cast(i){if(p.dead||state!=='play'||bagOpen||skOpen||forgeOpen)return;const id=p.load[i];if(id==null||id<0){if(i===3)toast('Equip a 4th power in the skill tree (K)','#ffd166');return}const P=SPW[id],r=p.sk[id];if(!r||p.pcd[id]>0)return;const cost=Math.round(P.cost*ASC.cm());/*[GP] Ascension discount*/if(p.en<cost){toast('Not enough energy','#2fb8ff');return}
+  p.en-=cost;p.pcd[id]=cdOf(id,r);castPower(id,r)}
 function oldCast_(i){const S=PS(),pw=S.dmg*lvlB()*(1+S.powerDmg); // [GP] original 3-power cast kept only for reference; unused
   if(i===0){ring(p.x,p.y,10,170,.4,'#ff7b2e',14);ring(p.x,p.y,10,130,.5,'#ffd27a',6);for(let k=0;k<40;k++){const a=k/40*TAU;part(p.x,p.y-8,Math.cos(a)*rnd(200,380),Math.sin(a)*rnd(200,380),rnd(.3,.6),pick(['#ff7b2e','#ffd27a','#ff4f2e']),rnd(4,8),'g')}
     for(const e of enemies){if(e.dead)continue;const d=dist(e,p);if(d<170+e.r){const a=Math.atan2(e.y-p.y,e.x-p.x);hitEnemy(e,pw*2,{kb:300,a});if(!e.dead){e.burn=3;e.burnD=pw*.35}}}shake(8);hitStop=.06;sfx('nova')}
@@ -1961,7 +2114,7 @@ function dodge(){if(p.dead||p.dodgeCd>0||p.roll||p.dash)return;let mx=0,my=0;con
   const a=(mx||my)?Math.atan2(my,mx):p.aim;p.roll={t:0,dur:.3,a};p.dodgeCd=dodgeMax();p.iT=.34;burst(p.x,p.y,8,'#e6defe',90,3);AS.sx('dodge');armorOnDodge()/*[ARM]*/;GPA.d++} // [AS]
 function gainXP(x){x=Math.round(x*MODV('xp'));/*[ONL]*/p.xp+=x;addText(p.x+20,p.y-52,'+'+x+' XP','#ffd166',12);
   while(p.xp>=xpNeed(p.lvl)&&p.lvl<50){p.xp-=xpNeed(p.lvl);p.lvl++;p.perkPend++;p.sp++;/*[GP] skill point*/p.hp=maxHp();p.en=100;banner('Level '+p.lvl,'Your shard grows stronger · perk ready');ring(p.x,p.y,10,140,.7,'#ffd166',8);burst(p.x,p.y-14,30,'#ffd166',220,4,'g');sfx('level')}}
-function kill(e){if(e.dead)return;e.dead=true;if(e.prop){gpBlast(e);return}gpOnKill(e);LIVE.onKill(e);/*[WORLD]*//*[GP] props explode; split/volatile elites*/const D=EDEF[e.kind];if(!e.boom&&!e.summon)ONL('kill',{kind:e.kind,boss:!!e.boss,elite:!!e.elite,lvl:e.lvl});/*[ONL]*/
+function kill(e){if(e.dead)return;e.dead=true;if(e.prop){gpBlast(e);return}ASC.gain(e.boss?40:e.elite?12:5);/*[GP] round 4*/gpOnKill(e);LIVE.onKill(e);/*[WORLD]*//*[GP] props explode; split/volatile elites*/const D=EDEF[e.kind];if(!e.boom&&!e.summon)ONL('kill',{kind:e.kind,boss:!!e.boss,elite:!!e.elite,lvl:e.lvl});/*[ONL]*/
   if(e.fuseTl&&!e.boom)e.fuseTl.cancel=1; // [GP] killing a mite mid-fuse defuses it
   if(!e.boom){const sh=Math.round(shardDrop(e)*MODV('shards'));/*[ONL]*/p.shards+=sh;if(e.elite||e.boss)addText(e.x,e.y-e.r*2-30,'+'+sh+' ◆','#9fe6ff',13)}/*[GP] shards*/if(!e.boom)gainXP(Math.round(D.xp*(1+.3*(e.lvl-1))*(e.elite?3:1)));
   const cols={brute:['#a0866e','#ff8a3d'],spitter:['#ff7ad9','#c04fff'],boss:['#c07bff','#ff4f7b','#7fe0ff'],boss2:['#7fd0ff','#ffe45c','#e9fbff'],wisp:['#7fd0ff','#e9fbff'],stalker:['#241a3e','#7fe8ff','#b48cff'],sentinel:['#9fe6ff','#4a5f8f','#e8fbff'],mite:['#ff7b2e','#ffd27a','#7a2e14'],mender:['#8bff5a','#d8ffc8','#2f8f6a'],rime:['#bfefff','#2a4466','#e9fbff'],boss3:['#bfefff','#9fd8ff','#ffffff'],keeper:['#ffc46b','#5d5870','#ffe7a0']}[e.kind]||['#5a3f8a','#b48cff'];
@@ -2008,9 +2161,9 @@ addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(['arrowup','arrowd
   if(skOpen||forgeOpen){if(k==='escape'||k==='k'||k==='g'){closeSk();closeForge()}return}if(!bagOpen&&!mapOpen){if(k==='k'){openSk();return}if(k==='g'&&nearAnvil){openForge();return}}/*[GP] K skills, G forge*/
   if(k==='m'){mapOpen?closeMap():openMap();return}if(mapOpen){if(k==='escape')closeMap();return}/*[WORLD] M = world map (mute is on the HUD button)*/
   if(k==='i'||k==='tab'||k==='b'){bagOpen?closeBag():openBag();return}if(k==='escape'){bagOpen?closeBag():UI.pause();return}/*[UI] Esc = pause*/if(bagOpen)return;
-  if(k==='q'||k==='1')cast(0);else if(k==='e'||k==='2')cast(1);else if(k==='r'||k==='3')cast(2);else if(k==='f'||k==='4')cast(3);else if(k===' '||k==='shift')dodge();else if(k==='n')toggleMute()/*[MERGE] N = sound (M is the map)*/});
-addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=0});
-addEventListener('blur',()=>{for(const k in keys)keys[k]=0;mouse.down=false;touchAtk=false;stick.on=false});
+  if(k==='v'){ASC.press();return}/*[GP] round 4: hold V to Ascend*/if(k==='q'||k==='1')cast(0);else if(k==='e'||k==='2')cast(1);else if(k==='r'||k==='3')cast(2);else if(k==='f'||k==='4')cast(3);else if(k===' '||k==='shift')dodge();else if(k==='n')toggleMute()/*[MERGE] N = sound (M is the map)*/});
+addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=0;if(e.key.toLowerCase()==='v')ASC.release()});
+addEventListener('blur',()=>{ASC.release();for(const k in keys)keys[k]=0;mouse.down=false;touchAtk=false;stick.on=false});
 cv.addEventListener('pointermove',e=>{mouse.x=e.clientX;mouse.y=e.clientY});
 cv.addEventListener('pointerdown',e=>{mouse.x=e.clientX;mouse.y=e.clientY;if(e.pointerType==='mouse'){usingTouchSet(false);if(e.button===0)mouse.down=true;if(e.button===2)dodge()}else usingTouchSet(true)});
 addEventListener('pointerup',e=>{if(e.pointerType==='mouse')mouse.down=false});
@@ -2126,7 +2279,7 @@ $('#skt').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)
     if(first){const fr=p.load.indexOf(-1);if(fr>=0)p.load[fr]=id;toast(`Unlocked <b>${SPW[id].n}</b>${fr>=0?' on '+PKEYS[fr]:''}`,SPW[id].c)}}
   else if(b.dataset.eq!=null){const s=+b.dataset.eq,id=+b.dataset.id,old=p.load.indexOf(id);if(old===s)p.load[s]=-1;else{if(old>=0)p.load[old]=p.load[s];p.load[s]=id}}
   renderSlots();renderSk();save()});
-$('#skreset').addEventListener('click',()=>{const spent=p.sk.reduce((a,b)=>a+b,0)-3;if(spent<=0)return;p.sp+=spent;p.sk=[1,1,1,0,0,0,0,0];p.load=[0,1,2,-1];renderSlots();renderSk();save();toast(`Refunded ${spent} skill points`,'#ffd166')});
+$('#skreset').addEventListener('click',()=>{const spent=p.sk.reduce((a,b)=>a+b,0)-3;if(spent<=0)return;p.sp+=spent;p.sk=SPW.map((_,i)=>i<3?1:0);p.load=[0,1,2,-1];renderSlots();renderSk();save();toast(`Refunded ${spent} skill points`,'#ffd166')});
 $('#skx').addEventListener('click',closeSk);$('#skbtn').addEventListener('click',()=>skOpen?closeSk():openSk());
 $('#skills').addEventListener('click',e=>{if(e.target.id==='skills')closeSk()});
 // ---------- [GP] forge UI: upgrade, forge new, salvage ----------
@@ -2844,7 +2997,7 @@ function update(dt){
   gp3Update(dt);gpUpdate(dt);/*[GP] power cooldowns, shield, mend, rifts, meteors*/
   if(!p.dead){
     const mh=maxHp();if(p.hp>mh)p.hp=mh;if(AQ().regen)heal(AQ().regen*dt);/*[ARM]*/
-    if(!S.noRegen)p.en=Math.min(100,p.en+(12+S.enR)*dt);
+    if(!S.noRegen)p.en=Math.min(100,p.en+(12+S.enR+ASC.enb())*dt);
     if(p.sinceHit>5)heal(mh*.03*dt);
     if(dist(p,SPAWN)<110){heal(mh*.25*dt);if(R()<dt*6)part(p.x+rnd(-12,12),p.y,0,-50,.8,'#7fe0ff',3,'g')}
     const [mx,my]=moveVec();p.moving=Math.hypot(mx,my)>.1;
@@ -2855,7 +3008,7 @@ function update(dt){
       for(const e of enemies){if(e.dead||D.hit.has(e))continue;if(dist(e,p)<e.r+42){D.hit.add(e);hitEnemy(e,D.pw*1.6,{kb:220,a:D.a});if(!e.dead)e.stun=Math.max(e.stun,e.boss?.15:.8)}}
       if(D.t>=D.dur){bolt({x:D.sx,y:D.sy-12},{x:p.x,y:p.y-12});bolt({x:D.sx,y:D.sy-12},{x:p.x,y:p.y-12},'#fff6b8');p.dash=null;if(D.hit.size)shake(5)}}
     else if(p.roll){p.roll.t+=dt;const sp=470*(1-p.roll.t/p.roll.dur*.5);p.vx=Math.cos(p.roll.a)*sp*.5;p.vy=Math.sin(p.roll.a)*sp*.5;/*[RL]*/moveEnt(p,Math.cos(p.roll.a)*sp*dt,Math.sin(p.roll.a)*sp*dt);if(R()<.5)part(p.x,p.y,rnd(-20,20),rnd(-20,0),.4,'rgba(230,222,254,.6)',3);if(p.roll.t>=p.roll.dur)p.roll=null}
-    else{const sp=205*(1+S.move)*(p.sw?.72:1);/*[RL] momentum: ease into and out of top speed*/const kk=1-Math.exp(-(p.moving?12:9)*dt);p.vx=lerp(p.vx||0,mx*sp,kk);p.vy=lerp(p.vy||0,my*sp,kk);moveEnt(p,p.vx*dt,p.vy*dt);if(p.moving||Math.hypot(p.vx,p.vy)>30)p.walk+=dt*Math.min(1,Math.hypot(p.vx,p.vy)/205+.25)}
+    else{const sp=205*(1+S.move)*(p.sw?.72:1)*ASC.sp();/*[GP] round 4*//*[RL] momentum: ease into and out of top speed*/const kk=1-Math.exp(-(p.moving?12:9)*dt);p.vx=lerp(p.vx||0,mx*sp,kk);p.vy=lerp(p.vy||0,my*sp,kk);moveEnt(p,p.vx*dt,p.vy*dt);if(p.moving||Math.hypot(p.vx,p.vy)>30)p.walk+=dt*Math.min(1,Math.hypot(p.vx,p.vy)/205+.25)}
     if(p.kx||p.ky){moveEnt(p,p.kx*dt,p.ky*dt);const kf=Math.pow(.004,dt);p.kx*=kf;p.ky*=kf;if(Math.abs(p.kx)+Math.abs(p.ky)<5)p.kx=p.ky=0}/*[RL] player knockback*/
     if(mouse.down||keys.j||touchAtk)tryAttack();
     if(p.sw){p.sw.t+=dt;if(p.sw.t>=p.sw.dur)p.sw=null}
@@ -3201,10 +3354,10 @@ function render(){frameN++;
   const ds=[];const inV=(o,m=90)=>o.x>x0-m&&o.x<x0+vw+m&&o.y>y0-40&&o.y<y0+vh+m*1.8;
   const gx0=Math.max(0,(x0-100)/GB|0),gx1=Math.min(GW-1,(x0+vw+100)/GB|0),gy0=Math.max(0,(y0-60)/GB|0),gy1=Math.min(GW-1,(y0+vh+180)/GB|0);
   for(let j=gy0;j<=gy1;j++)for(let i=gx0;i<=gx1;i++)for(const o of ogrid[j*GW+i])ds.push(o);
-  for(const e of enemies)if(!e.dead&&inV(e,140))ds.push(e);for(const l of loots)if(inV(l))ds.push(l);if(state==='play')ds.push(p);RL.addDs(ds,x0,y0,vw,vh);LIVE.addDs(ds,inV);/*[WORLD]*//*[RL] bushes + ragdolls*/
+  for(const e of enemies)if(!e.dead&&inV(e,140))ds.push(e);for(const l of loots)if(inV(l))ds.push(l);if(state==='play')ds.push(p);for(const c of pclones)if(inV(c))ds.push(c);/*[GP] shades*/RL.addDs(ds,x0,y0,vw,vh);LIVE.addDs(ds,inV);/*[WORLD]*//*[RL] bushes + ragdolls*/
   ds.sort((a,b)=>a.y-b.y);
   for(const o of ds){if(o._d===1){const k=o.kind;if(k==='tree')drawTree(o);else if(k==='rock')drawRock(o);else if(k==='crystal')drawCrystal(o);else if(k==='pillar')drawPillar(o);else if(k==='obelisk')drawObelisk(o);else if(k==='anvil')drawAnvil(o);else if(WOB[k])WOB[k](o);/*[WORLD] town + vault objects*/else drawShrine(o)}
-    else if(o._d===2)AS.pose(o,drawEnemy);else if(o._d===3)drawLoot(o);else if(o._d===9)LIVE.drawD(o);/*[WORLD]*/else if(o._d>=5)RL.drawD(o);else AS.pose(p,drawPlayer,true)} // [AS] squash & stretch ([GP] hit squash folded into AS.pose)
+    else if(o._d===2)AS.pose(o,drawEnemy);else if(o._d===3)drawLoot(o);else if(o._d===9)LIVE.drawD(o);/*[WORLD]*/else if(o._d===11)gpDrawClone(o);else if(o._d>=5)RL.drawD(o);else{ASC.aura(0);AS.pose(p,drawPlayer,true);ASC.aura(1)}}/*[GP] round 4 aura*/ // [AS] squash & stretch ([GP] hit squash folded into AS.pose)
   drawGateLabel();drawQuestArrow();LIVE.top();/*[WORLD]*/
   AS.drawWorld(); // [AS] afterimages + death pops
   RL.above(x0,y0,vw,vh); // [RL] cloud shadows, rain splashes, leaves
@@ -3238,7 +3391,7 @@ function hud(){if(state!=='play')return;const mh=maxHp();
   const key=`${Math.ceil(p.hp)}|${mh}|${p.en|0}|${p.lvl}|${p.xp}`;
   if(key!==hudCache){hudCache=key;hpI.style.width=(p.hp/mh*100)+'%';hpB.textContent=`${Math.ceil(p.hp)} / ${mh}`;enI.style.width=p.en+'%';enB.textContent=`${p.en|0} energy`;xpI.style.width=(p.xp/xpNeed(p.lvl)*100)+'%';lvEl.textContent=p.lvl}
   if(slotKey!==p.load.join())renderSlots();
-  slots.forEach((s,i)=>{const id=p.load[i];if(id<0)return;const P=SPW[id],cd=p.pcd[id];s.style.setProperty('--p',(cd/cdOf(id,p.sk[id])*100)+'%');s.classList.toggle('low',p.en<P.cost);s.classList.toggle('ready',cd<=0&&p.en>=P.cost)});
+  slots.forEach((s,i)=>{const id=p.load[i];if(id<0)return;const P=SPW[id],cd=p.pcd[id];s.style.setProperty('--p',(cd/cdOf(id,p.sk[id])*100)+'%');s.classList.toggle('low',p.en<Math.round(P.cost*ASC.cm()));s.classList.toggle('ready',cd<=0&&p.en>=P.cost)});
   // [GP] skills button badge + forge prompt
   const a_=anvil();nearAnvil=!!a_&&!p.dead&&dist(p,a_)<80;forgePill.hidden=!nearAnvil||forgeOpen;if(!forgePill.hidden)forgePill.textContent=`⚒ Forge · ◆ ${p.shards}`;
   skBadge.hidden=!(p.sp>0);skBadge.textContent=p.sp;
@@ -3431,7 +3584,7 @@ const MOB=(()=>{
   return{autoQ,ios,coarse,standalone}
 })();
 // =================== [MOB] end ===================
-window.__sb={DYN,/*[DYN]*/GPA,get gpTraps(){return gpTraps},gpCampExtras,get camps(){return camps},mkEnemy,MOB,UI,SET,SPW,castPower,openSk,openForge,parry,get nearAnvil(){return nearAnvil},anvil,genArmor,AQ,armorRed,get bagTab(){return bagTab},RL,get p(){return p},get enemies(){return enemies},genWeapon,wstats,cast,start,gainXP,PS,openPerk,choosePerk,get perkOpen(){return perkOpen},
+window.__sb={ASC,get pclones(){return pclones},get porbs(){return porbs},get pbeam(){return pbeam},DYN,/*[DYN]*/GPA,get gpTraps(){return gpTraps},gpCampExtras,get camps(){return camps},mkEnemy,MOB,UI,SET,SPW,castPower,openSk,openForge,parry,get nearAnvil(){return nearAnvil},anvil,genArmor,AQ,armorRed,get bagTab(){return bagTab},RL,get p(){return p},get enemies(){return enemies},genWeapon,wstats,cast,start,gainXP,PS,openPerk,choosePerk,get perkOpen(){return perkOpen},
   spawnAt:(k,x,y,l=2)=>{const e=mkEnemy(k,x,y,l,null,false);e.summon=true;e.aggro=true;enemies.push(e);return e}, // [GP] debug helpers
   /*[WORLD]*/travel,setIsle,openMap,closeMap,questEvt,completeQuest,get WD(){return WD},get isle(){return isleI},get boss(){return boss},openNpc,closeNpc,addGold,ISLES,get I(){return I},get obs(){return obs},get nearNpc(){return nearNpc},LIVE,get camps(){return camps},kill,save};
 $('#mapb').addEventListener('click',openMap);$('#mini').addEventListener('click',openMap);$('#wx').addEventListener('click',closeMap);$('#wmap').addEventListener('click',e=>{if(e.target.id==='wmap')closeMap()});/*[WORLD]*/
