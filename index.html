@@ -4,6 +4,16 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Shardborn</title>
 <meta name="claude:search" content="Shardborn is a playable browser action RPG set across three floating sky islands (Shardveil, Stormreach and icy Frostfall) linked by Skygates, with the hub town of Dawnhold and a dungeon below it. You fight shard creatures with real-time melee combos, bows and parries, level up eight shard powers in a skill tree, forge and upgrade weapons at anvils, trade with the town merchant, take bounties, follow a quest chain to three bosses and clear the Sunken Vault. It has procedurally generated weapons and armor, day and night, weather, a fog-of-war world map, music, and keyboard or touch controls.">
+<!-- [MOB] install to home screen (PWA) -->
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#120d2e">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Shardborn">
+<meta name="format-detection" content="telephone=no">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Rubik:wght@400;500;700;800&display=swap" rel="stylesheet">
 <style>
@@ -354,6 +364,37 @@ body.touch #mapbox button{min-height:34px;padding:0 10px}
 @media(max-width:720px){body.touch #talk{bottom:auto;top:252px}body:not(.touch) #talk{bottom:150px}}
 @media(max-height:520px){body.touch #talk{top:auto;bottom:calc(env(safe-area-inset-bottom) + 12px)}body.touch #forgepill{top:auto;bottom:calc(env(safe-area-inset-bottom) + 64px)}}
 /* ===================== [UI] end ===================== */
+
+/* ===================== [MOB] iPhone and Android pass ===================== */
+html,body{overscroll-behavior:none;-webkit-touch-callout:none;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{position:fixed;inset:0}
+button,a,.it,.pk{touch-action:manipulation}
+#hud .slot,#stickzone,#atk{touch-action:none}
+img,svg,canvas{-webkit-user-drag:none;-webkit-touch-callout:none}
+input,textarea{-webkit-user-select:text;user-select:text}
+/* safe areas: absolute HUD children ignore padding, so inset the HUD box itself */
+#hud{padding:0!important;top:env(safe-area-inset-top);right:env(safe-area-inset-right);bottom:env(safe-area-inset-bottom);left:env(safe-area-inset-left)}
+.ov{padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));overscroll-behavior:contain}
+#grid,#det,#fggrid,#fgdet,.uip,.wmp,.bagp,.skp,.npp,.perkp,#skt,#npcb,#onl .pp,#title{touch-action:pan-y;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+#onl-chip{top:calc(10px + env(safe-area-inset-top))}
+#iskip{top:calc(12vh + 10px + env(safe-area-inset-top));right:calc(16px + env(safe-area-inset-right))}
+/* the joystick area never covers HUD buttons */
+body.touch #stickzone{z-index:0}
+#hud>*:not(#stickzone):not(#pw){z-index:1}
+/* landscape phones: keep the top-left corner clear for the stick */
+@media(max-height:520px) and (pointer:coarse){#obj{display:none}#stats{width:min(240px,34vw)}
+  #mapbox{display:grid;grid-template-columns:72px repeat(3,auto);column-gap:5px;row-gap:1px;align-items:center;width:auto;padding:6px;text-align:left}
+  #mapbox #mini{grid-row:1/5;width:72px;height:72px}
+  #mapbox #zone,#mapbox #wxlbl,#mapbox #goldv{grid-column:2/5;margin:0;line-height:1.2;font-size:11px}
+  #mapbox button,body.touch #mapbox button{margin:3px 0 0;min-height:30px;padding:0 8px;font-size:11px}
+  body.touch #pw{transform:scale(.88);transform-origin:right bottom}}
+/* install help (iPhone) */
+#insth{z-index:20;background:rgba(8,5,24,.8)}
+#insth .uip{text-align:center;width:min(380px,100%)}
+#insth ol{text-align:left;font-size:15px;color:#e6defe;padding-left:22px;margin:8px 0 0}
+#insth li{margin:8px 0}
+#insth svg{width:18px;height:18px;vertical-align:-3px}
+/* ===================== [MOB] end ===================== */
 </style></head><body>
 <canvas id="cv"></canvas>
 <div id="hud" hidden>
@@ -442,11 +483,17 @@ body.touch #mapbox button{min-height:34px;padding:0 10px}
       <div class="tag">Shards of a broken sky</div>
     </div>
     <p class="sub">The sky broke into islands. Bond with a shard, carve through its monsters, and hunt weapons forged from <b>174,636</b> part combinations.</p>
-    <div class="menu btns"><button class="btn" id="play">Play</button><button class="ghost" id="fresh">New game</button><button class="ghost" id="tset">Settings</button><button class="ghost" id="thelp">How to play</button><button class="ghost" id="tintro">Watch intro</button></div>
+    <div class="menu btns"><button class="btn" id="play">Play</button><button class="ghost" id="fresh">New game</button><button class="ghost" id="tset">Settings</button><button class="ghost" id="thelp">How to play</button><button class="ghost" id="tinst" hidden>Install app</button><!-- [MOB] --><button class="ghost" id="tintro">Watch intro</button></div>
     <div class="ctl" hidden></div>
     <small class="ver">v0.3 early access · single-player · sign in to save online</small>
   </div>
 </div>
+<div id="insth" class="ov" hidden><div class="uip panel" role="dialog" aria-modal="true" aria-labelledby="insth-h"><!-- [MOB] -->
+  <h2 id="insth-h" style="justify-content:center">Install Shardborn</h2>
+  <p style="margin:0;color:#cfc6f0;font-size:14px">Play full screen from your home screen, even offline.</p>
+  <ol><li>Tap the Share button <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2v11M6 6l4-4 4 4M4 9v8h12V9" fill="none" stroke="#bff3ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg> in Safari.</li><li>Choose <b>Add to Home Screen</b>.</li><li>Open Shardborn from its new icon.</li></ol>
+  <div class="uif"><button class="btn" id="insthx">Got it</button></div>
+</div></div>
 <div id="pause" class="ov" hidden><div class="uip panel" role="dialog" aria-modal="true" aria-label="Paused">
   <h2>Paused</h2>
   <div class="menu"><button class="btn" id="presume">Resume</button><button class="ghost" id="pset">Settings</button><button class="ghost" id="phelp">How to play</button><button class="ghost" id="pquit">Save and quit to title</button></div>
@@ -458,7 +505,7 @@ body.touch #mapbox button{min-height:34px;padding:0 10px}
   <div class="row2"><label for="sv-mu">Music</label><input type="range" id="sv-mu" min="0" max="100" step="5"><output></output></div>
   <div class="row2"><label for="sv-s">Effects</label><input type="range" id="sv-s" min="0" max="100" step="5"><output></output></div>
   <h3>Graphics</h3>
-  <div class="row2 w"><label>Quality</label><div class="seg" data-k="qi"><button data-v="0">Low</button><button data-v="1">Medium</button><button data-v="2">High</button></div></div>
+  <div class="row2 w"><label>Quality</label><div class="seg" data-k="qi"><button data-v="-1">Auto</button><!-- [MOB] --><button data-v="0">Low</button><button data-v="1">Medium</button><button data-v="2">High</button></div></div>
   <div class="row2"><label for="sv-sh">Screen shake</label><input type="range" id="sv-sh" min="0" max="100" step="10"><output></output></div>
   <div class="row2 w"><label>Damage numbers</label><div class="seg" data-k="dmg"><button data-v="0">All</button><button data-v="1">Crits only</button><button data-v="2">Off</button></div></div>
   <div class="row2 w"><label>Screen flashes</label><button class="sw" data-k="flash" aria-label="Screen flashes"></button></div>
@@ -490,7 +537,7 @@ body.touch #mapbox button{min-height:34px;padding:0 10px}
 {
 const $=s=>document.querySelector(s);
 // [UI] persisted settings (read early: resize, particles, lighting and audio use them)
-const SETK='shardborn.settings.v1',SETD={m:100,mu:100,s:100,qi:2,sh:100,dmg:0,flash:1,ui:1,touch:0,lefty:0};
+const SETK='shardborn.settings.v1',SETD={m:100,mu:100,s:100,qi:2,qa:1,sh:100,dmg:0,flash:1,ui:1,touch:0,lefty:0};/*[MOB] qa = auto quality*/
 const SET=Object.assign({},SETD);try{const o=JSON.parse(localStorage.getItem(SETK)||'{}');for(const k in SETD)if(typeof o[k]==='number')SET[k]=o[k]}catch(e){}
 Object.defineProperty(SET,'pmax',{get(){return[260,480,700][this.qi]}});
 const cv=$('#cv'),ctx=cv.getContext('2d');
@@ -1576,7 +1623,7 @@ const RL=(()=>{
     aud.rg.gain.setTargetAtTime(m*wx.r*.08,n,.6);aud.wg.gain.setTargetAtTime(m*Math.min(1,gust)*.06,n,.5);aud.bp.frequency.setTargetAtTime(260+gust*520,n,.5)}
 
   // ---- HUD readout (time of day + weather) under the zone name
-  const wxEl=document.createElement('div');wxEl.id='wx';wxEl.style.cssText='font:600 11px Rubik,sans-serif;color:#bfb3e8;margin-top:2px;white-space:nowrap';
+  const wxEl=document.createElement('div');wxEl.id='wxlbl';/*[MOB] fix: was a duplicate of the map close button id*/wxEl.style.cssText='font:600 11px Rubik,sans-serif;color:#bfb3e8;margin-top:2px;white-space:nowrap';
   {const z=$('#zone');if(z)z.after(wxEl)}
   const todName=()=>tod<.2||tod>=.82?'Night':tod<.3?'Dawn':tod<.45?'Morning':tod<.6?'Midday':tod<.7?'Afternoon':'Dusk';
   const wxLabel=()=>state==='play'&&zoneAt(p.x,p.y)===7?'Storm':wxName;
@@ -2749,13 +2796,13 @@ const UI=(()=>{
     resize();AS.setVol()}
   const SP=ov('settings'),ranges={'sv-m':'m','sv-mu':'mu','sv-s':'s','sv-sh':'sh'};
   function sync(){for(const id in ranges){const r=$('#'+id);r.value=SET[ranges[id]];r.nextElementSibling.textContent=SET[ranges[id]]+'%'}
-    SP.querySelectorAll('.seg').forEach(g=>g.querySelectorAll('button').forEach(b=>{const on=+b.dataset.v===SET[g.dataset.k];b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)}));
+    SP.querySelectorAll('.seg').forEach(g=>g.querySelectorAll('button').forEach(b=>{const v=+b.dataset.v,on=g.dataset.k==='qi'?(v<0?!!SET.qa:!SET.qa&&v===SET.qi):v===SET[g.dataset.k];/*[MOB] Auto quality*/b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)}));
     SP.querySelectorAll('.sw').forEach(b=>{const on=!!SET[b.dataset.k];b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)})}
   const changed=()=>{sync();applySet();saveSet()};
   for(const id in ranges)$('#'+id).addEventListener('input',e=>{SET[ranges[id]]=+e.target.value;changed()});
-  SP.querySelectorAll('.seg').forEach(g=>g.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;SET[g.dataset.k]=+b.dataset.v;changed()}));
+  SP.querySelectorAll('.seg').forEach(g=>g.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const v=+b.dataset.v;if(g.dataset.k==='qi'){SET.qa=v<0?1:0;SET.qi=v<0?MOB.autoQ():v}else SET[g.dataset.k]=v;/*[MOB]*/changed()}));
   SP.querySelectorAll('.sw').forEach(b=>b.addEventListener('click',()=>{SET[b.dataset.k]=SET[b.dataset.k]?0:1;changed()}));
-  $('#sreset').addEventListener('click',()=>{Object.assign(SET,SETD);changed()});
+  $('#sreset').addEventListener('click',()=>{Object.assign(SET,SETD);SET.qi=MOB.autoQ();/*[MOB]*/changed()});
   function openSettings(){sync();show('settings')}
 
   // ---------- pause menu + overlay stack ----------
@@ -2828,7 +2875,67 @@ const UI=(()=>{
   return{get paused(){return paused},pause,resume,camTick,beginGame,hud,drawTexts,applySet}
 })();
 // =================== [UI] end of release polish module ===================
-window.__sb={UI,SET,SPW,castPower,openSk,openForge,parry,get nearAnvil(){return nearAnvil},anvil,genArmor,AQ,armorRed,get bagTab(){return bagTab},RL,get p(){return p},get enemies(){return enemies},genWeapon,wstats,cast,start,gainXP,PS,openPerk,choosePerk,get perkOpen(){return perkOpen},
+
+// =====================================================================
+// [MOB] IPHONE AND ANDROID MODULE
+// Install to home screen (service worker + install button), zoom and
+// long-press guards, iOS audio unlock, orientation handling, and Auto
+// graphics quality that steps down when a phone can't keep up.
+// =====================================================================
+const MOB=(()=>{
+  const coarse=matchMedia('(pointer:coarse)').matches;
+  const ios=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  const standalone=matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: fullscreen)').matches||navigator.standalone===true;
+  const ignore=e=>e.target&&e.target.closest&&e.target.closest('input,textarea,select');
+
+  // ---- no pinch zoom, page bounce, text selection or long-press menus
+  ['gesturestart','gesturechange','gestureend'].forEach(ev=>document.addEventListener(ev,e=>e.preventDefault(),{passive:false}));
+  document.addEventListener('touchmove',e=>{if(e.touches.length>1&&e.scale!==undefined&&e.scale!==1)e.preventDefault()},{passive:false});
+  document.addEventListener('dblclick',e=>{if(!ignore(e))e.preventDefault()},{passive:false});
+  document.addEventListener('contextmenu',e=>{if(!ignore(e))e.preventDefault()});
+  document.addEventListener('selectstart',e=>{if(!ignore(e))e.preventDefault()});
+
+  // ---- audio: iOS only starts sound inside a tap, and suspends it in the background
+  let unlocked=false;
+  function unlock(){if(!AC)return;if(AC.state!=='running')AC.resume().catch(()=>{});
+    if(!unlocked){try{const b=AC.createBuffer(1,1,22050),src=AC.createBufferSource();src.buffer=b;src.connect(AC.destination);src.start(0);unlocked=true}catch(e){}}}
+  ['pointerdown','touchend','keydown'].forEach(ev=>addEventListener(ev,unlock,{capture:true,passive:true}));
+  document.addEventListener('visibilitychange',()=>{if(!AC)return;if(document.hidden)AC.suspend().catch(()=>{});else AC.resume().catch(()=>{})});
+
+  // ---- orientation and on-screen keyboard/viewport changes
+  const later=()=>{resize();setTimeout(resize,300)};
+  addEventListener('orientationchange',later);
+  if(window.visualViewport)visualViewport.addEventListener('resize',()=>{if(Math.abs(visualViewport.height-innerHeight)<2)resize()});
+
+  // ---- full screen on Android browsers when play starts (iPhone uses the home screen app instead)
+  function goFull(){if(!coarse||ios||standalone||document.fullscreenElement)return;const el=document.documentElement;
+    try{const r=el.requestFullscreen&&el.requestFullscreen({navigationUI:'hide'});if(r&&r.catch)r.catch(()=>{})}catch(e){}}
+  ['#play','#fresh'].forEach(id=>{const b=$(id);if(b)b.addEventListener('click',goFull,{capture:true})});
+
+  // ---- install: Android/desktop Chrome prompt, iPhone instructions
+  let deferred=null;const ib=$('#tinst');
+  addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;ib.hidden=false});
+  addEventListener('appinstalled',()=>{deferred=null;ib.hidden=true;toast('Shardborn installed. Find it on your home screen.','#7fe0ff')});
+  if(ios&&!standalone)ib.hidden=false;
+  ib.addEventListener('click',async()=>{if(deferred){deferred.prompt();try{await deferred.userChoice}catch(e){}deferred=null;ib.hidden=true}else{$('#insth').hidden=false;$('#insthx').focus()}});
+  const ih=$('#insth'),closeIh=()=>{ih.hidden=true};$('#insthx').addEventListener('click',closeIh);ih.addEventListener('click',e=>{if(e.target===ih)closeIh()});
+  ih.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape')closeIh()});
+  try{if('serviceWorker' in navigator&&location.protocol==='https:')addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))}catch(e){}
+
+  // ---- Auto graphics quality: pick by device, then step down if frames run slow
+  function autoQ(){const small=Math.min(screen.width,screen.height)<500,mem=navigator.deviceMemory||4,cores=navigator.hardwareConcurrency||4;
+    if(!coarse)return 2;if(mem<=2||cores<=2)return 0;return small||mem<=4?1:2}
+  if(SET.qa){SET.qi=autoQ();resize()}
+  let fa=0,fn=0,lt=0,warm=0;
+  function mon(ts){if(lt){const d=Math.min(.25,(ts-lt)/1000);if(state==='play'&&!document.hidden&&!UI.paused&&!bagOpen){if(warm<3)warm+=d;else{fa+=d;fn++}}}lt=ts;
+    if(fa>6){const fps=fn/fa;fa=fn=0;if(SET.qa&&fps<40&&SET.qi>0){SET.qi--;UI.applySet();toast('Graphics lowered for smoother play. Change it in Settings.','#cfc4ff')}}
+    requestAnimationFrame(mon)}
+  requestAnimationFrame(mon);
+
+  return{autoQ,ios,coarse,standalone}
+})();
+// =================== [MOB] end ===================
+window.__sb={MOB,UI,SET,SPW,castPower,openSk,openForge,parry,get nearAnvil(){return nearAnvil},anvil,genArmor,AQ,armorRed,get bagTab(){return bagTab},RL,get p(){return p},get enemies(){return enemies},genWeapon,wstats,cast,start,gainXP,PS,openPerk,choosePerk,get perkOpen(){return perkOpen},
   spawnAt:(k,x,y,l=2)=>{const e=mkEnemy(k,x,y,l,null,false);e.summon=true;e.aggro=true;enemies.push(e);return e}, // [GP] debug helpers
   /*[WORLD]*/travel,setIsle,openMap,closeMap,questEvt,completeQuest,get WD(){return WD},get isle(){return isleI},get boss(){return boss},openNpc,closeNpc,addGold,ISLES,get I(){return I},get obs(){return obs},get nearNpc(){return nearNpc},kill,save};
 $('#mapb').addEventListener('click',openMap);$('#mini').addEventListener('click',openMap);$('#wx').addEventListener('click',closeMap);$('#wmap').addEventListener('click',e=>{if(e.target.id==='wmap')closeMap()});/*[WORLD]*/
