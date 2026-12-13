@@ -1,0 +1,185 @@
+<!-- ===== Shardborn Online module (accounts, cloud saves, leaderboard) =====
+     Self-contained: talks to the game only through its localStorage save key
+     and the #title / #play elements. Remove this block to go back to offline. -->
+<style>
+#onl-bar{margin-top:16px;display:flex;gap:8px;justify-content:center;align-items:center;flex-wrap:wrap;font-size:14px;color:#d9d0ff}
+#onl-bar .ghost{min-height:44px;padding:0 16px}
+#onl-st{flex-basis:100%}
+#onl-st b{color:#ffd166;font-weight:600}
+#onl{z-index:30;background:rgba(10,6,28,.72)}
+#onl .pp{width:min(420px,100%);padding:20px;text-align:left;max-height:calc(100vh - 32px);overflow:auto}
+#onl h2{margin:0 0 4px;font:900 26px Cinzel,serif;color:#fff}
+#onl p{margin:4px 0 14px;color:#cfc6f0;font-size:14px}
+#onl label{display:block;font-size:13px;color:#bdb2e6;margin:10px 0 4px}
+#onl input{width:100%;min-height:44px;border-radius:10px;border:1px solid rgba(220,210,255,.3);background:rgba(255,255,255,.07);color:#fff;font:16px Rubik,sans-serif;padding:0 12px}
+#onl input:focus{outline:2px solid #ffd166;outline-offset:1px}
+#onl .row{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap}
+#onl .row>*{flex:1 1 140px}
+#onl .btn{padding:0 18px;font-size:17px;min-height:46px}
+#onl .err{color:#ff8fb1;min-height:1.2em;margin:10px 0 0;font-size:13.5px}
+#onl .lnk{background:none;border:0;color:#9fdcff;text-decoration:underline;padding:8px 0;min-height:44px}
+#onl ol{list-style:none;margin:8px 0 0;padding:0;counter-reset:r}
+#onl li{display:grid;grid-template-columns:2em minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px 10px;border-radius:10px;counter-increment:r}
+#onl li:nth-child(odd){background:rgba(255,255,255,.05)}
+#onl li::before{content:counter(r);font:900 16px Cinzel,serif;color:#c9b8ff}
+#onl li:nth-child(1)::before{color:#ffd166}
+#onl li.me{outline:1px solid #ffd166}
+#onl li span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#onl li small{color:#bdb2e6;font-size:13px;text-align:right}
+#onl .cmp{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+#onl .cmp button{min-height:84px;border-radius:12px;border:1px solid rgba(220,210,255,.3);background:rgba(255,255,255,.06);padding:10px;text-align:left}
+#onl .cmp button b{display:block;font-size:15px;color:#ffd166}
+#onl-chip{position:fixed;left:50%;top:10px;transform:translate(-50%,-60px);transition:transform .3s;z-index:25;pointer-events:none;padding:6px 14px;border-radius:20px;background:rgba(16,12,40,.85);border:1px solid rgba(190,170,255,.3);font-size:13px;color:#e6defe}
+#onl-chip.on{transform:translate(-50%,0)}
+@media(prefers-reduced-motion:reduce){#onl-chip{transition:none}}
+</style>
+<div id="onl" class="ov" hidden><div class="pp panel" role="dialog" aria-modal="true" aria-labelledby="onl-h"></div></div>
+<div id="onl-chip" aria-live="polite"></div>
+<script>
+{
+const SKEY='shardborn.save.v1',MKEY='shardborn.online.v1';
+const SB_URL='https://fikdilgfjponqygiwofa.supabase.co',SB_KEY='sb_publishable_X7bhi2RvfjUxUt8cK_c88w_gTw1hB8x';
+const SB_LIB='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js';
+const $=s=>document.querySelector(s);
+const ls={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+const NAME_RE=/^[A-Za-z0-9 _-]{3,16}$/;
+const parse=s=>{try{return JSON.parse(s)}catch(e){return null}};
+// [MERGE] world progress (island, quests, fog) lives in its own key; carry it inside the cloud save as .world
+const WKEY='shardborn.world.v1';
+function localStr(){const d=parse(ls.get(SKEY));if(!d)return null;const w=parse(ls.get(WKEY));if(w)d.world=w;return JSON.stringify(d)}
+const summary=d=>d?`Level ${d.lvl|0} · ${(d.inv||[]).length} weapons${d.bk?' · '+d.bk+' boss kills':''}`:'nothing';
+const ago=t=>{const s=Math.max(0,(Date.now()-t)/1000|0);return s<60?'just now':s<3600?(s/60|0)+'m ago':s<86400?(s/3600|0)+'h ago':(s/86400|0)+'d ago'};
+const bestItem=d=>Math.max(1,...((d&&d.inv)||[]).map(i=>Math.min(99,i.l|0)));
+const withTimeout=(p,ms=12000)=>Promise.race([p,new Promise((_,r)=>setTimeout(()=>r(new Error('The server took too long. Try again.')),ms))]);
+
+// ---------- backend: Supabase (when the game runs on its own website) ----------
+function supabaseBackend(){
+  let sb=null,uid=null;
+  const lib=()=>window.supabase?Promise.resolve():new Promise((res,rej)=>{const s=document.createElement('script');s.src=SB_LIB;s.onload=res;s.onerror=()=>rej(new Error('Could not reach the online service.'));document.head.appendChild(s)});
+  const chk=r=>{if(r.error)throw new Error(/fetch|network/i.test(r.error.message)?'Could not reach the online service.':r.error.message);return r.data};
+  return{kind:'supabase',needsLogin:true,
+    async init(){await lib();sb=window.supabase.createClient(SB_URL,SB_KEY);const{data}=await sb.auth.getSession();uid=data.session?.user?.id||null;return uid},
+    async signUp(email,pw){const d=chk(await sb.auth.signUp({email,password:pw,options:{emailRedirectTo:location.origin+location.pathname}}));if(!d.session)return'confirm';uid=d.user.id;return uid},
+    async signIn(email,pw){const d=chk(await sb.auth.signInWithPassword({email,password:pw}));uid=d.user.id;return uid},
+    async signOut(){await sb.auth.signOut();uid=null},
+    async getName(){const d=chk(await sb.from('shard_profiles').select('hero_name').eq('user_id',uid).maybeSingle());return d?.hero_name||null},
+    async setName(n){const r=await sb.from('shard_profiles').upsert({user_id:uid,hero_name:n});if(r.error)throw new Error(r.error.code==='23505'?'That hero name is taken.':r.error.message)},
+    async pull(){const d=chk(await sb.from('shard_saves').select('data,updated_at').eq('user_id',uid).maybeSingle());return d?{data:d.data,at:Date.parse(d.updated_at)}:null},
+    async push(data){chk(await sb.from('shard_saves').upsert({user_id:uid,data}))},
+    async board(){return chk(await sb.from('shard_scores').select('user_id,hero_name,level,xp,boss_kills,best_item').order('level',{ascending:false}).order('boss_kills',{ascending:false}).order('xp',{ascending:false}).limit(25)).map(r=>({id:r.user_id,name:r.hero_name,level:r.level,bk:r.boss_kills,best:r.best_item}))},
+    get uid(){return uid}};
+}
+
+// ---------- backend: Claude artifact (signed-in Claude account, artifact db) ----------
+function artifactBackend(){
+  let db=null,uid=null;
+  return{kind:'claude',needsLogin:false,
+    async init(){const[d,u]=await withTimeout(Promise.all([claude.use('db'),claude.use('user')]),20000);if(!d||!u)throw new Error('Online saves need you to be signed in to Claude.');db=d;uid=await u.id();return uid},
+    async getName(){const s=await db.doc(`data/users/${uid}/profile`).get();return s.exists?s.data().name:null},
+    async setName(n){await db.doc(`data/users/${uid}/profile`).set({name:n});await this.pushBoard()},
+    async pull(){const s=await db.doc(`data/users/${uid}/save`).get();if(!s.exists)return null;const v=s.data();return{data:parse(v.json),at:v.at||0}},
+    async push(data){await db.doc(`data/users/${uid}/save`).set({json:JSON.stringify(data),at:Date.now()});this._last=data;await this.pushBoard()},
+    async pushBoard(){const n=O.name,d=this._last;if(!n||!d)return;try{await db.doc('board/'+uid).set({name:n,level:Math.min(50,d.lvl|0),xp:Math.max(0,d.xp|0),bk:d.bk|0,best:bestItem(d),at:Date.now()})}catch(e){/* viewers without write access just skip the board */}},
+    async board(){const q=await db.collection('board').orderBy('level','desc').limit(60).get();return q.docs.map(s=>({id:s.id,...s.data()})).sort((a,b)=>b.level-a.level||b.bk-a.bk||b.xp-a.xp).slice(0,25)},
+    get uid(){return uid}};
+}
+
+const isArt=()=>!!(window.claude&&window.claude.use);
+let inArtifact=isArt(),B=inArtifact?artifactBackend():supabaseBackend();
+const O={state:'off',name:null,err:'',lastPush:0,meta:parse(ls.get(MKEY))||{}};
+window.ShardOnline=O;
+
+// ---------- UI ----------
+const bar=document.createElement('div');bar.id='onl-bar';
+const tt=$('#title .tt');tt.insertBefore(bar,tt.querySelector('.ctl'));
+const dlg=$('#onl'),pp=dlg.querySelector('.pp'),chip=$('#onl-chip');
+let chipT=0;function flash(t){chip.textContent=t;chip.classList.add('on');clearTimeout(chipT);chipT=setTimeout(()=>chip.classList.remove('on'),2200)}
+const onTitle=()=>!$('#title').hidden;
+function el(tag,props,...kids){const e=document.createElement(tag);Object.assign(e,props||{});for(const k of kids)e.append(k);return e}
+function btn(text,cls,fn){return el('button',{className:cls,textContent:text,onclick:fn})}
+function open(...kids){pp.replaceChildren(...kids);dlg.hidden=false;const f=pp.querySelector('input,button');f&&f.focus()}
+function close(){dlg.hidden=true;renderBar()}
+// keep typing (space, tab, WASD) away from the game's key handler
+dlg.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape')close()});dlg.addEventListener('keyup',e=>e.stopPropagation());
+dlg.addEventListener('click',e=>{if(e.target===dlg)close()});
+
+function renderBar(){
+  const st=el('div',{id:'onl-st'});
+  const kids=[st];
+  if(O.state==='off'||O.state==='loading'){st.textContent='Connecting to Shardborn Online…'}
+  else if(O.state==='error'){st.textContent='Playing offline. '+O.err;kids.push(btn('Retry','ghost',boot))}
+  else if(O.state==='out'){st.textContent='Sign in to save your hero online and join the leaderboard.';kids.push(btn('Sign in','ghost',()=>loginForm('in')),btn('Leaderboard','ghost',showBoard))}
+  else{st.append('Playing online as ',el('b',{textContent:O.name||'…'}),O.lastPush?' · saved online '+ago(O.lastPush):'');
+    kids.push(btn('Leaderboard','ghost',showBoard));if(!O.name)kids.push(btn('Choose hero name','ghost',nameForm));if(B.needsLogin)kids.push(btn('Sign out','ghost',signOut))}
+  bar.replaceChildren(...kids);
+}
+
+function loginForm(mode){
+  const em=el('input',{type:'email',autocomplete:'email',id:'onl-em'}),pw=el('input',{type:'password',autocomplete:mode==='up'?'new-password':'current-password',id:'onl-pw',minLength:6});
+  const err=el('p',{className:'err',role:'alert'});
+  const go=btn(mode==='up'?'Create account':'Sign in','btn',async()=>{
+    err.textContent='';if(!/^\S+@\S+\.\S+$/.test(em.value))return err.textContent='Enter your email.';if(pw.value.length<6)return err.textContent='Password needs at least 6 characters.';
+    go.disabled=true;try{const r=await withTimeout(mode==='up'?B.signUp(em.value.trim(),pw.value):B.signIn(em.value.trim(),pw.value));
+      if(r==='confirm'){open(el('h2',{textContent:'Check your email'}),el('p',{textContent:'We sent a link to '+em.value.trim()+'. Open it, then come back and sign in.'}),el('div',{className:'row'},btn('OK','btn',()=>loginForm('in'))));return}
+      await afterLogin()}catch(e){err.textContent=e.message;go.disabled=false}});
+  const f=el('form',{onsubmit:e=>{e.preventDefault();go.click()}},el('label',{htmlFor:'onl-em',textContent:'Email'}),em,el('label',{htmlFor:'onl-pw',textContent:'Password'}),pw,err,el('div',{className:'row'},go,btn('Cancel','ghost',close)));
+  go.type='submit';
+  open(el('h2',{id:'onl-h',textContent:mode==='up'?'Create account':'Sign in'}),el('p',{textContent:'Your hero and weapons follow you to any device.'}),f,
+    btn(mode==='up'?'Have an account? Sign in':'New here? Create an account','lnk',()=>loginForm(mode==='up'?'in':'up')));
+}
+
+function nameForm(){
+  const nm=el('input',{id:'onl-nm',maxLength:16,value:O.name||'',autocomplete:'nickname'}),err=el('p',{className:'err',role:'alert'});
+  const go=btn('Save name','btn',async()=>{const n=nm.value.trim().replace(/\s+/g,' ');if(!NAME_RE.test(n))return err.textContent='Use 3 to 16 letters, numbers, spaces, - or _.';
+    go.disabled=true;try{await withTimeout(B.setName(n));O.name=n;await reconcile()}catch(e){err.textContent=e.message;go.disabled=false}});
+  go.type='submit';
+  open(el('h2',{id:'onl-h',textContent:'Name your hero'}),el('p',{textContent:'This is how other players see you on the leaderboard.'}),
+    el('form',{onsubmit:e=>{e.preventDefault();go.click()}},el('label',{htmlFor:'onl-nm',textContent:'Hero name'}),nm,err,el('div',{className:'row'},go,btn('Later','ghost',close))));
+}
+
+async function showBoard(){
+  open(el('h2',{id:'onl-h',textContent:'Leaderboard'}),el('p',{textContent:'Loading…'}));
+  try{const rows=await withTimeout(B.board());
+    const list=el('ol');for(const r of rows){list.append(el('li',{className:r.id===B.uid?'me':''},el('span',{textContent:r.name}),el('small',{textContent:`Lv ${r.level}${r.bk?' · '+r.bk+' boss':''} · best item ${r.best}`})))}
+    open(el('h2',{id:'onl-h',textContent:'Leaderboard'}),el('p',{textContent:rows.length?'Ranked by level, then boss kills, then XP.':'No heroes yet. Play online to claim the top spot.'}),list,el('div',{className:'row'},btn('Close','ghost',close)));
+  }catch(e){open(el('h2',{id:'onl-h',textContent:'Leaderboard'}),el('p',{className:'err',textContent:e.message}),el('div',{className:'row'},btn('Close','ghost',close)))}
+}
+
+// ---------- sync ----------
+function writeLocal(data){data=Object.assign({},data);if(data.world){ls.set(WKEY,JSON.stringify(data.world))}else{try{localStorage.removeItem(WKEY)}catch(e){}}delete data.world;ls.set(SKEY,JSON.stringify(data));const p=$('#play');if(p)p.textContent='Continue'}
+async function sync(force){
+  if(O.state!=='in'||!O.name&&!force)return;
+  const s=localStr();if(!s)return;
+  if(!force&&s===O.meta.pushed)return;
+  const d=parse(s);if(!d)return;
+  try{await withTimeout(B.push(d));O.meta={uid:B.uid,pushed:s};ls.set(MKEY,JSON.stringify(O.meta));O.lastPush=Date.now();if(!onTitle())flash('Saved online');renderBar()}catch(e){/* retried next tick */}
+}
+async function reconcile(){
+  // decide between this device's save and the cloud save, only while on the title screen
+  const done=async()=>{if(O.name)await sync(true);close()};
+  const local=localStr(),ld=parse(local);let cloud=null;
+  try{cloud=await withTimeout(B.pull())}catch(e){O.err=e.message}
+  if(!cloud)return done();
+  const cs=JSON.stringify(cloud.data);
+  if(!ld||local===cs||O.meta.uid===B.uid&&(O.meta.pushed===local||O.meta.pushed===ls.get(SKEY))){if(onTitle())writeLocal(cloud.data);O.meta={uid:B.uid,pushed:cs};ls.set(MKEY,JSON.stringify(O.meta));O.lastPush=cloud.at;return done()}
+  const pick=async useCloud=>{if(useCloud){writeLocal(cloud.data);O.meta={uid:B.uid,pushed:cs};ls.set(MKEY,JSON.stringify(O.meta))}await done()};
+  open(el('h2',{id:'onl-h',textContent:'Which save?'}),el('p',{textContent:'This device and your account have different progress. Pick the one to keep.'}),
+    el('div',{className:'cmp'},el('button',{onclick:()=>pick(true)},el('b',{textContent:'Online save'}),summary(cloud.data),el('br'),'saved '+ago(cloud.at)),
+      el('button',{onclick:()=>pick(false)},el('b',{textContent:'This device'}),summary(ld))));
+}
+async function afterLogin(){O.state='in';O.name=await withTimeout(B.getName()).catch(()=>null);renderBar();if(!O.name)return nameForm();await reconcile()}
+async function signOut(){try{await sync(false);await B.signOut()}catch(e){}O.state='out';O.name=null;O.meta={};ls.set(MKEY,'{}');renderBar()}
+async function boot(){O.state='loading';renderBar();
+  if(!inArtifact){await new Promise(r=>setTimeout(r,600));if(isArt()){inArtifact=true;B=artifactBackend()}}
+  try{const uid=await B.init();if(uid)await afterLogin();else{O.state='out';renderBar()}}
+  catch(e){O.state='error';O.err=e.message||'Online service unavailable.';renderBar()}}
+
+setInterval(()=>sync(false),15000);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)sync(false)});
+setInterval(()=>{if(onTitle()&&O.state==='in')renderBar()},30000);
+renderBar();
+// the artifact bridge arrives after first script run; give it a moment
+boot();
+}
+</script>
+<!-- ===== end Shardborn Online module ===== -->
