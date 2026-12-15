@@ -2,6 +2,18 @@
   "about": "Murda Worth SR patch notes (3D game). Newest first. Add a new entry at the top for every update, then run: python3 scripts/patch-notes.py. The id must sort higher than the one below it (YYYY-MM-DD.N).",
   "notes": [
     {
+      "id": "2026-12-15.2",
+      "date": "Dec 15, 2026",
+      "title": "Fewer iPhone crashes",
+      "items": [
+        "Fixed the main cause of the \"A problem repeatedly occurred\" crash on iPhone: the game kept old rims, parts and car models in memory after you were done with them. It now cleans them up as you play.",
+        "Loading the city uses a lot less memory, so the game is less likely to crash while it opens.",
+        "Trying rims and parts in the custom bay no longer piles up memory each time you preview something.",
+        "When your phone is running low on memory, the game frees unused cars and pictures early and lowers the sharpness a little until things settle.",
+        "If the game ever does crash, it now sends a crash report next time you open it, so we can see what happened and fix it."
+      ]
+    },
+    {
       "id": "2026-12-15.1",
       "date": "Dec 15, 2026",
       "title": "Tire wrinkle on launches",
