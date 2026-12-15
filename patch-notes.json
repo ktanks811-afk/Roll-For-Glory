@@ -2,6 +2,18 @@
   "about": "Murda Worth SR patch notes (3D game). Newest first. Add a new entry at the top for every update, then run: python3 scripts/patch-notes.py. The id must sort higher than the one below it (YYYY-MM-DD.N).",
   "notes": [
     {
+      "id": "2026-12-15.5",
+      "date": "Dec 15, 2026",
+      "title": "Racing physics: launch torque twist",
+      "items": [
+        "🏁 Solid rear axle cars launch like the real thing. On a hard hit the driveshaft twists the rear end, so the right rear tire gets light and the left one digs in. With an open rear, the right rear is the one that spins.",
+        "The motor twists the body the other way, so the left front comes up first. Big power cars lean and can pull a crooked, three-wheel wheelstand.",
+        "This is for cars with a solid rear axle: Caprice, Nova, Chevelle, Impala SS, Crown Vic, Fox and S197 Mustangs, older Camaros and Firebirds, Grand National, and pickups and body-on-frame SUVs. Cars with independent rear suspension (Hellcat, new Mustang, Camaro, Corvette and others) launch the same as before.",
+        "New drag pack tune: Right-rear preload (needs the adjustable drag shocks). It puts weight on the left front and right rear to square the car up. Shops set it at 100 lb. Run none and the car leans and moves over. Run too much and it pushes the other way.",
+        "Your hands keep the car in the groove: a solid-axle car leans off line on the hit and you steer it back a little at a time, so it doesn't drift across the lane when you're not touching the wheel."
+      ]
+    },
+    {
       "id": "2026-12-15.4",
       "date": "Dec 15, 2026",
       "title": "Chains fit right",
