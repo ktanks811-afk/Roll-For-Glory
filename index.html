@@ -43876,12 +43876,12 @@ ${Rd.warn.concat(mxWarn(D, Rd, Sd), Rd.fiH && Rd.fiH.kind !== 'turbo' && Sd.disp
       const box = clBoxOf(m, _clInv, null); if (box.isEmpty()) throw new Error('empty');
       const W = box.max.x - box.min.x, H = box.max.y - box.min.y, Ln = box.max.z - box.min.z, cx = (box.min.x + box.max.x) / 2;
       // lamps from the car's own lamp groups, split left / right
-      let chmsl = null;
+      let chmsl = null, chmslG = -1;
       const fromGroups = (list, tail) => {
         const side = [new THREE.Box3(), new THREE.Box3()];
-        for (const g of list || []) { const b = clBoxOf(g, _clInv, null); if (b.isEmpty()) continue; const c = (b.min.x + b.max.x) / 2;
+        for (const [gi, g] of (list || []).entries()) { const b = clBoxOf(g, _clInv, null); if (b.isEmpty()) continue; const c = (b.min.x + b.max.x) / 2;
           // the third brake light up high in the middle is its own lamp
-          if (tail && Math.abs(c - cx) < 0.15 && b.max.x - b.min.x < W * 0.45 && b.min.y > box.min.y + H * 0.62) { const q = b.getCenter(new THREE.Vector3()), s = b.getSize(new THREE.Vector3()); chmsl = { p: [q.x, q.y, q.z], r: clamp(s.x * 0.35, 0.05, 0.2) }; continue; }
+          if (tail && Math.abs(c - cx) < 0.15 && b.max.x - b.min.x < W * 0.45 && b.min.y > box.min.y + H * 0.62) { const q = b.getCenter(new THREE.Vector3()), s = b.getSize(new THREE.Vector3()); chmsl = { p: [q.x, q.y, q.z], r: clamp(s.x * 0.35, 0.05, 0.2) }; chmslG = gi - (L.tail ? L.tail.length : 0); continue; }
           side[c < cx - 0.05 ? 0 : 1].union(b); }
         const out = []; for (const b of side) if (!b.isEmpty()) { const c = b.getCenter(new THREE.Vector3()), s = b.getSize(new THREE.Vector3()); out.push({ p: [c.x, c.y, c.z], r: clamp(Math.max(s.x, s.y) * 0.5, 0.07, 0.32) }); }
         // one lamp in the middle (bikes) stays one; a lamp bar across the middle becomes two
@@ -43912,7 +43912,7 @@ ${Rd.warn.concat(mxWarn(D, Rd, Sd), Rd.fiH && Rd.fiH.kind !== 'turbo' && Sd.disp
       for (const h of heads) h.p[2] = Math.min(h.p[2], box.min.z + 0.5) - 0.04;
       for (const t of tails) t.p[2] = Math.max(t.p[2], box.max.z - 0.5) + 0.04;
       const hs = heads.length > 1 ? Math.abs(heads[0].p[0] - heads[heads.length - 1].p[0]) / 2 : 0.15;
-      A = { heads, tails, chmsl, gy: box.min.y, front: box.min.z, back: box.max.z, W, H, hs, bike: W < 1.2 };
+      A = { heads, tails, chmsl, chmslG, gy: box.min.y, front: box.min.z, back: box.max.z, W, H, hs, bike: W < 1.2 };
     } catch (er) { A = null; }
     CL.anchors.set(id, A); return A;
   }
@@ -44130,13 +44130,14 @@ ${Rd.warn.concat(mxWarn(D, Rd, Sd), Rd.fiH && Rd.fiH.kind !== 'turbo' && Sd.disp
     return (st.head ? 1 : 0) | (st.high ? 2 : 0) | (st.brk ? 4 : 0) | (st.rev ? 8 : 0) | (st.sig === 'L' || st.sig === 'H' ? 16 : 0) | (st.sig === 'R' || st.sig === 'H' ? 32 : 0) | (b << 6);
   }
   // put the lamp groups of a car with real lamps in the state we decided (dim tail lamps with the headlights, bright on the brakes)
-  function clGroups(m, st, mineBroken) {
+  function clGroups(m, st, mineBroken, A) {
     const L = m.userData.lamps; if (!L) return;
     const post = clPost(), set = (gs, on, k) => { if (!gs) return; for (const g of gs) { const v = on && !(mineBroken && mineBroken.has(g)); g.visible = v; } if (on) clLens(gs, post ? k : 1); };
     set(L.head, st.head, st.high ? 5 : 3.2);
     if (L.high) set(L.high, st.head && st.high, 5);
     if (L.tail) { set(L.tail, st.head || st.brk, st.brk ? 4 : 1); set(L.brake, st.brk, 4.5); }
     else if (L.brake) set(L.brake, st.head || st.brk, st.brk ? 4.5 : 1);
+    if (A && A.chmslG >= 0 && L.brake && L.brake[A.chmslG] && !st.brk) L.brake[A.chmslG].visible = false;   // the third brake light only lights on the brakes
     if (L.rev) set(L.rev, st.rev, 3);
     if (L.turnL && st.sL !== undefined) clLens(L.turnL, post ? 4 : 1);
     if (L.turnR && st.sR !== undefined) clLens(L.turnR, post ? 4 : 1);
@@ -44163,7 +44164,7 @@ ${Rd.warn.concat(mxWarn(D, Rd, Sd), Rd.fiH && Rd.fiH.kind !== 'turbo' && Sd.disp
       for (const h of A.heads) { const p = wp(h.p); glow(p, 1, bulb, I, h.r * (st.high ? 1.6 : 1.3) + 0.08, 0); wetS(p, bulb, (st.high ? 1.6 : 1.1) * (0.4 + 0.6 * nightK), 0.22 + h.r, 1, 0); }
       if (nightK > 0.05 && dist < budget.poolR && CLB.p < CL_MAX.pool) {
         const i = CLB.p++, p = wp([0, A.gy + 0.02, A.front - 0.1]), reach = st.high ? 85 : 42, k = (st.high ? 1.4 : 1.15) * nightK * (A.bike ? 0.7 : 1) * (mine ? 1 : 0.85);
-        P.iA.setXYZW(i, p.x, p.y, p.z, yaw); P.iB.setXYZW(i, reach, A.hs, k * (post ? 0.7 : 0.45), st.high ? 1 : 0); P.iC.setXYZ(i, bulb[0], bulb[1], bulb[2]);
+        P.iA.setXYZW(i, p.x, p.y, p.z, yaw); P.iB.setXYZW(i, reach, A.hs, k * (post ? 0.15 : 0.13), st.high ? 1 : 0); P.iC.setXYZ(i, bulb[0], bulb[1], bulb[2]);
       }
       if (budget.cones && nightK > 0.3 && dist < budget.coneR) for (const h of A.heads) {
         if (CLB.c >= CL_MAX.cone) break; const i = CLB.c++, p = wp(h.p), k = (0.035 + 0.12 * rain) * nightK * (st.high ? 1.5 : 1), drop = st.high ? -0.02 : -0.07;
@@ -44178,14 +44179,14 @@ ${Rd.warn.concat(mxWarn(D, Rd, Sd), Rd.fiH && Rd.fiH.kind !== 'turbo' && Sd.disp
       if (st.brk && A.chmsl) { const p = wp(A.chmsl.p); glow(p, -1, CL_RED, 3.2, A.chmsl.r * 1.6 + 0.05, 0.1); }
       if (nightK > 0.05 && dist < budget.poolR * 0.6 && CLB.p < CL_MAX.pool) {
         const i = CLB.p++, p = wp([0, A.gy + 0.02, A.back + 0.05]);
-        P.iA.setXYZW(i, p.x, p.y, p.z, yaw); P.iB.setXYZW(i, st.brk ? 5.5 : 3.5, A.hs + 0.3, (st.brk ? 0.3 : 0.1) * nightK * (post ? 1 : 0.7), 2); P.iC.setXYZ(i, CL_RED[0], CL_RED[1] * 2, CL_RED[2] * 2);
+        P.iA.setXYZW(i, p.x, p.y, p.z, yaw); P.iB.setXYZW(i, st.brk ? 5.5 : 3.5, A.hs + 0.3, (st.brk ? 0.07 : 0.025) * nightK, 2); P.iC.setXYZ(i, CL_RED[0], CL_RED[1] * 2, CL_RED[2] * 2);
       }
     }
     if (st.rev) {
       for (const t of A.tails) { const p = wp([t.p[0] * 0.72, t.p[1] - 0.04, t.p[2]]); glow(p, -1, CL_REV, 4, t.r * 2.4 + 0.06, 0.2); wetS(p, CL_REV, 0.9, 0.2, -1, 0.1); }
       if (nightK > 0.05 && dist < budget.poolR * 0.6 && CLB.p < CL_MAX.pool) {
         const i = CLB.p++, p = wp([0, A.gy + 0.02, A.back + 0.05]);
-        P.iA.setXYZW(i, p.x, p.y, p.z, yaw); P.iB.setXYZW(i, 7, A.hs, 0.35 * nightK * (post ? 1 : 0.7), 3); P.iC.setXYZ(i, CL_REV[0], CL_REV[1], CL_REV[2]);
+        P.iA.setXYZW(i, p.x, p.y, p.z, yaw); P.iB.setXYZW(i, 7, A.hs, 0.08 * nightK, 3); P.iC.setXYZ(i, CL_REV[0], CL_REV[1], CL_REV[2]);
       }
     }
     for (const [on, s] of [[st.sL, -1], [st.sR, 1]]) if (on) {
@@ -44209,11 +44210,11 @@ ${Rd.warn.concat(mxWarn(D, Rd, Sd), Rd.fiH && Rd.fiH.kind !== 'turbo' && Sd.disp
     if (mm && mst) {
       const A = clAnchorsOf(mm, S.car.id + '#me'), lout = S.car.lout, cd = mm.userData.cd; let broken = null;
       if (lout && cd) { broken = new Set(); for (const Ld of cd.lamps) if (lout[Ld.id]) broken.add(Ld.g); }
-      mm.updateWorldMatrix(true, false); clGroups(mm, mst, broken);
+      mm.updateWorldMatrix(true, false); clGroups(mm, mst, broken, A);
       if (A) { let a2 = A; if (broken && broken.size && mm.userData.lamps) { const H = mm.userData.lamps.head || [], dead = H.length && H.every(g => broken.has(g)); if (dead) a2 = Object.assign({}, A, { heads: [] }); }
         clPush(a2, mm, mst, 0, budget, true); }
       // the real spotlight in front of your car follows the bulb and the beam
-      const h = car.userData.head; if (h) { const b = CL_BULB[mst.bulb] || CL_BULB.led; h.color.setRGB(b[0], b[1], b[2]); h.intensity = mst.head ? (mst.high ? 3.4 : 2.3) : 0; h.decay = 2; h.distance = mst.high ? 160 : 80; h.angle = mst.high ? 0.62 : 0.5; h.penumbra = 0.55; h.target.position.set(0, mst.high ? -0.6 : -2.2, -30); }
+      const h = car.userData.head; if (h) { const b = CL_BULB[mst.bulb] || CL_BULB.led; h.color.setRGB(b[0], b[1], b[2]); h.intensity = mst.head ? (mst.high ? 0.95 : 0.6) : 0; h.decay = 2; h.distance = mst.high ? 160 : 80; h.angle = mst.high ? 0.6 : 0.46; h.penumbra = 0.75; h.target.position.set(0, mst.high ? -0.6 : -2.2, -30); }
     }
     CL.me = mst; CL.lt = clBits(mst);
     // everyone else
@@ -44225,7 +44226,7 @@ ${Rd.warn.concat(mxWarn(D, Rd, Sd), Rd.fiH && Rd.fiH.kind !== 'turbo' && Sd.disp
       const e = m.matrixWorld.elements, dist = Math.hypot(e[12] - camera.position.x, e[14] - camera.position.z); if (dist > CL.R) continue;
       const st = clState(slot, m, dt, now, lightsOut); if (!st.run && !st.brk && !st.sL && !st.sR) continue;
       const A = clAnchorsOf(m, slot.userData.carId); if (!A) continue;
-      if (m.userData.lamps) clGroups(m, st, null);
+      if (m.userData.lamps) clGroups(m, st, null, A);
       clPush(A, m, st, dist, budget, false); n++;
     }
     CL.stats.cars = n + (mst ? 1 : 0); CL.stats.glow = CLB.g; CL.stats.pool = CLB.p; CL.stats.cone = CLB.c; CL.stats.wet = CLB.w;
