@@ -43719,6 +43719,622 @@ ${Rd.warn.concat(mxWarn(D, Rd, Sd), Rd.fiH && Rd.fiH.kind !== 'turbo' && Sd.disp
   });
   CD.dbg = { step: dt => { cdHangStep(dt); cdFlatStep(); cdPartsStep(dt); cdEngineStep(dt); cdSmokeStep(dt); }, cdScan, cdApply };
   // ==== crash damage (end) ====
+  // ==== vinyl editor (begin) ====
+  // Kimari 2026-12-15 (major realism update): "New vinyl editor: fully customize your ride with layered decals".
+  // A wrap is a stack of layers (shapes, stripes, graphics, our own logos, text) placed on five views of the car: left side,
+  // right side, top, front and rear. Each layer has a spot, size, stretch, turn, color, finish (gloss, matte, satin, chrome,
+  // metallic, carbon), fill (solid, fade, outline), an optional border / 2nd color, and can mirror onto the other side.
+  // The five views are painted into one atlas per design and the car's own paint shader projects them onto the body (a box
+  // projection in the car's own frame, blended by which way each bit of body faces), so decals wrap every curve, open with
+  // the doors, hood and trunk, sit under the clear coat and take the same reflections as the paint. Saved per car (c.vny),
+  // other players see it (build b.vn). Memory: one shared texture pair per design, sized by graphics tier, canvases freed
+  // after upload, textures freed when no car on any screen wears the design.
+  const VIN_MAX = 32;
+  const VIN_Z = [['Left side', 'Left'], ['Right side', 'Right'], ['Top', 'Top'], ['Front', 'Front'], ['Rear', 'Rear']];
+  // [name, roughness, metalness, clear coat, price factor]
+  const VIN_FIN = [['Gloss', 0.16, 0, 1, 1], ['Matte', 0.8, 0, 0, 1.1], ['Satin', 0.46, 0, 0.3, 1.1], ['Chrome', 0.05, 1, 0.6, 2.2], ['Metallic', 0.3, 0.6, 1, 1.4], ['Carbon', 0.34, 0.12, 1, 1.8]];
+  const VIN_FILL = ['Solid', 'Fade', 'Outline'];
+  // [name, family, weight/style]
+  const VIN_FONTS = [['Block', '"Archivo Black", "Arial Black", Impact, sans-serif', ''], ['Bungee', 'Bungee, Impact, sans-serif', ''], ['Condensed', '"Barlow Condensed", "Arial Narrow", sans-serif', '700 '],
+    ['Italic', '"Archivo Black", "Arial Black", Impact, sans-serif', 'italic '], ['Script', 'Pacifico, "Brush Script MT", cursive', ''], ['Old English', 'UnifrakturMaguntia, "Old English Text MT", serif', ''], ['Serif', '"Bodoni Moda", Georgia, serif', '700 ']];
+  const VIN_COLORS = ['#ffffff', '#c9ccd1', '#7d8088', '#2a2b30', '#0b0b0d', '#ff2a2a', '#b3121c', '#ff6a00', '#ffb636', '#ffe14a', '#8cff2a', '#1fae4a', '#0e5c3a', '#36e0ff', '#2f6bff', '#13308c', '#9a3cff', '#ff3d7f', '#ff9ec8', '#7a4a22', '#c9a060', '#e8d7b0'];
+  const VIN = { on: false, L: [], sel: -1, tab: 'add', cat: 'presets', zone: 1, orig: '[]', hist: [], live: null, B: null, dirty: false, lastDraw: 0, ui: null, ptr: new Map(), g: null, zoom: 1, fontGen: 0, thumbs: new Map(), textFont: 0, snapT: 0 };
+  const VIN_BOX = new Map(), VIN_TEX = new Map(), VIN_LIVE = new Set();
+  const vinDim = (B, z) => z < 2 ? [B.L, B.H] : z === 2 ? [B.L, B.W] : [B.W, B.H];
+
+  // ---- the shapes: each draws its outline around (0,0) in a w x h pixel box and calls pen.fill(1 | 2) ----
+  const vp = (k, w, h, pts) => { k.moveTo(pts[0][0] * w, pts[0][1] * h); for (let i = 1; i < pts.length; i++) k.lineTo(pts[i][0] * w, pts[i][1] * h); k.closePath(); };
+  const vstar = (k, w, h, n, ri, x = 0, y = 0, s = 1) => { for (let i = 0; i < n * 2; i++) { const a = -Math.PI / 2 + i * Math.PI / n, r = (i & 1 ? ri : 1) * 0.5 * s; const px = (x + Math.cos(a) * r) * w, py = (y + Math.sin(a) * r) * h; i ? k.lineTo(px, py) : k.moveTo(px, py); } k.closePath(); };
+  const vell = (k, w, h, x, y, rx, ry, ccw) => { k.moveTo((x + rx) * w, y * h); k.ellipse(x * w, y * h, Math.max(0.1, rx * w), Math.max(0.1, ry * h), 0, 0, Math.PI * 2, !!ccw); };
+  const vrr = (k, x, y, w, h, r) => { r = Math.min(r, w / 2, h / 2); k.moveTo(x + r, y); k.arcTo(x + w, y, x + w, y + h, r); k.arcTo(x + w, y + h, x, y + h, r); k.arcTo(x, y + h, x, y, r); k.arcTo(x, y, x + w, y, r); k.closePath(); };
+  const vrnd = s => () => (s = (s * 16807) % 2147483647) / 2147483647;
+  // [name, category, default width m, default height m, draw(k, w, h, pen)]
+  const VIN_SH = {
+    rect: ['Block', 'shapes', 0.8, 0.5, (k, w, h, p) => { k.rect(-w / 2, -h / 2, w, h); p.fill(1); }],
+    rrect: ['Rounded', 'shapes', 0.8, 0.5, (k, w, h, p) => { vrr(k, -w / 2, -h / 2, w, h, Math.min(w, h) * 0.28); p.fill(1); }],
+    circle: ['Circle', 'shapes', 0.6, 0.6, (k, w, h, p) => { vell(k, w, h, 0, 0, 0.5, 0.5); p.fill(1); }],
+    ring: ['Ring', 'shapes', 0.6, 0.6, (k, w, h, p) => { vell(k, w, h, 0, 0, 0.5, 0.5); vell(k, w, h, 0, 0, 0.36, 0.36, true); p.fill(1); }],
+    tri: ['Triangle', 'shapes', 0.6, 0.52, (k, w, h, p) => { vp(k, w, h, [[0, -0.5], [0.5, 0.5], [-0.5, 0.5]]); p.fill(1); }],
+    diamond: ['Diamond', 'shapes', 0.5, 0.7, (k, w, h, p) => { vp(k, w, h, [[0, -0.5], [0.5, 0], [0, 0.5], [-0.5, 0]]); p.fill(1); }],
+    hex: ['Hexagon', 'shapes', 0.6, 0.52, (k, w, h, p) => { vp(k, w, h, [[-0.25, -0.5], [0.25, -0.5], [0.5, 0], [0.25, 0.5], [-0.25, 0.5], [-0.5, 0]]); p.fill(1); }],
+    star: ['Star', 'shapes', 0.6, 0.6, (k, w, h, p) => { vstar(k, w, h, 5, 0.4); p.fill(1); }],
+    burst: ['Burst', 'shapes', 0.6, 0.6, (k, w, h, p) => { vstar(k, w, h, 14, 0.72); p.fill(1); }],
+    chevron: ['Chevron', 'shapes', 0.5, 0.6, (k, w, h, p) => { vp(k, w, h, [[-0.5, -0.5], [-0.05, -0.5], [0.5, 0], [-0.05, 0.5], [-0.5, 0.5], [0.05, 0]]); p.fill(1); }],
+    arrow: ['Arrow', 'shapes', 0.9, 0.45, (k, w, h, p) => { vp(k, w, h, [[-0.5, -0.17], [0.12, -0.17], [0.12, -0.5], [0.5, 0], [0.12, 0.5], [0.12, 0.17], [-0.5, 0.17]]); p.fill(1); }],
+    heart: ['Heart', 'shapes', 0.5, 0.46, (k, w, h, p) => { k.moveTo(0, 0.5 * h); k.bezierCurveTo(-0.55 * w, 0.05 * h, -0.6 * w, -0.5 * h, -0.25 * w, -0.5 * h); k.bezierCurveTo(-0.08 * w, -0.5 * h, 0, -0.38 * h, 0, -0.26 * h); k.bezierCurveTo(0, -0.38 * h, 0.08 * w, -0.5 * h, 0.25 * w, -0.5 * h); k.bezierCurveTo(0.6 * w, -0.5 * h, 0.55 * w, 0.05 * h, 0, 0.5 * h); k.closePath(); p.fill(1); }],
+    bolt: ['Lightning', 'shapes', 0.4, 0.8, (k, w, h, p) => { vp(k, w, h, [[0.12, -0.5], [-0.4, 0.08], [-0.02, 0.08], [-0.16, 0.5], [0.4, -0.12], [0.02, -0.12]]); p.fill(1); }],
+    crown: ['Crown', 'shapes', 0.6, 0.45, (k, w, h, p) => { vp(k, w, h, [[-0.5, 0.5], [-0.5, -0.32], [-0.25, 0.04], [0, -0.5], [0.25, 0.04], [0.5, -0.32], [0.5, 0.5]]); p.fill(1); }],
+    bar: ['Stripe', 'stripes', 3.6, 0.12, (k, w, h, p) => { k.rect(-w / 2, -h / 2, w, h); p.fill(1); }],
+    dual: ['Racing stripes', 'stripes', 4.6, 0.62, (k, w, h, p) => { k.rect(-w / 2, -h / 2, w, h * 0.38); k.rect(-w / 2, h / 2 - h * 0.38, w, h * 0.38); p.fill(1); }],
+    pin: ['Pinstripe', 'stripes', 3.6, 0.07, (k, w, h, p) => { k.rect(-w / 2, -h / 2, w, h * 0.3); k.rect(-w / 2, h / 2 - h * 0.3, w, h * 0.3); p.fill(1); }],
+    slash: ['Slash', 'stripes', 1.2, 0.5, (k, w, h, p) => { vp(k, w, h, [[-0.2, -0.5], [0.5, -0.5], [0.2, 0.5], [-0.5, 0.5]]); p.fill(1); }],
+    taper: ['Swoosh', 'stripes', 3.4, 0.4, (k, w, h, p) => { k.moveTo(-0.5 * w, -0.5 * h); k.quadraticCurveTo(0.05 * w, -0.42 * h, 0.5 * w, 0.06 * h); k.quadraticCurveTo(0.02 * w, -0.05 * h, -0.5 * w, 0.5 * h); k.closePath(); p.fill(1); }],
+    speed: ['Speed lines', 'stripes', 2.2, 0.4, (k, w, h, p) => { for (const [y, l, t] of [[-0.36, 1, 0.22], [0, 0.78, 0.2], [0.36, 0.56, 0.18]]) { k.moveTo(-0.5 * w, (y - t / 2) * h); k.lineTo((-0.5 + l) * w, y * h); k.lineTo(-0.5 * w, (y + t / 2) * h); k.closePath(); } p.fill(1); }],
+    hockey: ['Hockey stick', 'stripes', 3.2, 0.4, (k, w, h, p) => { vp(k, w, h, [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [0.42, 0.5], [0.42, -0.18], [-0.5, -0.18]]); p.fill(1); }],
+    wave: ['Wave', 'stripes', 3.2, 0.3, (k, w, h, p) => { const n = 48; for (let i = 0; i <= n; i++) { const x = -0.5 + i / n; k[i ? 'lineTo' : 'moveTo'](x * w, (Math.sin(x * Math.PI * 4) * 0.3 - 0.12) * h); } for (let i = n; i >= 0; i--) { const x = -0.5 + i / n; k.lineTo(x * w, (Math.sin(x * Math.PI * 4) * 0.3 + 0.12) * h); } k.closePath(); p.fill(1); }],
+    check: ['Checkered', 'stripes', 3.2, 0.24, (k, w, h, p) => { const rows = 3, sq = h / rows, cols = Math.max(2, Math.round(w / sq)), sw = w / cols; for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) if ((r + c) & 1) k.rect(-w / 2 + c * sw, -h / 2 + r * sq, sw + 0.3, sq + 0.3); p.fill(1); }],
+    fade: ['Fade panel', 'stripes', 2.4, 0.6, (k, w, h, p) => { k.rect(-w / 2, -h / 2, w, h); p.fill(1); }],
+    flames: ['Flames', 'graphics', 1.9, 0.55, (k, w, h, p) => {
+      k.moveTo(-0.5 * w, -0.42 * h); k.lineTo(-0.36 * w, -0.42 * h); k.lineTo(-0.36 * w, 0.42 * h); k.lineTo(-0.5 * w, 0.42 * h); k.closePath();
+      for (const [y, l, c] of [[-0.3, 0.86, -0.16], [-0.12, 0.62, 0.1], [0.04, 1, -0.12], [0.2, 0.7, 0.14], [0.34, 0.5, -0.08]]) {
+        const x0 = -0.5, tx = x0 + l, ty = y + c; k.moveTo(x0 * w, (y - 0.13) * h);
+        k.bezierCurveTo((x0 + l * 0.35) * w, (y - 0.2) * h, (x0 + l * 0.72) * w, (ty - 0.12) * h, tx * w, ty * h);
+        k.bezierCurveTo((x0 + l * 0.6) * w, (y + 0.02) * h, (x0 + l * 0.3) * w, (y + 0.2) * h, x0 * w, (y + 0.13) * h); k.closePath();
+      } p.fill(1); }],
+    tribal: ['Tribal', 'graphics', 1.6, 0.6, (k, w, h, p) => { vp(k, w, h, [[-0.5, 0.1], [-0.2, -0.2], [-0.05, -0.5], [0.0, -0.16], [0.2, -0.36], [0.16, -0.06], [0.5, -0.2], [0.3, 0.04], [0.12, 0.12], [0.36, 0.5], [0.02, 0.24], [-0.16, 0.32], [-0.1, 0.12]]); p.fill(1); }],
+    splat: ['Splatter', 'graphics', 1.0, 0.8, (k, w, h, p) => { const R = vrnd(77); vell(k, w, h, 0, 0, 0.26, 0.28); for (let i = 0; i < 16; i++) { const a = R() * Math.PI * 2, d = 0.22 + R() * 0.26, r = 0.02 + R() * 0.07; vell(k, w, h, Math.cos(a) * d, Math.sin(a) * d, r, r); vell(k, w, h, Math.cos(a) * d * 0.7, Math.sin(a) * d * 0.7, r * 0.8, r * 0.8); } p.fill(1); }],
+    claws: ['Claw marks', 'graphics', 0.9, 0.9, (k, w, h, p) => { for (const o of [-0.28, 0, 0.28]) { k.moveTo((o - 0.22) * w, -0.5 * h); k.quadraticCurveTo((o + 0.08) * w, -0.05 * h, (o + 0.14) * w, 0.5 * h); k.quadraticCurveTo((o + 0.0) * w, -0.02 * h, (o - 0.13) * w, -0.48 * h); k.closePath(); } p.fill(1); }],
+    holes: ['Bullet holes', 'graphics', 0.9, 0.6, (k, w, h, p) => { const R = vrnd(31); for (let i = 0; i < 5; i++) { const x = -0.4 + R() * 0.8, y = -0.35 + R() * 0.7, r = 0.05 + R() * 0.03, s = Math.min(w, h); k.moveTo(x * w + r * s * 1.6, y * h); k.arc(x * w, y * h, r * s * 1.6, 0, Math.PI * 2); k.moveTo(x * w + r * s * 0.8, y * h); k.arc(x * w, y * h, r * s * 0.8, 0, Math.PI * 2, true);
+      for (let j = 0; j < 6; j++) { const a = j * 1.05 + R(), l = r * s * (2.2 + R() * 2); k.moveTo(x * w + Math.cos(a) * r * s * 1.5, y * h + Math.sin(a) * r * s * 1.5); k.lineTo(x * w + Math.cos(a + 0.08) * l, y * h + Math.sin(a + 0.08) * l); k.lineTo(x * w + Math.cos(a + 0.2) * r * s * 1.5, y * h + Math.sin(a + 0.2) * r * s * 1.5); k.closePath(); } } p.fill(1); }],
+    stars: ['Star cluster', 'graphics', 1.0, 0.6, (k, w, h, p) => { for (const [x, y, s] of [[-0.3, -0.1, 0.5], [0.05, 0.12, 0.4], [0.3, -0.22, 0.3], [0.38, 0.28, 0.2], [-0.05, -0.34, 0.2]]) vstar(k, w, h, 5, 0.42, x, y, s); p.fill(1); }],
+    skull: ['Skull', 'graphics', 0.5, 0.6, (k, w, h, p) => { vell(k, w, h, 0, -0.12, 0.44, 0.38); k.rect(-0.24 * w, 0.12 * h, 0.48 * w, 0.38 * h); vell(k, w, h, -0.17, -0.08, 0.12, 0.13, true); vell(k, w, h, 0.17, -0.08, 0.12, 0.13, true); k.moveTo(0, 0.06 * h); k.lineTo(-0.06 * w, 0.18 * h); k.lineTo(0.06 * w, 0.18 * h); k.closePath(); for (const x of [-0.12, 0, 0.12]) k.rect((x - 0.025) * w, 0.32 * h, 0.05 * w, 0.18 * h); p.fill(1, 'evenodd'); }],
+    dollar: ['Money sign', 'graphics', 0.4, 0.6, (k, w, h, p) => { p.text('$', 0, 0, 0, w, h, 1); }],
+    glitch: ['Glitch G', 'logos', 0.6, 0.6, (k, w, h, p) => { p.text('G', 1, -0.05 * w, 0, w * 0.9, h, 2); p.text('G', 1, 0.03 * w, 0, w * 0.9, h, 1); }],
+    mw: ['Murda Worth', 'logos', 1.6, 0.4, (k, w, h, p) => { p.text('MURDA WORTH', 1, 0, -0.12 * h, w, h * 0.62, 1); k.rect(-0.5 * w, 0.32 * h, w, 0.12 * h); p.fill(1); p.text('STREET RACING', 2, 0, 0.38 * h, w * 0.5, h * 0.1, 2); }],
+    texas: ['Texas', 'logos', 0.7, 0.66, (k, w, h, p) => { vp(k, w, h, [[-0.5, -0.06], [-0.24, -0.06], [-0.24, -0.5], [-0.08, -0.5], [-0.08, -0.18], [0.1, -0.14], [0.3, -0.12], [0.46, -0.1], [0.5, 0.12], [0.44, 0.2], [0.3, 0.3], [0.16, 0.38], [0.12, 0.5], [0.0, 0.46], [-0.08, 0.3], [-0.2, 0.18], [-0.3, 0.12], [-0.38, 0.18], [-0.46, 0.06]]); p.fill(1); }],
+    lone: ['Lone star', 'logos', 0.6, 0.6, (k, w, h, p) => { vell(k, w, h, 0, 0, 0.5, 0.5); p.fill(1); vstar(k, w, h, 5, 0.4, 0, 0.02, 0.78); p.fill(2); }],
+    longhorn: ['Longhorn', 'logos', 1.0, 0.45, (k, w, h, p) => { k.moveTo(-0.5 * w, -0.42 * h); k.quadraticCurveTo(-0.3 * w, -0.02 * h, -0.1 * w, -0.12 * h); k.lineTo(-0.12 * w, 0.06 * h); k.quadraticCurveTo(-0.34 * w, 0.06 * h, -0.5 * w, -0.42 * h); k.closePath();
+      k.moveTo(0.5 * w, -0.42 * h); k.quadraticCurveTo(0.3 * w, -0.02 * h, 0.1 * w, -0.12 * h); k.lineTo(0.12 * w, 0.06 * h); k.quadraticCurveTo(0.34 * w, 0.06 * h, 0.5 * w, -0.42 * h); k.closePath();
+      vp(k, w, h, [[-0.13, -0.2], [0.13, -0.2], [0.11, 0.2], [0.04, 0.5], [-0.04, 0.5], [-0.11, 0.2]]); p.fill(1); }],
+    stopsix: ['Stop Six', 'logos', 0.6, 0.7, (k, w, h, p) => { k.moveTo(-0.5 * w, -0.5 * h); k.lineTo(0.5 * w, -0.5 * h); k.lineTo(0.5 * w, 0.05 * h); k.quadraticCurveTo(0.45 * w, 0.38 * h, 0, 0.5 * h); k.quadraticCurveTo(-0.45 * w, 0.38 * h, -0.5 * w, 0.05 * h); k.closePath(); p.fill(1); p.text('STOP', 0, 0, -0.22 * h, w * 0.74, h * 0.2, 2); p.text('SIX', 0, 0, 0.1 * h, w * 0.6, h * 0.32, 2); }],
+    racing: ['Glitch Racing', 'logos', 1.4, 0.42, (k, w, h, p) => { vp(k, w, h, [[-0.44, -0.5], [0.5, -0.5], [0.44, 0.5], [-0.5, 0.5]]); p.fill(1); p.text('GLITCH RACING', 1, 0, 0, w * 0.78, h * 0.5, 2); }],
+    ironline: ['Ironline Dragway', 'logos', 0.7, 0.7, (k, w, h, p) => { vell(k, w, h, 0, 0, 0.5, 0.5); vell(k, w, h, 0, 0, 0.42, 0.42, true); p.fill(1); p.text('IRONLINE', 2, 0, -0.1 * h, w * 0.6, h * 0.18, 1); p.text('DRAGWAY', 2, 0, 0.14 * h, w * 0.5, h * 0.13, 1); }],
+    n817: ['817 roundel', 'logos', 0.6, 0.6, (k, w, h, p) => { vell(k, w, h, 0, 0, 0.5, 0.5); p.fill(1); p.text('817', 0, 0, 0, w * 0.62, h * 0.4, 2); }],
+    cowtown: ['Cowtown', 'logos', 1.2, 0.36, (k, w, h, p) => { vstar(k, w, h, 5, 0.4, -0.4, 0, 0.9 * h / w > 1 ? 0.6 : 0.62); p.fill(2); p.text('COWTOWN', 1, 0.1 * w, 0, w * 0.76, h * 0.62, 1); }],
+  };
+  const VIN_CATS = [['presets', 'Presets'], ['shapes', 'Shapes'], ['stripes', 'Stripes'], ['graphics', 'Graphics'], ['logos', 'Logos'], ['text', 'Text']];
+  // presets: a few layers placed for this car's size (B = the car's box)
+  const vinNew = (id, z, o) => { const S0 = VIN_SH[id]; return Object.assign({ k: 's', id, tx: '', z, x: 0.5, y: 0.5, w: S0 ? S0[2] : 1, h: S0 ? S0[3] : 1, r: 0, c: '#ffffff', c2: '#111111', b: 0, f: 0, fl: id === 'fade' ? 1 : 0, o: 1, fx: 0, m: 0 }, o || {}); };
+  const vinText = (tx, font, z, o) => Object.assign({ k: 't', id: font, tx, z, x: 0.5, y: 0.5, w: 1, h: 0.16, r: 0, c: '#ffffff', c2: '#111111', b: 0, f: 0, fl: 0, o: 1, fx: 0, m: 0 }, o || {});
+  const VIN_PRE = [
+    ['Racing stripes', 'dual', B => [vinNew('dual', 2, { w: B.L * 1.04, h: 0.6 }), vinNew('dual', 3, { w: B.H * 1.1, h: 0.6, r: 90 }), vinNew('dual', 4, { w: B.H * 1.1, h: 0.6, r: 90 })]],
+    ['Side stripe', 'bar', B => [vinNew('pin', 0, { w: B.L * 0.86, h: 0.08, y: 0.5, m: 1 })]],
+    ['Hockey stick', 'hockey', B => [vinNew('hockey', 0, { w: B.L * 0.62, h: 0.34, x: 0.6, y: 0.48, c: '#111111', m: 1 })]],
+    ['Hot rod flames', 'flames', B => [vinNew('flames', 0, { w: Math.min(2.2, B.L * 0.42), h: 0.5, x: 0.22, y: 0.42, c: '#ff6a00', c2: '#ffe14a', b: 1, m: 1 }), vinNew('flames', 2, { w: Math.min(1.5, B.L * 0.3), h: B.W * 0.7, x: 0.84, y: 0.5, r: 180, c: '#ff6a00', c2: '#ffe14a', b: 1 })]],
+    ['Glitch Racing', 'racing', B => [vinNew('taper', 0, { w: B.L * 0.92, h: 0.42, x: 0.5, y: 0.34, c: '#ffb636', m: 1 }), vinText('GLITCH RACING', 1, 0, { w: Math.min(1.5, B.L * 0.3), h: 0.14, x: 0.7, y: 0.6, c: '#ff3d7f', c2: '#111111', b: 1, m: 1 }), vinNew('glitch', 2, { w: 0.6, h: 0.6, x: 0.8, r: -90, c: '#ffb636', c2: '#36e0ff' }), vinNew('n817', 0, { w: 0.46, h: 0.46, x: 0.4, y: 0.5, c: '#ffffff', c2: '#111111', m: 1 })]],
+    ['Two-tone fade', 'fade', B => [vinNew('fade', 0, { w: B.L * 1.05, h: B.H * 0.42, y: 0.22, c: '#0b0b0d', fl: 1, m: 1, fx: 1 })]],
+    ['Checkered band', 'check', B => [vinNew('check', 0, { w: B.L * 0.94, h: 0.18, y: 0.3, c: '#0b0b0d', m: 1 })]],
+    ['Drift tribal', 'tribal', B => [vinNew('tribal', 0, { w: 1.5, h: 0.55, x: 0.78, y: 0.42, c: '#9a3cff', m: 1 })]],
+    ['Race number', 'n817', B => [vinNew('circle', 0, { w: 0.62, h: 0.62, x: 0.48, y: 0.46, c: '#ffffff', m: 1 }), vinText('17', 0, 0, { w: 0.3, h: 0.4, x: 0.48, y: 0.46, c: '#0b0b0d', m: 1 }), vinNew('circle', 2, { w: 0.7, h: 0.7, x: 0.46, c: '#ffffff' }), vinText('17', 0, 2, { w: 0.34, h: 0.44, x: 0.46, r: -90, c: '#0b0b0d' })]],
+  ];
+
+  // ---- painting a design into its atlas ----
+  function vinLayout(B, AW) {
+    const pad = Math.max(4, Math.round(AW / 128)), k = (AW - 2 * pad) / B.L, R = []; let y = pad;
+    R[0] = [pad, y, B.L * k, B.H * k]; y += B.H * k + pad; R[1] = [pad, y, B.L * k, B.H * k]; y += B.H * k + pad; R[2] = [pad, y, B.L * k, B.W * k]; y += B.W * k + pad;
+    const fk = Math.min(k, (AW - 3 * pad) / 2 / B.W); R[3] = [pad, y, B.W * fk, B.H * fk]; R[4] = [2 * pad + B.W * fk, y, B.W * fk, B.H * fk]; y += B.H * fk + pad;
+    return { AW, AH: Math.ceil(y / 8) * 8, R: R.map(r => r.map(v => Math.round(v))) };
+  }
+  let VIN_WEAVE = null;
+  function vinWeave(k) {
+    if (!VIN_WEAVE) { const c = VIN_WEAVE = document.createElement('canvas'); c.width = c.height = 8; const x = c.getContext('2d');
+      for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) { const g = x.createLinearGradient(i * 4, j * 4, i * 4 + ((i + j) & 1 ? 4 : 0), j * 4 + ((i + j) & 1 ? 0 : 4)); g.addColorStop(0, (i + j) & 1 ? '#2a2c31' : '#121316'); g.addColorStop(1, (i + j) & 1 ? '#17181b' : '#34363c'); x.fillStyle = g; x.fillRect(i * 4, j * 4, 4, 4); } }
+    return k.createPattern(VIN_WEAVE, 'repeat');
+  }
+  const vinRGBA = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${n >> 8 & 255},${n & 255},${a})`; };
+  const vinFinCss = f => { const F = VIN_FIN[f] || VIN_FIN[0]; return `rgb(${Math.round(F[1] * 255)},${Math.round(F[2] * 255)},${Math.round(F[3] * 255)})`; };
+  const vinFontCss = (i, px) => { const F = VIN_FONTS[i] || VIN_FONTS[0]; return `${F[2]}${px}px ${F[1]}`; };
+  function vinFontWait(i) {
+    const css = vinFontCss(i, 60); try { if (!document.fonts || document.fonts.check(css)) return; } catch (e) { return; }
+    const key = 'f' + i; if (VIN[key]) return; VIN[key] = 1;
+    document.fonts.load(css).then(() => { VIN.fontGen++; if (VIN.on) { VIN.dirty = true; VIN.thumbs.clear(); vinRender(); } for (const m of VIN_LIVE) { const U = m.userData; if (U.vinC) { U.vinKey = ''; try { vinApply(m, U.vinC); } catch (e) {} } } }, () => {});
+  }
+  // the pen a shape draws with: fill(1) is the main color, fill(2) the 2nd color; on the finish atlas both are the finish
+  function vinPen(k, L, mode, kpm, w, h) {
+    const fin = mode === 'm' ? vinFinCss(L.f) : null, bw = Math.max(1.5, 0.018 * kpm), ow = Math.max(1.5, 0.026 * kpm);
+    const style = (ci, x0, x1) => { const hex = ci === 2 ? L.c2 : L.c; if (mode === 'm') return fin; if (L.fl === 1 && ci === 1) { const g = k.createLinearGradient(x0, 0, x1, 0); g.addColorStop(0, vinRGBA(hex, 1)); g.addColorStop(0.15, vinRGBA(hex, 1)); g.addColorStop(1, vinRGBA(hex, 0)); return g; } return hex; };
+    const carbon = ci => mode === 'c' && ci === 1 && L.f === 5;
+    return {
+      fill(ci, rule) {
+        k.lineJoin = 'round'; k.lineCap = 'round';
+        if (L.b && ci === 1 && L.fl !== 2) { k.strokeStyle = mode === 'm' ? fin : L.c2; k.lineWidth = bw * 2; k.stroke(); }
+        if (L.fl === 2 && ci === 1) { k.strokeStyle = mode === 'm' ? fin : L.c; k.lineWidth = ow; if (L.b) { k.save(); k.strokeStyle = mode === 'm' ? fin : L.c2; k.lineWidth = ow + bw * 2; k.stroke(); k.restore(); } k.stroke(); }
+        else if (carbon(ci)) { k.fillStyle = vinWeave(k); k.fill(rule || 'nonzero'); k.save(); k.globalAlpha *= 0.42; k.fillStyle = L.c; k.fill(rule || 'nonzero'); k.restore(); }
+        else { k.fillStyle = style(ci, -w / 2, w / 2); k.fill(rule || 'nonzero'); }
+        k.beginPath();
+      },
+      text(str, font, cx, cy, bw2, bh, ci) {
+        if (!str) return; vinFontWait(font); k.save(); k.font = vinFontCss(font, 120); k.textAlign = 'left'; k.textBaseline = 'alphabetic';
+        const m = k.measureText(str), l = m.actualBoundingBoxLeft || 0, r = m.actualBoundingBoxRight || m.width, a = m.actualBoundingBoxAscent || 88, d = m.actualBoundingBoxDescent || 4;
+        const tw = Math.max(1, l + r), th = Math.max(1, a + d), sx = bw2 / tw, sy = bh / th, s = (sx + sy) / 2;
+        k.translate(cx, cy); k.scale(sx, sy); const x0 = (l - r) / 2, y0 = (a - d) / 2; k.lineJoin = 'round';
+        if (L.b && ci === 1) { k.strokeStyle = mode === 'm' ? fin : L.c2; k.lineWidth = bw * 2 / s; k.strokeText(str, x0, y0); }
+        if (L.fl === 2 && ci === 1) { k.strokeStyle = mode === 'm' ? fin : L.c; k.lineWidth = ow / s; k.strokeText(str, x0, y0); }
+        else if (carbon(ci)) { k.fillStyle = vinWeave(k); k.fillText(str, x0, y0); k.globalAlpha *= 0.42; k.fillStyle = L.c; k.fillText(str, x0, y0); }
+        else { k.fillStyle = style(ci, -tw / 2, tw / 2); k.fillText(str, x0, y0); }
+        k.restore();
+      },
+    };
+  }
+  function vinShape(k, L, wpx, hpx, mode, kpm) {
+    const p = vinPen(k, L, mode, kpm, wpx, hpx); k.beginPath();
+    if (L.k === 't') { p.text(L.tx || '', L.id | 0, 0, 0, wpx, hpx, 1); return; }
+    const S0 = VIN_SH[L.id]; if (S0) S0[4](k, wpx, hpx, p);
+  }
+  // where a layer lands: itself, and its mirror (other side for the sides; across the middle for top, front and rear)
+  function vinInst(L) {
+    const a = [[L.z, L.x, L.y, L.r, L.fx ? 1 : 0, 0]]; if (!L.m) return a; const t = L.k === 't' || (VIN_SH[L.id] && (VIN_SH[L.id][1] === 'logos' || L.id === 'dollar'));   // words and logos never read backwards
+    if (L.z < 2) a.push([1 - L.z, 1 - L.x, L.y, -L.r, t ? (L.fx ? 1 : 0) : (L.fx ? 0 : 1), 0]);
+    else if (L.z === 2) a.push([2, L.x, 1 - L.y, -L.r, L.fx ? 1 : 0, t ? 0 : 1]);
+    else a.push([L.z, 1 - L.x, L.y, -L.r, t ? (L.fx ? 1 : 0) : (L.fx ? 0 : 1), 0]);
+    return a;
+  }
+  function vinPaint(cc, mc, layers, B, lay, sel) {
+    const kc = cc.getContext('2d'), km = mc.getContext('2d'), sm = mc.width / cc.width;
+    kc.setTransform(1, 0, 0, 1, 0, 0); kc.clearRect(0, 0, cc.width, cc.height);
+    km.setTransform(1, 0, 0, 1, 0, 0); km.globalAlpha = 1; km.fillStyle = vinFinCss(0); km.fillRect(0, 0, mc.width, mc.height);
+    layers.forEach((L, li) => {
+      for (const [z, s, t, r, fx, fy] of vinInst(L)) {
+        const R = lay.R[z], D = vinDim(B, z), kpm = R[2] / D[0], w = L.w * kpm, h = L.h * (R[3] / D[1]);
+        for (const [k, sc, mode] of [[kc, 1, 'c'], [km, sm, 'm']]) {
+          k.save(); k.setTransform(sc, 0, 0, sc, 0, 0); k.beginPath(); k.rect(R[0], R[1], R[2], R[3]); k.clip();
+          k.translate(R[0] + s * R[2], R[1] + (1 - t) * R[3]); k.rotate(-r * Math.PI / 180); k.scale(fx ? -1 : 1, fy ? -1 : 1);
+          k.globalAlpha = clamp(L.o == null ? 1 : L.o, 0.05, 1); vinShape(k, L, w, h, mode, kpm);
+          if (mode === 'c' && li === sel) { k.globalAlpha = 1; k.setLineDash([10, 7]); k.lineWidth = 3; k.strokeStyle = '#ffb636'; k.strokeRect(-w / 2 - 5, -h / 2 - 5, w + 10, h + 10); k.setLineDash([]); k.strokeStyle = '#ff3d7f'; k.lineWidth = 1.5; k.strokeRect(-w / 2 - 8, -h / 2 - 8, w + 16, h + 16); }
+          k.restore();
+        }
+      }
+    });
+  }
+
+  // ---- textures: one pair per design, shared by every car wearing it ----
+  function vinSize(big) {
+    const t = (window.__gfx && window.__gfx.tier) || (phone ? 'low' : 'high'); let s = big ? (t === 'ultra' ? 2048 : 1024) : (t === 'ultra' ? 1024 : 512);
+    try { if (MEM.lvl) s = Math.max(256, s >> 1); } catch (e) {} return s;
+  }
+  function vinTexPair(B, layers, AW, live) {
+    const lay = vinLayout(B, AW), cc = document.createElement('canvas'), mc = document.createElement('canvas');
+    cc.width = lay.AW; cc.height = lay.AH; mc.width = lay.AW >> 2; mc.height = lay.AH >> 2;
+    vinPaint(cc, mc, layers, B, lay, live ? VIN.sel : -1);
+    const c = new THREE.CanvasTexture(cc), m = new THREE.CanvasTexture(mc);
+    c.premultiplyAlpha = true; c.anisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), phone ? 2 : 4); m.anisotropy = 1;
+    if (!live) { c.onUpdate = () => { cc.width = cc.height = 1; }; m.onUpdate = () => { mc.width = mc.height = 1; }; }   // freed once it's on the GPU
+    return { c, m, cc, mc, lay, users: new Set(), idle: 0 };
+  }
+  function vinTexGet(key, B, layers, AW) { let T = VIN_TEX.get(key); if (!T) { T = vinTexPair(B, layers, AW, false); T.key = key; VIN_TEX.set(key, T); } T.idle = 0; return T; }
+  const vinRooted = m => { let o = m; while (o.parent) o = o.parent; return !!o.isScene && o !== m; };
+  function vinGC() {
+    const now = performance.now();
+    for (const m of VIN_LIVE) if (!vinRooted(m)) { VIN_LIVE.delete(m); const U = m.userData; if (U.vinT) U.vinT.users.delete(m); }
+    for (const [k, T] of VIN_TEX) {
+      for (const m of T.users) if (!vinRooted(m) || m.userData.vinT !== T) T.users.delete(m);
+      if (T.users.size) { T.idle = 0; continue; }
+      if (!T.idle) T.idle = now; else if (now - T.idle > (phone ? 8000 : 20000)) { T.c.dispose(); T.m.dispose(); VIN_TEX.delete(k); }
+    }
+  }
+  setInterval(() => { try { vinGC(); } catch (e) {} }, 3000);
+
+  // ---- the paint shader: project the five views onto the body, under the clear coat ----
+  const VIN_BLANK = (() => { const t = new THREE.DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1); t.needsUpdate = true; t.userData = { keep: 1 }; return t; })();
+  function vinShader(mat) {
+    if (mat.userData.vinU) return mat.userData.vinU;
+    const U = mat.userData.vinU = { vinA: { value: VIN_BLANK }, vinM: { value: VIN_BLANK }, vinMin: { value: new THREE.Vector3() }, vinSz: { value: new THREE.Vector3(1, 1, 1) }, vinR: { value: [0, 1, 2, 3, 4].map(() => new THREE.Vector4()) }, vinOn: { value: 0 } };
+    const ob = mat.onBeforeCompile, ok = mat.customProgramCacheKey;
+    mat.onBeforeCompile = function (sh, r) {
+      if (ob) ob.call(this, sh, r);
+      Object.assign(sh.uniforms, U);
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 vpos;\nattribute vec3 vnrm;\nvarying vec3 vVP;\nvarying vec3 vVN;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\n  vVP = vpos; vVN = vnrm;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+uniform sampler2D vinA; uniform sampler2D vinM; uniform vec3 vinMin; uniform vec3 vinSz; uniform vec4 vinR[ 5 ]; uniform float vinOn;
+varying vec3 vVP; varying vec3 vVN;
+vec2 vinUV( vec4 r, vec2 st ) { st = clamp( st, 0.0, 1.0 ); return vec2( r.x + st.x * r.z, r.y - ( 1.0 - st.y ) * r.w ); }
+vec4 vinTx( vec2 uv ) { vec4 t = texture2D( vinA, uv ); vec3 c = t.rgb / max( t.a, 1e-4 ); c = pow( c, vec3( 2.2 ) ); return vec4( c * t.a, t.a ); }`)
+        .replace('void main() {', 'void main() {\n  vec4 vinC = vec4( 0.0 ); vec3 vinF = vec3( 0.0 );')
+        .replace(/#include <color_fragment>/.test(sh.fragmentShader) ? '#include <color_fragment>' : '#include <roughnessmap_fragment>', m0 => (m0 === '#include <color_fragment>' ? m0 + '\n' : '') + `
+  if ( vinOn > 0.5 ) {
+    vec3 q = ( vVP - vinMin ) / vinSz; vec3 qi = step( vec3( -0.004 ), q ) * step( q, vec3( 1.004 ) );
+    float nl = length( vVN ); vec3 n = vVN / max( nl, 1e-4 ); float inb = qi.x * qi.y * qi.z * step( 0.01, nl );
+    float w0 = smoothstep( 0.3, 0.8, -n.z ), w1 = smoothstep( 0.3, 0.8, n.z ), w2 = smoothstep( 0.3, 0.8, n.y ), w3 = smoothstep( 0.3, 0.8, n.x ), w4 = smoothstep( 0.3, 0.8, -n.x );
+    float ws = w0 + w1 + w2 + w3 + w4;
+    vec2 u0 = vinUV( vinR[ 0 ], vec2( 1.0 - q.x, q.y ) ), u1 = vinUV( vinR[ 1 ], q.xy ), u2 = vinUV( vinR[ 2 ], vec2( q.x, 1.0 - q.z ) ), u3 = vinUV( vinR[ 3 ], vec2( 1.0 - q.z, q.y ) ), u4 = vinUV( vinR[ 4 ], vec2( q.z, q.y ) );
+    vinC = ( vinTx( u0 ) * w0 + vinTx( u1 ) * w1 + vinTx( u2 ) * w2 + vinTx( u3 ) * w3 + vinTx( u4 ) * w4 ) * ( inb / max( ws, 1.0 ) );
+    vinF = ( texture2D( vinM, u0 ).rgb * w0 + texture2D( vinM, u1 ).rgb * w1 + texture2D( vinM, u2 ).rgb * w2 + texture2D( vinM, u3 ).rgb * w3 + texture2D( vinM, u4 ).rgb * w4 ) / max( ws, 1e-4 );
+    diffuseColor.rgb = diffuseColor.rgb * ( 1.0 - vinC.a ) + vinC.rgb;
+  }
+` + (m0 === '#include <color_fragment>' ? '' : m0))
+        .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
+  if ( vinC.a > 0.001 ) { roughnessFactor = mix( roughnessFactor, vinF.r, vinC.a ); metalnessFactor = mix( metalnessFactor, vinF.g, vinC.a ); }`)
+        .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
+  #ifdef CLEARCOAT
+  if ( vinC.a > 0.001 ) { material.clearcoat = mix( material.clearcoat, vinF.b, vinC.a ); material.clearcoatRoughness = mix( material.clearcoatRoughness, clamp( 0.04 + vinF.r * 0.6, 0.0525, 1.0 ), vinC.a ); }
+  #endif`);
+    };
+    mat.customProgramCacheKey = function () { return (ok ? ok.call(this) : '') + '|vinyl1'; };
+    mat.needsUpdate = true;
+    return U;
+  }
+  function vinBind(u, T, B) {
+    const L = T.lay; u.vinA.value = T.c; u.vinM.value = T.m; u.vinMin.value.copy(B.min); u.vinSz.value.set(B.L, B.H, B.W);
+    L.R.forEach((r, i) => u.vinR.value[i].set(r[0] / L.AW, 1 - r[1] / L.AH, r[2] / L.AW, r[3] / L.AH)); u.vinOn.value = 1;
+  }
+
+  // ---- a car's painted body: which meshes take vinyl, and their spot in the car's own frame with every panel shut ----
+  function vinMeshes(m) {
+    const U = m.userData; if (U.vinMs && U.vinMat === U.paint) return U.vinMs;
+    const skip = new Set(), mark = g => { if (g) g.traverse(o => skip.add(o)); };
+    (U.wheels || []).forEach(mark); if (U.eng) Object.values(U.eng.motors || {}).forEach(mark);
+    if (U.audio) { mark(U.audio.seats); Object.values(U.audio.subs || {}).forEach(v => { mark(v[0]); mark(v[1]); }); Object.values(U.audio.doors || {}).forEach(l => l.forEach(mark)); }
+    if (U.anim) Object.values(U.anim).forEach(l => l.forEach(a => mark(a.g))); if (U.lamps) Object.values(U.lamps).forEach(l => l.forEach(mark));
+    const out = []; m.traverse(o => { if (o.isMesh && o.material === U.paint && !skip.has(o) && o.geometry && o.geometry.attributes.position && o.geometry.attributes.normal) out.push(o); });
+    U.vinMat = U.paint; return U.vinMs = out;
+  }
+  function vinPrep(m) {
+    const U = m.userData, inner = U.inner; if (!inner || !U.paint || !U.paint.isMeshStandardMaterial) return null;
+    const ms = vinMeshes(m); if (!ms.length) return null;
+    const id = (m.parent && m.parent.userData && m.parent.userData.carId) || U.vinId || 'x';
+    let B = VIN_BOX.get(id); const need = ms.filter(o => !o.geometry.attributes.vpos);
+    if (!need.length && B) return B;
+    const P = Object.values(U.panels || {}), keep = P.map(p => p.g.rotation[p.axis]); P.forEach(p => { p.g.rotation[p.axis] = p.base; });
+    m.updateMatrixWorld(true);
+    const inv = new THREE.Matrix4().copy(inner.matrixWorld).invert(), M = new THREE.Matrix4(), N = new THREE.Matrix3(), bb = new THREE.Box3(), v = new THREE.Vector3();
+    for (const o of ms) {
+      M.multiplyMatrices(inv, o.matrixWorld); const g = o.geometry;
+      if (!g.attributes.vpos) {
+        const e = M.elements, id4 = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1].every((x, i) => Math.abs(e[i] - x) < 1e-6);
+        if (id4) { g.setAttribute('vpos', g.attributes.position); g.setAttribute('vnrm', g.attributes.normal); }   // the body: already in the car's frame, no copy
+        else {
+          const pa = g.attributes.position, na = g.attributes.normal, n = pa.count, P3 = new Float32Array(n * 3), N3 = new Float32Array(n * 3); N.getNormalMatrix(M);
+          for (let i = 0; i < n; i++) { v.fromBufferAttribute(pa, i).applyMatrix4(M); P3[i * 3] = v.x; P3[i * 3 + 1] = v.y; P3[i * 3 + 2] = v.z; v.fromBufferAttribute(na, i).applyMatrix3(N).normalize(); N3[i * 3] = v.x; N3[i * 3 + 1] = v.y; N3[i * 3 + 2] = v.z; }
+          g.setAttribute('vpos', new THREE.BufferAttribute(P3, 3)); g.setAttribute('vnrm', new THREE.BufferAttribute(N3, 3));
+        }
+      }
+      if (!B) { if (!g.boundingBox) g.computeBoundingBox(); bb.union(g.boundingBox.clone().applyMatrix4(M)); }
+    }
+    P.forEach((p, i) => { p.g.rotation[p.axis] = keep[i]; }); m.updateMatrixWorld(true);
+    if (!B) { if (bb.isEmpty()) return null; bb.expandByScalar(0.01); const s = bb.getSize(new THREE.Vector3()); B = { min: bb.min.clone(), L: s.x, H: s.y, W: s.z }; VIN_BOX.set(id, B); }
+    return B;
+  }
+  // put a car's wrap on a model of it (called from applyLook: your car on the street, in the bay, garage, dyno, other players)
+  function vinOf(c) { return c && Array.isArray(c.vny) && c.vny.length ? c.vny : null; }
+  function vinDrop(U) { if (U.vinT) { U.vinT.users.delete(U.vinSelf); U.vinT = null; } }
+  function vinApply(m, c) {
+    const U = m && m.userData; if (!U || !U.paint || !U.inner || U.vinEdit) return;
+    const L = vinOf(c), u0 = U.paint.userData.vinU;
+    if (!L) { if (U.vinKey) { if (u0) u0.vinOn.value = 0; vinDrop(U); U.vinKey = ''; } return; }
+    const id = (m.parent && m.parent.userData && m.parent.userData.carId) || (c && c.id) || 'x', AW = vinSize(!!(c && c.id));
+    const key = id + '|' + AW + '|' + VIN.fontGen + '|' + JSON.stringify(L);
+    if (U.vinKey === key && U.vinT && U.vinMat === U.paint) return;
+    const B = vinPrep(m); if (!B) return;
+    const u = vinShader(U.paint); vinDrop(U);
+    const T = vinTexGet(key, B, L, AW); U.vinSelf = m; T.users.add(m); U.vinT = T; U.vinKey = key; U.vinC = c; vinBind(u, T, B); VIN_LIVE.add(m);
+  }
+  const _vinApplyLook = applyLook;
+  applyLook = function (m, c) { _vinApplyLook(m, c); try { vinApply(m, c); } catch (e) { console.warn('vinyl', e); } };
+
+  // ---- saving, and what other players see ----
+  const VIN_HEX = /^#[0-9a-fA-F]{6}$/;
+  function vinClean(arr) {
+    const out = []; if (!Array.isArray(arr)) return out;
+    for (const x of arr.slice(0, VIN_MAX)) {
+      if (!x || typeof x !== 'object') continue; const t = x.k === 't';
+      if (t ? !(x.id >= 0 && x.id < VIN_FONTS.length) : !VIN_SH[x.id]) continue;
+      const tx = t ? String(x.tx || '').replace(/[\u0000-\u001f\u007f<>]/g, '').slice(0, 24) : ''; if (t && !tx.trim()) continue;
+      const n = (v, a, b, d) => (typeof v === 'number' && isFinite(v) ? clamp(v, a, b) : d);
+      out.push({ k: t ? 't' : 's', id: t ? x.id | 0 : x.id, tx, z: n(x.z, 0, 4, 0) | 0, x: n(x.x, -0.3, 1.3, 0.5), y: n(x.y, -0.3, 1.3, 0.5), w: n(x.w, 0.02, 8, 0.5), h: n(x.h, 0.02, 8, 0.5), r: n(x.r, -360, 360, 0),
+        c: VIN_HEX.test(x.c) ? x.c : '#ffffff', c2: VIN_HEX.test(x.c2) ? x.c2 : '#111111', b: x.b ? 1 : 0, f: n(x.f, 0, VIN_FIN.length - 1, 0) | 0, fl: n(x.fl, 0, 2, 0) | 0, o: n(x.o, 0.05, 1, 1), fx: x.fx ? 1 : 0, m: x.m ? 1 : 0 });
+    }
+    return out;
+  }
+  const vinPack = L => L.map(l => [l.k === 't' ? 1 : 0, l.id, l.tx || '', l.z, Math.round(l.x * 1000), Math.round(l.y * 1000), Math.round(l.w * 1000), Math.round(l.h * 1000), Math.round(l.r), l.c, l.c2, l.b, l.f, l.fl, Math.round(l.o * 100), l.fx, l.m]);
+  const vinUnpack = a => vinClean((Array.isArray(a) ? a : []).slice(0, VIN_MAX).map(e => Array.isArray(e) && e.length >= 17 ? { k: e[0] ? 't' : 's', id: e[1], tx: e[2], z: e[3], x: e[4] / 1000, y: e[5] / 1000, w: e[6] / 1000, h: e[7] / 1000, r: e[8], c: e[9], c2: e[10], b: e[11], f: e[12], fl: e[13], o: e[14] / 100, fx: e[15], m: e[16] } : null));
+  const _vinMy = myBuild;
+  myBuild = function () { const b = _vinMy(), c = S.car; if (b && c && vinOf(c)) b.vn = vinPack(c.vny); return b; };
+  const _vinClean = cleanBuild;
+  cleanBuild = function (b) { const o = _vinClean(b); if (o && b && Array.isArray(b.vn)) { const L = vinUnpack(b.vn); if (L.length) o.vny = L; } return o; };
+
+  // ---- the editor: a row in the custom bay ----
+  Object.assign(KS_SHOTS, { vin0: { az: -90, el: 5, d: 1.05, ty: 0.62 }, vin1: { az: 90, el: 5, d: 1.05, ty: 0.62 }, vin2: { az: 90, el: 66, d: 1.0, ty: 0.7 }, vin3: { az: 0, el: 9, d: 0.8, ty: 0.62 }, vin4: { az: 180, el: 10, d: 0.8, ty: 0.66 } });
+  KS_OVER.push('vin');
+  const _vinKsHome = ksHome;
+  ksHome = function () {
+    const pg = _vinKsHome(), c = S.car, n = c && vinOf(c) ? c.vny.length : 0, i = pg.rows.findIndex(r => r.t === 'Respray');
+    pg.rows.splice(i + 1, 0, { ic: '🖌️', t: 'Vinyls & livery', s: n ? `${n} layer${n > 1 ? 's' : ''} on · edit your wrap` : 'Layered decals: stripes, shapes, logos, text', act: vinOpen, cam: 'side' });
+    return pg;
+  };
+  const vinCopy = L => JSON.parse(JSON.stringify(vinClean(L || [])));
+  function vinSnap() { VIN.hist.push(JSON.stringify([VIN.L, VIN.sel])); if (VIN.hist.length > 40) VIN.hist.shift(); }
+  function vinUndo() { const h = VIN.hist.pop(); if (!h) { toast('Nothing to undo.'); return; } const [L, s] = JSON.parse(h); VIN.L = L; VIN.sel = s; VIN.dirty = true; vinRender(); }
+  function vinCost() {
+    const L = VIN.L; if (JSON.stringify(L) === VIN.orig) return 0; if (!L.length) return Math.round(150 * ksRate());
+    let s = 250; for (const l of L) s += (35 + Math.min(6, l.w * l.h) * (l.m ? 2 : 1) * 95) * (VIN_FIN[l.f] || VIN_FIN[0])[4];
+    return Math.round(s * ksRate() / 5) * 5;
+  }
+  function vinOpen() {
+    const m = KS.model; if (!m || !S.car) { toast('One second, the car is still rolling in.'); return; }
+    const B = vinPrep(m); if (!B) { toast("This one can't take a wrap."); return; }
+    VIN.on = true; VIN.B = B; VIN.L = vinCopy(S.car.vny); VIN.orig = JSON.stringify(VIN.L); VIN.sel = VIN.L.length - 1; VIN.hist = []; VIN.tab = VIN.L.length ? 'layers' : 'add'; VIN.cat = 'presets'; VIN.zoom = 1;
+    for (const kd of ['doors', 'hood', 'trunk']) setPanels(m, kd, false); KS.open = '';
+    const U = m.userData; U.vinEdit = true;
+    VIN.live = vinTexPair(B, VIN.L, vinSize(true), true); vinBind(vinShader(U.paint), VIN.live, B);
+    vinUI().hidden = false; KS.ui.classList.add('vin-on'); vinView(VIN.L[VIN.sel] ? VIN.L[VIN.sel].z : 1); vinRender();
+  }
+  function vinClose(apply) {
+    if (!VIN.on) return; const c = S.car, m = KS.model;
+    if (apply) {
+      const cost = vinCost(); if (cost && !spend(cost, 'Vinyl wrap')) return;
+      if (cost) { if (VIN.L.length) c.vny = vinClean(VIN.L); else delete c.vny; save(); refreshStats(); try { dragRefresh(c); } catch (e) {} ksFlash(VIN.L.length ? 'WRAPPED' : 'STRIPPED'); toast(VIN.L.length ? `Vinyl wrap: ${VIN.L.length} layer${VIN.L.length > 1 ? 's' : ''}. Looks right.` : 'Wrap peeled off.', 'good'); }
+    }
+    VIN.on = false; VIN.ui.hidden = true; KS.ui.classList.remove('vin-on'); VIN.ptr.clear(); VIN.g = null;
+    if (VIN.live) { VIN.live.c.dispose(); VIN.live.m.dispose(); VIN.live.cc.width = VIN.live.cc.height = VIN.live.mc.width = VIN.live.mc.height = 1; VIN.live = null; }
+    if (m) { const U = m.userData; U.vinEdit = false; U.vinKey = ''; if (U.paint.userData.vinU) U.paint.userData.vinU.vinOn.value = 0; vinApply(m, c); }
+    VIN.thumbs.clear(); KS.shot = '';
+  }
+  function vinView(z) { VIN.zone = z; ksShot('vin' + z); KS.zoom = 1; VIN.zoom = 1; if (VIN.ui) VIN.ui.querySelectorAll('.vin-zn button').forEach(b => b.classList.toggle('on', +b.dataset.z === z)); }
+  function vinTouch(snap) { if (snap) vinSnap(); VIN.dirty = true; }
+  function vinDraw() {
+    const T = VIN.live; if (!T) return; VIN.dirty = false; VIN.lastDraw = performance.now();
+    vinPaint(T.cc, T.mc, VIN.L, VIN.B, T.lay, VIN.tab === 'add' ? -1 : VIN.sel); T.c.needsUpdate = true; T.m.needsUpdate = true;
+    const ft = VIN.ui && VIN.ui.querySelector('.vin-apply'); if (ft) { const cost = vinCost(); ft.textContent = cost ? (VIN.L.length ? `Apply · ${money(cost)}` : `Peel it off · ${money(cost)}`) : 'Done'; }
+  }
+  // the camera: fit the view the layer is on into the open part of the screen
+  function vinStep() {
+    if (VIN.dirty && performance.now() - VIN.lastDraw > (phone ? 90 : 45)) vinDraw();
+    const cam = KS.cam, el = VIN.ui, sh = el.querySelector('.vin-sheet').getBoundingClientRect(), tp = el.querySelector('.vin-top').getBoundingClientRect(), W = innerWidth, H = innerHeight, port = W / H < 0.8;
+    const top = tp.bottom + 4, visW = port ? W : Math.max(120, sh.left), visH = Math.max(120, (port ? sh.top : H) - top), ox = port ? 0 : (W - visW) / 2, oy = (H - visH) / 2 - top;
+    cam.setViewOffset(W, H, ox, oy, W, H);
+    const B = VIN.B, z = VIN.zone, D = vinDim(B, z), d = Math.max(1, cam.position.distanceTo(KS.camLook)), hw = D[0] / 2 * 1.1, hh = D[1] / 2 * (z === 2 ? 1.2 : 1.25);
+    const t = Math.max(hh / d * H / visH, hw / d / (W / H) * W / visW) / VIN.zoom;
+    cam.fov = clamp(2 * Math.atan(t) * 180 / Math.PI, 18, 88); cam.updateProjectionMatrix();
+  }
+  const _vinKsStep = ksStep;
+  ksStep = function (dt) { _vinKsStep(dt); try { if (VIN.on && KS.on && KS.cam) vinStep(dt); } catch (e) { console.warn('vinyl step', e); } };
+
+  // ---- touching the car: tap a decal to pick it, drag to move it, pinch to size, twist to turn; drag off the car to look around ----
+  const VIN_AX = [[0, 0, -1], [0, 0, 1], [0, 1, 0], [1, 0, 0], [-1, 0, 0]], _vr = new THREE.Raycaster(), _vv = new THREE.Vector2();
+  function vinRay(x, y) { const cam = KS.cam; cam.updateMatrixWorld(); _vv.set(x / innerWidth * 2 - 1, -(y / innerHeight) * 2 + 1); _vr.setFromCamera(_vv, cam); return _vr; }
+  function vinHit(x, y) {
+    const m = KS.model; if (!m) return null; const r = vinRay(x, y), hs = r.intersectObjects(vinMeshes(m), false); const h = hs[0]; if (!h) return null;
+    const inner = m.userData.inner, inv = new THREE.Matrix4().copy(inner.matrixWorld).invert(), p = h.point.clone().applyMatrix4(inv);
+    const n = (h.face ? h.face.normal.clone() : new THREE.Vector3(0, 1, 0)).transformDirection(h.object.matrixWorld).transformDirection(inv);
+    const sc = [-n.z, n.z, n.y, n.x, -n.x]; let z = 0; for (let i = 1; i < 5; i++) if (sc[i] > sc[z]) z = i;
+    return { p, world: h.point.clone(), z, sc };
+  }
+  function vinST(p, z) { const B = VIN.B, q = [(p.x - B.min.x) / B.L, (p.y - B.min.y) / B.H, (p.z - B.min.z) / B.W]; return z === 0 ? [1 - q[0], q[1]] : z === 1 ? [q[0], q[1]] : z === 2 ? [q[0], 1 - q[2]] : z === 3 ? [1 - q[2], q[1]] : [q[2], q[1]]; }
+  function vinPick(h) {
+    for (let i = VIN.L.length - 1; i >= 0; i--) { const L = VIN.L[i];
+      for (const [z, s, t, r] of vinInst(L)) { if (z !== h.z) continue; const [hs, ht] = vinST(h.p, z), D = vinDim(VIN.B, z), dx = (hs - s) * D[0], dy = (ht - t) * D[1], a = r * Math.PI / 180;
+        const lx = dx * Math.cos(a) + dy * Math.sin(a), ly = -dx * Math.sin(a) + dy * Math.cos(a); if (Math.abs(lx) <= L.w / 2 + 0.04 && Math.abs(ly) <= L.h / 2 + 0.04) return i; } }
+    return -1;
+  }
+  function vinPlane(L, world) { const m = KS.model, a = VIN_AX[L.z], n = new THREE.Vector3(a[0], a[1], a[2]).transformDirection(m.userData.inner.matrixWorld); return new THREE.Plane().setFromNormalAndCoplanarPoint(n, world); }
+  function vinDragTo(x, y) {
+    const G = VIN.g, L = VIN.L[VIN.sel]; if (!G || !L) return; const r = vinRay(x, y), P = new THREE.Vector3(); if (!r.ray.intersectPlane(G.plane, P)) return;
+    const inv = new THREE.Matrix4().copy(KS.model.userData.inner.matrixWorld).invert(), st = vinST(P.applyMatrix4(inv), L.z);
+    L.x = clamp(G.x0 + (st[0] - G.st0[0]), -0.2, 1.2); L.y = clamp(G.y0 + (st[1] - G.st0[1]), -0.2, 1.2); VIN.dirty = true;
+  }
+  function vinTouchUI(T) {
+    T.addEventListener('pointerdown', e => {
+      VIN.ptr.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t0: performance.now() }); try { T.setPointerCapture(e.pointerId); } catch (er) {}
+      const L = VIN.L[VIN.sel];
+      if (VIN.ptr.size === 1) {
+        const h = L ? vinHit(e.clientX, e.clientY) : null;
+        VIN.g = h && L ? { mode: 'move', plane: vinPlane(L, h.world), st0: vinST(h.p.clone(), L.z), x0: L.x, y0: L.y, snap: false } : { mode: 'orbit' };
+        if (VIN.g.mode === 'move') { const inv = new THREE.Matrix4().copy(KS.model.userData.inner.matrixWorld).invert(), P = new THREE.Vector3(); if (vinRay(e.clientX, e.clientY).ray.intersectPlane(VIN.g.plane, P)) VIN.g.st0 = vinST(P.applyMatrix4(inv), L.z); }
+      } else if (VIN.ptr.size === 2) {
+        const [a, b] = [...VIN.ptr.values()]; VIN.g = { mode: 'pinch', d0: Math.hypot(a.x - b.x, a.y - b.y), a0: Math.atan2(b.y - a.y, b.x - a.x), w0: L ? L.w : 0, h0: L ? L.h : 0, r0: L ? L.r : 0, z0: VIN.zoom, snap: false };
+      }
+    });
+    T.addEventListener('pointermove', e => {
+      const p = VIN.ptr.get(e.pointerId); if (!p) return; const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY; const G = VIN.g; if (!G) return; const L = VIN.L[VIN.sel];
+      if (G.mode === 'move' && VIN.ptr.size === 1) { if (Math.hypot(p.x - p.x0, p.y - p.y0) < 6) return; if (!G.snap) { G.snap = true; vinSnap(); } vinDragTo(p.x, p.y); }
+      else if (G.mode === 'orbit' && VIN.ptr.size === 1) { KS.uAz -= dx * 0.0075; KS.uEl = clamp(KS.uEl + dy * 0.004, -0.25, 1.0); }
+      else if (G.mode === 'pinch' && VIN.ptr.size >= 2) {
+        const [a, b] = [...VIN.ptr.values()], d = Math.hypot(a.x - b.x, a.y - b.y), an = Math.atan2(b.y - a.y, b.x - a.x), f = clamp(d / Math.max(1, G.d0), 0.1, 10);
+        if (L) { if (!G.snap) { G.snap = true; vinSnap(); } L.w = clamp(G.w0 * f, 0.03, 8); L.h = clamp(G.h0 * f, 0.03, 8); let da = (an - G.a0) * 180 / Math.PI; L.r = Math.round(G.r0 - da); if (L.r > 180) L.r -= 360; if (L.r < -180) L.r += 360; VIN.dirty = true; VIN.sliders = true; }
+        else VIN.zoom = clamp(G.z0 * f, 0.6, 3.5);
+      }
+    });
+    const up = e => {
+      const p = VIN.ptr.get(e.pointerId); VIN.ptr.delete(e.pointerId); const G = VIN.g;
+      if (p && G && G.mode !== 'pinch' && !VIN.ptr.size && Math.hypot(e.clientX - p.x0, e.clientY - p.y0) < 9 && performance.now() - p.t0 < 450) {
+        const h = vinHit(e.clientX, e.clientY), i = h ? vinPick(h) : -1;
+        if (i !== VIN.sel) { VIN.sel = i; if (i >= 0 && VIN.tab === 'add') VIN.tab = 'edit'; VIN.dirty = true; vinRender(); }
+      }
+      if (!VIN.ptr.size) { if (VIN.sliders || (G && G.snap)) vinRender(); VIN.sliders = false; VIN.g = null; }
+    };
+    T.addEventListener('pointerup', up); T.addEventListener('pointercancel', up);
+    T.addEventListener('wheel', e => { e.preventDefault(); const L = VIN.L[VIN.sel], f = 1 - Math.sign(e.deltaY) * 0.06; if (L && !e.ctrlKey) { vinTouch(performance.now() - VIN.snapT > 800); VIN.snapT = performance.now(); L.w = clamp(L.w * f, 0.03, 8); L.h = clamp(L.h * f, 0.03, 8); clearTimeout(VIN.wt); VIN.wt = setTimeout(vinRender, 250); } else VIN.zoom = clamp(VIN.zoom / f, 0.6, 3.5); }, { passive: false });
+  }
+  addEventListener('keydown', e => {
+    if (!VIN.on || e.target.tagName === 'INPUT') return; const L = VIN.L[VIN.sel], k = e.code; let used = true;
+    if ((e.ctrlKey || e.metaKey) && k === 'KeyZ') vinUndo();
+    else if (k === 'Escape') vinClose(false);
+    else if (!L) used = false;
+    else if (k === 'ArrowLeft' || k === 'ArrowRight' || k === 'ArrowUp' || k === 'ArrowDown') { vinTouch(true); const st = e.shiftKey ? 0.02 : 0.005; if (k === 'ArrowLeft') L.x -= st; if (k === 'ArrowRight') L.x += st; if (k === 'ArrowUp') L.y += st; if (k === 'ArrowDown') L.y -= st; vinRender(); }
+    else if (k === 'KeyQ' || k === 'KeyE') { vinTouch(true); L.r = ((L.r + (k === 'KeyQ' ? 5 : -5)) + 540) % 360 - 180; vinRender(); }
+    else if (k === 'Equal' || k === 'Minus') { vinTouch(true); const f = k === 'Equal' ? 1.06 : 1 / 1.06; L.w = clamp(L.w * f, 0.03, 8); L.h = clamp(L.h * f, 0.03, 8); vinRender(); }
+    else if (k === 'Delete' || k === 'Backspace') vinAct('del', VIN.sel);
+    else used = false;
+    if (used) { e.preventDefault(); e.stopImmediatePropagation(); }
+  }, true);
+
+  // ---- the panel: Layers / Add / Edit, the views up top, Apply at the bottom ----
+  function vinThumb(L, white) {
+    const key = white ? 'w' + (L.k === 't' ? 't' + L.id : L.id) : JSON.stringify([L, VIN.fontGen]); let u = VIN.thumbs.get(key); if (u) return u;
+    const S0 = 64, cv = VIN.tcv || (VIN.tcv = document.createElement('canvas')); cv.width = cv.height = S0; const k = cv.getContext('2d'); k.clearRect(0, 0, S0, S0);
+    const l = white ? Object.assign({}, L, { c: '#ffffff', c2: '#7d8088', fl: L.fl === 1 ? 1 : 0, f: 0, b: 0, o: 1, r: 0 }) : L, f = 52 / Math.max(l.w, l.h);
+    k.save(); k.translate(S0 / 2, S0 / 2); k.rotate(-(l.r || 0) * Math.PI / 180); k.scale(l.fx ? -1 : 1, 1); k.globalAlpha = clamp(l.o == null ? 1 : l.o, 0.2, 1); vinShape(k, l, l.w * f, l.h * f, 'c', f); k.restore();
+    u = cv.toDataURL(); if (VIN.thumbs.size > 160) VIN.thumbs.clear(); VIN.thumbs.set(key, u); return u;
+  }
+  const vinName = L => L.k === 't' ? `“${L.tx}”` : (VIN_SH[L.id] || ['Decal'])[0];
+  function vinUI() {
+    if (VIN.ui) return VIN.ui;
+    const st = document.createElement('style'); st.textContent = `
+#vin { position: absolute; inset: 0; pointer-events: none; font-family: var(--body); color: var(--fg); -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+#vin[hidden] { display: none; }
+#ks.vin-on .ks-top, #ks.vin-on .ks-hint { display: none; }
+#vin .vin-touch { position: absolute; inset: 0; pointer-events: auto; touch-action: none; }
+#vin .vin-top { position: absolute; left: calc(env(safe-area-inset-left, 0px) + 10px); right: calc(min(380px, 46vw) + env(safe-area-inset-right, 0px) + 20px); top: calc(env(safe-area-inset-top, 0px) + 8px); display: flex; gap: 6px; align-items: center; flex-wrap: wrap; pointer-events: none; }
+#vin .vin-top > * { pointer-events: auto; }
+#vin .vin-zn { display: flex; gap: 4px; background: rgba(12,10,16,0.8); border: 1px solid #3a3244; border-radius: 12px; padding: 3px; }
+#vin .vin-zn button, #vin .vin-ic { min-width: 44px; min-height: 36px; padding: 0 9px; border-radius: 9px; border: 0; background: transparent; color: #d8d0e2; font: 700 14px var(--body); cursor: pointer; }
+#vin .vin-zn button.on { background: #ffb636; color: #16121c; }
+#vin .vin-ic { background: rgba(12,10,16,0.8); border: 1px solid #3a3244; font-size: 17px; }
+#vin .vin-ic:disabled { opacity: 0.4; }
+#vin .vin-sheet { position: absolute; right: calc(env(safe-area-inset-right, 0px) + 10px); top: calc(env(safe-area-inset-top, 0px) + 10px); bottom: calc(env(safe-area-inset-bottom, 0px) + 10px); width: min(380px, 46vw); display: flex; flex-direction: column; pointer-events: auto;
+  background: linear-gradient(180deg, rgba(20,17,26,0.95), rgba(12,10,16,0.95)); border: 1px solid #3a3244; border-radius: 14px; overflow: hidden; box-shadow: 0 10px 40px rgba(0,0,0,0.5); }
+#vin .vin-sheet::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: linear-gradient(180deg, #ffb636, #ff3d7f 70%, #36e0ff); }
+#vin .vin-hd { display: flex; align-items: center; gap: 8px; padding: 8px 10px 6px 14px; border-bottom: 1px solid rgba(255,255,255,0.07); }
+#vin .vin-hd b { font-family: var(--display); font-size: 16px; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#vin .vin-tabs { display: flex; gap: 4px; }
+#vin .vin-tabs button { min-height: 34px; padding: 0 11px; border-radius: 9px; border: 1px solid #4a4256; background: transparent; color: #d8d0e2; font: 700 14px var(--body); cursor: pointer; }
+#vin .vin-tabs button.on { background: rgba(255,182,54,0.16); border-color: #ffb636; color: #ffb636; }
+#vin .vin-body { flex: 1; overflow-y: auto; padding: 8px 10px 10px 14px; -webkit-overflow-scrolling: touch; }
+#vin .vin-ft { display: flex; gap: 8px; padding: 6px 10px 8px 14px; border-top: 1px solid rgba(255,255,255,0.07); }
+#vin .vin-ft button { flex: 1; min-height: 44px; border-radius: 11px; font: 700 16px var(--body); cursor: pointer; }
+#vin .vin-cancel { background: transparent; color: var(--fg); border: 1px solid #4a4256; }
+#vin .vin-apply { background: #ffb636; color: #16121c; border: 0; flex: 1.4 !important; }
+#vin .vin-h { font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: #a89fb2; margin: 10px 0 5px; }
+#vin .vin-h:first-child { margin-top: 2px; }
+#vin .vin-chips { display: flex; gap: 5px; flex-wrap: wrap; }
+#vin .vin-chips button { min-height: 34px; padding: 0 10px; border-radius: 9px; border: 1px solid #4a4256; background: rgba(255,255,255,0.03); color: #e9e2d6; font: 700 13px var(--body); cursor: pointer; }
+#vin .vin-chips button.on { background: #ffb636; border-color: #ffb636; color: #16121c; }
+#vin .vin-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(70px, 1fr)); gap: 6px; }
+#vin .vin-tile { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 2px 5px; border-radius: 10px; border: 1px solid #3a3244; background: rgba(255,255,255,0.04); color: #e9e2d6; font: 600 11px var(--body); cursor: pointer; }
+#vin .vin-tile img { width: 44px; height: 44px; object-fit: contain; }
+#vin .vin-tile span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+#vin .vin-sw { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; }
+#vin .vin-sw button { width: 30px; height: 30px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.25); cursor: pointer; padding: 0; }
+#vin .vin-sw button.on { border-color: #ffb636; box-shadow: 0 0 0 2px #ffb636; }
+#vin .vin-sw input[type=color] { width: 34px; height: 32px; border: 0; padding: 0; background: none; cursor: pointer; }
+#vin .vin-rg { display: flex; align-items: center; gap: 8px; margin: 3px 0; font-size: 13px; color: #d8d0e2; }
+#vin .vin-rg span { flex: 0 0 74px; }
+#vin .vin-rg em { flex: 0 0 46px; text-align: right; font-style: normal; color: #ffb636; font-weight: 700; }
+#vin .vin-rg input { flex: 1; height: 28px; accent-color: #ffb636; touch-action: pan-x; }
+#vin .vin-row { display: flex; align-items: center; gap: 8px; padding: 5px 6px; margin: 3px 0; border-radius: 10px; border: 1px solid transparent; background: rgba(255,255,255,0.03); cursor: pointer; }
+#vin .vin-row.on { background: rgba(255,182,54,0.14); border-color: rgba(255,182,54,0.6); }
+#vin .vin-row img { flex: 0 0 40px; width: 40px; height: 40px; border-radius: 8px; background: #4a4c55; object-fit: contain; }
+#vin .vin-row .tx { flex: 1; min-width: 0; } #vin .vin-row .tx b { display: block; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } #vin .vin-row .tx span { font-size: 12px; color: #a89fb2; }
+#vin .vin-row button { flex: 0 0 32px; height: 32px; border-radius: 8px; border: 1px solid #4a4256; background: transparent; color: #e9e2d6; font-size: 14px; cursor: pointer; padding: 0; }
+#vin .vin-txt { display: flex; gap: 6px; } #vin .vin-txt input { flex: 1; min-height: 38px; border-radius: 9px; border: 1px solid #4a4256; background: #0e0c12; color: #fff; font: 700 16px var(--body); padding: 0 10px; -webkit-user-select: text; user-select: text; }
+#vin .vin-txt button { min-height: 38px; padding: 0 14px; border-radius: 9px; border: 0; background: #ffb636; color: #16121c; font: 700 15px var(--body); }
+#vin .vin-empty { color: #a89fb2; font-size: 14px; padding: 14px 4px; line-height: 1.4; }
+#vin .vin-acts { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 8px; }
+#vin .vin-acts button { flex: 1; min-height: 36px; border-radius: 9px; border: 1px solid #4a4256; background: rgba(255,255,255,0.04); color: #e9e2d6; font: 700 13px var(--body); cursor: pointer; }
+#vin .vin-hint { position: absolute; left: calc(env(safe-area-inset-left, 0px) + 12px); bottom: calc(env(safe-area-inset-bottom, 0px) + 12px); font-size: 12px; color: #d8d0e2; background: rgba(12,10,16,0.6); border-radius: 8px; padding: 4px 9px; pointer-events: none; }
+@media (orientation: portrait) {
+  #vin .vin-sheet { top: auto; left: calc(env(safe-area-inset-left, 0px) + 6px); right: calc(env(safe-area-inset-right, 0px) + 6px); bottom: calc(env(safe-area-inset-bottom, 0px) + 6px); width: auto; height: 48vh; }
+  #vin .vin-top { right: calc(env(safe-area-inset-right, 0px) + 6px); left: calc(env(safe-area-inset-left, 0px) + 6px); flex-wrap: nowrap; gap: 4px; }
+  #vin .vin-zn button { min-width: 0; padding: 0 7px; font-size: 13px; }
+  #vin .vin-ic { min-width: 34px; padding: 0 6px; }
+  #vin .vin-hint { bottom: calc(48vh + env(safe-area-inset-bottom, 0px) + 14px); }
+}`;
+    document.head.appendChild(st);
+    const el = VIN.ui = document.createElement('div'); el.id = 'vin'; el.hidden = true;
+    el.innerHTML = `<div class="vin-touch"></div><div class="vin-top"><div class="vin-zn">${VIN_Z.map((z, i) => `<button data-z="${i}">${z[1]}</button>`).join('')}</div><button class="vin-ic" data-k="undo" title="Undo">↶</button><button class="vin-ic" data-k="zin" title="Zoom in">＋</button><button class="vin-ic" data-k="zout" title="Zoom out">－</button></div>
+<div class="vin-sheet"><div class="vin-hd"><b>Vinyls & livery</b><div class="vin-tabs"><button data-t="layers">Layers</button><button data-t="add">Add</button><button data-t="edit">Edit</button></div></div><div class="vin-body"></div>
+<div class="vin-ft"><button class="vin-cancel">Cancel</button><button class="vin-apply">Done</button></div></div><div class="vin-hint">Drag on the car to move · pinch to size · twist to turn</div>`;
+    (KS.ui || ksUI()).appendChild(el);
+    vinTouchUI(el.querySelector('.vin-touch'));
+    el.querySelector('.vin-zn').addEventListener('click', e => { const b = e.target.closest('button'); if (b) vinView(+b.dataset.z); });
+    el.querySelector('.vin-top').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (!b) return; const k = b.dataset.k; if (k === 'undo') vinUndo(); else if (k === 'zin') VIN.zoom = clamp(VIN.zoom * 1.25, 0.6, 3.5); else if (k === 'zout') VIN.zoom = clamp(VIN.zoom / 1.25, 0.6, 3.5); });
+    el.querySelector('.vin-tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { VIN.tab = b.dataset.t; VIN.dirty = true; vinRender(); } });
+    el.querySelector('.vin-cancel').addEventListener('click', () => vinClose(false)); el.querySelector('.vin-apply').addEventListener('click', () => vinClose(true));
+    const body = el.querySelector('.vin-body');
+    body.addEventListener('click', e => {
+      const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a, v = b.dataset.v, i = b.dataset.i != null ? +b.dataset.i : VIN.sel; e.stopPropagation(); vinAct(a, i, v);
+    });
+    body.addEventListener('input', e => { const t = e.target; if (t.dataset.s) { vinSlide(t.dataset.s, +t.value); } else if (t.dataset.c) { const L = VIN.L[VIN.sel]; if (L) { vinTouch(performance.now() - VIN.snapT > 800); VIN.snapT = performance.now(); L[t.dataset.c] = t.value; } } else if (t.dataset.tx != null && VIN.L[VIN.sel]) { const L = VIN.L[VIN.sel]; vinTouch(performance.now() - VIN.snapT > 800); VIN.snapT = performance.now(); vinRetext(L, t.value.slice(0, 24)); } });
+    body.addEventListener('change', e => { const t = e.target; if (t.dataset.s || t.dataset.c || t.dataset.tx != null) vinRender(); });
+    body.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset.nt != null) vinAct('addtext'); });
+    return el;
+  }
+  // a text layer keeps its letter height; the width follows the words
+  function vinRetext(L, tx) {
+    const cv = VIN.tcv || (VIN.tcv = document.createElement('canvas')), k = cv.getContext('2d'); k.font = vinFontCss(L.id, 120);
+    const fit = s => { const m = k.measureText(s || ' '), w = (m.actualBoundingBoxLeft || 0) + (m.actualBoundingBoxRight || m.width), h = (m.actualBoundingBoxAscent || 88) + (m.actualBoundingBoxDescent || 4); return w / Math.max(1, h); };
+    const st = L.tx ? (L.w / L.h) / Math.max(0.05, fit(L.tx)) : 1; L.tx = tx; if (tx) L.w = clamp(L.h * fit(tx) * st, 0.03, 8); VIN.dirty = true;
+  }
+  function vinAdd(L) {
+    if (VIN.L.length >= VIN_MAX) { toast(`That's the most layers a wrap can take (${VIN_MAX}).`, 'bad'); return; }
+    vinSnap(); const D = vinDim(VIN.B, L.z), k = Math.min(1, D[0] * 0.9 / L.w, D[1] * 0.95 / L.h); if (k < 1 && L.k === 's' && !VIN_SH[L.id][1].startsWith('stripe')) { L.w *= k; L.h *= k; }
+    VIN.L.push(L); VIN.sel = VIN.L.length - 1; VIN.tab = 'edit'; VIN.dirty = true; vinRender();
+  }
+  function vinAct(a, i, v) {
+    const L = VIN.L[i];
+    if (a === 'cat') { VIN.cat = v; vinRender(); return; }
+    if (a === 'pre') { const P = VIN_PRE[+v]; if (!P) return; const add = P[2](VIN.B); if (VIN.L.length + add.length > VIN_MAX) { toast('Not enough room for that many layers.', 'bad'); return; } vinSnap(); VIN.L.push(...add); VIN.sel = VIN.L.length - 1; VIN.tab = 'layers'; vinView(add[0].z); VIN.dirty = true; vinRender(); return; }
+    if (a === 'shape') { vinAdd(vinNew(v, VIN.zone, { c: VIN.zone === 0 || VIN.zone === 1 ? '#ffffff' : '#ffffff' })); return; }
+    if (a === 'addtext') { const inp = VIN.ui.querySelector('[data-nt]'), tx = (inp && inp.value || '').trim().slice(0, 24); if (!tx) { toast('Type the words first.'); return; } const T = vinText('', VIN.textFont, VIN.zone, { h: VIN.zone === 2 ? 0.3 : 0.16 }); vinRetext(T, tx); vinAdd(T); return; }
+    if (a === 'font' && v != null && i < 0) { VIN.textFont = +v; vinFontWait(+v); vinRender(); return; }
+    if (a === 'sel') { VIN.sel = i; if (L) vinView(L.z); VIN.dirty = true; vinRender(); return; }
+    if (!L) return;
+    if (a === 'up' || a === 'dn') { const j = a === 'up' ? i + 1 : i - 1; if (j < 0 || j >= VIN.L.length) return; vinSnap(); [VIN.L[i], VIN.L[j]] = [VIN.L[j], VIN.L[i]]; VIN.sel = j; }
+    else if (a === 'del') { vinSnap(); VIN.L.splice(i, 1); VIN.sel = Math.min(i, VIN.L.length - 1); }
+    else if (a === 'dup') { if (VIN.L.length >= VIN_MAX) { toast('No room for more layers.', 'bad'); return; } vinSnap(); const c = JSON.parse(JSON.stringify(L)); c.x = clamp(c.x + 0.04, -0.2, 1.2); c.y = clamp(c.y - 0.04, -0.2, 1.2); VIN.L.splice(i + 1, 0, c); VIN.sel = i + 1; }
+    else if (a === 'col') { vinSnap(); L.c = v; } else if (a === 'col2') { vinSnap(); L.c2 = v; }
+    else if (a === 'fin') { vinSnap(); L.f = +v; } else if (a === 'fill') { vinSnap(); L.fl = +v; }
+    else if (a === 'bord') { vinSnap(); L.b = L.b ? 0 : 1; }
+    else if (a === 'mir') { vinSnap(); L.m = L.m ? 0 : 1; } else if (a === 'flip') { vinSnap(); L.fx = L.fx ? 0 : 1; }
+    else if (a === 'zone') { vinSnap(); L.z = +v; vinView(L.z); }
+    else if (a === 'center') { vinSnap(); L.x = 0.5; if (L.z >= 2) L.y = 0.5; }
+    else if (a === 'font') { vinSnap(); vinFontWait(+v); const tx = L.tx; L.id = +v; L.tx = ''; vinRetext(L, tx); }
+    VIN.dirty = true; vinRender();
+  }
+  function vinSlide(k, v) {
+    const L = VIN.L[VIN.sel]; if (!L) return; vinTouch(performance.now() - VIN.snapT > 800); VIN.snapT = performance.now();
+    if (k === 'size') { const s0 = Math.sqrt(L.w * L.h), s1 = Math.exp(v), f = s1 / Math.max(1e-3, s0); L.w = clamp(L.w * f, 0.03, 8); L.h = clamp(L.h * f, 0.03, 8); }
+    else if (k === 'ratio') { const s = Math.sqrt(L.w * L.h), r = Math.exp(v); L.w = clamp(s * Math.sqrt(r), 0.03, 8); L.h = clamp(s / Math.sqrt(r), 0.03, 8); }
+    else if (k === 'rot') L.r = v; else if (k === 'op') L.o = v / 100; else if (k === 'x') L.x = v; else if (k === 'y') L.y = v;
+    const lab = VIN.ui.querySelector(`[data-l="${k}"]`); if (lab) lab.textContent = vinVal(k, L);
+  }
+  const vinVal = (k, L) => k === 'size' ? `${Math.round(Math.max(L.w, L.h) * 100)} cm` : k === 'ratio' ? `${(L.w / L.h).toFixed(L.w / L.h < 10 ? 1 : 0)}:1` : k === 'rot' ? `${Math.round(L.r)}°` : k === 'op' ? `${Math.round(L.o * 100)}%` : `${Math.round((k === 'x' ? L.x : L.y) * 100)}`;
+  function vinRender() {
+    if (!VIN.ui) return; const el = VIN.ui, body = el.querySelector('.vin-body'), L = VIN.L[VIN.sel], keep = body.dataset.k === VIN.tab + VIN.cat ? body.scrollTop : 0;
+    el.querySelectorAll('.vin-tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === VIN.tab)); el.querySelector('.vin-tabs [data-t=layers]').textContent = `Layers ${VIN.L.length}`;
+    el.querySelector('[data-k=undo]').disabled = !VIN.hist.length;
+    let h = '';
+    if (VIN.tab === 'layers') {
+      if (!VIN.L.length) h = '<div class="vin-empty">No decals yet. Tap <b>Add</b> to start with a preset, a shape, a logo or your own words.</div>';
+      for (let i = VIN.L.length - 1; i >= 0; i--) { const l = VIN.L[i];
+        h += `<div class="vin-row${i === VIN.sel ? ' on' : ''}" data-a="sel" data-i="${i}"><img src="${vinThumb(l)}" alt=""><span class="tx"><b>${esc(vinName(l))}</b><span>${VIN_Z[l.z][1]}${l.m ? ' + mirror' : ''} · ${VIN_FIN[l.f][0]}</span></span><button data-a="up" data-i="${i}" title="Up">▲</button><button data-a="dn" data-i="${i}" title="Down">▼</button><button data-a="dup" data-i="${i}" title="Copy">⧉</button><button data-a="del" data-i="${i}" title="Delete">✕</button></div>`; }
+    } else if (VIN.tab === 'add') {
+      h += `<div class="vin-chips">${VIN_CATS.map(([k, n]) => `<button data-a="cat" data-v="${k}" class="${VIN.cat === k ? 'on' : ''}">${n}</button>`).join('')}</div><div class="vin-h">Goes on: ${VIN_Z[VIN.zone][0]} (pick a view up top)</div>`;
+      if (VIN.cat === 'presets') h += `<div class="vin-grid">${VIN_PRE.map((P, i) => `<button class="vin-tile" data-a="pre" data-v="${i}"><img src="${vinThumb(vinNew(P[1], 0), true)}" alt=""><span>${esc(P[0])}</span></button>`).join('')}</div>`;
+      else if (VIN.cat === 'text') h += `<div class="vin-txt"><input data-nt maxlength="24" placeholder="Your words" enterkeyhint="done" autocomplete="off"><button data-a="addtext">Add</button></div><div class="vin-h">Font</div><div class="vin-chips">${VIN_FONTS.map((f, i) => `<button data-a="font" data-i="-1" data-v="${i}" class="${VIN.textFont === i ? 'on' : ''}" style="font:${f[2]}15px ${esc(f[1])}">${f[0]}</button>`).join('')}</div>`;
+      else h += `<div class="vin-grid">${Object.entries(VIN_SH).filter(([, s]) => s[1] === VIN.cat).map(([id, s]) => `<button class="vin-tile" data-a="shape" data-v="${id}"><img src="${vinThumb(vinNew(id, 0), true)}" alt=""><span>${esc(s[0])}</span></button>`).join('')}</div>`;
+    } else if (!L) h = '<div class="vin-empty">Tap a decal on the car, pick one in <b>Layers</b>, or <b>Add</b> a new one.</div>';
+    else {
+      const rg = (k, n, min, max, step, val) => `<div class="vin-rg"><span>${n}</span><input type="range" data-s="${k}" min="${min}" max="${max}" step="${step}" value="${val}"><em data-l="${k}">${vinVal(k, L)}</em></div>`;
+      const sw = (a, cur, key) => `<div class="vin-sw">${VIN_COLORS.map(c => `<button data-a="${a}" data-v="${c}" class="${cur.toLowerCase() === c ? 'on' : ''}" style="background:${c}"></button>`).join('')}<input type="color" data-c="${key}" value="${cur}"></div>`;
+      h += `<div class="vin-h">${esc(vinName(L))} · ${VIN_Z[L.z][0]}</div>`;
+      if (L.k === 't') h += `<div class="vin-txt"><input data-tx value="${esc(L.tx)}" maxlength="24" autocomplete="off"></div><div class="vin-chips" style="margin-top:6px">${VIN_FONTS.map((f, i) => `<button data-a="font" data-v="${i}" class="${L.id === i ? 'on' : ''}" style="font:${f[2]}14px ${esc(f[1])}">${f[0]}</button>`).join('')}</div>`;
+      h += `<div class="vin-h">Color</div>${sw('col', L.c, 'c')}`;
+      h += `<div class="vin-h">Finish</div><div class="vin-chips">${VIN_FIN.map((f, i) => `<button data-a="fin" data-v="${i}" class="${L.f === i ? 'on' : ''}">${f[0]}</button>`).join('')}</div>`;
+      h += `<div class="vin-h">Fill</div><div class="vin-chips">${VIN_FILL.map((f, i) => `<button data-a="fill" data-v="${i}" class="${L.fl === i ? 'on' : ''}">${f}</button>`).join('')}<button data-a="bord" class="${L.b ? 'on' : ''}">Border</button></div>`;
+      const two = L.k === 's' && /p\.fill\(2\)|, 2\)/.test(String((VIN_SH[L.id] || [])[4]));
+      if (L.b || two) h += `<div class="vin-h">${two && L.b ? '2nd color & border' : two ? '2nd color' : 'Border color'}</div>${sw('col2', L.c2, 'c2')}`;
+      h += `<div class="vin-h">Size & spot</div>${rg('size', 'Size', -3.5, 2.1, 0.01, Math.log(Math.sqrt(L.w * L.h)).toFixed(3))}${rg('ratio', 'Stretch', -3.5, 3.9, 0.01, Math.log(L.w / L.h).toFixed(3))}${rg('rot', 'Turn', -180, 180, 1, Math.round(L.r))}${rg('op', 'See-through', 10, 100, 1, Math.round(L.o * 100))}${rg('x', L.z < 2 ? 'Front ↔ back' : 'Left ↔ right', -0.2, 1.2, 0.002, L.x)}${rg('y', 'Down ↕ up', -0.2, 1.2, 0.002, L.y)}`;
+      h += `<div class="vin-acts"><button data-a="mir" style="${L.m ? 'background:#ffb636;color:#16121c;border-color:#ffb636' : ''}">${L.z < 2 ? 'Mirror both sides' : 'Mirror'}</button><button data-a="flip">Flip</button><button data-a="center">Center</button></div>`;
+      h += `<div class="vin-h">Move it to</div><div class="vin-chips">${VIN_Z.map((z, i) => `<button data-a="zone" data-v="${i}" class="${L.z === i ? 'on' : ''}">${z[1]}</button>`).join('')}</div>`;
+      h += `<div class="vin-acts"><button data-a="up">Up a layer</button><button data-a="dn">Down a layer</button><button data-a="dup">Copy</button><button data-a="del" style="color:#ff6a6a">Delete</button></div>`;
+    }
+    body.innerHTML = h; body.dataset.k = VIN.tab + VIN.cat; body.scrollTop = keep;
+    vinDraw();
+  }
+  window.__vin = { VIN, VIN_SH, VIN_PRE, VIN_FIN, VIN_TEX, VIN_BOX, VIN_LIVE, vinOpen, vinClose, vinAct, vinSlide, vinView, vinRender, vinApply, vinClean, vinPack, vinUnpack, vinCost, vinHit, vinPick, vinGC, vinNew, vinText, vinAdd, vinRetext, vinSize };
+  // ==== vinyl editor (end) ====
   // ---------- assemble ----------
   const NIGHT_ONLY = [], LAMP_HEADS = [];
   const SHADOW_MATS = new Set(['plain', 'house', 'roof', 'store', 'facade', 'glass']);
