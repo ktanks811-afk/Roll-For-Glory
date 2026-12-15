@@ -445,7 +445,7 @@ input, textarea, select, [contenteditable], [contenteditable] * { -webkit-user-s
 (function () {
   const now = () => performance.now();
   const L = window.__lag = {
-    build: 'mw3d-2026-12-01-lag1', sid: Math.random().toString(36).slice(2, 10) + Date.now().toString(36),
+    build: 'mw3d-2026-12-15-mem1', sid: Math.random().toString(36).slice(2, 10) + Date.now().toString(36),
     on: true, meter: false, queue: [], sent: 0, failed: 0, sql: null,
     // per minute
     m: null, t0: now(), last: 0,
@@ -476,6 +476,29 @@ input, textarea, select, [contenteditable], [contenteditable] * { -webkit-user-s
     const p = child; child = 0; const a = now();
     try { return f.apply(this, arguments); } finally { const d = now() - a; Z[name] = (Z[name] || 0) + d - child; child = p + d; }
   };
+  // ---- MEMORY (2026-12-15): how much the page has put on the GPU (buffers + pictures), counted at upload and delete.
+  // The game adds its own numbers through window.__memInfo(); both ride on every report, and a heartbeat in localStorage
+  // lets the next start tell that the last session was killed (the iPhone "A problem repeatedly occurred") and report it.
+  const G = L.gpu = { buf: 0, tex: 0 };
+  try {
+    const sz = new WeakMap(), bufOf = new WeakMap(), texOf = new WeakMap(), BPP = { 6408: 4, 6407: 3, 6409: 1, 6406: 1, 6410: 2 }, TY = { 5126: 4, 5131: 2, 36193: 2, 33635: 0.5, 32819: 0.5, 32820: 0.5 };
+    for (const C of [window.WebGLRenderingContext, window.WebGL2RenderingContext]) { if (!C) continue; const P = C.prototype;
+      const bb = P.bindBuffer; P.bindBuffer = function (t, x) { let m = bufOf.get(this); if (!m) bufOf.set(this, m = {}); m[t] = x; return bb.call(this, t, x); };
+      const bd = P.bufferData; P.bufferData = function (t, d) { const x = (bufOf.get(this) || {})[t]; if (x) { const n = typeof d === 'number' ? d : d ? d.byteLength : 0; G.buf += n - (sz.get(x) || 0); sz.set(x, n); } return bd.apply(this, arguments); };
+      const db = P.deleteBuffer; P.deleteBuffer = function (x) { if (x && sz.has(x)) { G.buf -= sz.get(x); sz.delete(x); } return db.call(this, x); };
+      const bt = P.bindTexture; P.bindTexture = function (t, x) { let m = texOf.get(this); if (!m) texOf.set(this, m = {}); m[t] = x; return bt.call(this, t, x); };
+      const ti = P.texImage2D; P.texImage2D = function (t, lvl) { try { if (lvl === 0) { let w, h, f, ty; if (arguments.length >= 8) { w = arguments[3]; h = arguments[4]; f = arguments[6]; ty = arguments[7]; } else { const o = arguments[5]; w = o && (o.videoWidth || o.width); h = o && (o.videoHeight || o.height); f = arguments[3]; ty = arguments[4]; }
+          const x = (texOf.get(this) || {})[t === 3553 ? 3553 : 34067]; if (x && w && h) { const n = w * h * (BPP[f] || 4) * (TY[ty] || 1) * 1.33; if (t === 3553) { G.tex += n - (sz.get(x) || 0); sz.set(x, n); } else { G.tex += n; sz.set(x, (sz.get(x) || 0) + n); } } } } catch (e) {} return ti.apply(this, arguments); };
+      const dt = P.deleteTexture; P.deleteTexture = function (x) { if (x && sz.has(x)) { G.tex -= sz.get(x); sz.delete(x); } return dt.call(this, x); };
+    }
+  } catch (e) {}
+  L.mem = () => { const o = { gpuMB: Math.round((G.buf + G.tex) / 1e6), bufMB: Math.round(G.buf / 1e6), texMB: Math.round(G.tex / 1e6) }; try { if (window.__memInfo) Object.assign(o, window.__memInfo()); } catch (e) {} if (performance.memory) o.heapMB = Math.round(performance.memory.usedJSHeapSize / 1e6); return o; };
+  // heartbeat: what was going on, every 5 s; cleared to "clean" when you leave the app on purpose
+  const HB = 'mw3d.hb';
+  try { const prev = JSON.parse(localStorage.getItem(HB) || 'null'); if (prev && !prev.clean && prev.sid !== L.sid) L.crashed = prev; } catch (e) {}
+  L.beat = (clean) => { try { const P = window.__lagp; if (!P || !P.ready) return; let c = {}; try { c = P.ctx(); } catch (e) {}
+    localStorage.setItem(HB, JSON.stringify({ sid: L.sid, at: Date.now(), up: Math.round(now() / 1000), clean: !!clean, mode: c.mode, place: c.place, car: c.car, mph: c.mph, menu: c.menu, gfx: c.gfx, dpr: c.dpr, calls: c.calls, tris: c.tris, mem: L.mem(), hitch: L.m.hitch })); } catch (e) {} };
+  setInterval(() => { if (!document.hidden) L.beat(false); }, 5000);
   // ---- the per-minute bucket ----
   const BINS = [20, 25, 34, 50, 100, 250, 1000];   // frame-time histogram edges (ms)
   function newMin() { return { t: Date.now(), n: 0, ms: 0, js: 0, hist: new Array(BINS.length + 1).fill(0), worst: 0, hitch: 0, freeze: 0, sec: {}, cbs: {}, sub: {}, hitches: [], modes: {}, places: {}, calls: 0, tris: 0, cN: 0, heap: 0, tier: '' }; }
@@ -543,7 +566,7 @@ input, textarea, select, [contenteditable], [contenteditable] * { -webkit-user-s
     return { secs: Math.round((Date.now() - M.t) / 1000), frames: M.n, fps: r(1000 / (M.ms / n)), frameMs: r(M.ms / n), jsMs: r(M.js / n), worst: Math.round(M.worst),
       hist: Object.fromEntries(M.hist.map((v, i) => [i < BINS.length ? '<' + BINS[i] : '>' + BINS[BINS.length - 1], v]).filter(e => e[1])), hitches: M.hitch, freezes: M.freeze,
       sec, sub, cbs, modes: M.modes, places: top(M.places, 4), calls: M.cN ? Math.round(M.calls / M.cN) : 0, tris: M.cN ? Math.round(M.tris / M.cN) : 0, gfx: M.tier,
-      heap: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1e6) : null, worstHitches: M.hitches.slice(0, 8) };
+      heap: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1e6) : null, mem: L.mem(), worstHitches: M.hitches.slice(0, 8) };
   }
   function who() { try { const S = window.__map && window.__map.S; return { uid: S && (S.uid || null), name: S && S.name ? String(S.name).slice(0, 40) : null }; } catch (e) { return {}; } }
   function roll(force) {
@@ -570,7 +593,9 @@ input, textarea, select, [contenteditable], [contenteditable] * { -webkit-user-s
   function flush(keep) {
     if (!L.on || busy || L.sql === false || !L.queue.length) return;
     if (TEST && !L.testSend) return;
-    if (!sentSess) { sentSess = true; L.queue.unshift({ sid: L.sid, build: L.build, kind: 'sess', ...who(), data: device() }); }
+    if (!sentSess) { sentSess = true; L.queue.unshift({ sid: L.sid, build: L.build, kind: 'sess', ...who(), data: device() });
+      // the last session ended without you leaving: the phone killed it. Report what it was doing and holding.
+      if (L.crashed) { const c = L.crashed; L.crashed = null; L.queue.splice(1, 0, { sid: c.sid, build: L.build, kind: 'crash', ...who(), data: Object.assign({ agoS: Math.round((Date.now() - c.at) / 1000) }, c) }); } }
     const rows = L.queue.splice(0, 10); busy = true;
     try {
       fetch(URL_, { method: 'POST', keepalive: !!keep, headers: { apikey: KEY, Authorization: 'Bearer ' + KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_rows: rows }) })
@@ -579,8 +604,8 @@ input, textarea, select, [contenteditable], [contenteditable] * { -webkit-user-s
     } catch (e) { busy = false; }
   }
   // leaving the app / going to the home screen: send what this minute has so far
-  addEventListener('visibilitychange', () => { if (document.hidden) { roll(); flush(true); } });
-  addEventListener('pagehide', () => { roll(); flush(true); });
+  addEventListener('visibilitychange', () => { if (document.hidden) { L.beat(true); roll(); flush(true); } else L.beat(false); });
+  addEventListener('pagehide', () => { L.beat(true); roll(); flush(true); });
   // the Send lag report button: this minute so far + what you say happened
   L.report = function (note) {
     const d = pack(L.m); d.note = String(note || '').slice(0, 300); try { d.where = ctx(); } catch (e) {}
@@ -618,6 +643,47 @@ input, textarea, select, [contenteditable], [contenteditable] * { -webkit-user-s
   stage.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
+  // ---------- MEMORY SWEEP (2026-12-15, iPhone "A problem repeatedly occurred" fix) ----------
+  // three.js keeps every shape and picture it has ever put on the GPU until someone calls dispose(), and a lot of the game
+  // just drops things: rims swapped in the custom bay, body-part previews, people and cars that leave, crash-dent copies.
+  // Each one stayed in memory (page and GPU) for the rest of the session, so a few bay visits were enough for iPhone Safari
+  // to kill the page. The sweep remembers everything that went to the GPU, and every few seconds gives back what no scene
+  // has drawn for a while: a shape that isn't in any scene rendered in the last 30 s (seen twice, 8 s apart), and a picture
+  // the renderer hasn't used for 45 s. If one is needed again it simply uploads again. Never swept: shapes or pictures whose
+  // page copy was already handed to the GPU (city blocks, houses, sign sheets), and anything marked userData.shared/keep.
+  const SWEEP = { geos: new Set(), texs: new Set(), scenes: new Map(), t: 0, now: 0, freedG: 0, freedT: 0, on: !/[?&]sweep=0/.test(location.search) };
+  { const ae = THREE.EventDispatcher.prototype.addEventListener, off = function () { SWEEP.geos.delete(this); SWEEP.texs.delete(this); };
+    const track = function (type, f) { if (type === 'dispose' && !this.__swp) { this.__swp = 1; if (this.isBufferGeometry) SWEEP.geos.add(this); else if (this.isTexture) SWEEP.texs.add(this); ae.call(this, 'dispose', off); } return ae.call(this, type, f); };
+    THREE.BufferGeometry.prototype.addEventListener = track; THREE.Texture.prototype.addEventListener = track;
+    const sbr = THREE.Scene.prototype.onBeforeRender; THREE.Scene.prototype.onBeforeRender = function () { SWEEP.scenes.set(this, SWEEP.now || performance.now()); return sbr.apply(this, arguments); };
+    const st = renderer.state, sbt = st.bindTexture; st.bindTexture = function (type, w) { if (w) w.__t = SWEEP.now; return sbt.apply(this, arguments); }; }
+  window.__sweep = SWEEP;
+  window.__memInfo = () => { const m = renderer.info.memory, o = { geos: m.geometries, tex: m.textures, kids: scene.children.length, swept: SWEEP.freedG + '/' + SWEEP.freedT };
+    try { o.cars = Object.keys(CARS3D.done).length; o.carSlots = CARS3D.slots.size; o.carsFreed = CARS3D.freed; } catch (e) {}
+    try { o.lvl = MEM.lvl; o.lvlHits = MEM.hits; } catch (e) {}
+    try { o.crowd = CROWD.length; o.hood = HOOD.ents.filter(e => !e.gone).length; } catch (e) {}
+    return o; };
+  function sweepStep(now) {
+    if (!SWEEP.on || now - SWEEP.t < 8000) return; SWEEP.t = now;
+    const live = new Set();
+    for (const [sc, t] of SWEEP.scenes) { if (now - t > 30000) { SWEEP.scenes.delete(sc); continue; } sc.traverse(o => { if (o.geometry) live.add(o.geometry); }); }
+    let g0 = 0, t0 = 0;
+    for (const g of SWEEP.geos) {
+      if (live.has(g) || g.userData.shared || g.userData.keep || g.userData.freeUp) { g.__sw = 0; continue; }
+      let ok = true; for (const k in g.attributes) if (!g.attributes[k].array) { ok = false; break; } if (g.index && !g.index.array) ok = false;
+      if (!ok) { SWEEP.geos.delete(g); continue; }   // its page copy is gone: it has to stay on the GPU
+      if ((g.__sw = (g.__sw || 0) + 1) < 2) continue;
+      g.__sw = 0; g.dispose(); g0++;
+    }
+    for (const t of SWEEP.texs) {
+      const p = renderer.properties.get(t), w = p && p.__webglTexture; if (!w) continue;   // not the main renderer's
+      if (!w.__t) { w.__t = now; continue; }
+      if (now - w.__t < 45000 || (t.userData && t.userData.keep) || t.isCubeTexture || !t.image) continue;
+      const im = t.image; if ((im.width !== undefined && im.width <= 1) || (t.isDataTexture && !im.data)) { SWEEP.texs.delete(t); continue; }   // shrunk after upload
+      t.dispose(); t0++;
+    }
+    SWEEP.freedG += g0; SWEEP.freedT += t0;
+  }
   scene.fog = new THREE.Fog(0xb8cfe0, 2500, 22000);
   const camera = new THREE.PerspectiveCamera(50, 1, 0.5, 80000);
   const controls = new THREE.MapControls(camera, renderer.domElement);
@@ -846,7 +912,17 @@ input, textarea, select, [contenteditable], [contenteditable] * { -webkit-user-s
   }
 
   // ---------- geometry accumulation ----------
-  class Acc { constructor() { this.p = []; this.u = []; this.c = []; } }
+  // MEMORY (2026-12-15): the city's vertex lists used to be plain JS arrays (8 bytes a number, and every one alive at once
+  // until finalize), which made loading spike past 1 GB on the iPhone. FBuf is a growable Float32Array: half the bytes and
+  // nothing for the garbage collector to chase. push() takes any number of values, .a[i] reads/writes, length = 0 resets.
+  class FBuf {
+    constructor(n) { this.a = new Float32Array(n || 96); this.length = 0; }
+    push() { const n = arguments.length, L = this.length; if (L + n > this.a.length) this.grow(L + n); const a = this.a; for (let i = 0; i < n; i++) a[L + i] = arguments[i]; this.length = L + n; return this.length; }
+    grow(need) { let m = this.a.length * 2; while (m < need) m *= 2; const b = new Float32Array(m); b.set(this.a.subarray(0, this.length)); this.a = b; }
+    append(o) { const L = this.length; if (L + o.length > this.a.length) this.grow(L + o.length); this.a.set(o.a.subarray(0, o.length), L); this.length = L + o.length; }
+    take() { return this.a.slice(0, this.length); }   // an exact-size copy for the GPU
+  }
+  class Acc { constructor() { this.p = new FBuf(288); this.u = new FBuf(192); this.c = new FBuf(288); } }
   function tri(a, P, Q, R, uP, uQ, uR, c) {
     a.p.push(P[0], P[1], P[2], Q[0], Q[1], Q[2], R[0], R[1], R[2]);
     a.u.push(uP[0], uP[1], uQ[0], uQ[1], uR[0], uR[1]);
@@ -891,9 +967,9 @@ input, textarea, select, [contenteditable], [contenteditable] * { -webkit-user-s
   }
   function toGeo(a) {
     const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(a.p, 3));
-    g.setAttribute('uv', new THREE.Float32BufferAttribute(a.u, 2));
-    g.setAttribute('color', new THREE.Float32BufferAttribute(a.c, 3));
+    g.setAttribute('position', new THREE.BufferAttribute(a.p.take(), 3));
+    g.setAttribute('uv', new THREE.BufferAttribute(a.u.take(), 2));
+    g.setAttribute('color', new THREE.BufferAttribute(a.c.take(), 3));
     g.computeVertexNormals();
     return g;
   }
@@ -1470,12 +1546,13 @@ input, textarea, select, [contenteditable], [contenteditable] * { -webkit-user-s
   }
   // WALLS (2026-12-11): a bank or shop used to be solid over its whole lot, parking and drive-thru included. Now the
   // solid is what the design really stands on: everything drawn between knee and head height, plus whatever it closes in.
+  const LMS_D4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
   function lmSolids(J, dec) {
     const CELL = 0.4, foot = {};
     for (const [id, d] of Object.entries(J.designs)) {
       if (!LM.spots.some(S => S.key === id && S.so)) continue;
       let mnx = 1e9, mnz = 1e9, mxx = -1e9, mxz = -1e9; const tris = [];
-      for (const m of d.mats) { const p = new Int16Array(dec(m.p)); for (let i = 0; i + 8 < m.count * 3; i += 9) { const t = []; for (let k = 0; k < 9; k++) t.push(p[i + k] / 100); if (Math.max(t[1], t[4], t[7]) < 0.6 || Math.min(t[1], t[4], t[7]) > 1.8) continue; tris.push(t); for (const k of [0, 3, 6]) { mnx = Math.min(mnx, t[k]); mxx = Math.max(mxx, t[k]); mnz = Math.min(mnz, t[k + 2]); mxz = Math.max(mxz, t[k + 2]); } } }
+      for (const m of d.mats) { const p = new Int16Array(dec(m.p)); for (let i = 0; i + 8 < m.count * 3; i += 9) { const t = new Float32Array(9); for (let k = 0; k < 9; k++) t[k] = p[i + k] / 100; if (Math.max(t[1], t[4], t[7]) < 0.6 || Math.min(t[1], t[4], t[7]) > 1.8) continue; tris.push(t); for (let k = 0; k < 9; k += 3) { mnx = Math.min(mnx, t[k]); mxx = Math.max(mxx, t[k]); mnz = Math.min(mnz, t[k + 2]); mxz = Math.max(mxz, t[k + 2]); } } }
       if (!tris.length) { foot[id] = []; continue; }
       mnx -= 2 * CELL; mnz -= 2 * CELL; const W = Math.ceil((mxx - mnx) / CELL) + 3, H = Math.ceil((mxz - mnz) / CELL) + 3, occ = new Uint8Array(W * H);
       for (const t of tris) {   // sample the part of the triangle between 0.2 and 1.9 m up
@@ -1487,10 +1564,10 @@ input, textarea, select, [contenteditable], [contenteditable] * { -webkit-user-s
       const out = new Uint8Array(W * H), q = [];
       for (let x = 0; x < W; x++) for (const z of [0, H - 1]) { const i = z * W + x; if (!out[i] && !near(i)) { out[i] = 1; q.push(i); } }
       for (let z = 0; z < H; z++) for (const x of [0, W - 1]) { const i = z * W + x; if (!out[i] && !near(i)) { out[i] = 1; q.push(i); } }
-      while (q.length) { const i = q.pop(), x = i % W, z = (i / W) | 0; for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const xx = x + dx, zz = z + dz; if (xx < 0 || zz < 0 || xx >= W || zz >= H) continue; const j = zz * W + xx; if (!out[j] && !near(j)) { out[j] = 1; q.push(j); } } }
+      while (q.length) { const i = q.pop(), x = i % W, z = (i / W) | 0; for (const [dx, dz] of LMS_D4) { const xx = x + dx, zz = z + dz; if (xx < 0 || zz < 0 || xx >= W || zz >= H) continue; const j = zz * W + xx; if (!out[j] && !near(j)) { out[j] = 1; q.push(j); } } }
       // the edge band the flood couldn't touch (one cell round what's drawn) is open unless it's drawn or boxed in
       const solid = new Uint8Array(W * H);
-      for (let i = 0; i < W * H; i++) { if (occ[i]) { solid[i] = 1; continue; } if (out[i]) continue; const x = i % W, z = (i / W) | 0; let open = false; for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const xx = x + dx, zz = z + dz; if (xx >= 0 && zz >= 0 && xx < W && zz < H && out[zz * W + xx]) { open = true; break; } } if (!open) solid[i] = 1; }
+      for (let i = 0; i < W * H; i++) { if (occ[i]) { solid[i] = 1; continue; } if (out[i]) continue; const x = i % W, z = (i / W) | 0; let open = false; for (const [dx, dz] of LMS_D4) { const xx = x + dx, zz = z + dz; if (xx >= 0 && zz >= 0 && xx < W && zz < H && out[zz * W + xx]) { open = true; break; } } if (!open) solid[i] = 1; }
       // merge into rectangles: runs along x, grown down z while the run repeats
       const rs = [], used = new Uint8Array(W * H);
       for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) {
@@ -2081,7 +2158,7 @@ input, textarea, select, [contenteditable], [contenteditable] * { -webkit-user-s
     for (const id of Object.keys(CARS3D.done)) {
       if (used.has(id)) { delete CARS3D.gone[id]; continue; }
       if (!CARS3D.gone[id]) CARS3D.gone[id] = now;
-      else if (now - CARS3D.gone[id] > (phone ? 30000 : 90000)) { delete CARS3D.gone[id]; carFree(id); }
+      else if (now - CARS3D.gone[id] > (phone ? (MEM.lvl ? 4000 : 30000) : 90000)) { delete CARS3D.gone[id]; carFree(id); }   // memory tight: right away
     }
   }
   // one geometry per look: materials that match exactly get merged so a car is a few dozen draw calls
@@ -24090,7 +24167,7 @@ varying vec3 vWPos; varying vec4 vShr; varying float vAmp;`)
       for (let i = 0; i < 70; i++) pts.push([rnd() * w, rnd() * h, 6 + rnd() * 22]);
       for (let y = 0; y < h; y++) for (let X = 0; X < w; X++) {
         let v = 0;
-        for (const [px, py, r] of pts) { let dx = Math.abs(X - px), dy = Math.abs(y - py); dx = Math.min(dx, w - dx); dy = Math.min(dy, h - dy); const d = Math.hypot(dx, dy) / r; if (d < 1) v = Math.max(v, (1 - d * d)); }
+        for (let k = 0; k < pts.length; k++) { const q = pts[k], r = q[2]; let dx = Math.abs(X - q[0]), dy = Math.abs(y - q[1]); dx = Math.min(dx, w - dx); dy = Math.min(dy, h - dy); if (dx >= r || dy >= r) continue; const d2 = (dx * dx + dy * dy) / (r * r); if (d2 < 1) v = Math.max(v, 1 - d2); }
         v = v * 0.75 + 0.25 * (0.5 + 0.5 * Math.sin(X * 0.21 + Math.sin(y * 0.13) * 2) * Math.sin(y * 0.17 + Math.sin(X * 0.11) * 2));
         const i = (y * w + X) * 4; img.data[i] = img.data[i + 1] = img.data[i + 2] = Math.round(clamp(v, 0, 1) * 255); img.data[i + 3] = 255;
       }
@@ -25358,7 +25435,7 @@ body.walking:not(.indoors):not(.boating):not(.phoning).near-boats #boatbtn{displ
     function roofCap(a, x0, z0, x1, z1, y, c, uo = 0, vo = 0) { const b = T.roof * 100, s = SIZE[T.roof][0]; quad(a, [x0, y, z0], [x0, y, z1], [x1, y, z1], [x1, y, z0], [b + uo, vo], [b + uo, vo + (z1 - z0) / s], [b + uo + (x1 - x0) / s, vo + (z1 - z0) / s], [b + uo + (x1 - x0) / s, vo], c); }
     function boxT(a, x0, z0, x1, z1, y0, y1, tile, c, top) { for (const [p, q] of sides(R4(x0, z0, x1, z1))) wall(a, p, q, y0, y1, tile, 0, 0, c); if (top != null) roofCap(a, x0, z0, x1, z1, y1, top); }
     // copy a plain-uv Acc (u, v in metres / k) into the atlas on a tile
-    function onTile(dst, src, tile, k) { const [tw, th] = SIZE[tile]; for (let i = 0; i < src.u.length; i += 2) { src.u[i] = tile * 100 + Math.abs(src.u[i] * k / tw) % 90; src.u[i + 1] = src.u[i + 1] * k / th; } dst.p.push(...src.p); dst.u.push(...src.u); dst.c.push(...src.c); }
+    function onTile(dst, src, tile, k) { const [tw, th] = SIZE[tile]; const U = src.u.a; for (let i = 0; i < src.u.length; i += 2) { U[i] = tile * 100 + Math.abs(U[i] * k / tw) % 90; U[i + 1] = U[i + 1] * k / th; } dst.p.append(src.p); dst.u.append(src.u); dst.c.append(src.c); }
 
     // which side faces the street: 0 N (z0), 1 W (x0), 2 S (z1), 3 E (x1) — the same order as R4's edges
     const SIDE_OF = { N: 0, W: 1, S: 2, E: 3 };
@@ -42060,19 +42137,17 @@ ${Rd.warn.concat(mxWarn(D, Rd, Sd), Rd.fiH && Rd.fiH.kind !== 'turbo' && Sd.disp
         if (H.gap == null) H.gap = gapFor(H);
         loc.p.length = 0; loc.u.length = 0; loc.c.length = 0; A = loc;
         try { buildHouse(H); } catch (e) { console.warn('house ' + i + ': ' + e.message); }
-        const cs = Math.cos(H.ry), sn = Math.sin(H.ry), ox = H.cx - c.cx, oz = H.cz - c.cz, P = loc.p;
-        for (let k = 0; k < P.length; k += 3) { const x = P[k], z = P[k + 2]; a.p.push(ox + x * cs + z * sn, P[k + 1] + 0.04, oz - x * sn + z * cs); }
-        for (let k = 0; k < loc.u.length; k++) a.u.push(loc.u[k]);
-        for (let k = 0; k < loc.c.length; k++) a.c.push(loc.c[k]);
+        const cs = Math.cos(H.ry), sn = Math.sin(H.ry), ox = H.cx - c.cx, oz = H.cz - c.cz, P = loc.p.a;
+        for (let k = 0; k < loc.p.length; k += 3) { const x = P[k], z = P[k + 2]; a.p.push(ox + x * cs + z * sn, P[k + 1] + 0.04, oz - x * sn + z * cs); }
+        a.u.append(loc.u); a.c.append(loc.c);
       }
       // the stores' and midrises' close-up detail, made in world space then moved into the cell's frame
       if (c.items.length) {
         const w = new Acc(); MODE = 'detail'; DACC = w;
         for (const fn of c.items) { try { fn(); } catch (e) { console.warn('detail: ' + e.message); } }
         MODE = 'load'; DACC = null;
-        for (let k = 0; k < w.p.length; k += 3) a.p.push(w.p[k] - c.cx, w.p[k + 1], w.p[k + 2] - c.cz);
-        for (let k = 0; k < w.u.length; k++) a.u.push(w.u[k]);
-        for (let k = 0; k < w.c.length; k++) a.c.push(w.c[k]);
+        const WP = w.p.a; for (let k = 0; k < w.p.length; k += 3) a.p.push(WP[k] - c.cx, WP[k + 1], WP[k + 2] - c.cz);
+        a.u.append(w.u); a.c.append(w.c);
       }
       A = null;
       if (!a.p.length) { c.mesh = EMPTY; return; }
@@ -42132,7 +42207,7 @@ ${Rd.warn.concat(mxWarn(D, Rd, Sd), Rd.fiH && Rd.fiH.kind !== 'turbo' && Sd.disp
     // stores and midrises: the shell (walls, parapet, signs, doors) goes into the city at load; the close-up detail
     // (shop glass, awnings, canopies, sills, roof gear, balconies...) is built with the houses in the cells near you
     let MODE = 'load', DACC = null;
-    const SINK = { p: { push() {} }, u: { push() {} }, c: { push() {} } };
+    const SINK = { p: { push() {}, append() {}, length: 0 }, u: { push() {}, append() {}, length: 0 }, c: { push() {}, append() {}, length: 0 } };
     const FARa = (cx, cz) => MODE === 'load' ? acc('far', 'uq', cx, cz) : SINK;
     const ITEMS = [];
     function reg(cx, cz, fn) { ITEMS.push([cx, cz, fn]); }
@@ -43550,7 +43625,7 @@ ${Rd.warn.concat(mxWarn(D, Rd, Sd), Rd.fiH && Rd.fiH.kind !== 'turbo' && Sd.disp
       const g = new THREE.Group(), box = new THREE.Box3();
       for (const k in b.acc) {
         const a = b.acc[k]; if (!a.p.length) continue;
-        const geo = toGeo(a), mat = k.startsWith('sign') ? SIGN.mats[+k.slice(4)] : MAT[k];
+        const geo = toGeo(a), mat = k.startsWith('sign') ? SIGN.mats[+k.slice(4)] : MAT[k]; b.acc[k] = null; MEM.packed += Math.round(packGeo(geo) / 1e6);
         const m = new THREE.Mesh(geo, mat); m.matrixAutoUpdate = false; m.frustumCulled = false;
         m.receiveShadow = !k.startsWith('sign'); m.castShadow = SHADOW_MATS.has(k);
         g.add(m); geo.computeBoundingBox(); box.union(geo.boundingBox);
@@ -44231,22 +44306,49 @@ body.lay-edit #dst { pointer-events: none; }
   }
   // the city's merged block meshes carry normals and colours as 32-bit floats; 8-bit normals and 16-bit colours look the same and
   // take about a third less memory (both the copy in the page and the copy on the GPU). Runs once, after the world is built.
+  // pack one city geometry: normals to Int8, colours to Uint16 (finalize does it bucket by bucket so the Float32 copies of
+  // the whole city never sit in memory together)
+  function packGeo(g) {
+    if (g.userData.packed) return 0; g.userData.packed = true; let saved = 0; const n = g.attributes.normal, c = g.attributes.color;
+    if (n && n.array instanceof Float32Array && n.itemSize === 3) { const a = n.array, q = new Int8Array(a.length); for (let i = 0; i < a.length; i++) q[i] = Math.round(Math.max(-1, Math.min(1, a[i])) * 127); g.setAttribute('normal', new THREE.BufferAttribute(q, 3, true)); saved += a.byteLength - q.byteLength; }
+    if (c && c.array instanceof Float32Array) { const a = c.array; let ok = true; for (let i = 0; i < a.length; i++) if (!(a[i] >= 0 && a[i] <= 1)) { ok = false; break; }
+      if (ok) { const q = new Uint16Array(a.length); for (let i = 0; i < a.length; i++) q[i] = Math.round(a[i] * 65535); g.setAttribute('color', new THREE.BufferAttribute(q, c.itemSize, true)); saved += a.byteLength - q.byteLength; } }
+    return saved;
+  }
+  // MEMORY (2026-12-15): once a city block is on the GPU its vertex data isn't needed in the page any more (the unique
+  // houses already work this way). iPhone Safari kills the page for what the page holds, so the copy goes; the block then
+  // stays on the GPU for good (memStep no longer drops it), which still holds less in total than both copies did.
+  function freeOnUpload(g) {
+    if (g.userData.freeUp || g.userData.shared) return; g.userData.freeUp = true;
+    for (const k in g.attributes) g.attributes[k].onUpload(function () { this.array = null; g.userData.freed = true; });
+    if (g.index) g.index.onUpload(function () { this.array = null; });
+  }
   function packBuckets() {
     let saved = 0;
     for (const b of buckets.values()) if (b.group) b.group.traverse(o => {
-      if (!o.isMesh || o.isInstancedMesh) return; const g = o.geometry, n = g.attributes.normal, c = g.attributes.color;
-      if (g.userData.packed) return; g.userData.packed = true;
-      if (n && n.array instanceof Float32Array && n.itemSize === 3) { const a = n.array, q = new Int8Array(a.length); for (let i = 0; i < a.length; i++) q[i] = Math.round(Math.max(-1, Math.min(1, a[i])) * 127); g.setAttribute('normal', new THREE.BufferAttribute(q, 3, true)); saved += a.byteLength - q.byteLength; }
-      if (c && c.array instanceof Float32Array) { const a = c.array; let ok = true; for (let i = 0; i < a.length; i++) if (!(a[i] >= 0 && a[i] <= 1)) { ok = false; break; }
-        if (ok) { const q = new Uint16Array(a.length); for (let i = 0; i < a.length; i++) q[i] = Math.round(a[i] * 65535); g.setAttribute('color', new THREE.BufferAttribute(q, c.itemSize, true)); saved += a.byteLength - q.byteLength; } }
+      if (!o.isMesh || o.isInstancedMesh) return; saved += packGeo(o.geometry); if (CITY_FREE) freeOnUpload(o.geometry);
     });
-    MEM.packed = Math.round(saved / 1e6);
+    MEM.packed += Math.round(saved / 1e6);
   }
   // ---------- memory (iPhone crash fix): iPhone Safari kills a tab that holds too much ("A problem repeatedly occurred").
   // Every couple of seconds: the city blocks you've driven far away from give their GPU copy back (the data stays, so they
   // draw again when you come back), parked cars' close-up models nobody is near go, and hero car models nobody uses are freed.
-  const MEM = { last: 0, packed: 0, far: { near: phone ? 1.35 : 1.6, mid: phone ? 1.25 : 1.5 }, hold: phone ? 20000 : 60000, dropped: 0 };
+  const CITY_FREE = !/[?&]cityfree=0/.test(location.search);   // ?cityfree=0 keeps the old way, to compare
+  const MEM = { lvl: 0, mb: 0, hi: [450, 560], hits: 0, dpr: 0, force: null, last: 0, packed: 0, far: { near: phone ? 1.35 : 1.6, mid: phone ? 1.25 : 1.5 }, hold: phone ? 20000 : 60000, dropped: 0 };
   function memStep(now) {
+    // MEMORY GUARD (2026-12-15): on a phone, when what's on the GPU gets big, free harder: car models nobody's using go
+    // after 4 s instead of 30, the sweep runs every 4 s, rim pictures are dropped. Level 2 also lowers the resolution a
+    // notch. The level rides on the lag reports (mem.lvl) so we can see it on real phones.
+    try {
+      const L = window.__lag, mb = L && L.gpu ? (L.gpu.buf + L.gpu.tex) / 1e6 : 0, was = MEM.lvl;
+      MEM.mb = Math.round(mb);
+      MEM.lvl = !phone && !MEM.force ? 0 : MEM.force != null ? MEM.force : mb > MEM.hi[1] ? 2 : mb > MEM.hi[0] ? 1 : (MEM.lvl && mb > MEM.hi[0] * 0.85 ? MEM.lvl : 0);
+      if (MEM.lvl && !was) { MEM.hits++; try { RIMPIC.cache.clear(); } catch (e) {} SWEEP.t = 0; }
+      if (MEM.lvl === 2 && !MEM.dpr) { MEM.dpr = renderer.getPixelRatio(); if (MEM.dpr > 1.01) { renderer.setPixelRatio(Math.max(1, MEM.dpr * 0.8)); resize(); } }
+      else if (MEM.lvl < 2 && MEM.dpr) { if (Math.abs(renderer.getPixelRatio() - Math.max(1, MEM.dpr * 0.8)) < 0.01) { renderer.setPixelRatio(MEM.dpr); resize(); } MEM.dpr = 0; }
+      if (MEM.lvl) SWEEP.t = Math.min(SWEEP.t, now - 4000);
+    } catch (e) {}
+    try { sweepStep(now); } catch (e) { console.warn('[mem] sweep: ' + e.message); }
     try { carMemStep(now); } catch (e) { console.warn('car memory: ' + e.message); }
     let cp = camera.position; if (inside && car) cp = car.position;
     for (const b of buckets.values()) {
@@ -44256,7 +44358,7 @@ body.lay-edit #dst { pointer-events: none; }
       if (!b.away) { b.away = now; continue; }
       if (now - b.away < MEM.hold) continue;
       b.gpu = false; b.away = 0; MEM.dropped++;
-      b.group.traverse(o => { if (o.isInstancedMesh) o.dispatchEvent({ type: 'dispose' }); else if (o.isMesh && o.geometry) o.geometry.dispose(); });   // r128 InstancedMesh has no dispose(): the event frees its instance buffers
+      b.group.traverse(o => { if (o.isInstancedMesh) o.dispatchEvent({ type: 'dispose' }); else if (o.isMesh && o.geometry && !o.geometry.userData.freeUp) o.geometry.dispose(); });   // r128 InstancedMesh has no dispose(): the event frees its instance buffers
     }
     for (const id in PK.types) {
       const T = PK.types[id]; if (!T.full) continue;
@@ -44295,7 +44397,7 @@ body.lay-edit #dst { pointer-events: none; }
   const RL_TIME_NAME = () => { const R = window.__real && window.__real.RL; return R && R.time || ''; };
   function loop(now) {
     requestAnimationFrame(loop);
-    LAGP.a = LAGP.t = performance.now();
+    LAGP.a = LAGP.t = performance.now(); SWEEP.now = LAGP.a;
     const dt = Math.min(0.05, (now - last) / 1000); last = now; frame++;
     if (now - MEM.last > 2000) { MEM.last = now; memStep(now); }
     lpm(0); mtFrame(); netTick(dt); if ((frame & 1) === 0 && window.__nv) try { window.__nv.nvStep(dt * 2); } catch (e) { if (!window.__nv.warned) { window.__nv.warned = true; console.warn('peer engine sound: ' + e.message); } } HOME.stepOut(dt); homeNetTick(dt); stepSpinners(dt);
