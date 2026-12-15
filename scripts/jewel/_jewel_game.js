@@ -67,13 +67,123 @@
     };
     return { curve: curveFor, chestFront: y => front(0, y) + lay + 0.001 };
   }
+  // ---- drape v2 (2026-12-15, Kimari: "they should fit normal"): the chain hangs on the body that is actually drawn.
+  // The shirt, collar, bare skin and neck meshes are read into a height map round the neck (radius by angle and
+  // height), then the chain is dropped on it as a real chain: a closed loop of links with gravity, a fixed length, a
+  // heavier pendant, sliding over the trapezius until it settles at the base of the neck and falls down the chest.
+  const JW_HF = { NT: 64, Y0: 1.0 - 0.95, Y1: 1.68 - 0.95, DY: 0.004, ZC: -0.008 };
+  function jwHF(B) {
+    if (B.__jwHF !== undefined) return B.__jwHF;
+    B.__jwHF = null;
+    const ms = (B.body || []).filter(o => o && o.isMesh && o.geometry && o.geometry.attributes.position);
+    if (!ms.length) return null;
+    const T0 = performance.now(), { NT, Y0, Y1, DY, ZC } = JW_HF, NY = Math.round((Y1 - Y0) / DY) + 1, R = new Float32Array(NT * NY).fill(-1);
+    const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), q = new THREE.Vector3(), TAU = Math.PI * 2;
+    const put = v => {
+      const j = Math.round((v.y - Y0) / DY); if (j < 0 || j >= NY) return;
+      const dz = v.z - ZC, r = Math.hypot(v.x, dz); if (r > 0.3) return;
+      let t = Math.atan2(v.x, dz) / TAU * NT; t = ((Math.round(t) % NT) + NT) % NT; const k = j * NT + t; if (r > R[k]) R[k] = r;
+    };
+    for (const m of ms) {
+      m.updateMatrix(); const P = m.geometry.attributes.position, I = m.geometry.index, n = I ? I.count : P.count;
+      const sk = m.userData.jwSkip;   // a hoodie's hood bunches behind the neck: the chain goes under it, round the neck
+      for (let i = 0; i + 2 < n; i += 3) {
+        if (sk) { const v0 = I ? I.getX(i) : i; if (v0 >= sk[0] && v0 < sk[1]) continue; }
+        a.fromBufferAttribute(P, I ? I.getX(i) : i).applyMatrix4(m.matrix); b.fromBufferAttribute(P, I ? I.getX(i + 1) : i + 1).applyMatrix4(m.matrix); c.fromBufferAttribute(P, I ? I.getX(i + 2) : i + 2).applyMatrix4(m.matrix);
+        if (Math.max(a.y, b.y, c.y) < Y0 - DY || Math.min(a.y, b.y, c.y) > Y1 + DY) continue;
+        const e = Math.max(a.distanceTo(b), b.distanceTo(c), c.distanceTo(a)), K = Math.min(24, Math.max(1, Math.ceil(e / 0.003)));
+        for (let u = 0; u <= K; u++) for (let w = 0; w <= K - u; w++) { q.copy(a).addScaledVector(b.clone().sub(a), u / K).addScaledVector(c.clone().sub(a), w / K); put(q); }
+      }
+    }
+    // fill holes: round each row, then up and down each column
+    const rows = [];
+    for (let j = 0; j < NY; j++) {
+      const idx = []; for (let t = 0; t < NT; t++) if (R[j * NT + t] >= 0) idx.push(t);
+      if (idx.length < 3) continue; rows.push(j);
+      for (let t = 0; t < NT; t++) {
+        if (R[j * NT + t] >= 0) continue;
+        let lo = t, hi = t, dl = 0, dh = 0; while (R[j * NT + lo] < 0) { lo = (lo + NT - 1) % NT; dl++; } while (R[j * NT + hi] < 0) { hi = (hi + 1) % NT; dh++; }
+        R[j * NT + t] = (R[j * NT + lo] * dh + R[j * NT + hi] * dl) / (dl + dh);
+      }
+    }
+    if (rows.length < 4) return null;
+    for (let j = 0; j < NY; j++) {
+      if (rows.includes(j)) continue;
+      let lo = -1, hi = -1; for (const r of rows) { if (r < j) lo = r; else if (hi < 0) hi = r; }
+      for (let t = 0; t < NT; t++) { const k = j * NT + t; R[k] = lo < 0 ? R[hi * NT + t] : hi < 0 ? R[lo * NT + t] : (R[lo * NT + t] * (hi - j) + R[hi * NT + t] * (j - lo)) / (hi - lo); }
+    }
+    // the outermost surface can't have a dent narrower than a link: one soft pass round each row
+    const S2 = R.slice(); for (let j = 0; j < NY; j++) for (let t = 0; t < NT; t++) { const k = j * NT + t; S2[k] = Math.max(R[k], (R[j * NT + (t + 1) % NT] + R[j * NT + (t + NT - 1) % NT]) / 2); }
+    const at = (th, y) => {
+      let fy = (y - Y0) / DY; fy = Math.max(0, Math.min(NY - 1.001, fy)); const j = Math.floor(fy), ty = fy - j;
+      let ft = th / TAU * NT; ft = ((ft % NT) + NT) % NT; const t0 = Math.floor(ft), tt = ft - t0, t1 = (t0 + 1) % NT;
+      const v = (jj, t) => S2[jj * NT + t];
+      return (v(j, t0) * (1 - tt) + v(j, t1) * tt) * (1 - ty) + (v(j + 1, t0) * (1 - tt) + v(j + 1, t1) * tt) * ty;
+    };
+    let sig = 0; for (let j = 0; j < NY; j += 6) for (let t = 0; t < NT; t += 4) sig = (sig * 31 + Math.round(S2[j * NT + t] * 2000)) % 2147483647;
+    if (window.__jwDebug) console.log('jewel heightmap ms', Math.round(performance.now() - T0));
+    return (B.__jwHF = { at, ZC, sig: String(sig) });
+  }
+  // the chain on the height map: returns { curve(L, h, heavy), chestFront(y) }
+  function jwDrape(B, H, lay) {
+    const { ZC } = H, TAU = Math.PI * 2, top = B.ringAt(1.6), y0 = B.U(1.478);
+    const surf = (x, y, z, off = -1) => { const dz = z - ZC, r = Math.hypot(x, dz) || 1e-6, th = Math.atan2(x, dz), R = H.at(th, y), e = 0.003;
+      if (off >= 0 && r >= R + off) return null;   // clear of the body: no need for the slope
+      const dRy = (H.at(th, y + e) - H.at(th, y - e)) / (2 * e), dRt = (H.at(th + 0.05, y) - H.at(th - 0.05, y)) / 0.1 / r;
+      const ux = x / r, uz = dz / r, g = new THREE.Vector3(ux - dRt * uz, -dRy, uz + dRt * ux); return { r, R, g }; };
+    const push = (p, off) => { for (let k = 0; k < 3; k++) { const s = surf(p.x, p.y, p.z, off); if (!s) return p; const d = s.R + off - s.r, gl = s.g.lengthSq(); p.addScaledVector(s.g, d / Math.max(0.05, gl)); } return p; };
+    const curveFor = (L, h, heavy) => {
+      const off = (h || 0.002) + lay + 0.0006, N = 96;
+      // the game's collar runs ~12% bigger round than a real neck base: scale so a 20" still lands at the collarbone
+      L *= 1.0; const seg = L / N;
+      // start: a loop round the collar, the front let down until it is about the chain's length
+      const start = D => { const pts = []; for (let i = 0; i < N; i++) { const a = Math.PI + i / N * TAU, w = (1 + Math.cos(a)) / 2, rn = H.at(a, y0) + off + 0.004; pts.push(new THREE.Vector3(Math.sin(a) * rn, y0 - D * w * w, ZC + Math.cos(a) * rn)); } return pts; };
+      const plen = pts => { let l = 0; for (let i = 0; i < N; i++) l += pts[i].distanceTo(pts[(i + 1) % N]); return l; };
+      let lo = 0, hi = 0.6; for (let k = 0; k < 18; k++) { const m = (lo + hi) / 2; if (plen(start(m)) < L) lo = m; else hi = m; }
+      const t0 = performance.now(), P = start(lo), Q = P.map(p => p.clone()), W = new Float32Array(N).fill(1), G = new Float32Array(N).fill(1);
+      // on a real body the neck leans forward and the back of the collar sits higher than the collarbones, so a chain
+      // rests on the back of the neck and its front falls down the chest: the front half pulls harder than the back
+      for (let i = 0; i < N; i++) { const ca = Math.cos(Math.PI + i / N * TAU); G[i] = ca > 0 ? 1 + 1.5 * ca : 0.25; }
+      if (heavy) for (const i of [N / 2 - 1, N / 2, N / 2 + 1]) { W[i] = 0.35; G[i] = 5; }
+      P.forEach(p => push(p, off));
+      const v = new THREE.Vector3(), dd = new THREE.Vector3();
+      const FL = []; for (let i = 0; i < N; i++) { const ca = Math.cos(Math.PI + i / N * TAU); FL.push(ca < -0.3 ? y0 - 0.012 * (1 + ca) / 0.7 : -9); }   // the back rests on the base of the neck
+      for (let it = 0; it < 230; it++) {
+        const g = it < 190 ? 0.0002 : 0;   // the last steps only pull the links back to length
+        for (let i = 0; i < N; i++) { v.subVectors(P[i], Q[i]).multiplyScalar(0.9); Q[i].copy(P[i]); P[i].add(v); P[i].y -= g * G[i]; }
+        for (let pass = 0; pass < 8; pass++) {
+          for (let i0 = 0; i0 < N; i0++) { const i = pass & 1 ? N - 1 - i0 : i0;
+            const j = (i + 1) % N; dd.subVectors(P[j], P[i]); const d = dd.length() || 1e-6, x = d - seg; if (x < 0 && x > -seg * 0.6) continue;   // a chain goes slack, it doesn't push back
+            const c = x / d / (W[i] + W[j]); P[i].addScaledVector(dd, c * W[i]); P[j].addScaledVector(dd, -c * W[j]);
+          }
+          for (let i = 1; i < N / 2; i++) { const a = P[i], b = P[N - i], x = (a.x - b.x) / 2, y = (a.y + b.y) / 2, z = (a.z + b.z) / 2; a.set(x, y, z); b.set(-x, y, z); }   // both sides hang the same
+          P[0].x = 0; P[N / 2].x = 0;
+          for (let i = 0; i < N; i++) if (P[i].y < FL[i]) P[i].y += (FL[i] - P[i].y) * 0.5;
+          for (const p of P) push(p, off);
+        }
+      }
+      // smooth what's left of the link-to-link jitter, keep it on the body
+      let pts = P;
+      for (let k = 0; k < 2; k++) pts = pts.map((p, i) => p.clone().multiplyScalar(0.5).addScaledVector(pts[(i + N - 1) % N], 0.25).addScaledVector(pts[(i + 1) % N], 0.25));
+      pts.forEach(p => push(p, off));
+      const c = new THREE.CatmullRomCurve3(pts, true, 'centripetal'); c.arcLengthDivisions = 1500;
+      if (window.__jwDebug) console.log('jewel drape ms', Math.round(performance.now() - t0), 'len', c.getLength().toFixed(3), 'want', L.toFixed(3));
+      // the links lie flat on what's under them; where the chain hangs free it faces forward/out
+      c.normalAt = p => {
+        const s = surf(p.x, p.y, p.z), n = s.g.clone().normalize(), out = new THREE.Vector3(p.x, 0, p.z - ZC).normalize(), k = jwSm(0.003, 0.02, s.r - s.R - off);
+        return n.multiplyScalar(1 - k).addScaledVector(out, k).normalize();
+      };
+      return c;
+    };
+    return { curve: curveFor, chestFront: y => ZC + H.at(0, y) + lay + 0.001 };
+  }
   function jwBodySig(B) { const r = y => { const q = B.ringAt(y); return [q.rx, q.rz, q.zo].map(v => v.toFixed(3)).join(','); }; return [B.neckR.rx.toFixed(3), B.neckR.rz.toFixed(3), B.inflate, r(1.45), r(1.35), r(1.25), r(1.15)].join('|'); }
   // where each slot goes on this body, and what it needs to fit
   function jwPlace(sp, idx, B, look) {
     const k = JW.kindOf(sp), V3 = (x, y, z) => new THREE.Vector3(x, y, z);
     const forearm = s => { const el = V3(s * 0.03, -0.285, -0.008), wr = V3(s * 0.042, -0.545, 0.024), d = wr.clone().sub(el); const a = d.clone().normalize(); return { wr: d, a, el }; };
     if (k === 'chain') { // stacked chains hang a little lower each, so a second chain layers under the first instead of on top of it
-      const lay = idx * 0.0018, bc = jwBodyCurve(B, lay); const more = idx * 0.06; return { par: B.upper, C: { curve: (L, h) => bc.curve(L + more, h), chestFront: bc.chestFront }, sig: jwBodySig(B) + '|' + idx, put: g => {} }; }
+      const lay = idx * 0.0018, H = jwHF(B), bc = H ? jwDrape(B, H, lay) : jwBodyCurve(B, lay); const more = idx * 0.06; return { par: B.upper, C: { curve: (L, h, heavy) => bc.curve(L + more, h, heavy), chestFront: bc.chestFront }, sig: jwBodySig(B) + '|' + idx + (H ? '|d2|' + H.sig : ''), put: g => {} }; }
     if (k === 'watch' || (k === 'bracelet')) {
       const s = k === 'watch' ? 1 : idx === 0 ? -1 : 1, F = forearm(s), rw = 0.027 * (B.Wl || 1);
       // with the arms hanging, the back of the wrist faces out (x = s) and the wrist is wider front-to-back than it is
