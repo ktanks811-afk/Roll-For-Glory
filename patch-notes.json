@@ -2,6 +2,18 @@
   "about": "Murda Worth SR patch notes (3D game). Newest first. Add a new entry at the top for every update, then run: python3 scripts/patch-notes.py. The id must sort higher than the one below it (YYYY-MM-DD.N).",
   "notes": [
     {
+      "id": "2026-12-15.1",
+      "date": "Dec 15, 2026",
+      "title": "Tire wrinkle on launches",
+      "items": [
+        "Drag slicks, drag radials and no-prep radials now wrinkle their sidewalls when you launch. The rim turns before the tread does, the sidewall twists, and it folds into wrinkles. The lettering on the tire bends with it.",
+        "It all comes from the car's physics: how hard the tire is really pushing, how much air is in it (Tuning laptop rear psi), how tall the sidewall is and what kind of tire it is. Low-psi slicks wrinkle the most. Radials wrinkle less. Street tires never do.",
+        "On a hard hit the sidewall rings a few times (tire shake), then the wrinkles let go as the tire picks up speed, usually by about 30 feet.",
+        "The sidewall also squats down by the ground with the weight on it, more with less air.",
+        "Other players on your server see your tires wrinkle too, and the AI racers' tires wrinkle the same way."
+      ]
+    },
+    {
       "id": "2026-12-12.1",
       "date": "Dec 12, 2026",
       "title": "Android: no more pop-up menu when you hold Gas",
