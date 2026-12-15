@@ -2,6 +2,21 @@
   "about": "Murda Worth SR patch notes (3D game). Newest first. Add a new entry at the top for every update, then run: python3 scripts/patch-notes.py. The id must sort higher than the one below it (YYYY-MM-DD.N).",
   "notes": [
     {
+      "id": "2026-12-15.3",
+      "date": "Dec 15, 2026",
+      "title": "Major graphics update: realism",
+      "items": [
+        "🔥 Graphics overhaul: your eyes adjust now. Pull into a dark spot and it slowly opens up, look toward a bright sky and it closes down, just like real life.",
+        "Your car's paint and glass reflect the real street around you (the houses, trees, poles and lights), not just the sky. On Ultra, and on High on a computer.",
+        "House and store windows are real glass now: they shine and reflect the sky by day.",
+        "Sharper picture on phones, a real camera lens look at the corners on Ultra, and grass that grows out of the lawn instead of floating on it.",
+        "🎨 New vinyl editor in the custom bay: layer stripes, shapes, flames, our logos and your own text on any side of your car, in gloss, matte, satin, chrome, metallic or carbon. Drag, pinch and twist right on the car, mirror to the other side, and other players see your wrap online.",
+        "🌃 New Night Garage: pull into a garage you own and your cars sit under real neon on a mirror-shine epoxy floor. Pick the neon color, flip the shop lights or your car's lights, snap a pic, and drive out in any of them.",
+        "💡 Headlights and taillights look real now: glowing lenses, low and high beams that light the road, brighter brake lights and a third brake light, reverse lamps, light shafts and streaks on wet roads, halogen/HID/LED bulbs you can pick in the Car panel, and every car on the road (and other players) uses them.",
+        "Phones stay smooth: the heavy extras turn off on Low, and Settings → Graphics still picks Auto, Ultra, High or Low."
+      ]
+    },
+    {
       "id": "2026-12-15.2",
       "date": "Dec 15, 2026",
       "title": "Fewer iPhone crashes",
