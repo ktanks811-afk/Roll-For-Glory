@@ -29232,6 +29232,7 @@ body.yd-fight #stick,body.yd-fight #walkhint,body.yd-fight #prompt,body.yd-fight
   // ==== realism (begin) ====
   (() => {
     // ---------- realism: physical sky + sun, sky reflections, aerial fog, HDR bloom + filmic grade, quality tiers ----------
+    const GFX = { subs: [] };
     const RL = { pref: 'auto', tier: 'high', post: false, busy: false, fps: [], t0: performance.now(), lastDrop: 0, env: null, envFor: '', grade: null };
     try { RL.pref = localStorage.getItem('mw3d.gfx') || 'auto'; } catch (e) {}
     const RL_HDR = !!(renderer.capabilities.isWebGL2 && (renderer.extensions.has('EXT_color_buffer_float') || renderer.extensions.has('EXT_color_buffer_half_float')));
@@ -29396,23 +29397,61 @@ body.yd-fight #stick,body.yd-fight #walkhint,body.yd-fight #prompt,body.yd-fight
         c += ( texture2D( tSrc, vUv + texel * vec2( -1.0, 0.0 ) ).rgb + texture2D( tSrc, vUv + texel * vec2( 1.0, 0.0 ) ).rgb + texture2D( tSrc, vUv + texel * vec2( 0.0, -1.0 ) ).rgb + texture2D( tSrc, vUv + texel * vec2( 0.0, 1.0 ) ).rgb ) * 2.0;
         c += texture2D( tSrc, vUv + texel * vec2( -1.0, -1.0 ) ).rgb + texture2D( tSrc, vUv + texel * vec2( 1.0, -1.0 ) ).rgb + texture2D( tSrc, vUv + texel * vec2( -1.0, 1.0 ) ).rgb + texture2D( tSrc, vUv + texel * vec2( 1.0, 1.0 ) ).rgb;
         gl_FragColor = vec4( c / 16.0 * 0.85, 1.0 ); }`, { tSrc: { value: null }, texel: { value: new THREE.Vector2() } }, true);
-    const RL_OUT = rlMat(`varying vec2 vUv; uniform sampler2D tScene, tBloom; uniform float uExp, uBloom, uSat, uCon, uVig, uSeed; uniform vec3 uTint; uniform vec2 uAsp;
+    const RL_OUT = rlMat(`varying vec2 vUv; uniform sampler2D tScene, tBloom, tAdapt; uniform float uExp, uBloom, uSat, uCon, uVig, uSeed, uSharp, uCA, uAuto; uniform vec3 uTint; uniform vec2 uAsp, uTx;
       vec3 rrt( vec3 v ) { vec3 a = v * ( v + 0.0245786 ) - 0.000090537; vec3 b = v * ( 0.983729 * v + 0.4329510 ) + 0.238081; return a / b; }
       vec3 aces( vec3 c ) {
         const mat3 I = mat3( vec3( 0.59719, 0.07600, 0.02840 ), vec3( 0.35458, 0.90834, 0.13383 ), vec3( 0.04823, 0.01566, 0.83777 ) );
         const mat3 O = mat3( vec3( 1.60475, -0.10208, -0.00327 ), vec3( -0.53108, 1.10813, -0.07276 ), vec3( -0.07367, -0.00605, 1.07602 ) );
         return clamp( O * rrt( I * ( c * uExp / 0.6 ) ), 0.0, 1.0 ); }
       vec3 srgb( vec3 c ) { return mix( c * 12.92, 1.055 * pow( c, vec3( 0.41666 ) ) - 0.055, step( 0.0031308, c ) ); }
+      vec3 rh( vec3 v ) { return v / ( 1.0 + v ); }
       void main() {
-        vec3 c = texture2D( tScene, vUv ).rgb + texture2D( tBloom, vUv ).rgb * uBloom;
-        c = aces( c * uTint );
+        // lens: the slightest colour fringe toward the corners, like a real camera lens (none in the middle of the screen)
+        vec2 dd = vUv - 0.5; vec2 co = dd * dot( dd, dd ) * uCA;
+        vec3 c = vec3( texture2D( tScene, vUv - co ).r, texture2D( tScene, vUv ).g, texture2D( tScene, vUv + co ).b );
+        // sharpen: phones draw below full resolution, this gets the crisp edges back (done in a compressed range so lights don't ring)
+        if ( uSharp > 0.0 ) {
+          vec3 a = rh( c ), n = rh( texture2D( tScene, vUv + vec2( uTx.x, 0.0 ) ).rgb ) + rh( texture2D( tScene, vUv - vec2( uTx.x, 0.0 ) ).rgb ) + rh( texture2D( tScene, vUv + vec2( 0.0, uTx.y ) ).rgb ) + rh( texture2D( tScene, vUv - vec2( 0.0, uTx.y ) ).rgb );
+          a = clamp( a + ( a * 4.0 - n ) * uSharp, 0.0, 0.995 ); c = a / ( 1.0 - a ); }
+        c += texture2D( tBloom, vUv ).rgb * uBloom;
+        // eyes adjusting: the exposure follows how bright the view is (step into a dark garage, it opens up; look at a bright sky, it closes down)
+        float ea = mix( 1.0, texture2D( tAdapt, vec2( 0.5 ) ).r, uAuto );
+        c = aces( c * uTint * ea );
         float l = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) ); c = max( mix( vec3( l ), c, uSat ), 0.0 );
         c = srgb( c );
         c = mix( c, c * c * ( 3.0 - 2.0 * c ), uCon );
         vec2 d = ( vUv - 0.5 ) * uAsp; c *= 1.0 - uVig * smoothstep( 0.25, 0.95, dot( d, d ) * 2.0 );
         float n = fract( sin( dot( gl_FragCoord.xy + uSeed, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 );
         c += ( n - 0.5 ) / 255.0;
-        gl_FragColor = vec4( c, 1.0 ); }`, { tScene: { value: null }, tBloom: { value: null }, uExp: { value: 1 }, uBloom: { value: 0.05 }, uSat: { value: 1.06 }, uCon: { value: 0.15 }, uVig: { value: 0.3 }, uSeed: { value: 0 }, uTint: { value: new THREE.Vector3(1, 1, 1) }, uAsp: { value: new THREE.Vector2(1, 1) } });
+        gl_FragColor = vec4( c, 1.0 ); }`, { tScene: { value: null }, tBloom: { value: null }, uExp: { value: 1 }, uBloom: { value: 0.05 }, uSat: { value: 1.06 }, uCon: { value: 0.15 }, uVig: { value: 0.3 }, uSeed: { value: 0 }, uTint: { value: new THREE.Vector3(1, 1, 1) }, uAsp: { value: new THREE.Vector2(1, 1) }, tAdapt: { value: null }, uSharp: { value: 0 }, uCA: { value: 0 }, uAuto: { value: 0 }, uTx: { value: new THREE.Vector2() } });
+    // --- auto exposure: one pixel holds the average brightness of the frame, a second one eases toward it like an eye ---
+    const RL_LUM = rlMat(`varying vec2 vUv; uniform sampler2D tSrc;
+      void main() { float s = 0.0, w = 0.0;
+        for ( int j = 0; j < 12; j++ ) for ( int i = 0; i < 16; i++ ) { vec2 p = vec2( ( float( i ) + 0.5 ) / 16.0, ( float( j ) + 0.5 ) / 12.0 );
+          vec2 d = ( p - 0.5 ) * vec2( 1.0, 1.3 ); float k = 1.0 - smoothstep( 0.1, 0.75, length( d ) ) * 0.7;   // the middle of the screen counts most
+          float l = dot( min( texture2D( tSrc, p ).rgb, vec3( 60.0 ) ), vec3( 0.2126, 0.7152, 0.0722 ) ); s += log( l + 1e-3 ) * k; w += k; }
+        gl_FragColor = vec4( exp( s / w ), 0.0, 0.0, 1.0 ); }`, { tSrc: { value: null } });
+    const RL_ADAPT = rlMat(`varying vec2 vUv; uniform sampler2D tLum, tPrev; uniform float uUp, uDown, uRef, uLo, uHi, uSnap, uPow;
+      void main() { float l = texture2D( tLum, vec2( 0.5 ) ).r, prev = texture2D( tPrev, vec2( 0.5 ) ).r;
+        float t = clamp( pow( uRef / max( l, 1e-4 ), uPow ), uLo, uHi );
+        float k = t > prev ? uUp : uDown; float v = uSnap > 0.5 || prev <= 0.0 ? t : mix( prev, t, k );
+        gl_FragColor = vec4( v, l, 0.0, 1.0 ); }`, { tLum: { value: null }, tPrev: { value: null }, uUp: { value: 0.03 }, uDown: { value: 0.06 }, uRef: { value: 0.3 }, uLo: { value: 0.6 }, uHi: { value: 1.8 }, uSnap: { value: 1 }, uPow: { value: 0.6 } });
+    const RL_AE = { lum: null, a: null, b: null, sc: null, t: 0, on: false, last: 1 };
+    function rlAeTargets() { if (RL_AE.lum) return; const o = { type: THREE.HalfFloatType, format: THREE.RGBAFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false, stencilBuffer: false };
+      RL_AE.lum = new THREE.WebGLRenderTarget(1, 1, o); RL_AE.a = new THREE.WebGLRenderTarget(1, 1, o); RL_AE.b = new THREE.WebGLRenderTarget(1, 1, o); }
+    // how bright a normal view is at each time of day (scene light before exposure), and how far the eye may adjust from there
+    const RL_AE_REF = { day: [0.31, 0.62, 1.6], sunset: [0.12, 0.6, 1.9], night: [0.026, 0.55, 2.2], in: [0.12, 0.6, 2.2] };
+    function rlAeStep(sc) {
+      rlAeTargets(); const now = performance.now(), dt = Math.min(0.25, Math.max(0.001, (now - (RL_AE.t || now)) / 1000)); RL_AE.t = now;
+      const snap = RL_AE.sc !== sc || RL_AE.timeAt !== RL.time; RL_AE.sc = sc; RL_AE.timeAt = RL.time;
+      const R = sc === scene ? (RL_AE_REF[RL.time] || RL_AE_REF.day) : RL_AE_REF.in;
+      RL_Q.mesh.material = RL_LUM; RL_LUM.uniforms.tSrc.value = RL_RT.main.texture; renderer.setRenderTarget(RL_AE.lum); _rlRender(RL_Q.scene, RL_Q.cam);
+      const U = RL_ADAPT.uniforms; U.tLum.value = RL_AE.lum.texture; U.tPrev.value = RL_AE.a.texture; U.uRef.value = R[0]; U.uLo.value = R[1]; U.uHi.value = R[2]; U.uSnap.value = snap ? 1 : 0;
+      U.uUp.value = 1 - Math.exp(-dt * 0.9); U.uDown.value = 1 - Math.exp(-dt * 2.2);   // opening up in the dark is slower than closing down in the light, like real eyes
+      RL_Q.mesh.material = RL_ADAPT; renderer.setRenderTarget(RL_AE.b); _rlRender(RL_Q.scene, RL_Q.cam);
+      const t = RL_AE.a; RL_AE.a = RL_AE.b; RL_AE.b = t;
+      return RL_AE.a.texture;
+    }
     const RL_RT = { main: null, mips: [], w: 0, h: 0, samples: 0, levels: 0 };
     const _rlRender = renderer.render.bind(renderer), RL_V2 = new THREE.Vector2();
     function rlTargets(w, h) {
@@ -29444,6 +29483,8 @@ body.yd-fight #stick,body.yd-fight #walkhint,body.yd-fight #prompt,body.yd-fight
       for (let i = M.length - 1; i > 0; i--) rlPass(RL_UP, M[i], M[i - 1]);
       renderer.autoClear = true;
       const U = RL_OUT.uniforms; U.tScene.value = RL_RT.main.texture; U.tBloom.value = M[0].texture; U.uExp.value = renderer.toneMappingExposure;
+      const ae = RL.auto && !RL.noAuto; U.uAuto.value = ae ? 1 : 0; U.tAdapt.value = ae ? rlAeStep(sc) : M[0].texture;
+      U.uSharp.value = RL.sharp; U.uCA.value = RL.ca; U.uTx.value.set(1 / w, 1 / h);
       const ins = sc !== scene; U.uBloom.value = ins ? G.bloom * 0.6 : G.bloom; U.uSat.value = G.sat; U.uCon.value = G.con; U.uVig.value = G.vig; U.uTint.value.set(G.tint[0], G.tint[1], G.tint[2]);
       U.uSeed.value = (U.uSeed.value + 17.31) % 1000; U.uAsp.value.set(w > h ? 1 : w / h, w > h ? h / w : 1);
       renderer.setRenderTarget(null); RL_Q.mesh.material = RL_OUT; _rlRender(RL_Q.scene, RL_Q.cam);
@@ -29459,6 +29500,7 @@ body.yd-fight #stick,body.yd-fight #walkhint,body.yd-fight #prompt,body.yd-fight
           const SCc = sun.shadow.camera, texel = (SCc.right - SCc.left) / sun.shadow.mapSize.x; sun.shadow.bias = -0.12 / Math.max(1, SCc.far - SCc.near); sun.shadow.normalBias = texel * 1.2;
           const e = cam.matrixWorldInverse.elements; RL_FOGSUN.x = e[0] * SUN_DIR.x + e[4] * SUN_DIR.y + e[8] * SUN_DIR.z; RL_FOGSUN.y = e[1] * SUN_DIR.x + e[5] * SUN_DIR.y + e[9] * SUN_DIR.z; RL_FOGSUN.z = e[2] * SUN_DIR.x + e[6] * SUN_DIR.y + e[10] * SUN_DIR.z; }
         rlWatch(sc);
+        if (sc === scene) try { rlProbeStep(); } catch (e) { PR.on = false; }
         if (RL.post) rlPost(sc, cam); else _rlRender(sc, cam);
       } finally { RL.busy = false; }
     };
@@ -29471,8 +29513,52 @@ body.yd-fight #stick,body.yd-fight #walkhint,body.yd-fight #prompt,body.yd-fight
       const map = t === 'ultra' ? 4096 : 2048;
       if (sun.shadow.mapSize.x !== map) { sun.shadow.mapSize.set(map, map); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
       renderer.setPixelRatio(Math.min(t === 'low' ? 1.25 : phone ? 1.6 : 2, window.devicePixelRatio || 1));
+      RL.auto = t !== 'low'; RL.sharp = t === 'low' ? 0 : phone || t === 'high' ? 0.16 : 0.1; RL.ca = t === 'ultra' ? 0.0035 : 0;
+      rlProbeTier(t);
+      for (const f of GFX.subs) try { f(t); } catch (e) {}
       try { resize(); } catch (e) {}
       if (RL.time) try { setTime(RL.time); } catch (e) {}
+    }
+    // --- live reflections (Ultra, and High on a computer): a small cube camera rides with your car and films the street around it,
+    // one side per frame, so the paint and glass reflect the real houses, trees, lights and road, not just the sky ---
+    const PR = { rt: null, pm: null, env: null, cams: [], face: 0, n: 0, on: false, size: 128, mats: new Set(), model: null, every: 3, frame: 0, pos: new THREE.Vector3(), envK: 1 };
+    function rlProbeTier(t) {
+      const want = RL_HDR && (t === 'ultra' || (t === 'high' && !phone));
+      if (want === PR.on) return; PR.on = want;
+      if (!want) { rlProbeUnhook(); if (PR.rt) { PR.rt.dispose(); PR.rt = null; } if (PR.env) { PR.env.dispose(); PR.env = null; } PR.model = null; return; }
+      PR.size = t === 'ultra' ? 128 : 96;
+      PR.rt = new THREE.WebGLCubeRenderTarget(PR.size, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
+      PR.rt.texture.userData = PR.rt.texture.userData || {}; PR.rt.texture.userData.keep = true;
+      if (!PR.cams.length) { const D = [[1, 0, 0, 0, -1, 0], [-1, 0, 0, 0, -1, 0], [0, 1, 0, 0, 0, 1], [0, -1, 0, 0, 0, -1], [0, 0, 1, 0, -1, 0], [0, 0, -1, 0, -1, 0]];
+        for (const d of D) { const c = new THREE.PerspectiveCamera(90, 1, 0.3, 320); c.userData.d = d; PR.cams.push(c); } }
+      PR.face = 0; PR.n = 0;
+    }
+    function rlProbeUnhook() { for (const m of PR.mats) { if (m.envMap === (PR.env && PR.env.texture)) { m.envMap = null; m.needsUpdate = true; } } PR.mats.clear(); }
+    function rlProbeHook(model) {
+      if (PR.model === model) return; rlProbeUnhook(); PR.model = model; if (!model || !PR.env) return;
+      model.traverse(o => { if (!o.isMesh || !o.material) return; for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+        if (!m.isMeshStandardMaterial) continue; const ud = m.userData || {};
+        if (ud.paint || ud.role) { m.envMap = PR.env.texture; PR.mats.add(m); m.needsUpdate = true; } } });
+    }
+    function rlProbeStep() {
+      if (!PR.on || !PR.rt) return;
+      let model = null; try { const away = (window.__ng && window.__ng.NG && window.__ng.NG.on) || KS.on || DY.on || STRIP.on || inside; model = driving && car && !foot.on && !away && car.userData.model ? car : null; } catch (e) {}
+      if (!model) { if (PR.model) rlProbeUnhook(), PR.model = null; return; }
+      if ((PR.frame++ % PR.every) !== 0) return;
+      if (PR.face === 0) { PR.pos.copy(model.position); PR.pos.y += 1.0; }
+      const c = PR.cams[PR.face], d = c.userData.d; c.position.copy(PR.pos); c.up.set(d[3], d[4], d[5]); c.lookAt(PR.pos.x + d[0], PR.pos.y + d[1], PR.pos.z + d[2]); c.updateMatrixWorld();
+      const vis = model.visible, sa = renderer.shadowMap.autoUpdate, fn = scene.fog.near, ff = scene.fog.far;
+      model.visible = false; renderer.shadowMap.autoUpdate = false; scene.fog.near = 60; scene.fog.far = 900;   // the car itself isn't in its own reflection; things far away melt into the sky
+      renderer.setRenderTarget(PR.rt, PR.face); renderer.clear(); _rlRender(scene, c);
+      model.visible = vis; renderer.shadowMap.autoUpdate = sa; scene.fog.near = fn; scene.fog.far = ff;
+      if (++PR.face < 6) { renderer.setRenderTarget(null); return; }
+      PR.face = 0; PR.n++;
+      // blur it into the same kind of reflection map the sky uses, so rough and shiny surfaces both look right
+      if (!PR.pm) PR.pm = new THREE.PMREMGenerator(renderer);
+      const old = PR.env; PR.env = PR.pm.fromCubemap(PR.rt.texture); PR.env.texture.userData = PR.env.texture.userData || {}; PR.env.texture.userData.keep = true;
+      renderer.setRenderTarget(null);
+      if (old) { for (const m of PR.mats) m.envMap = PR.env.texture; old.dispose(); }
+      rlProbeHook(model);
     }
     function rlRecompile() { const seen = new Set(); let ins = null; try { ins = IN.scene; } catch (e) {} for (const s of [scene, ins].filter(Boolean)) s.traverse(o => { const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []; for (const m of ms) if (!seen.has(m)) { seen.add(m); m.needsUpdate = true; } }); }
     function rlWatch(sc) {
@@ -29509,8 +29595,21 @@ body.yd-fight #stick,body.yd-fight #walkhint,body.yd-fight #prompt,body.yd-fight
       m.customProgramCacheKey = () => 'rlgrass' + (ob ? ob.toString().length : 0);
       m.needsUpdate = true;
     }
+    function rlGlassy(m) {
+      const ob = m.onBeforeCompile;
+      m.onBeforeCompile = function (sh) {
+        if (ob) ob.call(this, sh);
+        sh.fragmentShader = sh.fragmentShader.replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
+  #ifdef USE_MAP
+  { float wGl = smoothstep( 1.12, 1.35, ( texelColor.b + 0.01 ) / ( texelColor.r + 0.01 ) ) * ( 1.0 - smoothstep( 0.35, 0.6, texelColor.g ) );
+    roughnessFactor = mix( roughnessFactor, 0.05, wGl ); metalnessFactor = mix( metalnessFactor, 0.5, wGl ); }
+  #endif`);
+      };
+      m.customProgramCacheKey = () => 'rlglass' + (ob ? ob.toString().length : 0);
+      m.needsUpdate = true;
+    }
     const _rlBuildMaterials = buildMaterials;
-    buildMaterials = function () { _rlBuildMaterials.apply(this, arguments); if (MAT.lot) rlGrass(MAT.lot); };
+    buildMaterials = function () { _rlBuildMaterials.apply(this, arguments); if (MAT.lot) rlGrass(MAT.lot); for (const k of ['house', 'store', 'facade', 'glass']) if (MAT[k]) rlGlassy(MAT[k]); };
     const _rlMakeGround = makeGround;
     makeGround = function () { const before = new Set(scene.children); _rlMakeGround.apply(this, arguments); for (const o of scene.children) if (!before.has(o) && o.isMesh && o.material && o.material.isMeshStandardMaterial) rlGrass(o.material); };
 
@@ -29526,7 +29625,10 @@ body.yd-fight #stick,body.yd-fight #walkhint,body.yd-fight #prompt,body.yd-fight
       }
       return r;
     };
-    window.__real = { RL, RL_LOOK, rlApply, rlSetPref, rlSkyAt, RL_SKY, RL_HDR, sun, scene, renderer, camera, SUN_DIR };
+    window.__real = { RL, RL_LOOK, rlApply, rlSetPref, rlSkyAt, RL_SKY, RL_HDR, sun, scene, renderer, camera, SUN_DIR, PR, RL_AE, RL_AE_REF };
+    // shared graphics info for every other module (vinyl, garage, car lights...): the tier, whether bloom/HDR is on, the live exposure
+    window.__gfx = Object.assign(GFX, { get tier() { return RL.tier; }, get post() { return RL.post; }, get time() { return RL.time; }, get exposure() { return renderer.toneMappingExposure * (RL_AE.last || 1); },
+      get bloomTh() { return (RL.grade || RL_LOOK.day.grade).th; }, onTier(f) { GFX.subs.push(f); try { f(RL.tier); } catch (e) {} }, probeEnv: () => PR.env && PR.env.texture });
   })();
   // ==== realism (end) ====
   // Settings → Lag meter (frame rate on screen) and Send lag report (LAG REPORTER, 2026-12-01)
@@ -34271,13 +34373,14 @@ float envCloudShade( vec3 vp ) {
     const U = (window.__scn && window.__scn.U) || { uTime: { value: 0 } };
     m.onBeforeCompile = (sh) => {
       sh.uniforms.uTime = U.uTime;
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aCell;\nuniform float uTime;')
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aCell;\nuniform float uTime;\nvarying float vGy;').replace('#include <project_vertex>', 'vGy = position.y;\n#include <project_vertex>')
         .replace('#include <uv_vertex>', '#include <uv_vertex>\n#ifdef USE_UV\n vUv.x = ( aCell + clamp( vUv.x, 0.02, 0.98 ) ) * 0.25;\n#endif')
         .replace('#include <begin_vertex>', `#include <begin_vertex>
   { vec2 wp = vec2( instanceMatrix[ 3 ][ 0 ], instanceMatrix[ 3 ][ 2 ] ); float ph = uTime * 1.7 + wp.x * 0.21 + wp.y * 0.17;
     float sw = ( sin( ph ) * 0.6 + sin( ph * 2.3 + 1.7 ) * 0.25 ) * 0.09 * position.y * position.y; transformed.x += sw; transformed.z += sw * 0.6; }`);
     };
-    m.customProgramCacheKey = () => 'envgrass1';
+    { const ob = m.onBeforeCompile; m.onBeforeCompile = (sh) => { ob(sh); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vGy;').replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb *= mix( 0.62, 1.0, smoothstep( 0.0, 0.7, vGy ) ) * vec3( 0.92, 0.95, 0.88 );'); }; }
+    m.customProgramCacheKey = () => 'envgrass2';
     const im = new THREE.InstancedMesh(g, m, EG.cap); im.count = 0; im.frustumCulled = false; im.receiveShadow = true; im.castShadow = false; im.name = 'env-grass';
     im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(EG.cap * 3).fill(1), 3); im.instanceColor.setUsage(THREE.DynamicDrawUsage); im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     scene.add(im); EG.im = im;
@@ -43719,6 +43822,1598 @@ ${Rd.warn.concat(mxWarn(D, Rd, Sd), Rd.fiH && Rd.fiH.kind !== 'turbo' && Sd.disp
   });
   CD.dbg = { step: dt => { cdHangStep(dt); cdFlatStep(); cdPartsStep(dt); cdEngineStep(dt); cdSmokeStep(dt); }, cdScan, cdApply };
   // ==== crash damage (end) ====
+  // ==== neon night garage (begin) ====
+  // Kimari 2026-12-15 (major realism update): "New nighttime garage with neon lighting". Pull into a garage you own in your
+  // car (or open it from the Garage menu / the phone Garage app) and it's night inside: real neon tubes on the walls and
+  // ceiling that strike on one by one, a black epoxy floor that mirrors the cars and the tubes (a real planar reflection,
+  // blurred like a glossy floor), paint that picks up the neon from a reflection map built from the same tubes, and your
+  // cars parked in three bays. Swipe through your cars, change the neon color, flip the shop lights on, turn the car's
+  // lights on, hide the buttons for a picture, drive out in whichever one you pick.
+  // Cost: one room, one reflection target (off on Low), 3 real lights, the car models you already own; all freed on exit.
+  const NG_W = 20, NG_D = 14, NG_H = 5, NG_BAYZ = -1.4, NG_BAYX = 5.4, NG_DW = 6.2, NG_DH = 3.7;
+  const NG_THEMES = [
+    ['Glitch', '#ffb636', '#ff3d7f', '#36e0ff'], ['Miami', '#ff4fd8', '#2ee8ff', '#ffffff'], ['Murda red', '#ff2a2a', '#ff6a3d', '#ffffff'],
+    ['Ice', '#4fb8ff', '#dff0ff', '#4fb8ff'], ['Toxic', '#2aff7a', '#9a3cff', '#2aff7a'], ['Royal', '#9a3cff', '#ffb636', '#ff4fd8'],
+  ];
+  const NG = { on: false, p: null, at: null, drive: false, scene: null, world: null, cam: null, floor: null, rt: null, env: null, envKey: '', ui: null,
+    phase: '', t: 0, last: 0, f: 0, list: [], sel: 0, bays: [], tubes: [], mats: null, lights: null, door: null, trash: [], envTrash: [],
+    az: 0.62, el: 0.16, zoom: 1, idle: 0, drags: new Map(), pinch: 0, shop: false, lamps: false, photo: false, pad: {}, exp: 1, swapTo: -1, keyFn: null };
+  const ngTier = () => (window.__gfx && window.__gfx.tier) || (window.__real && window.__real.RL && window.__real.RL.tier) || (phone ? 'high' : 'ultra');
+  const ngPost = () => !!(window.__real && window.__real.RL && window.__real.RL.post);
+  const ngTheme = () => NG_THEMES[((S && S.ngTheme) | 0) % NG_THEMES.length];
+  function ngMat(o, Basic) { const m = new (Basic ? THREE.MeshBasicMaterial : THREE.MeshStandardMaterial)(o); NG.trash.push(m); return m; }
+  function ngGeo(g) { NG.trash.push(g); return g; }
+  function ngCanvas(w, h, draw, srgb = true) { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; draw(cv.getContext('2d'), w, h); const t = new THREE.CanvasTexture(cv); if (srgb) t.encoding = THREE.sRGBEncoding; t.anisotropy = 4; NG.trash.push(t); return t; }
+  function ngBox(par, w, h, d, mat, x, y, z) { const m = new THREE.Mesh(ngGeo(new THREE.BoxGeometry(w, h, d)), mat); m.position.set(x, y, z); par.add(m); return m; }
+  const ngRnd = (() => { let s = 7; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
+
+  // ---- the floor: black epoxy with metal flake; the reflection target is mixed in by fresnel, blurred like a glossy floor ----
+  function ngFloorMat() {
+    const flake = ngCanvas(512, 512, (k, w) => { k.fillStyle = '#101012'; k.fillRect(0, 0, w, w);
+      for (let i = 0; i < 5200; i++) { const v = 30 + ngRnd() * 70 | 0; k.fillStyle = `rgba(${v},${v},${v + 6},${0.25 + ngRnd() * 0.5})`; k.fillRect(ngRnd() * w, ngRnd() * w, 1 + ngRnd() * 1.4, 1 + ngRnd() * 1.4); }
+      // the seams between the poured sections, and the painted bay lines
+      k.fillStyle = 'rgba(0,0,0,0.6)'; k.fillRect(0, 0, w, 2); k.fillRect(0, 0, 2, w); });
+    flake.wrapS = flake.wrapT = THREE.RepeatWrapping; flake.repeat.set(NG_W / 5, NG_D / 5);
+    // orange peel: a soft wavy normal map so the reflection wobbles a little, like a real poured floor
+    const peel = ngCanvas(256, 256, (k, w) => { const im = k.createImageData(w, w), d = im.data;
+      for (let y = 0; y < w; y++) for (let x = 0; x < w; x++) { const a = x / w * Math.PI * 2, b = y / w * Math.PI * 2;
+        const nx = 0.5 + 0.18 * Math.sin(a * 3 + Math.sin(b * 2) * 1.7) + 0.08 * Math.sin(a * 9 + b * 5), ny = 0.5 + 0.18 * Math.cos(b * 3 + Math.sin(a * 2) * 1.3) + 0.08 * Math.cos(b * 11 - a * 4);
+        const i = (y * w + x) * 4; d[i] = nx * 255; d[i + 1] = ny * 255; d[i + 2] = 255; d[i + 3] = 255; }
+      k.putImageData(im, 0, 0); }, false);
+    peel.wrapS = peel.wrapT = THREE.RepeatWrapping; peel.repeat.set(NG_W / 3, NG_D / 3);
+    const m = ngMat({ map: flake, normalMap: peel, normalScale: new THREE.Vector2(0.06, 0.06), color: 0xffffff, roughness: 0.22, metalness: 0.0, envMapIntensity: 0.35 });
+    const U = { tRefl: { value: null }, uOn: { value: 0 }, uRes: { value: new THREE.Vector2(1, 1) }, uBlur: { value: 1.5 }, uK: { value: 0.78 }, uSrgb: { value: 0 } };
+    m.userData.ngU = U;
+    m.onBeforeCompile = sh => {
+      Object.assign(sh.uniforms, U);
+      sh.fragmentShader = 'uniform sampler2D tRefl; uniform float uOn, uBlur, uK, uSrgb; uniform vec2 uRes;\n' + sh.fragmentShader.replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );', `
+        if ( uOn > 0.5 ) {
+          vec2 suv = gl_FragCoord.xy / uRes + normal.xy * 0.035;
+          vec2 px = uBlur / uRes;
+          vec3 rc = texture2D( tRefl, suv ).rgb * 0.2;
+          rc += texture2D( tRefl, suv + px * vec2( 1.7, 0.4 ) ).rgb * 0.1;  rc += texture2D( tRefl, suv + px * vec2( -1.6, -0.6 ) ).rgb * 0.1;
+          rc += texture2D( tRefl, suv + px * vec2( 0.5, 1.8 ) ).rgb * 0.1;  rc += texture2D( tRefl, suv + px * vec2( -0.4, -1.7 ) ).rgb * 0.1;
+          rc += texture2D( tRefl, suv + px * vec2( 2.6, -2.2 ) ).rgb * 0.1; rc += texture2D( tRefl, suv + px * vec2( -2.8, 2.0 ) ).rgb * 0.1;
+          rc += texture2D( tRefl, suv + px * vec2( 3.4, 1.2 ) ).rgb * 0.1;  rc += texture2D( tRefl, suv + px * vec2( -3.1, -1.4 ) ).rgb * 0.1;
+          if ( uSrgb > 0.5 ) rc = pow( max( rc, 0.0 ), vec3( 2.2 ) );
+          float fr = pow( 1.0 - saturate( dot( geometry.normal, geometry.viewDir ) ), 4.0 );
+          outgoingLight += rc * uK * mix( 0.12, 0.95, fr );
+        }
+        gl_FragColor = vec4( outgoingLight, diffuseColor.a );`);
+    };
+    m.customProgramCacheKey = () => 'ngfloor';
+    return m;
+  }
+
+  // ---- neon tubes: a bright core (HDR, the bloom catches it), a soft halo on the wall behind for the spill ----
+  let NG_HALO = null;
+  function ngHaloTex() {
+    if (NG_HALO) return NG_HALO;
+    NG_HALO = ngCanvas(64, 64, (k, w) => { const g = k.createLinearGradient(0, 0, 0, w); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.5, 'rgba(255,255,255,1)'); g.addColorStop(1, 'rgba(255,255,255,0)'); k.fillStyle = g; k.fillRect(0, 0, w, w);
+      const im = k.getImageData(0, 0, w, w), d = im.data; for (let i = 0; i < d.length; i += 4) { const y = (i / 4 / w | 0) / (w - 1), a = Math.exp(-Math.pow((y - 0.5) * 5.2, 2)); d[i] = d[i + 1] = d[i + 2] = 255; d[i + 3] = a * 255; } k.putImageData(im, 0, 0); }, false);
+    return NG_HALO;
+  }
+  // a tube from a to b (world points), color slot 'A' | 'B' | 'C'; nrm = which way the wall behind faces (for the halo)
+  function ngTube(a, b, slot, nrm, haloW = 1.1) {
+    const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), len = A.distanceTo(B), mid = A.clone().add(B).multiplyScalar(0.5);
+    const g = new THREE.Group(); NG.world.add(g);
+    const core = new THREE.Mesh(NG.tubeGeo, NG.mats.core[slot]); core.scale.set(1, len, 1); core.position.copy(mid);
+    core.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.clone().sub(A).normalize()); g.add(core);
+    // the mounting clips every 60 cm
+    if (!nrm[1]) for (let s = 0.3; s < len - 0.1; s += 0.6) { const c = new THREE.Mesh(NG.clipGeo, NG.mats.clip); c.position.copy(A).lerp(B, s / len).addScaledVector(new THREE.Vector3(...nrm), -0.03); c.quaternion.copy(core.quaternion); g.add(c); }
+    const N = new THREE.Vector3(...nrm), dir = B.clone().sub(A).normalize();
+    const halo = new THREE.Mesh(NG.haloGeo, NG.mats.halo[slot]); halo.scale.set(len + haloW * 0.6, haloW, 1); halo.position.copy(mid).addScaledVector(N, -0.035);
+    // the halo plane faces out of the wall, its long side along the tube
+    const m4 = new THREE.Matrix4(), side = new THREE.Vector3().crossVectors(N, dir).normalize(); m4.makeBasis(dir, side, N); halo.quaternion.setFromRotationMatrix(m4); halo.renderOrder = 3; g.add(halo);
+    const T = { g, core, halo, slot, a: A, b: B, on: 0, t0: 0.25 + ngRnd() * 1.5, fl: ngRnd() * 10 };
+    NG.tubes.push(T); return T;
+  }
+  function ngThemeMats() {
+    const [, a, b, c] = ngTheme(), post = ngPost(), hot = post ? 5.5 : 1.45, hk = post ? 0.38 : 0.85;
+    for (const [s, hex] of [['A', a], ['B', b], ['C', c]]) {
+      NG.mats.core[s].color.copy(lin(hex, hot)).lerp(new THREE.Color(hot, hot, hot), 0.18);
+      NG.mats.halo[s].color.copy(lin(hex, 1)); NG.mats.halo[s].opacity = hk;
+    }
+    if (NG.lights) { NG.lights.a.color.copy(lin(a)); NG.lights.b.color.copy(lin(b)); NG.lights.s.color.copy(lin(a)).lerp(lin(b), 0.5); }
+    if (NG.signTex) ngSignDraw();
+    if (NG.ui) { const bt = NG.ui.querySelector('[data-a="theme"]'); if (bt) bt.innerHTML = `🎨 <span>${ngTheme()[0]}</span>`; }
+  }
+  // the big sign on the back wall: neon script drawn once per color, glow baked into the canvas
+  function ngSignDraw() {
+    const cv = NG.signTex.image, k = cv.getContext('2d'), [, a, b, c] = ngTheme(), w = cv.width, h = cv.height;
+    k.clearRect(0, 0, w, h); k.textAlign = 'center'; k.textBaseline = 'middle';
+    const word = (t, y, fs, col, font) => { k.font = `${fs}px ${font}`; k.lineJoin = 'round';
+      for (const [blur, lw, al] of [[44, 10, 0.55], [18, 7, 0.8], [6, 4, 1]]) { k.shadowColor = col; k.shadowBlur = blur; k.strokeStyle = col; k.globalAlpha = al; k.lineWidth = lw; k.strokeText(t, w / 2, y); }
+      k.globalAlpha = 1; k.shadowBlur = 8; k.shadowColor = col; k.lineWidth = 2.2; k.strokeStyle = '#ffffff'; k.strokeText(t, w / 2, y); k.shadowBlur = 0; };
+    word('MURDA WORTH', h * 0.4, 150, a, 'Bungee, Impact, sans-serif');
+    word('NIGHT GARAGE', h * 0.8, 74, b, '"Barlow Condensed", "Arial Narrow", sans-serif');
+    k.globalAlpha = 1; k.shadowColor = c; k.shadowBlur = 16; k.strokeStyle = c; k.lineWidth = 5; k.beginPath(); k.moveTo(w * 0.17, h * 0.62); k.lineTo(w * 0.83, h * 0.62); k.stroke(); k.shadowBlur = 0;
+    NG.signTex.needsUpdate = true;
+  }
+
+  // ---- the room ----
+  function ngBuild() {
+    const s = NG.scene = new THREE.Scene(); s.background = new THREE.Color(0x030305);
+    const w = NG.world = new THREE.Group(); s.add(w);
+    NG.cam = new THREE.PerspectiveCamera(42, innerWidth / Math.max(1, innerHeight), 0.05, 80);
+    NG.tubeGeo = ngGeo(new THREE.CylinderGeometry(0.016, 0.016, 1, 8, 1, true));
+    NG.clipGeo = ngGeo(new THREE.BoxGeometry(0.05, 0.025, 0.04));
+    NG.haloGeo = ngGeo(new THREE.PlaneGeometry(1, 1));
+    const halo = () => ngMat({ map: ngHaloTex(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }, true);
+    const core = () => ngMat({ color: 0xffffff, toneMapped: false }, true);
+    NG.mats = { core: { A: core(), B: core(), C: core() }, halo: { A: halo(), B: halo(), C: halo() }, clip: ngMat({ color: 0x1a1a1c, roughness: 0.5, metalness: 0.6 }) };
+    // three real lights: a colored wash from each side wall and one overhead that the shop lights turn up
+    NG.hemi = new THREE.HemisphereLight(0x5a6478, 0x08080a, 0.22); w.add(NG.hemi);
+    const la = new THREE.PointLight(0xffffff, 0, 15, 2); la.position.set(-7.6, 3.2, -2.4); w.add(la);
+    const lb = new THREE.PointLight(0xffffff, 0, 15, 2); lb.position.set(7.6, 3.2, -2.4); w.add(lb);
+    const ls = new THREE.PointLight(0xffffff, 0, 13, 2); ls.position.set(0, 4.4, NG_BAYZ + 1.5); w.add(ls);
+    // the car's headlights throw a real beam on the back wall when you turn them on (always in the scene, so the light count never changes)
+    const hl = new THREE.SpotLight(0xfff1dc, 0, 16, 0.5, 0.55, 1.6); hl.position.set(0, 0.75, NG_BAYZ - 2); hl.target.position.set(0, 0.6, -NG_D / 2); w.add(hl); w.add(hl.target);
+    NG.lights = { a: la, b: lb, s: ls, h: hl };
+    const W = NG_W, D = NG_D, H = NG_H;
+    // floor
+    NG.floor = new THREE.Mesh(ngGeo(new THREE.PlaneGeometry(W, D).rotateX(-Math.PI / 2)), ngFloorMat()); s.add(NG.floor);
+    // the painted bay lines sit on the floor (in the world, so they show in the mirror too as part of the floor? no: just above it)
+    const paint = ngMat({ color: 0xbfc2c8, roughness: 0.3, metalness: 0 });
+    for (const x of [-NG_BAYX * 1.5, -NG_BAYX / 2, NG_BAYX / 2, NG_BAYX * 1.5]) { const ln = new THREE.Mesh(ngGeo(new THREE.PlaneGeometry(0.1, 6.4).rotateX(-Math.PI / 2)), paint); ln.position.set(x, 0.003, NG_BAYZ - 0.2); NG.decal = NG.decal || new THREE.Group(); NG.decal.add(ln); }
+    for (const x of [-NG_BAYX, 0, NG_BAYX]) { const st = new THREE.Mesh(ngGeo(new THREE.BoxGeometry(1.6, 0.1, 0.16)), ngMat({ color: 0x77736c, roughness: 0.92 })); st.position.set(x, 0.05, NG_BAYZ - 3.3); w.add(st); }
+    s.add(NG.decal);
+    // walls: dark painted block, a slatted feature wall at the back
+    const block = ngCanvas(512, 512, (k, sz) => { k.fillStyle = '#26262b'; k.fillRect(0, 0, sz, sz);
+      for (let y = 0; y < 8; y++) for (let x = 0; x < 4; x++) { const ox = (y % 2) * 64, v = 34 + ngRnd() * 10 | 0; k.fillStyle = `rgb(${v},${v},${v + 4})`; k.fillRect(x * 128 + ox - 128 + 3, y * 64 + 3, 122, 58); k.fillRect(x * 128 + ox + 3, y * 64 + 3, 122, 58); }
+      for (let i = 0; i < 3000; i++) { k.fillStyle = `rgba(0,0,0,${ngRnd() * 0.18})`; k.fillRect(ngRnd() * sz, ngRnd() * sz, 2, 2); } });
+    block.wrapS = block.wrapT = THREE.RepeatWrapping; block.repeat.set(W / 3.2, H / 3.2);
+    const wallM = ngMat({ map: block, color: 0x9a9aa2, roughness: 0.92, metalness: 0 });
+    const slat = ngCanvas(256, 256, (k, sz) => { for (let x = 0; x < sz; x += 32) { const v = 14 + ngRnd() * 8 | 0; k.fillStyle = `rgb(${v + 6},${v + 3},${v})`; k.fillRect(x, 0, 28, sz); k.fillStyle = '#050505'; k.fillRect(x + 28, 0, 4, sz); } });
+    slat.wrapS = slat.wrapT = THREE.RepeatWrapping; slat.repeat.set(W / 2.4, 1);
+    const slatM = ngMat({ map: slat, roughness: 0.55, metalness: 0.1 });
+    const back = ngBox(w, W, H, 0.2, slatM, 0, H / 2, -D / 2 - 0.1);
+    const sideM = wallM.clone(); NG.trash.push(sideM); sideM.map = block.clone(); NG.trash.push(sideM.map); sideM.map.repeat.set(D / 3.2, H / 3.2); sideM.map.needsUpdate = true;
+    ngBox(w, 0.2, H, D, sideM, -W / 2 - 0.1, H / 2, 0); ngBox(w, 0.2, H, D, sideM, W / 2 + 0.1, H / 2, 0);
+    ngBox(w, (W - NG_DW) / 2, H, 0.2, wallM, -(W + NG_DW) / 4, H / 2, D / 2 + 0.1); ngBox(w, (W - NG_DW) / 2, H, 0.2, wallM, (W + NG_DW) / 4, H / 2, D / 2 + 0.1);
+    ngBox(w, NG_DW, H - NG_DH, 0.2, wallM, 0, NG_DH + (H - NG_DH) / 2, D / 2 + 0.1);
+    void back;
+    // ceiling: black, with steel joists
+    ngBox(w, W, 0.12, D, ngMat({ color: 0x0b0b0d, roughness: 0.95 }), 0, H + 0.06, 0);
+    const steel = ngMat({ color: 0x2a2b30, roughness: 0.5, metalness: 0.7 });
+    for (let z = -D / 2 + 1.2; z < D / 2; z += 2.4) ngBox(w, W, 0.28, 0.12, steel, 0, H - 0.14, z);
+    // baseboard
+    const kick = ngMat({ color: 0x0e0e10, roughness: 0.4, metalness: 0.3 });
+    ngBox(w, W, 0.16, 0.04, kick, 0, 0.08, -D / 2 + 0.02); ngBox(w, 0.04, 0.16, D, kick, -W / 2 + 0.02, 0.08, 0); ngBox(w, 0.04, 0.16, D, kick, W / 2 - 0.02, 0.08, 0);
+    // ---- the neon ----
+    const Y1 = 2.25, Y2 = 4.35, bz = -D / 2 + 0.06, sx = W / 2 - 0.06;
+    ngTube([-W / 2 + 0.6, Y1, bz], [-3.9, Y1, bz], 'A', [0, 0, 1]); ngTube([3.9, Y1, bz], [W / 2 - 0.6, Y1, bz], 'A', [0, 0, 1]);
+    ngTube([-W / 2 + 0.6, Y2, bz], [W / 2 - 0.6, Y2, bz], 'B', [0, 0, 1], 0.9);
+    for (const x of [-7.2, 7.2]) ngTube([x, 0.5, bz], [x, Y2 - 0.25, bz], 'C', [0, 0, 1], 0.8);
+    for (const sgn of [-1, 1]) {
+      const x = sgn * sx, n = [-sgn, 0, 0], sl = sgn < 0 ? 'A' : 'B';
+      ngTube([x, Y1 + 0.35, -D / 2 + 0.6], [x, Y1 + 0.35, D / 2 - 0.6], sl, n);
+      for (const z of [-4.2, 0.2, 4.4]) ngTube([x, 0.6, z], [x, 3.6, z - 1.4], sl === 'A' ? 'B' : 'A', n, 0.8);   // slanted accent strokes
+      ngTube([x, 0.12, -D / 2 + 0.4], [x, 0.12, D / 2 - 0.4], 'C', n, 0.5);   // toe-kick LED
+    }
+    // ceiling tubes over the bays: long streaks in the paint and the floor
+    for (const x of [-NG_BAYX * 1.5 + 0.4, -NG_BAYX / 2, NG_BAYX / 2, NG_BAYX * 1.5 - 0.4]) ngTube([x, H - 0.32, -D / 2 + 1.4], [x, H - 0.32, D / 2 - 2.2], Math.abs(x) < 3 ? 'C' : 'A', [0, -1, 0], 0.7);
+    ngTube([-6.2, H - 0.32, NG_BAYZ - 3.8], [6.2, H - 0.32, NG_BAYZ - 3.8], 'B', [0, -1, 0], 0.7);
+    // door frame outline
+    for (const [a, b] of [[[-NG_DW / 2 - 0.15, 0.3, D / 2 - 0.05], [-NG_DW / 2 - 0.15, NG_DH + 0.15, D / 2 - 0.05]], [[NG_DW / 2 + 0.15, 0.3, D / 2 - 0.05], [NG_DW / 2 + 0.15, NG_DH + 0.15, D / 2 - 0.05]], [[-NG_DW / 2 - 0.15, NG_DH + 0.15, D / 2 - 0.05], [NG_DW / 2 + 0.15, NG_DH + 0.15, D / 2 - 0.05]]]) ngTube(a, b, 'C', [0, 0, -1], 0.6);
+    // the sign
+    { const cv = document.createElement('canvas'); cv.width = 1280; cv.height = 360; NG.signTex = new THREE.CanvasTexture(cv); NG.signTex.encoding = THREE.sRGBEncoding; NG.trash.push(NG.signTex);
+      NG.signMat = ngMat({ map: NG.signTex, transparent: true, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending }, true);
+      const sg = new THREE.Mesh(ngGeo(new THREE.PlaneGeometry(9.6, 2.7)), NG.signMat); sg.position.set(0, 3.2, -D / 2 + 0.08); w.add(sg); NG.sign = sg; }
+    // set dressing: tool chest, tire rack with stacked tires, a lounge couch on a rug, a shop TV
+    const red = ngMat({ color: 0x9e1b16, roughness: 0.28, metalness: 0.55 }), chrome = ngMat({ color: 0xdadde2, roughness: 0.12, metalness: 1 });
+    for (const [x, z] of [[-W / 2 + 0.55, -5.0], [-W / 2 + 0.55, -3.3]]) { ngBox(w, 0.7, 1.05, 1.5, red, x, 0.56, z); for (let i = 0; i < 6; i++) ngBox(w, 0.02, 0.022, 1.25, chrome, x + 0.36, 0.22 + i * 0.15, z); ngBox(w, 0.72, 0.04, 1.52, ngMat({ color: 0x111113, roughness: 0.5 }), x, 1.1, z); }
+    const tire = ngMat({ color: 0x0c0c0d, roughness: 0.88 }), tg = ngGeo(new THREE.TorusGeometry(0.31, 0.12, 10, 28)), rimM = ngMat({ color: 0x8d9099, roughness: 0.25, metalness: 1 }), rg = ngGeo(new THREE.CylinderGeometry(0.23, 0.23, 0.2, 20).rotateX(Math.PI / 2));
+    const rack = new THREE.Group(); rack.position.set(W / 2 - 0.55, 0, -5.2); rack.rotation.y = -Math.PI / 2; w.add(rack);
+    ngBox(rack, 2.4, 0.05, 0.5, steel, 0, 0.9, 0); ngBox(rack, 2.4, 0.05, 0.5, steel, 0, 1.8, 0); for (const x of [-1.18, 1.18]) for (const z of [-0.22, 0.22]) ngBox(rack, 0.04, 2.2, 0.04, steel, x, 1.1, z);
+    for (const y of [1.33, 2.23]) for (let i = 0; i < 4; i++) { const t = new THREE.Mesh(tg, tire); t.position.set(-0.85 + i * 0.57, y, 0); rack.add(t); const r = new THREE.Mesh(rg, rimM); r.position.copy(t.position); rack.add(r); }
+    const rug = new THREE.Mesh(ngGeo(new THREE.PlaneGeometry(3.4, 2.2).rotateX(-Math.PI / 2)), ngMat({ color: 0x1a1420, roughness: 1 })); rug.position.set(-W / 2 + 2.6, 0.006, 4.4); NG.decal.add(rug);
+    const leather = ngMat({ color: 0x15110f, roughness: 0.42, metalness: 0.05 });
+    const couch = new THREE.Group(); couch.position.set(-W / 2 + 0.7, 0, 4.4); couch.rotation.y = Math.PI / 2; w.add(couch);
+    ngBox(couch, 2.6, 0.42, 0.95, leather, 0, 0.21, 0.05); ngBox(couch, 2.6, 0.62, 0.22, leather, 0, 0.62, -0.4); ngBox(couch, 0.24, 0.62, 0.95, leather, -1.3, 0.4, 0.05); ngBox(couch, 0.24, 0.62, 0.95, leather, 1.3, 0.4, 0.05);
+    const tv = ngCanvas(512, 288, (k, sw, sh) => { const g = k.createLinearGradient(0, 0, sw, sh); g.addColorStop(0, '#120a1e'); g.addColorStop(1, '#05141c'); k.fillStyle = g; k.fillRect(0, 0, sw, sh);
+      k.font = '64px Bungee, Impact, sans-serif'; k.textAlign = 'center'; k.fillStyle = '#ffb636'; k.fillText('GLITCH', sw / 2, sh / 2 + 6); k.font = '700 26px "Barlow Condensed", sans-serif'; k.fillStyle = '#e9e2d6'; k.fillText('B U I L D .   P L A Y .   G L I T C H .', sw / 2, sh / 2 + 52); });
+    const tvm = new THREE.Mesh(ngGeo(new THREE.PlaneGeometry(1.9, 1.07)), ngMat({ map: tv, toneMapped: false }, true)); tvm.position.set(-W / 2 + 0.07, 1.75, 4.4); tvm.rotation.y = Math.PI / 2; w.add(tvm);
+    ngBox(w, 0.05, 1.13, 1.96, ngMat({ color: 0x050505, roughness: 0.3 }), -W / 2 + 0.03, 1.75, 4.4);
+    // outside: a night street through the door, a cobra-head lamp's pool of light, the houses across the street
+    const lot = new THREE.Mesh(ngGeo(new THREE.PlaneGeometry(34, 26).rotateX(-Math.PI / 2)), ngMat({ color: 0x18191c, roughness: 0.9 })); lot.position.set(0, -0.01, D / 2 + 13); w.add(lot);
+    const across = ngCanvas(1024, 256, (k, sw, sh) => { const g = k.createLinearGradient(0, 0, 0, sh); g.addColorStop(0, '#060912'); g.addColorStop(0.7, '#141a2a'); g.addColorStop(1, '#1d1f28'); k.fillStyle = g; k.fillRect(0, 0, sw, sh);
+      for (let x = 0; x < sw; x += 150 + ngRnd() * 60) { const hh = 70 + ngRnd() * 60; k.fillStyle = '#07080b'; k.fillRect(x, sh - hh, 120, hh); k.beginPath(); k.moveTo(x - 8, sh - hh); k.lineTo(x + 60, sh - hh - 36); k.lineTo(x + 128, sh - hh); k.fill();
+        for (let i = 0; i < 3; i++) if (ngRnd() < 0.55) { k.fillStyle = ngRnd() < 0.5 ? '#ffcf7a' : '#9fc4ff'; k.fillRect(x + 14 + i * 36, sh - hh + 24, 20, 16); } } });
+    const ac = new THREE.Mesh(ngGeo(new THREE.PlaneGeometry(40, 10)), ngMat({ map: across, toneMapped: false }, true)); ac.position.set(0, 4.2, D / 2 + 24); ac.rotation.y = Math.PI; w.add(ac);
+    const pool = new THREE.Mesh(ngGeo(new THREE.PlaneGeometry(12, 12).rotateX(-Math.PI / 2)), ngMat({ map: ngCanvas(128, 128, (k, sz) => { const g = k.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, 'rgba(255,190,110,0.55)'); g.addColorStop(1, 'rgba(255,190,110,0)'); k.fillStyle = g; k.fillRect(0, 0, sz, sz); }), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }, true));
+    pool.position.set(4, 0.005, D / 2 + 9); w.add(pool);
+    // the roll-up door
+    const slats = ngCanvas(256, 256, (k, sz) => { k.fillStyle = '#3a3c42'; k.fillRect(0, 0, sz, sz); for (let y = 0; y < sz; y += 16) { k.fillStyle = '#24262a'; k.fillRect(0, y, sz, 3); k.fillStyle = '#4a4d54'; k.fillRect(0, y + 3, sz, 2); } });
+    slats.wrapS = slats.wrapT = THREE.RepeatWrapping; slats.repeat.set(2, 4);
+    NG.door = new THREE.Mesh(ngGeo(new THREE.BoxGeometry(NG_DW, NG_DH, 0.08)), ngMat({ map: slats, roughness: 0.5, metalness: 0.55 })); NG.door.position.set(0, NG_DH / 2, D / 2 + 0.05); w.add(NG.door);
+    ngEnv(true);
+  }
+  // the reflection map the cars' paint and glass see: the same room, the tubes as bright strips in today's colors
+  function ngEnv(force) {
+    const key = ((S.ngTheme | 0) + '|' + NG.shop + '|' + ngPost()); if (!force && key === NG.envKey) return; NG.envKey = key;
+    const room = new THREE.Scene(), tr = [], [, a, b, c] = ngTheme(), hot = 6, R0 = room; void R0;
+    const box = new THREE.Mesh(new THREE.BoxGeometry(NG_W, NG_H, NG_D), new THREE.MeshBasicMaterial({ color: 0x050507, side: THREE.BackSide })); box.position.y = NG_H / 2; room.add(box); tr.push(box.geometry, box.material);
+    const fl = new THREE.Mesh(new THREE.PlaneGeometry(NG_W, NG_D).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x020203 })); fl.position.y = 0.01; room.add(fl); tr.push(fl.geometry, fl.material);
+    const strip = (T, k = 1) => { const col = { A: a, B: b, C: c }[T.slot], len = T.a.distanceTo(T.b), mid = T.a.clone().add(T.b).multiplyScalar(0.5);
+      const m = new THREE.Mesh(new THREE.BoxGeometry(0.14, len, 0.14), new THREE.MeshBasicMaterial({ color: lin(col, hot * k) })); m.position.copy(mid); m.quaternion.copy(T.core.quaternion); room.add(m); tr.push(m.geometry, m.material); };
+    for (const T of NG.tubes) strip(T);
+    // the sign as a wide glow, the shop lights as white panels
+    { const m = new THREE.Mesh(new THREE.PlaneGeometry(8, 1.4), new THREE.MeshBasicMaterial({ color: lin(a, 2.2) })); m.position.set(0, 3.3, -NG_D / 2 + 0.2); room.add(m); tr.push(m.geometry, m.material); }
+    if (NG.shop) for (const x of [-5.4, 0, 5.4]) for (const z of [-4, 0, 4]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.5).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(9, 9, 9), side: THREE.DoubleSide })); m.position.set(x, NG_H - 0.2, z); room.add(m); tr.push(m.geometry, m.material); }
+    { const m = new THREE.Mesh(new THREE.PlaneGeometry(NG_DW, NG_DH), new THREE.MeshBasicMaterial({ color: 0x0c1220, side: THREE.DoubleSide })); m.position.set(0, NG_DH / 2, NG_D / 2 - 0.1); room.add(m); tr.push(m.geometry, m.material); }
+    for (const o of room.children) o.position.y -= 0.8;   // the probe sits at door-handle height, not on the floor
+    const pm = new THREE.PMREMGenerator(renderer), rt = pm.fromScene(room, 0.02, 0.1, 40); pm.dispose(); tr.forEach(x => x.dispose());
+    if (NG.env) NG.env.dispose(); NG.env = rt; NG.scene.environment = rt.texture;
+  }
+  // the overhead shop lights: a hexagon grid of LED tubes (one merged mesh), off at night, on with the button
+  function ngShopLights() {
+    if (NG.hex) { NG.hex.visible = NG.shop; return; }
+    const segs = [], R = 0.62, dx = R * 1.5, dz = R * Math.sqrt(3);
+    for (let i = -6; i <= 6; i++) for (let j = -3; j <= 2; j++) { const cx = i * dx, cz = j * dz + (i & 1 ? dz / 2 : 0) + NG_BAYZ + 0.6; if (Math.abs(cx) > 8.6 || cz < -6.2 || cz > 5) continue;
+      for (let k = 0; k < 6; k++) { const a0 = k * Math.PI / 3, a1 = a0 + Math.PI / 3; segs.push([cx + Math.cos(a0) * R, cz + Math.sin(a0) * R, cx + Math.cos(a1) * R, cz + Math.sin(a1) * R]); } }
+    // dedupe shared edges
+    const seen = new Set(), list = []; for (const s of segs) { const k = [s[0] + s[2], s[1] + s[3]].map(v => Math.round(v * 20)).join(','); if (seen.has(k)) continue; seen.add(k); list.push(s); }
+    const base = new THREE.BoxGeometry(1, 0.035, 0.05), pos = [], idx = [], P = base.attributes.position, I = base.index.array, m4 = new THREE.Matrix4(), v = new THREE.Vector3();
+    for (const [x0, z0, x1, z1] of list) { const len = Math.hypot(x1 - x0, z1 - z0), ang = Math.atan2(-(z1 - z0), x1 - x0); m4.makeRotationY(ang).scale(new THREE.Vector3(len, 1, 1)).setPosition((x0 + x1) / 2, NG_H - 0.3, (z0 + z1) / 2);
+      const o = pos.length / 3; for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(m4); pos.push(v.x, v.y, v.z); } for (const q of I) idx.push(o + q); }
+    base.dispose(); const g = ngGeo(new THREE.BufferGeometry()); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
+    NG.hexMat = ngMat({ color: new THREE.Color(1, 1, 1).multiplyScalar(ngPost() ? 3.2 : 1), toneMapped: false }, true);
+    NG.hex = new THREE.Mesh(g, NG.hexMat); NG.world.add(NG.hex); NG.hex.visible = NG.shop;
+  }
+
+  // ---- the planar reflection: the room mirrored under the floor, drawn at a fraction of the screen, blurred in the floor shader ----
+  const _ngV2 = new THREE.Vector2();
+  function ngReflect() {
+    const U = NG.floor && NG.floor.material.userData.ngU; if (!U) return;
+    const tier = ngTier(), on = tier !== 'low'; U.uOn.value = on ? 1 : 0; if (!on) { if (NG.rt) { NG.rt.dispose(); NG.rt = null; } return; }
+    renderer.getDrawingBufferSize(_ngV2); const sc = tier === 'ultra' ? 0.5 : 0.36, w = Math.max(64, _ngV2.x * sc | 0), h = Math.max(64, _ngV2.y * sc | 0);
+    const hdr = !!(window.__real && window.__real.RL_HDR && ngPost());
+    if (!NG.rt || NG.rt.width !== w || NG.rt.height !== h || NG.rtHdr !== hdr) {
+      if (NG.rt) NG.rt.dispose();
+      NG.rt = new THREE.WebGLRenderTarget(w, h, { type: hdr ? THREE.HalfFloatType : THREE.UnsignedByteType, depthBuffer: true, stencilBuffer: false });
+      NG.rtHdr = hdr; if (!hdr && !ngPost()) NG.rt.texture.encoding = THREE.sRGBEncoding;
+    }
+    U.tRefl.value = NG.rt.texture; U.uSrgb.value = NG.rt.texture.encoding === THREE.sRGBEncoding ? 1 : 0; U.uRes.value.copy(_ngV2); U.uBlur.value = (tier === 'ultra' ? 2.2 : 1.6) * (_ngV2.y / 900);
+    const W = NG.world, fv = NG.floor.visible, dv = NG.decal.visible, cur = renderer.getRenderTarget(), ac = renderer.autoClear, sm = renderer.shadowMap.autoUpdate;
+    NG.floor.visible = false; NG.decal.visible = false; for (const b of NG.bays) if (b.ao) b.ao.visible = false;
+    W.scale.y = -1; W.updateMatrixWorld(true);
+    renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = false;
+    try { renderer.setRenderTarget(NG.rt); renderer.autoClear = true; renderer.render(NG.scene, NG.cam); }
+    finally { renderer.setRenderTarget(cur); renderer.autoClear = ac; renderer.shadowMap.autoUpdate = sm; W.scale.y = 1; W.updateMatrixWorld(true); NG.floor.visible = fv; NG.decal.visible = dv; for (const b of NG.bays) if (b.ao) b.ao.visible = true; }
+  }
+
+  // ---- your cars in the bays ----
+  function ngCars() { return [S.car, ...(S.garage || [])].filter(Boolean); }
+  let NG_AO = null;
+  function ngAoTex() {
+    if (NG_AO) return NG_AO;
+    NG_AO = ngCanvas(128, 256, (k, w, h) => { const im = k.createImageData(w, h), d = im.data;
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const u = Math.abs(x / (w - 1) - 0.5) * 2, v = Math.abs(y / (h - 1) - 0.5) * 2, q = Math.max(0, 1 - Math.pow(Math.pow(u, 4) + Math.pow(v, 4), 0.25)); const i = (y * w + x) * 4; d[i] = d[i + 1] = d[i + 2] = 0; d[i + 3] = Math.pow(q, 0.8) * 245; }
+      k.putImageData(im, 0, 0); }, false);
+    return NG_AO;
+  }
+  function ngBayCar(b, c) {
+    if (b.c === c && b.slot) return;
+    if (b.slot) { b.slot.userData.dead = true; if (b.slot.parent) b.slot.parent.remove(b.slot); b.slot = null; b.model = null; }
+    b.c = c; b.ao.visible = !!c; if (!c) return;
+    const slot = b.slot = putCar(b.g, c.id, c.color, m => {
+      if (slot.userData.dead) return; b.model = m; m.position.y = 0;
+      try { const ab = audioBuild(c); setCarAudio(m, ab.subs.id, ab.doors.id); applyMotor(m, c); applyDrag(m, c); } catch (e) { console.warn('night garage car', e); }
+      try { let ride = 0; const T = tunePerf(c); ride = ((T.rideF || 0) + (T.rideR || 0)) / 2; if (ride) { m.position.y += ride; for (const w of m.userData.wheels) w.position.y -= ride; } } catch (e) {}
+      const U = m.userData; b.ao.scale.set((U.wid || 1.9) * 1.25, 1, (U.len || 4.8) * 1.12); b.aoOff = -(U.front || 2.4) + (U.len || 4.8) / 2;
+      if (b.i !== 1 && typeof clodSet === 'function') try { clodSet(m, 1); } catch (e) {}
+      if (b.i === 1) ngLampsApply();
+    });
+  }
+  function ngLayout() {
+    const L = NG.list = ngCars(), n = L.length, low = ngTier() === 'low';
+    NG.sel = n ? ((NG.sel % n) + n) % n : 0;
+    for (const b of NG.bays) {
+      const off = b.i - 1; let c = null;
+      if (n && !off) c = L[NG.sel];
+      else if (n > 1 && !low) { if (n === 2) c = off > 0 ? L[(NG.sel + 1) % n] : null; else c = L[(NG.sel + off + n) % n]; }
+      ngBayCar(b, c);
+    }
+    ngRenderUI();
+  }
+  function ngPick(d) { if (NG.phase !== 'menu' || NG.list.length < 2) return; NG.sel += d; NG.idle = 0; NG.lamps = false; ngLayout(); }
+  function ngLampsApply() {
+    const m = NG.bays[1] && NG.bays[1].model; if (!m) return; const L = m.userData.lamps || {}, on = NG.lamps;
+    for (const k of ['head', 'drl', 'amb', 'brake']) if (L[k]) for (const g of L[k]) g.visible = on;
+  }
+
+  // ---- in and out ----
+  function ngCanDrive(p) { return !!(p && p.type === 'garage' && ownsGarage(p) && S.car && driving && !foot.on && !inside && !STRIP.on && !ROLL.on && car && !KS.on && !(typeof RIDE !== 'undefined' && RIDE.with)); }
+  function ngOpen(p, o = {}) {
+    if (NG.on || KS.on || !ngCars().length) { if (!ngCars().length) toast('No cars to look at yet.', 'bad'); return false; }
+    try { closeMenu(); } catch (e) {} try { closePhone(); } catch (e) {} showCard(null);
+    NG.p = p || null; NG.at = p && ownsGarage(p) ? p : null; NG.drive = !!o.drive; NG.sel = 0; NG.swapTo = -1; NG.lamps = false; NG.photo = false; NG.shop = false;
+    NG.az = innerWidth < innerHeight ? 0.3 : 0.62; NG.el = innerWidth < innerHeight ? 0.2 : 0.16; NG.zoom = 1; NG.cp = null; NG.cl = null; NG.idle = 0; NG.tubes = []; NG.trash = []; NG.envKey = '';
+    if (NG.drive) { drv.v = 0; drv.gas = 0; }
+    ngBuild(); ngShopLights();
+    NG.bays = [-1, 0, 1].map((s, i) => { const g = new THREE.Group(); g.position.set(s * NG_BAYX, 0, NG_BAYZ); NG.world.add(g);
+      const ao = new THREE.Mesh(NG.haloGeo, ngMat({ map: ngAoTex(), transparent: true, depthWrite: false, color: 0x000000 }, true)); ao.rotation.x = -Math.PI / 2; ao.renderOrder = 1; NG.decal.add(ao); ao.visible = false;
+      const b = { i, g, ao, slot: null, model: null, c: null }; const sync = () => { ao.position.x = g.position.x; ao.position.z = g.position.z; }; b.sync = sync; return b; });
+    for (const b of NG.bays) { b.ao.position.set(b.g.position.x, 0.004, b.g.position.z); }
+    ngThemeMats(); ngLayout();
+    // the tubes start dark and strike on one by one
+    for (const T of NG.tubes) { T.on = 0; T.g.visible = false; }
+    NG.phase = NG.drive ? 'in' : 'lights'; NG.t = 0; NG.last = 0; NG.on = true; NG.exp = renderer.toneMappingExposure; renderer.toneMappingExposure = 1.0;
+    if (NG.drive) { NG.bays[1].g.position.z = NG_D / 2 + 9; NG.door.position.y = NG_DH * 1.5; }
+    const el = ngUI(); el.hidden = false; el.classList.toggle('intro', NG.drive); el.classList.remove('photo');
+    el.querySelector('.ng-place').textContent = (p && p.name ? p.name.replace(/ \(.*\)$/, '') : 'Your garage');
+    document.body.classList.add('ng-on');
+    NG.keyFn = e => { if (!NG.on) return; if (e.key === 'ArrowLeft') ngPick(-1); else if (e.key === 'ArrowRight') ngPick(1); else if (e.key === 'Escape') ngLeave(); };
+    addEventListener('keydown', NG.keyFn);
+    return true;
+  }
+  function ngLeave() {
+    if (!NG.on || NG.phase === 'out') return;
+    if (NG.drive) { if (NG.list[NG.sel] !== S.car) { NG.sel = 0; ngLayout(); } NG.phase = 'out'; NG.t = 0; NG.ui.classList.add('intro'); NG.lamps = true; ngLampsApply(); return; }
+    ngFinish();
+  }
+  // "Drive this one": the picked car becomes yours to drive; the one you came in with takes its spot
+  function ngDriveIt() {
+    if (!NG.at || NG.phase !== 'menu') return; const c = NG.list[NG.sel]; if (!c) return;
+    if (!NG.drive) {   // on foot: the yard rolls it out front, the way the Garage menu does
+      const i = S.garage.indexOf(c), at = NG.at; ngFinish(); if (i >= 0) takeOut(i, at); else toast(`Your ${carLabel(carOf(c.id))} is out front.`, 'good'); return; }
+    if (c !== S.car) {   // in your car: swap, then the new one backs out of the middle bay
+      const i = S.garage.indexOf(c); if (i < 0) return; S.garage[i] = S.car; S.car = c; syncCarModel(); save(); refreshStats();
+      const b = NG.bays[1]; NG.list = ngCars(); NG.sel = 0; b.c = S.car;   // the model in the middle bay is already this car
+      toast(`Taking the ${carLabel(carOf(c.id))}. Your other car stays in its bay.`, 'good'); }
+    ngLeave();
+  }
+  function ngFinish() {
+    const p = NG.p, drove = NG.phase === 'out';
+    NG.on = false; NG.phase = ''; if (NG.ui) { NG.ui.hidden = true; } document.body.classList.remove('ng-on');
+    if (NG.keyFn) { removeEventListener('keydown', NG.keyFn); NG.keyFn = null; }
+    renderer.toneMappingExposure = NG.exp; ngDispose();
+    if (drove && p && S.car) {
+      try { syncCarModel(); } catch (e) {}
+      const [ox, oz] = outDir(p); const r = nearestRoad(p.x + ox * 12, p.z + oz * 12);
+      if (r && driving) { drv.x = r.x + (r.horiz ? 0 : r.e.w / 4); drv.z = r.z + (r.horiz ? r.e.w / 4 : 0); drv.yaw = r.horiz ? Math.PI / 2 : 0; drv.v = 0; drv.cam.set(drv.x + Math.sin(drv.yaw) * 14, 7, drv.z + Math.cos(drv.yaw) * 14); }
+    }
+    try { if (S.car) dragRefresh(S.car); } catch (e) {}
+    save(); refreshStats(); showCard(null);
+  }
+  function ngDispose() {
+    for (const b of NG.bays) if (b.slot) { b.slot.userData.dead = true; if (b.slot.parent) b.slot.parent.remove(b.slot); }
+    NG.bays = [];
+    for (const x of NG.trash) { try { x.dispose(); } catch (e) {} }
+    if (NG.env) { NG.env.dispose(); NG.env = null; } if (NG.rt) { NG.rt.dispose(); NG.rt = null; }
+    NG.trash = []; NG.tubes = []; NG.scene = NG.world = NG.floor = NG.decal = NG.door = NG.hex = NG.sign = NG.signTex = NG.lights = NG.mats = null; NG_HALO = null; NG_AO = null;
+  }
+
+  // ---- every frame ----
+  const _ngA = new THREE.Vector3(), _ngB = new THREE.Vector3();
+  function ngStep() {
+    const now = performance.now(), dt = Math.min(0.25, Math.max(0, (now - (NG.last || now)) / 1000)); NG.last = now; NG.t += dt; NG.f++;
+    if (!S.car && !(S.garage || []).length) { ngFinish(); return; }
+    const C = NG.bays[1], cg = C.g, door = NG.door, m = C.model;
+    // drive in: door's up, the car rolls in to its bay, door comes down, then the lights strike
+    if (NG.phase === 'in') { const k = Math.min(1, NG.t / 2.6), z = NG_BAYZ + (NG_D / 2 + 9 - NG_BAYZ) * Math.pow(1 - k, 2.2), dz = cg.position.z - z; cg.position.z = z; if (m) spinWheels(m, dz); if (k >= 1) { NG.phase = 'shut'; NG.t = 0; } }
+    else if (NG.phase === 'shut') { const k = Math.min(1, NG.t / 1.1); door.position.y = NG_DH * 1.5 - NG_DH * (k * k * (3 - 2 * k)); if (k >= 1) { NG.phase = 'lights'; NG.t = 0; } }
+    else if (NG.phase === 'lights') { if (NG.t > 2.4) { NG.phase = 'menu'; NG.ui.classList.remove('intro'); ngRenderUI(); } }
+    else if (NG.phase === 'out') {
+      const k1 = Math.min(1, NG.t / 1.0); door.position.y = NG_DH / 2 + NG_DH * (k1 * k1 * (3 - 2 * k1));
+      // the car noses toward the back wall, so it backs out of the bay and through the door
+      if (NG.t > 1.0) { const k = Math.min(1, (NG.t - 1.0) / 2.4), z = NG_BAYZ + (NG_D / 2 + 8 - NG_BAYZ) * k * k, dz = cg.position.z - z; cg.position.z = z; if (m) spinWheels(m, dz); if (k >= 1) { ngFinish(); return; } }
+    }
+    for (const b of NG.bays) { b.ao.position.x = b.g.position.x; b.ao.position.z = b.g.position.z + (b.aoOff || 0); }
+    // the tubes: each strikes with a flicker, then holds a faint hum
+    const lt = NG.phase === 'lights' || NG.phase === 'menu' || NG.phase === 'out' ? (NG.phase === 'lights' ? NG.t : 9) : -1;
+    let lit = 0;
+    for (const T of NG.tubes) {
+      let v = 0; if (lt >= T.t0) { const a = lt - T.t0; v = a > 0.55 ? 1 : (Math.sin(a * 83 + T.fl) > 0.1 && Math.sin(a * 31 + T.fl * 2) > -0.4 ? 1 : 0); }
+      if (v !== T.on) { T.on = v; T.g.visible = !!v; } lit += v;
+    }
+    const lk = NG.tubes.length ? lit / NG.tubes.length : 0, hum = 0.97 + 0.03 * Math.sin(now * 0.05);
+    if (NG.lights) { NG.lights.a.intensity = 1.6 * lk * hum; NG.lights.b.intensity = 1.6 * lk * hum; NG.lights.s.intensity = NG.shop ? 3.4 : 0.9 * lk; NG.lights.s.color.setRGB(NG.shop ? 1 : 0.8, NG.shop ? 0.97 : 0.75, NG.shop ? 0.92 : 0.9);
+      { const U2 = m && m.userData, fz = cg.position.z - (U2 ? U2.front : 2.4) + 0.1; NG.lights.h.position.set(0, 0.72, fz); NG.lights.h.target.position.set(0, 0.45, fz - 6);
+        NG.lights.h.intensity += ((NG.lamps && m ? 7 : 0) - NG.lights.h.intensity) * Math.min(1, dt * 10); }
+      const hk = NG.shop ? 1.25 : 0.22; NG.hemi.intensity += (hk - NG.hemi.intensity) * Math.min(1, dt * 8); NG.hemi.color.setHex(NG.shop ? 0xf4f6ff : 0x5a6478); }
+    if (NG.signMat) NG.signMat.opacity = lt > 1.2 ? (lt > 1.7 ? 1 : (Math.sin(lt * 60) > 0 ? 1 : 0.15)) : 0;
+    if (NG.signMat) NG.signMat.color.setScalar(ngPost() ? 2.0 : 1);
+    ngEnv(false);
+    ngPad(dt);
+    // camera: orbit the car in the middle bay; it drifts slowly round when you leave it alone
+    const asp = innerWidth / Math.max(1, innerHeight), cam = NG.cam; cam.aspect = asp; cam.fov = asp < 0.8 ? 60 : 42;
+    const U = m && m.userData, len = U ? U.len : 4.8, cz = cg.position.z + (U ? -U.front + U.len / 2 : 0);
+    const want = _ngA, look = _ngB;
+    if (NG.phase === 'in' || NG.phase === 'shut') { want.set(-3.6, 1.35, NG_BAYZ - 5.2); look.set(0, 0.7, cz); }
+    else if (NG.phase === 'out' && NG.t > 1.0) { want.set(3.8, 1.5, NG_BAYZ - 4.6); look.set(0, 0.8, cz); }
+    else {
+      if (NG.phase === 'menu' && !NG.drags.size) { NG.idle += dt; if (NG.idle > 6) NG.az += dt * 0.09; }
+      const el = clamp(NG.el, 0.02, 1.1), ux = Math.sin(NG.az) * Math.cos(el), uy = Math.sin(el), uz = Math.cos(NG.az) * Math.cos(el);
+      let d = len * 1.38 * NG.zoom * (asp < 0.8 ? 1.4 : 1);
+      // stay in the room and out of the cars in the next bays: pull in along the same line instead of sliding sideways
+      const side = NG.bays[0].c || NG.bays[2].c, xm = NG_W / 2 - 0.5;
+      if (Math.abs(ux) * d > xm) d = xm / Math.abs(ux);
+      // a car parked next door fills x 4..6.8 along its own length: back off only while the camera would be inside it
+      if (side) for (let i = 0; i < 80; i++) { const x = Math.abs(ux * d), z = cz + uz * d, y = 0.62 + uy * d; if (!(x > NG_BAYX - 1.45 && x < NG_BAYX + 1.45 && z > NG_BAYZ - 3.3 && z < NG_BAYZ + 3.1 && y < 1.7)) break; d -= 0.1; }
+      if (uz * d + cz > NG_D / 2 - 0.5) d = (NG_D / 2 - 0.5 - cz) / uz; if (uz * d + cz < -NG_D / 2 + 0.5) d = (-NG_D / 2 + 0.5 - cz) / uz;
+      if (0.62 + uy * d > NG_H - 0.5) d = (NG_H - 1.12) / uy;
+      d = Math.max(d, len * 0.62);
+      want.set(ux * d, 0.62 + uy * d, cz + uz * d); look.set(0, 0.62, cz);
+      want.y = clamp(want.y, 0.22, NG_H - 0.4);
+    }
+    if (!NG.cp) { NG.cp = want.clone(); NG.cl = look.clone(); }
+    const k = 1 - Math.exp(-dt * (NG.phase === 'menu' ? 6 : 3)); NG.cp.lerp(want, k); NG.cl.lerp(look, 1 - Math.exp(-dt * 6));
+    cam.position.copy(NG.cp); cam.lookAt(NG.cl);
+    // lift the car into the space above the bottom bar
+    if ((NG.f & 15) === 1 && NG.ui) { const bt = NG.ui.querySelector('.ng-bot').getBoundingClientRect(); NG.offT = NG.phase === 'menu' && !NG.photo ? Math.max(0, innerHeight - bt.top) * 0.42 : 0; }
+    NG.off = (NG.off || 0) + ((NG.offT || 0) - (NG.off || 0)) * Math.min(1, dt * 5);
+    if (NG.off > 0.5) cam.setViewOffset(innerWidth, innerHeight, 0, NG.off, innerWidth, innerHeight); else cam.clearViewOffset();
+    cam.updateProjectionMatrix();
+    for (const b of NG.bays) if (b.model) stepPanels(b.model, dt);
+  }
+
+  // ---- the buttons ----
+  function ngUI() {
+    if (NG.ui) return NG.ui;
+    const st = document.createElement('style'); st.textContent = `
+body.ng-on > *:not(#stage):not(#ng):not(#toast):not(#loading):not(script):not(style):not(link) { visibility: hidden !important; }
+#ng { position: fixed; inset: 0; z-index: 7; pointer-events: none; font-family: var(--body); color: var(--fg); }
+#ng[hidden] { display: none; }
+#ng .ng-touch { position: absolute; inset: 0; pointer-events: auto; touch-action: none; }
+#ng .ng-top { position: absolute; left: calc(env(safe-area-inset-left, 0px) + 14px); right: calc(env(safe-area-inset-right, 0px) + 14px); top: calc(env(safe-area-inset-top, 0px) + 10px); display: flex; justify-content: space-between; align-items: flex-start; }
+#ng .ng-brand b { display: block; font-family: var(--display); font-weight: 400; font-size: 21px; color: #fff; text-shadow: 0 0 10px #ff3d7f, 0 0 22px #ff3d7f; letter-spacing: 0.03em; }
+#ng .ng-brand span { display: block; font-size: 12px; letter-spacing: 0.3em; text-transform: uppercase; color: #cfc6dc; margin-top: 3px; }
+#ng .ng-x { pointer-events: auto; min-width: 44px; min-height: 44px; border-radius: 12px; background: rgba(10,8,14,0.7); border: 1px solid rgba(255,255,255,0.18); color: #fff; font: 700 15px var(--body); padding: 0 14px; }
+#ng .ng-bot { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom, 0px) + 10px); width: min(640px, calc(100vw - 24px)); pointer-events: auto; transition: opacity .3s, transform .3s; }
+#ng .ng-car { display: flex; align-items: center; gap: 8px; background: linear-gradient(90deg, rgba(14,10,20,0.86), rgba(10,14,20,0.86)); border: 1px solid rgba(255,255,255,0.12); border-radius: 14px; padding: 6px; box-shadow: 0 0 24px rgba(255,61,127,0.18); }
+#ng .ng-car button.ar { flex: 0 0 46px; height: 46px; border-radius: 11px; border: 1px solid rgba(255,255,255,0.16); background: rgba(255,255,255,0.05); color: #fff; font-size: 22px; }
+#ng .ng-car .tx { flex: 1; min-width: 0; text-align: center; }
+#ng .ng-car .tx b { display: block; font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#ng .ng-car .tx span { display: block; font-size: 13px; color: #b9b0c6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#ng .ng-chips { display: flex; gap: 6px; margin-top: 7px; justify-content: center; flex-wrap: wrap; }
+#ng .ng-chips button { min-height: 40px; padding: 0 12px; border-radius: 20px; border: 1px solid rgba(255,255,255,0.16); background: rgba(10,8,14,0.78); color: #fff; font: 700 14px var(--body); }
+#ng .ng-chips button.on { border-color: #ffb636; color: #ffb636; }
+#ng .ng-chips button.go { background: #ffb636; color: #16121c; border: 0; }
+#ng.intro .ng-bot, #ng.photo .ng-bot, #ng.photo .ng-top { opacity: 0; pointer-events: none; transform: translateX(-50%) translateY(20px); }
+#ng.photo .ng-top { transform: none; }
+#ng .ng-hint { position: absolute; left: 0; right: 0; bottom: calc(env(safe-area-inset-bottom, 0px) + 14px); text-align: center; font-size: 13px; color: rgba(255,255,255,0.55); pointer-events: none; display: none; }
+#ng.photo .ng-hint { display: block; }
+`;
+    document.head.append(st);
+    const el = NG.ui = document.createElement('div'); el.id = 'ng'; el.hidden = true;
+    el.innerHTML = `<div class="ng-touch"></div>
+      <div class="ng-top"><div class="ng-brand"><b>NIGHT GARAGE</b><span class="ng-place"></span></div><button class="ng-x" data-a="leave">✕ Leave</button></div>
+      <div class="ng-bot"><div class="ng-car"><button class="ar" data-a="prev">‹</button><div class="tx"><b></b><span></span></div><button class="ar" data-a="next">›</button></div>
+        <div class="ng-chips"><button data-a="theme">🎨 <span></span></button><button data-a="shop">💡 Shop lights</button><button data-a="lamps">🔦 Car lights</button><button data-a="photo">📷 Photo</button><button data-a="drive" class="go">🚗 Drive it</button></div></div>
+      <div class="ng-hint">Tap to bring the buttons back</div>`;
+    document.body.append(el);
+    el.addEventListener('click', e => {
+      const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a;
+      if (a === 'leave') ngLeave(); else if (a === 'prev') ngPick(-1); else if (a === 'next') ngPick(1);
+      else if (a === 'theme') { S.ngTheme = ((S.ngTheme | 0) + 1) % NG_THEMES.length; save(); ngThemeMats(); }
+      else if (a === 'shop') { NG.shop = !NG.shop; ngShopLights(); ngRenderUI(); }
+      else if (a === 'lamps') { NG.lamps = !NG.lamps; ngLampsApply(); ngRenderUI(); }
+      else if (a === 'photo') { NG.photo = true; el.classList.add('photo'); }
+      else if (a === 'drive') ngDriveIt();
+    });
+    // drag to look round the car, pinch to zoom, tap in photo mode to bring the buttons back
+    const tp = el.querySelector('.ng-touch'); let moved = 0;
+    tp.addEventListener('pointerdown', e => { NG.drags.set(e.pointerId, { x: e.clientX, y: e.clientY }); moved = 0; NG.idle = 0; if (NG.drags.size === 2) { const [p, q] = [...NG.drags.values()]; NG.pinch = Math.hypot(p.x - q.x, p.y - q.y); } });
+    tp.addEventListener('pointermove', e => { const d = NG.drags.get(e.pointerId); if (!d) return; const dx = e.clientX - d.x, dy = e.clientY - d.y; moved += Math.abs(dx) + Math.abs(dy);
+      if (NG.drags.size === 1) { NG.az -= dx * 0.008; NG.el = clamp(NG.el + dy * 0.005, 0.02, 1.1); }
+      d.x = e.clientX; d.y = e.clientY;
+      if (NG.drags.size === 2) { const [p, q] = [...NG.drags.values()], dd = Math.hypot(p.x - q.x, p.y - q.y); if (NG.pinch) NG.zoom = clamp(NG.zoom * NG.pinch / dd, 0.6, 1.7); NG.pinch = dd; } });
+    const up = e => { NG.drags.delete(e.pointerId); NG.pinch = 0; if (moved < 8 && NG.photo) { NG.photo = false; el.classList.remove('photo'); } };
+    tp.addEventListener('pointerup', up); tp.addEventListener('pointercancel', up);
+    tp.addEventListener('wheel', e => { NG.zoom = clamp(NG.zoom * (1 + e.deltaY * 0.001), 0.6, 1.7); }, { passive: true });
+    return el;
+  }
+  function ngRenderUI() {
+    const el = NG.ui; if (!el) return; const c = NG.list[NG.sel], n = NG.list.length;
+    el.querySelector('.ng-car b').textContent = c ? carLabel(carOf(c.id)) : 'No car';
+    el.querySelector('.ng-car span').textContent = c ? `${c === S.car ? 'Driving it' : 'Stored'} · ${carHp(c)} hp · ${carHealth(c)}% · ${NG.sel + 1} of ${n}` : '';
+    for (const a of ['prev', 'next']) el.querySelector(`[data-a="${a}"]`).style.visibility = n > 1 ? '' : 'hidden';
+    el.querySelector('[data-a="shop"]').classList.toggle('on', NG.shop); el.querySelector('[data-a="lamps"]').classList.toggle('on', NG.lamps);
+    const dr = el.querySelector('[data-a="drive"]'); dr.hidden = !NG.at; if (NG.at) dr.textContent = c === S.car ? (NG.drive ? '🚗 Drive out' : '🚗 Take it out') : '🚗 Drive this one';
+    el.querySelector('[data-a="theme"] span').textContent = ngTheme()[0];
+  }
+  // Xbox / standard pad: LB / RB or the D-pad change car, A drives it, B leaves, X neon color, Y car lights, right stick looks round
+  function ngPad(dt) {
+    const pads = navigator.getGamepads ? navigator.getGamepads() : []; let p = null; for (const x of pads) if (x && x.connected !== false) { p = x; break; } if (!p) return;
+    const b = i => !!(p.buttons[i] && p.buttons[i].pressed), now = { a: b(0), b: b(1), x: b(2), y: b(3), l: b(4) || b(14), r: b(5) || b(15) }, pr = NG.pad;
+    if (NG.phase === 'menu') {
+      if (now.l && !pr.l) ngPick(-1); if (now.r && !pr.r) ngPick(1); if (now.b && !pr.b) ngLeave(); if (now.a && !pr.a && NG.at) ngDriveIt();
+      if (now.x && !pr.x) { S.ngTheme = ((S.ngTheme | 0) + 1) % NG_THEMES.length; save(); ngThemeMats(); } if (now.y && !pr.y) { NG.lamps = !NG.lamps; ngLampsApply(); ngRenderUI(); }
+      const rx = p.axes[2] || 0, ry = p.axes[3] || 0; if (Math.abs(rx) > 0.15) { NG.az -= rx * dt * 1.8; NG.idle = 0; } if (Math.abs(ry) > 0.15) { NG.el = clamp(NG.el + ry * dt * 1.0, 0.02, 1.1); NG.idle = 0; }
+    }
+    NG.pad = now;
+  }
+
+  // ---- ways in: pull into a garage you own in your car; the Garage menu; the phone's Garage app ----
+  const _ngPullIn = pullIn;
+  pullIn = function () { const p = cardPlace; if (ngCanDrive(p) && ngOpen(p, { drive: true })) return; return _ngPullIn.apply(this, arguments); };
+  const _ngShowCard = showCard;
+  showCard = function (p, mode) {
+    const r = _ngShowCard.apply(this, arguments);
+    try {
+      if (p && mode === 'near' && ngCanDrive(p)) {
+        const act = document.getElementById('c-act'), go = act.querySelector('.btn.go');
+        if (go && !act.querySelector('[data-ng]')) { go.innerHTML = '🌃 Pull into the garage'; const w = btn('Walk in', () => { drv.v = 0; enterInterior(p); }); w.dataset.ng = '1'; act.append(w); }
+      }
+    } catch (e) {}
+    return r;
+  };
+  const _ngGarageMenu = MENUS.garage;
+  MENUS.garage = function (here) {
+    const m = _ngGarageMenu.apply(this, arguments);
+    try { if (m && m.rows && ngCars().length) m.rows.unshift({ t: '🌃 Night garage', s: 'Your cars under the neon: look them over, pick one', btn: 'Open', act: () => { closeMenu(); ngOpen(here && ownsGarage(here) ? here : null); } }); } catch (e) {}
+    return m;
+  };
+  const _ngGarageApp = garageApp;
+  garageApp = function (sc) {
+    const r = _ngGarageApp.apply(this, arguments);
+    try { const body = sc.querySelector('.ph-body'); if (body && ngCars().length && !body.querySelector('[data-ng]')) {
+      const b = document.createElement('button'); b.className = 'go-row click'; b.dataset.ng = '1'; b.innerHTML = '<span class="ic">🌃</span><div><b>Night garage</b><span>Look over your cars under the neon</span></div>';
+      b.onclick = () => { if (driving && !foot.on && Math.abs(drv.v) > 2) { toast('Pull over first.', 'bad'); return; } const here = inside && IN.place && ownsGarage(IN.place) ? IN.place : null; ngOpen(here); };
+      const top = body.querySelector('.hu-top'); if (top) top.after(b); else body.prepend(b); } } catch (e) {}
+    return r;
+  };
+  window.__ng = { NG, NG_THEMES, ngOpen, ngLeave, ngPick, ngDriveIt, ngCanDrive, ngReflect, ngTier, places: () => DATA.P, gpu: () => Object.assign({}, renderer.info.memory) };
+  // ==== neon night garage (end) ====
+  // ==== car lights (begin) ====
+  // Real headlights and taillights for every 3D car (2026-12-15, "Improved headlight and taillight effects").
+  // One manager lights every running car near you: yours, the AI regulars, cops, racers, meet cars and other players.
+  //  - lens glow: a hot core and a soft halo on each lamp, brighter when it points at you, never smaller than a few pixels far away
+  //  - the beam on the road: low beams cut off sharp and reach further on the right (US pattern), high beams throw long and wide,
+  //    bright near the car and falling off with distance; a red glow behind, white when backing up
+  //  - light shafts in the air: faint on a clear night, thick in rain and fog (High/Ultra only)
+  //  - wet roads: every lamp lays a long shimmering streak on the wet pavement toward you
+  //  - taillights: dim running lights with the headlights, about 4x brighter under braking; reverse lamps; amber signals
+  //  - bulbs: halogen (warm), HID (cool blue-white) or LED (crisp white); every car picks by its year, yours can be changed
+  //  - other players see your headlights, high beams, brakes, reverse and signals (one small number in the state packet)
+  // Cost: four draw calls for every lamp in view together (instanced), no new real lights, no new shader per car.
+  // Low graphics keeps the glows, the beams on the road and the wet streaks for fewer cars; no light shafts.
+  const CL = { on: true, N: phone ? 14 : 28, R: phone ? 260 : 420, cand: [], gatherF: -99, anchors: new Map(), mats: new Map(), stats: {}, t: 0,
+    mode: (() => { try { return localStorage.getItem('mw3d.hl') || 'auto'; } catch (e) { return 'auto'; } })(), lastLt: -1 };
+  const CL_BULB = { hal: [1.0, 0.8, 0.56], hid: [0.84, 0.92, 1.0], led: [0.94, 0.97, 1.0] };
+  const CL_BULB_NAME = { hal: 'Halogen', hid: 'HID xenon', led: 'LED' };
+  const CL_RED = [1.0, 0.06, 0.035], CL_AMBER = [1.0, 0.45, 0.04], CL_REV = [0.95, 0.97, 1.0];
+  function clTier() { const g = window.__gfx, R = window.__real && window.__real.RL; return (g && g.tier) || (R && R.tier) || 'high'; }
+  function clPost() { const R = window.__real && window.__real.RL; return !!(R && R.post); }
+  function clYear(id) { const m = /_(19|20)(\d\d)$/.exec(id || ''); return m ? +(m[1] + m[2]) : 2015; }
+  function clBulbOf(id, pick) { if (pick && CL_BULB[pick]) return pick; const y = clYear(id); return y >= 2014 ? 'led' : y >= 2004 ? 'hid' : 'hal'; }
+  // how dark it is (0 day .. 1 night) and how much rain is falling (0..1)
+  function clDark() { return timeName === 'night' ? 1 : timeName === 'sunset' ? 0.5 : 0; }
+  function clRain() { const W = window.__wx; return W && W.on ? clamp((W.ov || 0) * (W.rain || 0), 0, 1) : 0; }
+  function clWet() { const W = window.__wx; return W && W.on ? clamp(W.wet || 0, 0, 1) : 0; }
+
+  // ---------- where the lamps are on a model (in its own frame: -z forward, +x right), found once per car type ----------
+  const _clM = new THREE.Matrix4(), _clInv = new THREE.Matrix4(), _clB = new THREE.Box3(), _clV = new THREE.Vector3(), _clC = new THREE.Color();
+  function clBoxOf(root, inv, skip) {
+    const box = new THREE.Box3();
+    root.traverse(o => { if (!o.isMesh || !o.geometry || !o.geometry.attributes.position || (skip && skip.has(o))) return; const g = o.geometry; if (!g.boundingBox) g.computeBoundingBox(); _clM.multiplyMatrices(inv, o.matrixWorld); _clB.copy(g.boundingBox).applyMatrix4(_clM); box.union(_clB); });
+    return box;
+  }
+  function clLampLike(mt) {
+    if (!mt || mt.userData && mt.userData.paint) return 0;
+    const c = mt.color; if (!c) return 0;
+    const em = mt.emissive ? mt.emissive.r + mt.emissive.g + mt.emissive.b : 0;
+    if (!mt.isMeshBasicMaterial && em < 0.06) return 0;
+    const mx = Math.max(c.r, c.g, c.b), mn = Math.min(c.r, c.g, c.b);
+    if (mn > 0.55 && mx - mn < 0.35) return 1;                       // clear / white lens: a headlamp
+    if (c.r > 0.35 && c.g < c.r * 0.45 && c.b < c.r * 0.45) return 2; // red lens: a taillamp
+    return 0;
+  }
+  function clAnchorsOf(m, id) {
+    if (CL.anchors.has(id)) return CL.anchors.get(id);
+    let A = null;
+    try {
+      m.updateMatrixWorld(true); _clInv.copy(m.matrixWorld).invert();
+      const U = m.userData, L = U.lamps || {}, lampMeshes = new Set();
+      if (U.lamps) for (const l of Object.values(U.lamps)) l.forEach(g => g.traverse(o => { if (o.isMesh) lampMeshes.add(o); }));
+      const box = clBoxOf(m, _clInv, null); if (box.isEmpty()) throw new Error('empty');
+      const W = box.max.x - box.min.x, H = box.max.y - box.min.y, Ln = box.max.z - box.min.z, cx = (box.min.x + box.max.x) / 2;
+      // lamps from the car's own lamp groups, split left / right
+      let chmsl = null, chmslG = -1;
+      const fromGroups = (list, tail) => {
+        const side = [new THREE.Box3(), new THREE.Box3()];
+        for (const [gi, g] of (list || []).entries()) { const b = clBoxOf(g, _clInv, null); if (b.isEmpty()) continue; const c = (b.min.x + b.max.x) / 2;
+          // the third brake light up high in the middle is its own lamp
+          if (tail && Math.abs(c - cx) < 0.15 && b.max.x - b.min.x < W * 0.45 && b.min.y > box.min.y + H * 0.62) { const q = b.getCenter(new THREE.Vector3()), s = b.getSize(new THREE.Vector3()); chmsl = { p: [q.x, q.y, q.z], r: clamp(s.x * 0.35, 0.05, 0.2) }; chmslG = gi - (L.tail ? L.tail.length : 0); continue; }
+          side[c < cx - 0.05 ? 0 : 1].union(b); }
+        const out = []; for (const b of side) if (!b.isEmpty()) { const c = b.getCenter(new THREE.Vector3()), s = b.getSize(new THREE.Vector3()); out.push({ p: [c.x, c.y, c.z], r: clamp(Math.max(s.x, s.y) * 0.5, 0.07, 0.32) }); }
+        // one lamp in the middle (bikes) stays one; a lamp bar across the middle becomes two
+        if (out.length === 1 && Math.abs(out[0].p[0] - cx) < 0.12 && W > 1.2) { const o = out[0]; return [{ p: [cx - W * 0.33, o.p[1], o.p[2]], r: o.r }, { p: [cx + W * 0.33, o.p[1], o.p[2]], r: o.r }]; }
+        return out;
+      };
+      let heads = U.lamps && L.head ? fromGroups(L.head) : [], tails = U.lamps && (L.tail || L.brake) ? fromGroups([...(L.tail || []), ...(L.brake || [])], true) : [];
+      // no lamp groups: look for the lens materials (white glowing up front, red glowing at the back), vertex by vertex
+      if (!heads.length || !tails.length) {
+        const bins = [[], []].map(() => [0, 1].map(() => ({ n: 0, x: 0, y: 0, z: 0, x0: 1e9, x1: -1e9, y0: 1e9, y1: -1e9 })));
+        m.traverse(o => {
+          if (!o.isMesh || lampMeshes.has(o) || !o.geometry || !o.geometry.attributes.position) return;
+          const mats = Array.isArray(o.material) ? o.material : [o.material], kinds = mats.map(clLampLike); if (!kinds.some(Boolean)) return;
+          const P = o.geometry.attributes.position, grp = o.geometry.groups && o.geometry.groups.length && Array.isArray(o.material) ? o.geometry.groups : null, idx = o.geometry.index;
+          _clM.multiplyMatrices(_clInv, o.matrixWorld); const step = Math.max(1, Math.floor(P.count / 4000));
+          const visit = (vi, kind) => { _clV.fromBufferAttribute(P, vi).applyMatrix4(_clM); const front = _clV.z < box.min.z + Ln * 0.2, back = _clV.z > box.max.z - Ln * 0.2;
+            if (kind === 1 && !front || kind === 2 && !back) return; const b = bins[kind - 1][_clV.x < cx ? 0 : 1]; b.n++; b.x += _clV.x; b.y += _clV.y; b.z += _clV.z; b.x0 = Math.min(b.x0, _clV.x); b.x1 = Math.max(b.x1, _clV.x); b.y0 = Math.min(b.y0, _clV.y); b.y1 = Math.max(b.y1, _clV.y); };
+          if (grp) { for (const gq of grp) { const k = kinds[gq.materialIndex]; if (!k) continue; for (let i = gq.start; i < gq.start + gq.count; i += step) visit(idx ? idx.getX(i) : i, k); } }
+          else { const k = kinds[0]; for (let i = 0; i < P.count; i += step) visit(i, k); }
+        });
+        const take = side => side.filter(b => b.n >= 3).map(b => ({ p: [b.x / b.n, b.y / b.n, b.z / b.n], r: clamp(Math.max(b.x1 - b.x0, b.y1 - b.y0) * 0.5, 0.07, 0.3) }));
+        if (!heads.length) heads = take(bins[0]); if (!tails.length) tails = take(bins[1]);
+      }
+      // nothing found: the usual spots on a car of this size
+      if (!heads.length) heads = (W > 1.2 ? [-1, 1] : [0]).map(s => ({ p: [cx + s * (W / 2 - 0.36), box.min.y + H * 0.47, box.min.z + 0.08], r: 0.14 }));
+      if (!tails.length) tails = (W > 1.2 ? [-1, 1] : [0]).map(s => ({ p: [cx + s * (W / 2 - 0.3), box.min.y + H * 0.58, box.max.z - 0.06], r: 0.12 }));
+      // the lamp faces sit a hair outside the lens so the glow isn't buried in the body
+      for (const h of heads) h.p[2] = Math.min(h.p[2], box.min.z + 0.5) - 0.04;
+      for (const t of tails) t.p[2] = Math.max(t.p[2], box.max.z - 0.5) + 0.04;
+      const hs = heads.length > 1 ? Math.abs(heads[0].p[0] - heads[heads.length - 1].p[0]) / 2 : 0.15;
+      A = { heads, tails, chmsl, chmslG, gy: box.min.y, front: box.min.z, back: box.max.z, W, H, hs, bike: W < 1.2 };
+    } catch (er) { A = null; }
+    CL.anchors.set(id, A); return A;
+  }
+
+  // ---------- the lit lamp lenses on cars that have lamp groups: HDR copies so the bloom catches them ----------
+  // (two copies of each lens material: the dim one for running lights, the bright one for brakes and beams)
+  function clLensMat(mt, k) {
+    if (!mt || !mt.isMeshBasicMaterial) return mt;
+    const key = mt.uuid + ':' + k; let c = CL.mats.get(key);
+    if (!c) { c = mt.clone(); c.color.copy(mt.color).multiplyScalar(k); c.toneMapped = false; c.userData = Object.assign({}, mt.userData, { clLens: true }); CL.mats.set(key, c); }
+    return c;
+  }
+  function clLens(groups, k) {
+    if (!groups) return;
+    for (const g of groups) for (const o of g.children) if (o.isMesh) {
+      const base = o.userData.clBase || (o.userData.clBase = o.material);
+      const want = k === 1 ? base : clLensMat(base, k); if (o.material !== want) o.material = want;
+    }
+  }
+
+  // ---------- the four instanced draws ----------
+  const CL_FOG = { near: { value: 700 }, far: { value: 4800 }, col: { value: new THREE.Color() } };
+  const clFogV = 'varying float vFog;', clFogF = 'uniform float fogNear, fogFar; varying float vFog;';
+  const clFogVmain = 'vFog = -mv.z;', clFogFmain = 'float fogK = 1.0 - smoothstep( fogNear, fogFar, vFog );';
+  function clGeo(quad, n, attrs) {
+    const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(quad, 3));
+    for (const [name, size] of attrs) { const a = new THREE.InstancedBufferAttribute(new Float32Array(n * size), size); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(name, a); }
+    g.instanceCount = 0; g.userData.keep = true; return g;
+  }
+  const CL_QUAD = [-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, -1, 0, 1, 1, 0, -1, 1, 0];
+  function clMat(vs, fs, blend, extra) {
+    const m = new THREE.ShaderMaterial(Object.assign({ vertexShader: vs, fragmentShader: fs, uniforms: Object.assign({ fogNear: CL_FOG.near, fogFar: CL_FOG.far }, (extra && extra.uniforms) || {}),
+      transparent: true, depthWrite: false, toneMapped: false, fog: false }, blend === 'light' ? { blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.DstColorFactor, blendDst: THREE.OneFactor } : { blending: THREE.AdditiveBlending }, (extra && extra.opts) || {}));
+    return m;
+  }
+  const CL_MAX = { glow: 512, pool: 96, cone: 96, wet: 320 };
+  const CLD = {};
+  function clBuild() {
+    if (CLD.glow) return;
+    // 1) lens glows: billboards; iP world pos, iD the way the lamp points (w = how wide it shines), iC colour * strength, w = size
+    CLD.glow = new THREE.Mesh(clGeo(CL_QUAD, CL_MAX.glow, [['iP', 3], ['iD', 4], ['iC', 4]]), clMat(`
+      #include <common>
+      #include <logdepthbuf_pars_vertex>
+      attribute vec3 iP; attribute vec4 iD; attribute vec4 iC; varying vec2 vUv; varying vec3 vC; varying float vK; ${clFogV} uniform float uPx;
+      void main() {
+        vec3 toCam = normalize( cameraPosition - iP ); float f = dot( iD.xyz, toCam );
+        float k = mix( smoothstep( -0.1, 0.85, f ), 1.0, iD.w ); vK = k;
+        vec4 mv = viewMatrix * vec4( iP, 1.0 ); float dist = max( 0.1, -mv.z );
+        mv.xyz += normalize( -mv.xyz ) * min( 0.35, dist * 0.3 );
+        float sz = max( iC.w * ( 0.45 + 0.55 * k ), dist * uPx );
+        mv.xy += position.xy * sz; vUv = position.xy; vC = iC.rgb;
+        ${clFogVmain}
+        gl_Position = projectionMatrix * mv;
+        #include <logdepthbuf_vertex>
+      }`, `
+      #include <common>
+      #include <logdepthbuf_pars_fragment>
+      varying vec2 vUv; varying vec3 vC; varying float vK; ${clFogF} uniform float uHalo;
+      void main() {
+        #include <logdepthbuf_fragment>
+        float r = length( vUv ); if ( r > 1.0 ) discard;
+        float core = exp( -r * r * 22.0 ), halo = exp( -r * 4.0 ) * ( 1.0 - r );
+        float streak = exp( -abs( vUv.y ) * 26.0 ) * ( 1.0 - abs( vUv.x ) ) * 0.35;
+        ${clFogFmain}
+        gl_FragColor = vec4( vC * ( core * 3.0 + halo * uHalo + streak * vK ) * vK * fogK, 1.0 );
+      }`, 'add', { uniforms: { uPx: { value: 0.004 }, uHalo: { value: 0.6 } } }));
+    // 2) light on the ground: one quad per beam lying on the road under the car; iA = x, y, z, yaw; iB = reach, half width at the lamps, strength, kind
+    //    kind 0 low beam, 1 high beam, 2 tail glow, 3 reverse lamps
+    CLD.pool = new THREE.Mesh(clGeo([-1, 0, 0, 1, 0, 0, 1, 0, 1, -1, 0, 0, 1, 0, 1, -1, 0, 1], CL_MAX.pool, [['iA', 4], ['iB', 4], ['iC', 3]]), clMat(`
+      #include <common>
+      #include <logdepthbuf_pars_vertex>
+      attribute vec4 iA; attribute vec4 iB; attribute vec3 iC; varying vec2 vL; varying vec4 vB; varying vec3 vC; ${clFogV}
+      void main() {
+        float back = iB.w > 1.5 ? 1.0 : 0.0, reach = iB.x, kind = iB.w;
+        float spread = kind < 0.5 ? 0.62 : kind < 1.5 ? 0.78 : 1.1;
+        float wFar = iB.y + reach * spread;
+        float d = position.z * reach, lat = position.x * wFar;
+        vec3 loc = vec3( lat, 0.0, back > 0.5 ? d : -d );
+        float c = cos( iA.w ), s = sin( iA.w );
+        vec3 w = vec3( iA.x + loc.x * c + loc.z * s, iA.y, iA.z - loc.x * s + loc.z * c );
+        vL = vec2( lat, d ); vB = iB; vC = iC;
+        vec4 mv = viewMatrix * vec4( w, 1.0 );
+        ${clFogVmain}
+        gl_Position = projectionMatrix * mv;
+        #include <logdepthbuf_vertex>
+      }`, `
+      #include <common>
+      #include <logdepthbuf_pars_fragment>
+      varying vec2 vL; varying vec4 vB; varying vec3 vC; ${clFogF}
+      void main() {
+        #include <logdepthbuf_fragment>
+        float lat = vL.x, d = vL.y, reach = vB.x, hw = vB.y, kind = vB.w, I = 0.0;
+        if ( kind < 1.5 ) {
+          // headlamps: two overlapping lobes, a dark gap right at the bumper, the cut-off a little further on the right side
+          float hi = kind > 0.5 ? 1.0 : 0.0;
+          float cut = reach * ( hi > 0.5 ? 1.0 : mix( 0.72, 1.0, smoothstep( -2.0, 3.0, lat ) ) );
+          float ang = atan( abs( lat ) - hw * 0.6, max( d, 0.3 ) );
+          float cone = 1.0 - smoothstep( hi > 0.5 ? 0.42 : 0.32, hi > 0.5 ? 0.66 : 0.52, ang );
+          float near = smoothstep( 0.6, 4.0, d ), far = 1.0 - smoothstep( cut * 0.55, cut, d );
+          float hot = 1.0 / ( 1.0 + pow( d / ( hi > 0.5 ? 22.0 : 13.0 ), 2.0 ) );
+          float lobes = 0.75 + 0.25 * cos( clamp( lat / max( hw, 0.3 ), -1.0, 1.0 ) * 3.14159 );
+          I = cone * near * far * ( 0.25 + 0.75 * hot ) * mix( 1.0, lobes, 1.0 - smoothstep( 2.0, 9.0, d ) );
+        } else {
+          // the red glow behind the car (or white when reversing): soft, falls off fast
+          float r = length( vec2( lat / max( hw + d * 0.6, 0.4 ), d / reach ) );
+          I = exp( -r * r * 3.0 ) * smoothstep( 0.0, 0.4, d );
+        }
+        ${clFogFmain}
+        gl_FragColor = vec4( vC * vB.z * I * fogK, 1.0 );
+      }`, 'add', { opts: { polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 } }));
+    // 3) light shafts in the air: a cone from each headlamp; iP lamp, iD direction (w = length), iC colour * strength (w = end radius)
+    const seg = 14, cone = []; for (let i = 0; i < seg; i++) { const a0 = i / seg * Math.PI * 2, a1 = (i + 1) / seg * Math.PI * 2; cone.push(Math.cos(a0), Math.sin(a0), 0, Math.cos(a1), Math.sin(a1), 0, Math.cos(a1), Math.sin(a1), 1, Math.cos(a0), Math.sin(a0), 0, Math.cos(a1), Math.sin(a1), 1, Math.cos(a0), Math.sin(a0), 1); }
+    CLD.cone = new THREE.Mesh(clGeo(cone, CL_MAX.cone, [['iP', 3], ['iD', 4], ['iC', 4]]), clMat(`
+      #include <common>
+      #include <logdepthbuf_pars_vertex>
+      attribute vec3 iP; attribute vec4 iD; attribute vec4 iC; varying float vT; varying vec3 vN; varying vec3 vV; varying vec3 vC; ${clFogV}
+      void main() {
+        vec3 z = normalize( iD.xyz ), x = normalize( cross( vec3( 0.0, 1.0, 0.0 ), z ) ), y = cross( z, x );
+        float t = position.z, rad = 0.12 + t * iC.w;
+        vec3 w = iP + z * ( t * iD.w ) + ( x * position.x * rad + y * position.y * rad * 0.55 );
+        vN = normalize( x * position.x + y * position.y ); vV = normalize( cameraPosition - w ); vT = t; vC = iC.rgb;
+        vec4 mv = viewMatrix * vec4( w, 1.0 );
+        ${clFogVmain}
+        gl_Position = projectionMatrix * mv;
+        #include <logdepthbuf_vertex>
+      }`, `
+      #include <common>
+      #include <logdepthbuf_pars_fragment>
+      varying float vT; varying vec3 vN; varying vec3 vV; varying vec3 vC; ${clFogF}
+      void main() {
+        #include <logdepthbuf_fragment>
+        float face = abs( dot( vN, vV ) ), I = pow( face, 1.6 ) * pow( 1.0 - vT, 1.8 ) * smoothstep( 0.0, 0.06, vT );
+        ${clFogFmain}
+        gl_FragColor = vec4( vC * I * fogK, 1.0 );
+      }`, 'add', { opts: { side: THREE.DoubleSide } }));
+    // 4) wet road streaks: a long thin shimmer on the wet pavement from under each lamp toward you; iP lamp, iG = ground y, lamp height, length, width; iC colour * strength
+    CLD.wet = new THREE.Mesh(clGeo([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 0, 0, 1, 1, 0, -1, 1, 0], CL_MAX.wet, [['iP', 3], ['iG', 4], ['iC', 3], ['iF', 3]]), clMat(`
+      #include <common>
+      #include <logdepthbuf_pars_vertex>
+      attribute vec3 iP; attribute vec4 iG; attribute vec3 iC; attribute vec3 iF; varying vec2 vUv; varying vec3 vC; varying vec3 vW; ${clFogV}
+      void main() {
+        vec2 to = cameraPosition.xz - iP.xz; float L = length( to ); vec2 f = L > 0.01 ? to / L : vec2( 0.0, 1.0 ), sd = vec2( -f.y, f.x );
+        float len = min( iG.z, L * 0.85 ), wdt = iG.w * ( 1.0 + position.y * 1.6 );
+        vec2 p = iP.xz + f * ( position.y * len ) + sd * ( position.x * wdt );
+        vec3 w = vec3( p.x, iG.x, p.y ); vUv = position.xy; vW = w;
+        float face = dot( normalize( iF.xy + 1e-5 ), f ); vC = iC * mix( smoothstep( -0.15, 0.75, face ), 1.0, iF.z );
+        vec4 mv = viewMatrix * vec4( w, 1.0 );
+        ${clFogVmain}
+        gl_Position = projectionMatrix * mv;
+        #include <logdepthbuf_vertex>
+      }`, `
+      #include <common>
+      #include <logdepthbuf_pars_fragment>
+      varying vec2 vUv; varying vec3 vC; varying vec3 vW; uniform float uT; ${clFogF}
+      void main() {
+        #include <logdepthbuf_fragment>
+        float along = vUv.y, across = vUv.x;
+        float ripple = 0.72 + 0.28 * sin( along * 37.0 - uT * 4.0 + sin( across * 2.6 + vW.x * 0.7 ) * 2.0 );
+        float I = exp( -across * across * 5.0 ) * pow( 1.0 - along, 1.3 ) * smoothstep( 0.0, 0.05, along ) * ripple;
+        ${clFogFmain}
+        gl_FragColor = vec4( vC * I * fogK, 1.0 );
+      }`, 'add', { uniforms: { uT: { value: 0 } }, opts: { polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 } }));
+    for (const [k, o] of Object.entries(CLD)) { o.frustumCulled = false; o.castShadow = o.receiveShadow = false; o.name = 'carLights:' + k; o.renderOrder = k === 'glow' ? 30 : k === 'cone' ? 29 : 3; o.matrixAutoUpdate = false; scene.add(o); }
+  }
+
+  // ---------- each frame: find the running cars near you, read their lamp state, fill the buffers ----------
+  const _clP = new THREE.Vector3(), _clF = new THREE.Vector3(), _clQ = new THREE.Vector3(), _clE = new THREE.Matrix4().elements;
+  function clShown(o) { for (let p = o; p; p = p.parent) { if (!p.visible) return false; if (p === scene) return true; } return false; }
+  function clGather() {
+    const cam = camera.position, list = [], R2 = CL.R * CL.R, mine = car && car.userData.slot;
+    for (const slot of CARS3D.slots) {
+      if (slot === mine || slot.userData.dead || !slot.parent || !slot.userData.model) continue;
+      const e = slot.matrixWorld.elements, dx = e[12] - cam.x, dz = e[14] - cam.z, d2 = dx * dx + dz * dz; if (d2 > R2) continue;
+      list.push([d2, slot]);
+    }
+    list.sort((a, b) => a[0] - b[0]); CL.cand = list.slice(0, CL.N + 8).map(a => a[1]); CL.stats.slots = CARS3D.slots.size; CL.stats.near = list.length;
+  }
+  // what a car's lamps are doing: head 0/1, high, brake, rev, sigL, sigR, bulb
+  function clState(slot, m, dt, now, lightsOut) {
+    const U = m.userData, L = U.lamps, Q = slot.userData.cl || (slot.userData.cl = { x: NaN, z: NaN, v: 0, a: 0, moveT: -99, brkT: -99, revT: -99 });
+    const e = m.matrixWorld.elements, x = e[12], z = e[14], fx = -e[8], fz = -e[10], fl = Math.hypot(fx, fz) || 1;
+    if (Q.x === Q.x && dt > 0) {
+      const dx = x - Q.x, dz = z - Q.z, mv = Math.hypot(dx, dz);
+      if (mv > 40) { Q.v = 0; Q.a = 0; } else { const v = (dx * fx + dz * fz) / fl / dt; Q.a += ((v - Q.v) / dt - Q.a) * Math.min(1, dt * 5); Q.v += (v - Q.v) * Math.min(1, dt * 8); if (mv > 0.004) Q.moveT = now; }
+    }
+    Q.x = x; Q.z = z;
+    const run = now - Q.moveT < 25;
+    const net = U.clNet;
+    if (typeof net === 'number' && net >= 0) {
+      const ph = (now % TRN.per) < TRN.on;
+      return { head: !!(net & 1), high: !!(net & 2), brk: !!(net & 4), rev: !!(net & 8), sL: !!(net & 16) && ph, sR: !!(net & 32) && ph, bulb: ['', 'hal', 'hid', 'led'][(net >> 6) & 3] || clBulbOf(slot.userData.carId), run: true };
+    }
+    // what the game already lit (AI drivers and cops light their own brakes and blinkers)
+    const vis = gs => !!(gs && gs.length && gs[0].visible);
+    const M = U.trM;
+    let brk = vis(L && L.brake) && !(L && L.tail && !L.brake) || !!(M && M.b && M.b.visible);
+    const sL = vis(L && L.turnL) || !!(M && M.l && M.l.visible), sR = vis(L && L.turnR) || !!(M && M.r && M.r.visible);
+    // or what it looks like it's doing: slowing hard or held at a stop, backing up
+    if (run) { if ((Q.a < -2.2 && Q.v > 0.8) || Math.abs(Q.v) < 0.25) Q.brkT = now; if (Q.v < -0.4) Q.revT = now; }
+    brk = brk || (run && now - Q.brkT < 0.35);
+    return { head: run && lightsOut, high: false, brk, rev: run && now - Q.revT < 0.3, sL, sR, bulb: clBulbOf(slot.userData.carId), run };
+  }
+  function clMine(now) {
+    const m = car && car.userData.model; if (!m || !driving || !car.visible) return null;
+    const inCar = !foot.on && !inside && S.car && S.car.fuel > 0, on = inCar || (foot.on && FOB.run);
+    const auto = clDark() > 0 || clRain() > 0.3;
+    const head = on && (CL.mode === 'on' || CL.mode === 'auto' && auto);
+    const brake = inCar && drv.brk > 0.1 && drv.v > -0.5, rev = inCar && (drv.v < -0.3 || (GBX.man && GBX.g === -1));
+    const ph = (BLINK.t % 0.8) < 0.5, bm = BLINK.mode;
+    return { head, high: head && !!LFX.high, brk: brake, rev, sL: (bm === 'L' || bm === 'H') && ph, sR: (bm === 'R' || bm === 'H') && ph, sig: bm, bulb: clBulbOf(S.car.id, S.car.hlb), run: on };
+  }
+  // my lamp state as one number for the online packet (signals as modes, not blink phase)
+  function clBits(st) {
+    if (!st) return 0; const b = { hal: 1, hid: 2, led: 3 }[st.bulb] || 0;
+    return (st.head ? 1 : 0) | (st.high ? 2 : 0) | (st.brk ? 4 : 0) | (st.rev ? 8 : 0) | (st.sig === 'L' || st.sig === 'H' ? 16 : 0) | (st.sig === 'R' || st.sig === 'H' ? 32 : 0) | (b << 6);
+  }
+  // put the lamp groups of a car with real lamps in the state we decided (dim tail lamps with the headlights, bright on the brakes)
+  function clGroups(m, st, mineBroken, A) {
+    const L = m.userData.lamps; if (!L) return;
+    const post = clPost(), set = (gs, on, k) => { if (!gs) return; for (const g of gs) { const v = on && !(mineBroken && mineBroken.has(g)); g.visible = v; } if (on) clLens(gs, post ? k : 1); };
+    set(L.head, st.head, st.high ? 5 : 3.2);
+    if (L.high) set(L.high, st.head && st.high, 5);
+    if (L.tail) { set(L.tail, st.head || st.brk, st.brk ? 4 : 1); set(L.brake, st.brk, 4.5); }
+    else if (L.brake) set(L.brake, st.head || st.brk, st.brk ? 4.5 : 1);
+    if (A && A.chmslG >= 0 && L.brake && L.brake[A.chmslG] && !st.brk) L.brake[A.chmslG].visible = false;   // the third brake light only lights on the brakes
+    if (L.rev) set(L.rev, st.rev, 3);
+    if (L.turnL && st.sL !== undefined) clLens(L.turnL, post ? 4 : 1);
+    if (L.turnR && st.sR !== undefined) clLens(L.turnR, post ? 4 : 1);
+  }
+  const CLB = { g: 0, p: 0, c: 0, w: 0 };
+  function clPush(A, m, st, dist, budget, mine) {
+    const G = CLD.glow.geometry.attributes, P = CLD.pool.geometry.attributes, C = CLD.cone.geometry.attributes, Wt = CLD.wet.geometry.attributes;
+    const e = m.matrixWorld.elements, sc = Math.hypot(e[0], e[1], e[2]) || 1;
+    const fx = -e[8] / sc, fy = -e[9] / sc, fz = -e[10] / sc, yaw = Math.atan2(-e[8], -e[10]) + Math.PI;   // the car's forward and its heading
+    const dark = clDark(), rain = clRain(), wet = clWet(), tier = budget.tier, post = budget.post, bulb = CL_BULB[st.bulb] || CL_BULB.led;
+    const glowK = post ? 1 : 0.6, nightK = Math.max(dark, rain * 0.35);
+    const wp = (p) => _clP.set(p[0], p[1], p[2]).applyMatrix4(m.matrixWorld);
+    const glow = (p, dir, col, I, size, wide) => {
+      if (CLB.g >= CL_MAX.glow || I <= 0.01) return; const i = CLB.g++;
+      G.iP.setXYZ(i, p.x, p.y, p.z); G.iD.setXYZW(i, dir * fx, dir * fy, dir * fz, wide || 0); G.iC.setXYZW(i, col[0] * I * glowK, col[1] * I * glowK, col[2] * I * glowK, size);
+    };
+    const wetS = (p, col, I, w, dir, wide) => {
+      if (wet < 0.15 || CLB.w >= CL_MAX.wet || I <= 0.01) return; const i = CLB.w++, gy = e[13] + A.gy * sc + 0.02;
+      Wt.iP.setXYZ(i, p.x, p.y, p.z); Wt.iG.setXYZW(i, gy, p.y - gy, clamp(4 + (p.y - gy) * 9 + dist * 0.12, 4, 26), w); Wt.iC.setXYZ(i, col[0] * I * wet, col[1] * I * wet, col[2] * I * wet); Wt.iF.setXYZ(i, dir * fx, dir * fz, wide || 0);
+    };
+    // headlamps
+    if (st.head) {
+      const I = (st.high ? 6 : 4.2) * (0.35 + 0.65 * Math.max(nightK, 0.25));
+      for (const h of A.heads) { const p = wp(h.p); glow(p, 1, bulb, I, h.r * (st.high ? 1.6 : 1.3) + 0.08, 0); wetS(p, bulb, (st.high ? 1.6 : 1.1) * (0.4 + 0.6 * nightK), 0.22 + h.r, 1, 0); }
+      if (nightK > 0.05 && dist < budget.poolR && CLB.p < CL_MAX.pool) {
+        const i = CLB.p++, p = wp([0, A.gy + 0.02, A.front - 0.1]), reach = st.high ? 85 : 42, k = (st.high ? 1.4 : 1.15) * nightK * (A.bike ? 0.7 : 1) * (mine ? 1 : 0.85);
+        P.iA.setXYZW(i, p.x, p.y, p.z, yaw); P.iB.setXYZW(i, reach, A.hs, k * (post ? 0.15 : 0.13), st.high ? 1 : 0); P.iC.setXYZ(i, bulb[0], bulb[1], bulb[2]);
+      }
+      if (budget.cones && nightK > 0.3 && dist < budget.coneR) for (const h of A.heads) {
+        if (CLB.c >= CL_MAX.cone) break; const i = CLB.c++, p = wp(h.p), k = (0.035 + 0.12 * rain) * nightK * (st.high ? 1.5 : 1), drop = st.high ? -0.02 : -0.07;
+        _clF.set(fx, fy + drop, fz).normalize();
+        C.iP.setXYZ(i, p.x, p.y, p.z); C.iD.setXYZW(i, _clF.x, _clF.y, _clF.z, st.high ? 34 : 20); C.iC.setXYZW(i, bulb[0] * k, bulb[1] * k, bulb[2] * k, st.high ? 0.2 : 0.16);
+      }
+    }
+    // taillamps: running lights with the headlights, brighter on the brakes; reverse lamps; then the signals
+    const tailI = st.brk ? 4.2 : st.head ? 0.45 : 0;
+    if (tailI > 0) {
+      for (const t of A.tails) { const p = wp(t.p); glow(p, -1, CL_RED, tailI * (0.5 + 0.5 * Math.max(nightK, dark > 0 ? 1 : 0.4)), t.r * (st.brk ? 1.7 : 1.2) + 0.05, 0.15); wetS(p, CL_RED, (st.brk ? 1.5 : 0.55), 0.2 + t.r, -1, 0.1); }
+      if (st.brk && A.chmsl) { const p = wp(A.chmsl.p); glow(p, -1, CL_RED, 3.2, A.chmsl.r * 1.6 + 0.05, 0.1); }
+      if (nightK > 0.05 && dist < budget.poolR * 0.6 && CLB.p < CL_MAX.pool) {
+        const i = CLB.p++, p = wp([0, A.gy + 0.02, A.back + 0.05]);
+        P.iA.setXYZW(i, p.x, p.y, p.z, yaw); P.iB.setXYZW(i, st.brk ? 5.5 : 3.5, A.hs + 0.3, (st.brk ? 0.07 : 0.025) * nightK, 2); P.iC.setXYZ(i, CL_RED[0], CL_RED[1] * 2, CL_RED[2] * 2);
+      }
+    }
+    if (st.rev) {
+      for (const t of A.tails) { const p = wp([t.p[0] * 0.72, t.p[1] - 0.04, t.p[2]]); glow(p, -1, CL_REV, 4, t.r * 2.4 + 0.06, 0.2); wetS(p, CL_REV, 0.9, 0.2, -1, 0.1); }
+      if (nightK > 0.05 && dist < budget.poolR * 0.6 && CLB.p < CL_MAX.pool) {
+        const i = CLB.p++, p = wp([0, A.gy + 0.02, A.back + 0.05]);
+        P.iA.setXYZW(i, p.x, p.y, p.z, yaw); P.iB.setXYZW(i, 7, A.hs, 0.08 * nightK, 3); P.iC.setXYZ(i, CL_REV[0], CL_REV[1], CL_REV[2]);
+      }
+    }
+    for (const [on, s] of [[st.sL, -1], [st.sR, 1]]) if (on) {
+      const fh = A.heads.reduce((b, h) => (s * h.p[0] > s * b.p[0] ? h : b), A.heads[0]), rt = A.tails.reduce((b, h) => (s * h.p[0] > s * b.p[0] ? h : b), A.tails[0]);
+      if (fh) { const p = wp([fh.p[0] + s * 0.1, fh.p[1] - 0.06, fh.p[2]]); glow(p, 1, CL_AMBER, 4.5, 0.32, 0.35); wetS(p, CL_AMBER, 0.8, 0.2, 1, 0.3); }
+      if (rt) { const p = wp([rt.p[0] + s * 0.04, rt.p[1], rt.p[2]]); glow(p, -1, CL_AMBER, 4.5, 0.3, 0.35); wetS(p, CL_AMBER, 0.8, 0.2, -1, 0.3); }
+    }
+  }
+  function clStep(dt) {
+    if (!CL.on || !worldOn) return;
+    clBuild(); CL.t += dt;
+    const now = performance.now() / 1000, tier = clTier(), post = clPost(), low = tier === 'low';
+    const budget = { tier, post, cones: !low, poolR: low ? 90 : 170, coneR: low ? 0 : 150 };
+    CLB.g = CLB.p = CLB.c = CLB.w = 0;
+    CL_FOG.near.value = scene.fog ? scene.fog.near : 700; CL_FOG.far.value = scene.fog ? scene.fog.far : 4800;
+    CLD.wet.material.uniforms.uT.value = CL.t; CLD.glow.material.uniforms.uHalo.value = post ? 0.3 : 0.9;
+    CLD.glow.material.uniforms.uPx.value = 0.0042 * (phone ? 1.3 : 1) * (camera.fov / 60);
+    const lightsOut = clDark() > 0 || clRain() > 0.3;
+    // mine
+    const mm = car && car.userData.model, mst = clMine(now);
+    if (mm && mst) {
+      const A = clAnchorsOf(mm, S.car.id + '#me'), lout = S.car.lout, cd = mm.userData.cd; let broken = null;
+      if (lout && cd) { broken = new Set(); for (const Ld of cd.lamps) if (lout[Ld.id]) broken.add(Ld.g); }
+      mm.updateWorldMatrix(true, false); clGroups(mm, mst, broken, A);
+      if (A) { let a2 = A; if (broken && broken.size && mm.userData.lamps) { const H = mm.userData.lamps.head || [], dead = H.length && H.every(g => broken.has(g)); if (dead) a2 = Object.assign({}, A, { heads: [] }); }
+        clPush(a2, mm, mst, 0, budget, true); }
+      // the real spotlight in front of your car follows the bulb and the beam
+      const h = car.userData.head; if (h) { const b = CL_BULB[mst.bulb] || CL_BULB.led; h.color.setRGB(b[0], b[1], b[2]); h.intensity = mst.head ? (mst.high ? 0.95 : 0.6) : 0; h.decay = 2; h.distance = mst.high ? 160 : 80; h.angle = mst.high ? 0.6 : 0.46; h.penumbra = 0.75; h.target.position.set(0, mst.high ? -0.6 : -2.2, -30); }
+    }
+    CL.me = mst; CL.lt = clBits(mst);
+    // everyone else
+    if (frame - CL.gatherF > 20 || CL.gatherF > frame) { CL.gatherF = frame; clGather(); }
+    let n = 0;
+    for (const slot of CL.cand) {
+      if (n >= CL.N) break; const m = slot.userData.model; if (!m || slot.userData.dead || !slot.parent || !clShown(slot)) continue;
+      m.updateWorldMatrix(true, false);
+      const e = m.matrixWorld.elements, dist = Math.hypot(e[12] - camera.position.x, e[14] - camera.position.z); if (dist > CL.R) continue;
+      const st = clState(slot, m, dt, now, lightsOut); if (!st.run && !st.brk && !st.sL && !st.sR) continue;
+      const A = clAnchorsOf(m, slot.userData.carId); if (!A) continue;
+      if (m.userData.lamps) clGroups(m, st, null, A);
+      clPush(A, m, st, dist, budget, false); n++;
+    }
+    CL.stats.cars = n + (mst ? 1 : 0); CL.stats.glow = CLB.g; CL.stats.pool = CLB.p; CL.stats.cone = CLB.c; CL.stats.wet = CLB.w;
+    for (const [k, cnt] of [['glow', CLB.g], ['pool', CLB.p], ['cone', CLB.c], ['wet', CLB.w]]) {
+      const o = CLD[k], g = o.geometry; g.instanceCount = cnt; o.visible = cnt > 0;
+      if (cnt) for (const a of Object.values(g.attributes)) if (a.isInstancedBufferAttribute) { a.updateRange.offset = 0; a.updateRange.count = cnt * a.itemSize; a.needsUpdate = true; }
+    }
+  }
+  const _clStreet = stepStreet;
+  stepStreet = function (t) { const r = _clStreet.apply(this, arguments); try { const now = performance.now(); clStep(Math.min(0.05, CL.last ? (now - CL.last) / 1000 : 0.016)); CL.last = now; } catch (er) { if (!CL.warned) { CL.warned = true; console.warn('car lights: ' + er.message); } } return r; };
+
+  // ---------- online: my lamps in the state packet, theirs onto their car ----------
+  NET_HOOK.state.push(() => { CL.sentLt = CL.lt || 0; return CL.lt ? { lt: CL.lt } : {}; });
+  NET_HOOK.urgent.push(() => (CL.lt || 0) !== (CL.sentLt || 0));
+  NET_HOOK.recv.push((p, m) => { if (m.k === 's') p.lt = m.lt == null ? -1 : m.lt | 0; });
+  NET_HOOK.draw.push((p, v) => { if (v.model) v.model.userData.clNet = p.inCar && p.lt >= 0 ? p.lt : p.inCar ? undefined : 0; });
+
+  // ---------- your switches: the Car panel gets headlights Auto / On / Off, high beams and the bulbs ----------
+  function clSetMode(k) { CL.mode = k; try { localStorage.setItem('mw3d.hl', k); } catch (e) {} BLINK.lights = k === 'on'; }
+  const _clPanel = renderCarPanel;
+  renderCarPanel = function () {
+    const r = _clPanel.apply(this, arguments);
+    try {
+      const el = $('carpanel'); if (!el || el.hidden || !S.car) return r;
+      const old = el.querySelector('[data-hl]'); if (old) old.remove();
+      const hasHigh = !!el.querySelector('[data-hb]'), b = S.car.hlb || '', bn = b ? CL_BULB_NAME[b] : CL_BULB_NAME[clBulbOf(S.car.id)] + ' (stock)';
+      el.insertAdjacentHTML('beforeend', `<button class="btn${CL.mode !== 'off' ? ' go' : ''}" data-clh="1">Headlights: ${({ auto: 'Auto', on: 'On', off: 'Off' })[CL.mode]}</button>` +
+        (hasHigh ? '' : `<button class="btn${LFX.high ? ' go' : ''}" data-clhb="1">High beams ${LFX.high ? 'off' : 'on'}</button>`) + `<button class="btn" data-clb="1">Bulbs: ${bn}</button>`);
+      el.querySelector('[data-clh]').onclick = () => { clSetMode(({ auto: 'on', on: 'off', off: 'auto' })[CL.mode]); renderCarPanel(); };
+      const hb = el.querySelector('[data-clhb]'); if (hb) hb.onclick = () => { LFX.high = !LFX.high; if (LFX.high && CL.mode === 'off') clSetMode('on'); renderCarPanel(); };
+      el.querySelector('[data-clb]').onclick = () => { const order = ['', 'hal', 'hid', 'led']; S.car.hlb = order[(order.indexOf(S.car.hlb || '') + 1) % order.length] || undefined; if (!S.car.hlb) delete S.car.hlb; try { save(); } catch (e) {} renderCarPanel(); };
+    } catch (e) {}
+    return r;
+  };
+  window.__carlights = { CL, CLD, clAnchorsOf, clStep, clState, clMine, clBits, clSetMode, clBulbOf, stats: () => Object.assign({}, CL.stats) };
+  // ==== car lights (end) ====
+  // ==== vinyl editor (begin) ====
+  // Kimari 2026-12-15 (major realism update): "New vinyl editor: fully customize your ride with layered decals".
+  // A wrap is a stack of layers (shapes, stripes, graphics, our own logos, text) placed on five views of the car: left side,
+  // right side, top, front and rear. Each layer has a spot, size, stretch, turn, color, finish (gloss, matte, satin, chrome,
+  // metallic, carbon), fill (solid, fade, outline), an optional border / 2nd color, and can mirror onto the other side.
+  // The five views are painted into one atlas per design and the car's own paint shader projects them onto the body (a box
+  // projection in the car's own frame, blended by which way each bit of body faces), so decals wrap every curve, open with
+  // the doors, hood and trunk, sit under the clear coat and take the same reflections as the paint. Saved per car (c.vny),
+  // other players see it (build b.vn). Memory: one shared texture pair per design, sized by graphics tier, canvases freed
+  // after upload, textures freed when no car on any screen wears the design.
+  const VIN_MAX = 32;
+  const VIN_Z = [['Left side', 'Left'], ['Right side', 'Right'], ['Top', 'Top'], ['Front', 'Front'], ['Rear', 'Rear']];
+  // [name, roughness, metalness, clear coat, price factor]
+  const VIN_FIN = [['Gloss', 0.16, 0, 1, 1], ['Matte', 0.8, 0, 0, 1.1], ['Satin', 0.46, 0, 0.3, 1.1], ['Chrome', 0.05, 1, 0.6, 2.2], ['Metallic', 0.3, 0.6, 1, 1.4], ['Carbon', 0.34, 0.12, 1, 1.8]];
+  const VIN_FILL = ['Solid', 'Fade', 'Outline'];
+  // [name, family, weight/style]
+  const VIN_FONTS = [['Block', '"Archivo Black", "Arial Black", Impact, sans-serif', ''], ['Bungee', 'Bungee, Impact, sans-serif', ''], ['Condensed', '"Barlow Condensed", "Arial Narrow", sans-serif', '700 '],
+    ['Italic', '"Archivo Black", "Arial Black", Impact, sans-serif', 'italic '], ['Script', 'Pacifico, "Brush Script MT", cursive', ''], ['Old English', 'UnifrakturMaguntia, "Old English Text MT", serif', ''], ['Serif', '"Bodoni Moda", Georgia, serif', '700 ']];
+  const VIN_COLORS = ['#ffffff', '#c9ccd1', '#7d8088', '#2a2b30', '#0b0b0d', '#ff2a2a', '#b3121c', '#ff6a00', '#ffb636', '#ffe14a', '#8cff2a', '#1fae4a', '#0e5c3a', '#36e0ff', '#2f6bff', '#13308c', '#9a3cff', '#ff3d7f', '#ff9ec8', '#7a4a22', '#c9a060', '#e8d7b0'];
+  const VIN = { on: false, L: [], sel: -1, tab: 'add', cat: 'presets', zone: 1, orig: '[]', hist: [], live: null, B: null, dirty: false, lastDraw: 0, ui: null, ptr: new Map(), g: null, zoom: 1, fontGen: 0, thumbs: new Map(), textFont: 0, snapT: 0 };
+  const VIN_BOX = new Map(), VIN_TEX = new Map(), VIN_LIVE = new Set();
+  const vinDim = (B, z) => z < 2 ? [B.L, B.H] : z === 2 ? [B.L, B.W] : [B.W, B.H];
+
+  // ---- the shapes: each draws its outline around (0,0) in a w x h pixel box and calls pen.fill(1 | 2) ----
+  const vp = (k, w, h, pts) => { k.moveTo(pts[0][0] * w, pts[0][1] * h); for (let i = 1; i < pts.length; i++) k.lineTo(pts[i][0] * w, pts[i][1] * h); k.closePath(); };
+  const vstar = (k, w, h, n, ri, x = 0, y = 0, s = 1) => { for (let i = 0; i < n * 2; i++) { const a = -Math.PI / 2 + i * Math.PI / n, r = (i & 1 ? ri : 1) * 0.5 * s; const px = (x + Math.cos(a) * r) * w, py = (y + Math.sin(a) * r) * h; i ? k.lineTo(px, py) : k.moveTo(px, py); } k.closePath(); };
+  const vell = (k, w, h, x, y, rx, ry, ccw) => { k.moveTo((x + rx) * w, y * h); k.ellipse(x * w, y * h, Math.max(0.1, rx * w), Math.max(0.1, ry * h), 0, 0, Math.PI * 2, !!ccw); };
+  const vrr = (k, x, y, w, h, r) => { r = Math.min(r, w / 2, h / 2); k.moveTo(x + r, y); k.arcTo(x + w, y, x + w, y + h, r); k.arcTo(x + w, y + h, x, y + h, r); k.arcTo(x, y + h, x, y, r); k.arcTo(x, y, x + w, y, r); k.closePath(); };
+  const vrnd = s => () => (s = (s * 16807) % 2147483647) / 2147483647;
+  // [name, category, default width m, default height m, draw(k, w, h, pen)]
+  const VIN_SH = {
+    rect: ['Block', 'shapes', 0.8, 0.5, (k, w, h, p) => { k.rect(-w / 2, -h / 2, w, h); p.fill(1); }],
+    rrect: ['Rounded', 'shapes', 0.8, 0.5, (k, w, h, p) => { vrr(k, -w / 2, -h / 2, w, h, Math.min(w, h) * 0.28); p.fill(1); }],
+    circle: ['Circle', 'shapes', 0.6, 0.6, (k, w, h, p) => { vell(k, w, h, 0, 0, 0.5, 0.5); p.fill(1); }],
+    ring: ['Ring', 'shapes', 0.6, 0.6, (k, w, h, p) => { vell(k, w, h, 0, 0, 0.5, 0.5); vell(k, w, h, 0, 0, 0.36, 0.36, true); p.fill(1); }],
+    tri: ['Triangle', 'shapes', 0.6, 0.52, (k, w, h, p) => { vp(k, w, h, [[0, -0.5], [0.5, 0.5], [-0.5, 0.5]]); p.fill(1); }],
+    diamond: ['Diamond', 'shapes', 0.5, 0.7, (k, w, h, p) => { vp(k, w, h, [[0, -0.5], [0.5, 0], [0, 0.5], [-0.5, 0]]); p.fill(1); }],
+    hex: ['Hexagon', 'shapes', 0.6, 0.52, (k, w, h, p) => { vp(k, w, h, [[-0.25, -0.5], [0.25, -0.5], [0.5, 0], [0.25, 0.5], [-0.25, 0.5], [-0.5, 0]]); p.fill(1); }],
+    star: ['Star', 'shapes', 0.6, 0.6, (k, w, h, p) => { vstar(k, w, h, 5, 0.4); p.fill(1); }],
+    burst: ['Burst', 'shapes', 0.6, 0.6, (k, w, h, p) => { vstar(k, w, h, 14, 0.72); p.fill(1); }],
+    chevron: ['Chevron', 'shapes', 0.5, 0.6, (k, w, h, p) => { vp(k, w, h, [[-0.5, -0.5], [-0.05, -0.5], [0.5, 0], [-0.05, 0.5], [-0.5, 0.5], [0.05, 0]]); p.fill(1); }],
+    arrow: ['Arrow', 'shapes', 0.9, 0.45, (k, w, h, p) => { vp(k, w, h, [[-0.5, -0.17], [0.12, -0.17], [0.12, -0.5], [0.5, 0], [0.12, 0.5], [0.12, 0.17], [-0.5, 0.17]]); p.fill(1); }],
+    heart: ['Heart', 'shapes', 0.5, 0.46, (k, w, h, p) => { k.moveTo(0, 0.5 * h); k.bezierCurveTo(-0.55 * w, 0.05 * h, -0.6 * w, -0.5 * h, -0.25 * w, -0.5 * h); k.bezierCurveTo(-0.08 * w, -0.5 * h, 0, -0.38 * h, 0, -0.26 * h); k.bezierCurveTo(0, -0.38 * h, 0.08 * w, -0.5 * h, 0.25 * w, -0.5 * h); k.bezierCurveTo(0.6 * w, -0.5 * h, 0.55 * w, 0.05 * h, 0, 0.5 * h); k.closePath(); p.fill(1); }],
+    bolt: ['Lightning', 'shapes', 0.4, 0.8, (k, w, h, p) => { vp(k, w, h, [[0.12, -0.5], [-0.4, 0.08], [-0.02, 0.08], [-0.16, 0.5], [0.4, -0.12], [0.02, -0.12]]); p.fill(1); }],
+    crown: ['Crown', 'shapes', 0.6, 0.45, (k, w, h, p) => { vp(k, w, h, [[-0.5, 0.5], [-0.5, -0.32], [-0.25, 0.04], [0, -0.5], [0.25, 0.04], [0.5, -0.32], [0.5, 0.5]]); p.fill(1); }],
+    bar: ['Stripe', 'stripes', 3.6, 0.12, (k, w, h, p) => { k.rect(-w / 2, -h / 2, w, h); p.fill(1); }],
+    dual: ['Racing stripes', 'stripes', 4.6, 0.62, (k, w, h, p) => { k.rect(-w / 2, -h / 2, w, h * 0.38); k.rect(-w / 2, h / 2 - h * 0.38, w, h * 0.38); p.fill(1); }],
+    pin: ['Pinstripe', 'stripes', 3.6, 0.07, (k, w, h, p) => { k.rect(-w / 2, -h / 2, w, h * 0.3); k.rect(-w / 2, h / 2 - h * 0.3, w, h * 0.3); p.fill(1); }],
+    slash: ['Slash', 'stripes', 1.2, 0.5, (k, w, h, p) => { vp(k, w, h, [[-0.2, -0.5], [0.5, -0.5], [0.2, 0.5], [-0.5, 0.5]]); p.fill(1); }],
+    taper: ['Swoosh', 'stripes', 3.4, 0.4, (k, w, h, p) => { k.moveTo(-0.5 * w, -0.5 * h); k.quadraticCurveTo(0.05 * w, -0.42 * h, 0.5 * w, 0.06 * h); k.quadraticCurveTo(0.02 * w, -0.05 * h, -0.5 * w, 0.5 * h); k.closePath(); p.fill(1); }],
+    speed: ['Speed lines', 'stripes', 2.2, 0.4, (k, w, h, p) => { for (const [y, l, t] of [[-0.36, 1, 0.22], [0, 0.78, 0.2], [0.36, 0.56, 0.18]]) { k.moveTo(-0.5 * w, (y - t / 2) * h); k.lineTo((-0.5 + l) * w, y * h); k.lineTo(-0.5 * w, (y + t / 2) * h); k.closePath(); } p.fill(1); }],
+    hockey: ['Hockey stick', 'stripes', 3.2, 0.4, (k, w, h, p) => { vp(k, w, h, [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [0.42, 0.5], [0.42, -0.18], [-0.5, -0.18]]); p.fill(1); }],
+    wave: ['Wave', 'stripes', 3.2, 0.3, (k, w, h, p) => { const n = 48; for (let i = 0; i <= n; i++) { const x = -0.5 + i / n; k[i ? 'lineTo' : 'moveTo'](x * w, (Math.sin(x * Math.PI * 4) * 0.3 - 0.12) * h); } for (let i = n; i >= 0; i--) { const x = -0.5 + i / n; k.lineTo(x * w, (Math.sin(x * Math.PI * 4) * 0.3 + 0.12) * h); } k.closePath(); p.fill(1); }],
+    check: ['Checkered', 'stripes', 3.2, 0.24, (k, w, h, p) => { const rows = 3, sq = h / rows, cols = Math.max(2, Math.round(w / sq)), sw = w / cols; for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) if ((r + c) & 1) k.rect(-w / 2 + c * sw, -h / 2 + r * sq, sw + 0.3, sq + 0.3); p.fill(1); }],
+    fade: ['Fade panel', 'stripes', 2.4, 0.6, (k, w, h, p) => { k.rect(-w / 2, -h / 2, w, h); p.fill(1); }],
+    flames: ['Flames', 'graphics', 1.9, 0.55, (k, w, h, p) => {
+      k.moveTo(-0.5 * w, -0.42 * h); k.lineTo(-0.36 * w, -0.42 * h); k.lineTo(-0.36 * w, 0.42 * h); k.lineTo(-0.5 * w, 0.42 * h); k.closePath();
+      for (const [y, l, c] of [[-0.3, 0.86, -0.16], [-0.12, 0.62, 0.1], [0.04, 1, -0.12], [0.2, 0.7, 0.14], [0.34, 0.5, -0.08]]) {
+        const x0 = -0.5, tx = x0 + l, ty = y + c; k.moveTo(x0 * w, (y - 0.13) * h);
+        k.bezierCurveTo((x0 + l * 0.35) * w, (y - 0.2) * h, (x0 + l * 0.72) * w, (ty - 0.12) * h, tx * w, ty * h);
+        k.bezierCurveTo((x0 + l * 0.6) * w, (y + 0.02) * h, (x0 + l * 0.3) * w, (y + 0.2) * h, x0 * w, (y + 0.13) * h); k.closePath();
+      } p.fill(1); }],
+    tribal: ['Tribal', 'graphics', 1.6, 0.6, (k, w, h, p) => { vp(k, w, h, [[-0.5, 0.1], [-0.2, -0.2], [-0.05, -0.5], [0.0, -0.16], [0.2, -0.36], [0.16, -0.06], [0.5, -0.2], [0.3, 0.04], [0.12, 0.12], [0.36, 0.5], [0.02, 0.24], [-0.16, 0.32], [-0.1, 0.12]]); p.fill(1); }],
+    splat: ['Splatter', 'graphics', 1.0, 0.8, (k, w, h, p) => { const R = vrnd(77); vell(k, w, h, 0, 0, 0.26, 0.28); for (let i = 0; i < 16; i++) { const a = R() * Math.PI * 2, d = 0.22 + R() * 0.26, r = 0.02 + R() * 0.07; vell(k, w, h, Math.cos(a) * d, Math.sin(a) * d, r, r); vell(k, w, h, Math.cos(a) * d * 0.7, Math.sin(a) * d * 0.7, r * 0.8, r * 0.8); } p.fill(1); }],
+    claws: ['Claw marks', 'graphics', 0.9, 0.9, (k, w, h, p) => { for (const o of [-0.28, 0, 0.28]) { k.moveTo((o - 0.22) * w, -0.5 * h); k.quadraticCurveTo((o + 0.08) * w, -0.05 * h, (o + 0.14) * w, 0.5 * h); k.quadraticCurveTo((o + 0.0) * w, -0.02 * h, (o - 0.13) * w, -0.48 * h); k.closePath(); } p.fill(1); }],
+    holes: ['Bullet holes', 'graphics', 0.9, 0.6, (k, w, h, p) => { const R = vrnd(31); for (let i = 0; i < 5; i++) { const x = -0.4 + R() * 0.8, y = -0.35 + R() * 0.7, r = 0.05 + R() * 0.03, s = Math.min(w, h); k.moveTo(x * w + r * s * 1.6, y * h); k.arc(x * w, y * h, r * s * 1.6, 0, Math.PI * 2); k.moveTo(x * w + r * s * 0.8, y * h); k.arc(x * w, y * h, r * s * 0.8, 0, Math.PI * 2, true);
+      for (let j = 0; j < 6; j++) { const a = j * 1.05 + R(), l = r * s * (2.2 + R() * 2); k.moveTo(x * w + Math.cos(a) * r * s * 1.5, y * h + Math.sin(a) * r * s * 1.5); k.lineTo(x * w + Math.cos(a + 0.08) * l, y * h + Math.sin(a + 0.08) * l); k.lineTo(x * w + Math.cos(a + 0.2) * r * s * 1.5, y * h + Math.sin(a + 0.2) * r * s * 1.5); k.closePath(); } } p.fill(1); }],
+    stars: ['Star cluster', 'graphics', 1.0, 0.6, (k, w, h, p) => { for (const [x, y, s] of [[-0.3, -0.1, 0.5], [0.05, 0.12, 0.4], [0.3, -0.22, 0.3], [0.38, 0.28, 0.2], [-0.05, -0.34, 0.2]]) vstar(k, w, h, 5, 0.42, x, y, s); p.fill(1); }],
+    skull: ['Skull', 'graphics', 0.5, 0.6, (k, w, h, p) => { vell(k, w, h, 0, -0.12, 0.44, 0.38); k.rect(-0.24 * w, 0.12 * h, 0.48 * w, 0.38 * h); vell(k, w, h, -0.17, -0.08, 0.12, 0.13, true); vell(k, w, h, 0.17, -0.08, 0.12, 0.13, true); k.moveTo(0, 0.06 * h); k.lineTo(-0.06 * w, 0.18 * h); k.lineTo(0.06 * w, 0.18 * h); k.closePath(); for (const x of [-0.12, 0, 0.12]) k.rect((x - 0.025) * w, 0.32 * h, 0.05 * w, 0.18 * h); p.fill(1, 'evenodd'); }],
+    dollar: ['Money sign', 'graphics', 0.4, 0.6, (k, w, h, p) => { p.text('$', 0, 0, 0, w, h, 1); }],
+    glitch: ['Glitch G', 'logos', 0.6, 0.6, (k, w, h, p) => { p.text('G', 1, -0.05 * w, 0, w * 0.9, h, 2); p.text('G', 1, 0.03 * w, 0, w * 0.9, h, 1); }],
+    mw: ['Murda Worth', 'logos', 1.6, 0.4, (k, w, h, p) => { p.text('MURDA WORTH', 1, 0, -0.12 * h, w, h * 0.62, 1); k.rect(-0.5 * w, 0.32 * h, w, 0.12 * h); p.fill(1); p.text('STREET RACING', 2, 0, 0.38 * h, w * 0.5, h * 0.1, 2); }],
+    texas: ['Texas', 'logos', 0.7, 0.66, (k, w, h, p) => { vp(k, w, h, [[-0.5, -0.06], [-0.24, -0.06], [-0.24, -0.5], [-0.08, -0.5], [-0.08, -0.18], [0.1, -0.14], [0.3, -0.12], [0.46, -0.1], [0.5, 0.12], [0.44, 0.2], [0.3, 0.3], [0.16, 0.38], [0.12, 0.5], [0.0, 0.46], [-0.08, 0.3], [-0.2, 0.18], [-0.3, 0.12], [-0.38, 0.18], [-0.46, 0.06]]); p.fill(1); }],
+    lone: ['Lone star', 'logos', 0.6, 0.6, (k, w, h, p) => { vell(k, w, h, 0, 0, 0.5, 0.5); p.fill(1); vstar(k, w, h, 5, 0.4, 0, 0.02, 0.78); p.fill(2); }],
+    longhorn: ['Longhorn', 'logos', 1.0, 0.45, (k, w, h, p) => { k.moveTo(-0.5 * w, -0.42 * h); k.quadraticCurveTo(-0.3 * w, -0.02 * h, -0.1 * w, -0.12 * h); k.lineTo(-0.12 * w, 0.06 * h); k.quadraticCurveTo(-0.34 * w, 0.06 * h, -0.5 * w, -0.42 * h); k.closePath();
+      k.moveTo(0.5 * w, -0.42 * h); k.quadraticCurveTo(0.3 * w, -0.02 * h, 0.1 * w, -0.12 * h); k.lineTo(0.12 * w, 0.06 * h); k.quadraticCurveTo(0.34 * w, 0.06 * h, 0.5 * w, -0.42 * h); k.closePath();
+      vp(k, w, h, [[-0.13, -0.2], [0.13, -0.2], [0.11, 0.2], [0.04, 0.5], [-0.04, 0.5], [-0.11, 0.2]]); p.fill(1); }],
+    stopsix: ['Stop Six', 'logos', 0.6, 0.7, (k, w, h, p) => { k.moveTo(-0.5 * w, -0.5 * h); k.lineTo(0.5 * w, -0.5 * h); k.lineTo(0.5 * w, 0.05 * h); k.quadraticCurveTo(0.45 * w, 0.38 * h, 0, 0.5 * h); k.quadraticCurveTo(-0.45 * w, 0.38 * h, -0.5 * w, 0.05 * h); k.closePath(); p.fill(1); p.text('STOP', 0, 0, -0.22 * h, w * 0.74, h * 0.2, 2); p.text('SIX', 0, 0, 0.1 * h, w * 0.6, h * 0.32, 2); }],
+    racing: ['Glitch Racing', 'logos', 1.4, 0.42, (k, w, h, p) => { vp(k, w, h, [[-0.44, -0.5], [0.5, -0.5], [0.44, 0.5], [-0.5, 0.5]]); p.fill(1); p.text('GLITCH RACING', 1, 0, 0, w * 0.78, h * 0.5, 2); }],
+    ironline: ['Ironline Dragway', 'logos', 0.7, 0.7, (k, w, h, p) => { vell(k, w, h, 0, 0, 0.5, 0.5); vell(k, w, h, 0, 0, 0.42, 0.42, true); p.fill(1); p.text('IRONLINE', 2, 0, -0.1 * h, w * 0.6, h * 0.18, 1); p.text('DRAGWAY', 2, 0, 0.14 * h, w * 0.5, h * 0.13, 1); }],
+    n817: ['817 roundel', 'logos', 0.6, 0.6, (k, w, h, p) => { vell(k, w, h, 0, 0, 0.5, 0.5); p.fill(1); p.text('817', 0, 0, 0, w * 0.62, h * 0.4, 2); }],
+    cowtown: ['Cowtown', 'logos', 1.2, 0.36, (k, w, h, p) => { vstar(k, w, h, 5, 0.4, -0.4, 0, 0.9 * h / w > 1 ? 0.6 : 0.62); p.fill(2); p.text('COWTOWN', 1, 0.1 * w, 0, w * 0.76, h * 0.62, 1); }],
+  };
+  const VIN_CATS = [['presets', 'Presets'], ['shapes', 'Shapes'], ['stripes', 'Stripes'], ['graphics', 'Graphics'], ['logos', 'Logos'], ['text', 'Text']];
+  // presets: a few layers placed for this car's size (B = the car's box)
+  const vinNew = (id, z, o) => { const S0 = VIN_SH[id]; return Object.assign({ k: 's', id, tx: '', z, x: 0.5, y: 0.5, w: S0 ? S0[2] : 1, h: S0 ? S0[3] : 1, r: 0, c: '#ffffff', c2: '#111111', b: 0, f: 0, fl: id === 'fade' ? 1 : 0, o: 1, fx: 0, m: 0 }, o || {}); };
+  const vinText = (tx, font, z, o) => Object.assign({ k: 't', id: font, tx, z, x: 0.5, y: 0.5, w: 1, h: 0.16, r: 0, c: '#ffffff', c2: '#111111', b: 0, f: 0, fl: 0, o: 1, fx: 0, m: 0 }, o || {});
+  const VIN_PRE = [
+    ['Racing stripes', 'dual', B => [vinNew('dual', 2, { w: B.L * 1.04, h: 0.6 }), vinNew('dual', 3, { w: B.H * 1.1, h: 0.6, r: 90 }), vinNew('dual', 4, { w: B.H * 1.1, h: 0.6, r: 90 })]],
+    ['Side stripe', 'bar', B => [vinNew('pin', 0, { w: B.L * 0.86, h: 0.08, y: 0.5, m: 1 })]],
+    ['Hockey stick', 'hockey', B => [vinNew('hockey', 0, { w: B.L * 0.62, h: 0.34, x: 0.6, y: 0.48, c: '#111111', m: 1 })]],
+    ['Hot rod flames', 'flames', B => [vinNew('flames', 0, { w: Math.min(2.2, B.L * 0.42), h: 0.5, x: 0.22, y: 0.42, c: '#ff6a00', c2: '#ffe14a', b: 1, m: 1 }), vinNew('flames', 2, { w: Math.min(1.5, B.L * 0.3), h: B.W * 0.7, x: 0.84, y: 0.5, r: 180, c: '#ff6a00', c2: '#ffe14a', b: 1 })]],
+    ['Glitch Racing', 'racing', B => [vinNew('taper', 0, { w: B.L * 0.92, h: 0.42, x: 0.5, y: 0.34, c: '#ffb636', m: 1 }), vinText('GLITCH RACING', 1, 0, { w: Math.min(1.5, B.L * 0.3), h: 0.14, x: 0.7, y: 0.6, c: '#ff3d7f', c2: '#111111', b: 1, m: 1 }), vinNew('glitch', 2, { w: 0.6, h: 0.6, x: 0.8, r: -90, c: '#ffb636', c2: '#36e0ff' }), vinNew('n817', 0, { w: 0.46, h: 0.46, x: 0.4, y: 0.5, c: '#ffffff', c2: '#111111', m: 1 })]],
+    ['Two-tone fade', 'fade', B => [vinNew('fade', 0, { w: B.L * 1.05, h: B.H * 0.42, y: 0.22, c: '#0b0b0d', fl: 1, m: 1, fx: 1 })]],
+    ['Checkered band', 'check', B => [vinNew('check', 0, { w: B.L * 0.94, h: 0.18, y: 0.3, c: '#0b0b0d', m: 1 })]],
+    ['Drift tribal', 'tribal', B => [vinNew('tribal', 0, { w: 1.5, h: 0.55, x: 0.78, y: 0.42, c: '#9a3cff', m: 1 })]],
+    ['Race number', 'n817', B => [vinNew('circle', 0, { w: 0.62, h: 0.62, x: 0.48, y: 0.46, c: '#ffffff', m: 1 }), vinText('17', 0, 0, { w: 0.3, h: 0.4, x: 0.48, y: 0.46, c: '#0b0b0d', m: 1 }), vinNew('circle', 2, { w: 0.7, h: 0.7, x: 0.46, c: '#ffffff' }), vinText('17', 0, 2, { w: 0.34, h: 0.44, x: 0.46, r: -90, c: '#0b0b0d' })]],
+  ];
+
+  // ---- painting a design into its atlas ----
+  function vinLayout(B, AW) {
+    const pad = Math.max(4, Math.round(AW / 128)), k = (AW - 2 * pad) / B.L, R = []; let y = pad;
+    R[0] = [pad, y, B.L * k, B.H * k]; y += B.H * k + pad; R[1] = [pad, y, B.L * k, B.H * k]; y += B.H * k + pad; R[2] = [pad, y, B.L * k, B.W * k]; y += B.W * k + pad;
+    const fk = Math.min(k, (AW - 3 * pad) / 2 / B.W); R[3] = [pad, y, B.W * fk, B.H * fk]; R[4] = [2 * pad + B.W * fk, y, B.W * fk, B.H * fk]; y += B.H * fk + pad;
+    return { AW, AH: Math.ceil(y / 8) * 8, R: R.map(r => r.map(v => Math.round(v))) };
+  }
+  let VIN_WEAVE = null;
+  function vinWeave(k) {
+    if (!VIN_WEAVE) { const c = VIN_WEAVE = document.createElement('canvas'); c.width = c.height = 8; const x = c.getContext('2d');
+      for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) { const g = x.createLinearGradient(i * 4, j * 4, i * 4 + ((i + j) & 1 ? 4 : 0), j * 4 + ((i + j) & 1 ? 0 : 4)); g.addColorStop(0, (i + j) & 1 ? '#2a2c31' : '#121316'); g.addColorStop(1, (i + j) & 1 ? '#17181b' : '#34363c'); x.fillStyle = g; x.fillRect(i * 4, j * 4, 4, 4); } }
+    return k.createPattern(VIN_WEAVE, 'repeat');
+  }
+  const vinRGBA = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${n >> 8 & 255},${n & 255},${a})`; };
+  const vinFinCss = f => { const F = VIN_FIN[f] || VIN_FIN[0]; return `rgb(${Math.round(F[1] * 255)},${Math.round(F[2] * 255)},${Math.round(F[3] * 255)})`; };
+  const vinFontCss = (i, px) => { const F = VIN_FONTS[i] || VIN_FONTS[0]; return `${F[2]}${px}px ${F[1]}`; };
+  function vinFontWait(i) {
+    const css = vinFontCss(i, 60); try { if (!document.fonts || document.fonts.check(css)) return; } catch (e) { return; }
+    const key = 'f' + i; if (VIN[key]) return; VIN[key] = 1;
+    document.fonts.load(css).then(() => { VIN.fontGen++; if (VIN.on) { VIN.dirty = true; VIN.thumbs.clear(); vinRender(); } for (const m of VIN_LIVE) { const U = m.userData; if (U.vinC) { U.vinKey = ''; try { vinApply(m, U.vinC); } catch (e) {} } } }, () => {});
+  }
+  // the pen a shape draws with: fill(1) is the main color, fill(2) the 2nd color; on the finish atlas both are the finish
+  function vinPen(k, L, mode, kpm, w, h) {
+    const fin = mode === 'm' ? vinFinCss(L.f) : null, bw = Math.max(1.5, 0.018 * kpm), ow = Math.max(1.5, 0.026 * kpm);
+    const style = (ci, x0, x1) => { const hex = ci === 2 ? L.c2 : L.c; if (mode === 'm') return fin; if (L.fl === 1 && ci === 1) { const g = k.createLinearGradient(x0, 0, x1, 0); g.addColorStop(0, vinRGBA(hex, 1)); g.addColorStop(0.15, vinRGBA(hex, 1)); g.addColorStop(1, vinRGBA(hex, 0)); return g; } return hex; };
+    const carbon = ci => mode === 'c' && ci === 1 && L.f === 5;
+    return {
+      fill(ci, rule) {
+        k.lineJoin = 'round'; k.lineCap = 'round';
+        if (L.b && ci === 1 && L.fl !== 2) { k.strokeStyle = mode === 'm' ? fin : L.c2; k.lineWidth = bw * 2; k.stroke(); }
+        if (L.fl === 2 && ci === 1) { k.strokeStyle = mode === 'm' ? fin : L.c; k.lineWidth = ow; if (L.b) { k.save(); k.strokeStyle = mode === 'm' ? fin : L.c2; k.lineWidth = ow + bw * 2; k.stroke(); k.restore(); } k.stroke(); }
+        else if (carbon(ci)) { k.fillStyle = vinWeave(k); k.fill(rule || 'nonzero'); k.save(); k.globalAlpha *= 0.42; k.fillStyle = L.c; k.fill(rule || 'nonzero'); k.restore(); }
+        else { k.fillStyle = style(ci, -w / 2, w / 2); k.fill(rule || 'nonzero'); }
+        k.beginPath();
+      },
+      text(str, font, cx, cy, bw2, bh, ci) {
+        if (!str) return; vinFontWait(font); k.save(); k.font = vinFontCss(font, 120); k.textAlign = 'left'; k.textBaseline = 'alphabetic';
+        const m = k.measureText(str), l = m.actualBoundingBoxLeft || 0, r = m.actualBoundingBoxRight || m.width, a = m.actualBoundingBoxAscent || 88, d = m.actualBoundingBoxDescent || 4;
+        const tw = Math.max(1, l + r), th = Math.max(1, a + d), sx = bw2 / tw, sy = bh / th, s = (sx + sy) / 2;
+        k.translate(cx, cy); k.scale(sx, sy); const x0 = (l - r) / 2, y0 = (a - d) / 2; k.lineJoin = 'round';
+        if (L.b && ci === 1) { k.strokeStyle = mode === 'm' ? fin : L.c2; k.lineWidth = bw * 2 / s; k.strokeText(str, x0, y0); }
+        if (L.fl === 2 && ci === 1) { k.strokeStyle = mode === 'm' ? fin : L.c; k.lineWidth = ow / s; k.strokeText(str, x0, y0); }
+        else if (carbon(ci)) { k.fillStyle = vinWeave(k); k.fillText(str, x0, y0); k.globalAlpha *= 0.42; k.fillStyle = L.c; k.fillText(str, x0, y0); }
+        else { k.fillStyle = style(ci, -tw / 2, tw / 2); k.fillText(str, x0, y0); }
+        k.restore();
+      },
+    };
+  }
+  function vinShape(k, L, wpx, hpx, mode, kpm) {
+    const p = vinPen(k, L, mode, kpm, wpx, hpx); k.beginPath();
+    if (L.k === 't') { p.text(L.tx || '', L.id | 0, 0, 0, wpx, hpx, 1); return; }
+    const S0 = VIN_SH[L.id]; if (S0) S0[4](k, wpx, hpx, p);
+  }
+  // where a layer lands: itself, and its mirror (other side for the sides; across the middle for top, front and rear)
+  function vinInst(L) {
+    const a = [[L.z, L.x, L.y, L.r, L.fx ? 1 : 0, 0]]; if (!L.m) return a; const t = L.k === 't' || (VIN_SH[L.id] && (VIN_SH[L.id][1] === 'logos' || L.id === 'dollar'));   // words and logos never read backwards
+    if (L.z < 2) a.push([1 - L.z, 1 - L.x, L.y, -L.r, t ? (L.fx ? 1 : 0) : (L.fx ? 0 : 1), 0]);
+    else if (L.z === 2) a.push([2, L.x, 1 - L.y, -L.r, L.fx ? 1 : 0, t ? 0 : 1]);
+    else a.push([L.z, 1 - L.x, L.y, -L.r, t ? (L.fx ? 1 : 0) : (L.fx ? 0 : 1), 0]);
+    return a;
+  }
+  function vinPaint(cc, mc, layers, B, lay, sel) {
+    const kc = cc.getContext('2d'), km = mc.getContext('2d'), sm = mc.width / cc.width;
+    kc.setTransform(1, 0, 0, 1, 0, 0); kc.clearRect(0, 0, cc.width, cc.height);
+    km.setTransform(1, 0, 0, 1, 0, 0); km.globalAlpha = 1; km.fillStyle = vinFinCss(0); km.fillRect(0, 0, mc.width, mc.height);
+    layers.forEach((L, li) => {
+      for (const [z, s, t, r, fx, fy] of vinInst(L)) {
+        const R = lay.R[z], D = vinDim(B, z), kpm = R[2] / D[0], w = L.w * kpm, h = L.h * (R[3] / D[1]);
+        for (const [k, sc, mode] of [[kc, 1, 'c'], [km, sm, 'm']]) {
+          k.save(); k.setTransform(sc, 0, 0, sc, 0, 0); k.beginPath(); k.rect(R[0], R[1], R[2], R[3]); k.clip();
+          k.translate(R[0] + s * R[2], R[1] + (1 - t) * R[3]); k.rotate(-r * Math.PI / 180); k.scale(fx ? -1 : 1, fy ? -1 : 1);
+          k.globalAlpha = clamp(L.o == null ? 1 : L.o, 0.05, 1); vinShape(k, L, w, h, mode, kpm);
+          if (mode === 'c' && li === sel) { k.globalAlpha = 1; k.setLineDash([10, 7]); k.lineWidth = 3; k.strokeStyle = '#ffb636'; k.strokeRect(-w / 2 - 5, -h / 2 - 5, w + 10, h + 10); k.setLineDash([]); k.strokeStyle = '#ff3d7f'; k.lineWidth = 1.5; k.strokeRect(-w / 2 - 8, -h / 2 - 8, w + 16, h + 16); }
+          k.restore();
+        }
+      }
+    });
+  }
+
+  // ---- textures: one pair per design, shared by every car wearing it ----
+  function vinSize(big) {
+    const t = (window.__gfx && window.__gfx.tier) || (phone ? 'low' : 'high'); let s = big ? (t === 'ultra' ? 2048 : 1024) : (t === 'ultra' ? 1024 : 512);
+    try { if (MEM.lvl) s = Math.max(256, s >> 1); } catch (e) {} return s;
+  }
+  function vinTexPair(B, layers, AW, live) {
+    const lay = vinLayout(B, AW), cc = document.createElement('canvas'), mc = document.createElement('canvas');
+    cc.width = lay.AW; cc.height = lay.AH; mc.width = lay.AW >> 2; mc.height = lay.AH >> 2;
+    vinPaint(cc, mc, layers, B, lay, live ? VIN.sel : -1);
+    const c = new THREE.CanvasTexture(cc), m = new THREE.CanvasTexture(mc);
+    c.premultiplyAlpha = true; c.anisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), phone ? 2 : 4); m.anisotropy = 1;
+    if (!live) { c.onUpdate = () => { cc.width = cc.height = 1; }; m.onUpdate = () => { mc.width = mc.height = 1; }; }   // freed once it's on the GPU
+    return { c, m, cc, mc, lay, users: new Set(), idle: 0 };
+  }
+  function vinTexGet(key, B, layers, AW) { let T = VIN_TEX.get(key); if (!T) { T = vinTexPair(B, layers, AW, false); T.key = key; VIN_TEX.set(key, T); } T.idle = 0; return T; }
+  const vinRooted = m => { let o = m; while (o.parent) o = o.parent; return !!o.isScene && o !== m; };
+  function vinGC() {
+    const now = performance.now();
+    for (const m of VIN_LIVE) if (!vinRooted(m)) { VIN_LIVE.delete(m); const U = m.userData; if (U.vinT) U.vinT.users.delete(m); }
+    for (const [k, T] of VIN_TEX) {
+      for (const m of T.users) if (!vinRooted(m) || m.userData.vinT !== T) T.users.delete(m);
+      if (T.users.size) { T.idle = 0; continue; }
+      if (!T.idle) T.idle = now; else if (now - T.idle > (phone ? 8000 : 20000)) { T.c.dispose(); T.m.dispose(); VIN_TEX.delete(k); }
+    }
+  }
+  setInterval(() => { try { vinGC(); } catch (e) {} }, 3000);
+
+  // ---- the paint shader: project the five views onto the body, under the clear coat ----
+  const VIN_BLANK = (() => { const t = new THREE.DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1); t.needsUpdate = true; t.userData = { keep: 1 }; return t; })();
+  function vinShader(mat) {
+    if (mat.userData.vinU) return mat.userData.vinU;
+    const U = mat.userData.vinU = { vinA: { value: VIN_BLANK }, vinM: { value: VIN_BLANK }, vinMin: { value: new THREE.Vector3() }, vinSz: { value: new THREE.Vector3(1, 1, 1) }, vinR: { value: [0, 1, 2, 3, 4].map(() => new THREE.Vector4()) }, vinOn: { value: 0 } };
+    const ob = mat.onBeforeCompile, ok = mat.customProgramCacheKey;
+    mat.onBeforeCompile = function (sh, r) {
+      if (ob) ob.call(this, sh, r);
+      Object.assign(sh.uniforms, U);
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 vpos;\nattribute vec3 vnrm;\nvarying vec3 vVP;\nvarying vec3 vVN;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\n  vVP = vpos; vVN = vnrm;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+uniform sampler2D vinA; uniform sampler2D vinM; uniform vec3 vinMin; uniform vec3 vinSz; uniform vec4 vinR[ 5 ]; uniform float vinOn;
+varying vec3 vVP; varying vec3 vVN;
+vec2 vinUV( vec4 r, vec2 st ) { st = clamp( st, 0.0, 1.0 ); return vec2( r.x + st.x * r.z, r.y - ( 1.0 - st.y ) * r.w ); }
+vec4 vinTx( vec2 uv ) { vec4 t = texture2D( vinA, uv ); vec3 c = t.rgb / max( t.a, 1e-4 ); c = pow( c, vec3( 2.2 ) ); return vec4( c * t.a, t.a ); }`)
+        .replace('void main() {', 'void main() {\n  vec4 vinC = vec4( 0.0 ); vec3 vinF = vec3( 0.0 );')
+        .replace(/#include <color_fragment>/.test(sh.fragmentShader) ? '#include <color_fragment>' : '#include <roughnessmap_fragment>', m0 => (m0 === '#include <color_fragment>' ? m0 + '\n' : '') + `
+  if ( vinOn > 0.5 ) {
+    vec3 q = ( vVP - vinMin ) / vinSz; vec3 qi = step( vec3( -0.004 ), q ) * step( q, vec3( 1.004 ) );
+    float nl = length( vVN ); vec3 n = vVN / max( nl, 1e-4 ); float inb = qi.x * qi.y * qi.z * step( 0.01, nl );
+    float w0 = smoothstep( 0.3, 0.8, -n.z ), w1 = smoothstep( 0.3, 0.8, n.z ), w2 = smoothstep( 0.3, 0.8, n.y ), w3 = smoothstep( 0.3, 0.8, n.x ), w4 = smoothstep( 0.3, 0.8, -n.x );
+    float ws = w0 + w1 + w2 + w3 + w4;
+    vec2 u0 = vinUV( vinR[ 0 ], vec2( 1.0 - q.x, q.y ) ), u1 = vinUV( vinR[ 1 ], q.xy ), u2 = vinUV( vinR[ 2 ], vec2( q.x, 1.0 - q.z ) ), u3 = vinUV( vinR[ 3 ], vec2( 1.0 - q.z, q.y ) ), u4 = vinUV( vinR[ 4 ], vec2( q.z, q.y ) );
+    vinC = ( vinTx( u0 ) * w0 + vinTx( u1 ) * w1 + vinTx( u2 ) * w2 + vinTx( u3 ) * w3 + vinTx( u4 ) * w4 ) * ( inb / max( ws, 1.0 ) );
+    vinF = ( texture2D( vinM, u0 ).rgb * w0 + texture2D( vinM, u1 ).rgb * w1 + texture2D( vinM, u2 ).rgb * w2 + texture2D( vinM, u3 ).rgb * w3 + texture2D( vinM, u4 ).rgb * w4 ) / max( ws, 1e-4 );
+    diffuseColor.rgb = diffuseColor.rgb * ( 1.0 - vinC.a ) + vinC.rgb;
+  }
+` + (m0 === '#include <color_fragment>' ? '' : m0))
+        .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
+  if ( vinC.a > 0.001 ) { roughnessFactor = mix( roughnessFactor, vinF.r, vinC.a ); metalnessFactor = mix( metalnessFactor, vinF.g, vinC.a ); }`)
+        .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
+  #ifdef CLEARCOAT
+  if ( vinC.a > 0.001 ) { material.clearcoat = mix( material.clearcoat, vinF.b, vinC.a ); material.clearcoatRoughness = mix( material.clearcoatRoughness, clamp( 0.04 + vinF.r * 0.6, 0.0525, 1.0 ), vinC.a ); }
+  #endif`);
+    };
+    mat.customProgramCacheKey = function () { return (ok ? ok.call(this) : '') + '|vinyl1'; };
+    mat.needsUpdate = true;
+    return U;
+  }
+  function vinBind(u, T, B) {
+    const L = T.lay; u.vinA.value = T.c; u.vinM.value = T.m; u.vinMin.value.copy(B.min); u.vinSz.value.set(B.L, B.H, B.W);
+    L.R.forEach((r, i) => u.vinR.value[i].set(r[0] / L.AW, 1 - r[1] / L.AH, r[2] / L.AW, r[3] / L.AH)); u.vinOn.value = 1;
+  }
+
+  // ---- a car's painted body: which meshes take vinyl, and their spot in the car's own frame with every panel shut ----
+  function vinMeshes(m) {
+    const U = m.userData; if (U.vinMs && U.vinMat === U.paint) return U.vinMs;
+    const skip = new Set(), mark = g => { if (g) g.traverse(o => skip.add(o)); };
+    (U.wheels || []).forEach(mark); if (U.eng) Object.values(U.eng.motors || {}).forEach(mark);
+    if (U.audio) { mark(U.audio.seats); Object.values(U.audio.subs || {}).forEach(v => { mark(v[0]); mark(v[1]); }); Object.values(U.audio.doors || {}).forEach(l => l.forEach(mark)); }
+    if (U.anim) Object.values(U.anim).forEach(l => l.forEach(a => mark(a.g))); if (U.lamps) Object.values(U.lamps).forEach(l => l.forEach(mark));
+    const out = []; m.traverse(o => { if (o.isMesh && o.material === U.paint && !skip.has(o) && o.geometry && o.geometry.attributes.position && o.geometry.attributes.normal) out.push(o); });
+    U.vinMat = U.paint; return U.vinMs = out;
+  }
+  function vinPrep(m) {
+    const U = m.userData, inner = U.inner; if (!inner || !U.paint || !U.paint.isMeshStandardMaterial) return null;
+    const ms = vinMeshes(m); if (!ms.length) return null;
+    const id = (m.parent && m.parent.userData && m.parent.userData.carId) || U.vinId || 'x';
+    let B = VIN_BOX.get(id); const need = ms.filter(o => !o.geometry.attributes.vpos);
+    if (!need.length && B) return B;
+    const P = Object.values(U.panels || {}), keep = P.map(p => p.g.rotation[p.axis]); P.forEach(p => { p.g.rotation[p.axis] = p.base; });
+    m.updateMatrixWorld(true);
+    const inv = new THREE.Matrix4().copy(inner.matrixWorld).invert(), M = new THREE.Matrix4(), N = new THREE.Matrix3(), bb = new THREE.Box3(), v = new THREE.Vector3();
+    for (const o of ms) {
+      M.multiplyMatrices(inv, o.matrixWorld); const g = o.geometry;
+      if (!g.attributes.vpos) {
+        const e = M.elements, id4 = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1].every((x, i) => Math.abs(e[i] - x) < 1e-6);
+        if (id4) { g.setAttribute('vpos', g.attributes.position); g.setAttribute('vnrm', g.attributes.normal); }   // the body: already in the car's frame, no copy
+        else {
+          const pa = g.attributes.position, na = g.attributes.normal, n = pa.count, P3 = new Float32Array(n * 3), N3 = new Float32Array(n * 3); N.getNormalMatrix(M);
+          for (let i = 0; i < n; i++) { v.fromBufferAttribute(pa, i).applyMatrix4(M); P3[i * 3] = v.x; P3[i * 3 + 1] = v.y; P3[i * 3 + 2] = v.z; v.fromBufferAttribute(na, i).applyMatrix3(N).normalize(); N3[i * 3] = v.x; N3[i * 3 + 1] = v.y; N3[i * 3 + 2] = v.z; }
+          g.setAttribute('vpos', new THREE.BufferAttribute(P3, 3)); g.setAttribute('vnrm', new THREE.BufferAttribute(N3, 3));
+        }
+      }
+      if (!B) { if (!g.boundingBox) g.computeBoundingBox(); bb.union(g.boundingBox.clone().applyMatrix4(M)); }
+    }
+    P.forEach((p, i) => { p.g.rotation[p.axis] = keep[i]; }); m.updateMatrixWorld(true);
+    if (!B) { if (bb.isEmpty()) return null; bb.expandByScalar(0.01); const s = bb.getSize(new THREE.Vector3()); B = { min: bb.min.clone(), L: s.x, H: s.y, W: s.z }; VIN_BOX.set(id, B); }
+    return B;
+  }
+  // put a car's wrap on a model of it (called from applyLook: your car on the street, in the bay, garage, dyno, other players)
+  function vinOf(c) { return c && Array.isArray(c.vny) && c.vny.length ? c.vny : null; }
+  function vinDrop(U) { if (U.vinT) { U.vinT.users.delete(U.vinSelf); U.vinT = null; } }
+  function vinApply(m, c) {
+    const U = m && m.userData; if (!U || !U.paint || !U.inner || U.vinEdit) return;
+    const L = vinOf(c), u0 = U.paint.userData.vinU;
+    if (!L) { if (U.vinKey) { if (u0) u0.vinOn.value = 0; vinDrop(U); U.vinKey = ''; } return; }
+    const id = (m.parent && m.parent.userData && m.parent.userData.carId) || (c && c.id) || 'x', AW = vinSize(!!(c && c.id));
+    const key = id + '|' + AW + '|' + VIN.fontGen + '|' + JSON.stringify(L);
+    if (U.vinKey === key && U.vinT && U.vinMat === U.paint) return;
+    const B = vinPrep(m); if (!B) return;
+    const u = vinShader(U.paint); vinDrop(U);
+    const T = vinTexGet(key, B, L, AW); U.vinSelf = m; T.users.add(m); U.vinT = T; U.vinKey = key; U.vinC = c; vinBind(u, T, B); VIN_LIVE.add(m);
+  }
+  const _vinApplyLook = applyLook;
+  applyLook = function (m, c) { _vinApplyLook(m, c); try { vinApply(m, c); } catch (e) { console.warn('vinyl', e); } };
+
+  // ---- saving, and what other players see ----
+  const VIN_HEX = /^#[0-9a-fA-F]{6}$/;
+  function vinClean(arr) {
+    const out = []; if (!Array.isArray(arr)) return out;
+    for (const x of arr.slice(0, VIN_MAX)) {
+      if (!x || typeof x !== 'object') continue; const t = x.k === 't';
+      if (t ? !(x.id >= 0 && x.id < VIN_FONTS.length) : !VIN_SH[x.id]) continue;
+      const tx = t ? String(x.tx || '').replace(/[\u0000-\u001f\u007f<>]/g, '').slice(0, 24) : ''; if (t && !tx.trim()) continue;
+      const n = (v, a, b, d) => (typeof v === 'number' && isFinite(v) ? clamp(v, a, b) : d);
+      out.push({ k: t ? 't' : 's', id: t ? x.id | 0 : x.id, tx, z: n(x.z, 0, 4, 0) | 0, x: n(x.x, -0.3, 1.3, 0.5), y: n(x.y, -0.3, 1.3, 0.5), w: n(x.w, 0.02, 8, 0.5), h: n(x.h, 0.02, 8, 0.5), r: n(x.r, -360, 360, 0),
+        c: VIN_HEX.test(x.c) ? x.c : '#ffffff', c2: VIN_HEX.test(x.c2) ? x.c2 : '#111111', b: x.b ? 1 : 0, f: n(x.f, 0, VIN_FIN.length - 1, 0) | 0, fl: n(x.fl, 0, 2, 0) | 0, o: n(x.o, 0.05, 1, 1), fx: x.fx ? 1 : 0, m: x.m ? 1 : 0 });
+    }
+    return out;
+  }
+  const vinPack = L => L.map(l => [l.k === 't' ? 1 : 0, l.id, l.tx || '', l.z, Math.round(l.x * 1000), Math.round(l.y * 1000), Math.round(l.w * 1000), Math.round(l.h * 1000), Math.round(l.r), l.c, l.c2, l.b, l.f, l.fl, Math.round(l.o * 100), l.fx, l.m]);
+  const vinUnpack = a => vinClean((Array.isArray(a) ? a : []).slice(0, VIN_MAX).map(e => Array.isArray(e) && e.length >= 17 ? { k: e[0] ? 't' : 's', id: e[1], tx: e[2], z: e[3], x: e[4] / 1000, y: e[5] / 1000, w: e[6] / 1000, h: e[7] / 1000, r: e[8], c: e[9], c2: e[10], b: e[11], f: e[12], fl: e[13], o: e[14] / 100, fx: e[15], m: e[16] } : null));
+  const _vinMy = myBuild;
+  myBuild = function () { const b = _vinMy(), c = S.car; if (b && c && vinOf(c)) b.vn = vinPack(c.vny); return b; };
+  const _vinClean = cleanBuild;
+  cleanBuild = function (b) { const o = _vinClean(b); if (o && b && Array.isArray(b.vn)) { const L = vinUnpack(b.vn); if (L.length) o.vny = L; } return o; };
+
+  // ---- the editor: a row in the custom bay ----
+  Object.assign(KS_SHOTS, { vin0: { az: -90, el: 5, d: 1.05, ty: 0.62 }, vin1: { az: 90, el: 5, d: 1.05, ty: 0.62 }, vin2: { az: 90, el: 66, d: 1.0, ty: 0.7 }, vin3: { az: 0, el: 9, d: 0.8, ty: 0.62 }, vin4: { az: 180, el: 10, d: 0.8, ty: 0.66 } });
+  KS_OVER.push('vin');
+  const _vinKsHome = ksHome;
+  ksHome = function () {
+    const pg = _vinKsHome(), c = S.car, n = c && vinOf(c) ? c.vny.length : 0, i = pg.rows.findIndex(r => r.t === 'Respray');
+    pg.rows.splice(i + 1, 0, { ic: '🖌️', t: 'Vinyls & livery', s: n ? `${n} layer${n > 1 ? 's' : ''} on · edit your wrap` : 'Layered decals: stripes, shapes, logos, text', act: vinOpen, cam: 'side' });
+    return pg;
+  };
+  const vinCopy = L => JSON.parse(JSON.stringify(vinClean(L || [])));
+  function vinSnap() { VIN.hist.push(JSON.stringify([VIN.L, VIN.sel])); if (VIN.hist.length > 40) VIN.hist.shift(); }
+  function vinUndo() { const h = VIN.hist.pop(); if (!h) { toast('Nothing to undo.'); return; } const [L, s] = JSON.parse(h); VIN.L = L; VIN.sel = s; VIN.dirty = true; vinRender(); }
+  function vinCost() {
+    const L = VIN.L; if (JSON.stringify(L) === VIN.orig) return 0; if (!L.length) return Math.round(150 * ksRate());
+    let s = 250; for (const l of L) s += (35 + Math.min(6, l.w * l.h) * (l.m ? 2 : 1) * 95) * (VIN_FIN[l.f] || VIN_FIN[0])[4];
+    return Math.round(s * ksRate() / 5) * 5;
+  }
+  function vinOpen() {
+    const m = KS.model; if (!m || !S.car) { toast('One second, the car is still rolling in.'); return; }
+    const B = vinPrep(m); if (!B) { toast("This one can't take a wrap."); return; }
+    VIN.on = true; VIN.B = B; VIN.L = vinCopy(S.car.vny); VIN.orig = JSON.stringify(VIN.L); VIN.sel = VIN.L.length - 1; VIN.hist = []; VIN.tab = VIN.L.length ? 'layers' : 'add'; VIN.cat = 'presets'; VIN.zoom = 1;
+    for (const kd of ['doors', 'hood', 'trunk']) setPanels(m, kd, false); KS.open = '';
+    const U = m.userData; U.vinEdit = true;
+    VIN.live = vinTexPair(B, VIN.L, vinSize(true), true); vinBind(vinShader(U.paint), VIN.live, B);
+    vinUI().hidden = false; KS.ui.classList.add('vin-on'); vinView(VIN.L[VIN.sel] ? VIN.L[VIN.sel].z : 1); vinRender();
+  }
+  function vinClose(apply) {
+    if (!VIN.on) return; const c = S.car, m = KS.model;
+    if (apply) {
+      const cost = vinCost(); if (cost && !spend(cost, 'Vinyl wrap')) return;
+      if (cost) { if (VIN.L.length) c.vny = vinClean(VIN.L); else delete c.vny; save(); refreshStats(); try { dragRefresh(c); } catch (e) {} ksFlash(VIN.L.length ? 'WRAPPED' : 'STRIPPED'); toast(VIN.L.length ? `Vinyl wrap: ${VIN.L.length} layer${VIN.L.length > 1 ? 's' : ''}. Looks right.` : 'Wrap peeled off.', 'good'); }
+    }
+    VIN.on = false; VIN.ui.hidden = true; KS.ui.classList.remove('vin-on'); VIN.ptr.clear(); VIN.g = null;
+    if (VIN.live) { VIN.live.c.dispose(); VIN.live.m.dispose(); VIN.live.cc.width = VIN.live.cc.height = VIN.live.mc.width = VIN.live.mc.height = 1; VIN.live = null; }
+    if (m) { const U = m.userData; U.vinEdit = false; U.vinKey = ''; if (U.paint.userData.vinU) U.paint.userData.vinU.vinOn.value = 0; vinApply(m, c); }
+    VIN.thumbs.clear(); KS.shot = '';
+  }
+  function vinView(z) { VIN.zone = z; ksShot('vin' + z); KS.zoom = 1; VIN.zoom = 1; if (VIN.ui) VIN.ui.querySelectorAll('.vin-zn button').forEach(b => b.classList.toggle('on', +b.dataset.z === z)); }
+  function vinTouch(snap) { if (snap) vinSnap(); VIN.dirty = true; }
+  function vinDraw() {
+    const T = VIN.live; if (!T) return; VIN.dirty = false; VIN.lastDraw = performance.now();
+    vinPaint(T.cc, T.mc, VIN.L, VIN.B, T.lay, VIN.tab === 'add' ? -1 : VIN.sel); T.c.needsUpdate = true; T.m.needsUpdate = true;
+    const ft = VIN.ui && VIN.ui.querySelector('.vin-apply'); if (ft) { const cost = vinCost(); ft.textContent = cost ? (VIN.L.length ? `Apply · ${money(cost)}` : `Peel it off · ${money(cost)}`) : 'Done'; }
+  }
+  // the camera: fit the view the layer is on into the open part of the screen
+  function vinStep() {
+    if (VIN.dirty && performance.now() - VIN.lastDraw > (phone ? 90 : 45)) vinDraw();
+    const cam = KS.cam, el = VIN.ui, sh = el.querySelector('.vin-sheet').getBoundingClientRect(), tp = el.querySelector('.vin-top').getBoundingClientRect(), W = innerWidth, H = innerHeight, port = W / H < 0.8;
+    const top = tp.bottom + 4, visW = port ? W : Math.max(120, sh.left), visH = Math.max(120, (port ? sh.top : H) - top), ox = port ? 0 : (W - visW) / 2, oy = (H - visH) / 2 - top;
+    cam.setViewOffset(W, H, ox, oy, W, H);
+    const B = VIN.B, z = VIN.zone, D = vinDim(B, z), d = Math.max(1, cam.position.distanceTo(KS.camLook)), hw = D[0] / 2 * 1.1, hh = D[1] / 2 * (z === 2 ? 1.2 : 1.25);
+    const t = Math.max(hh / d * H / visH, hw / d / (W / H) * W / visW) / VIN.zoom;
+    cam.fov = clamp(2 * Math.atan(t) * 180 / Math.PI, 18, 88); cam.updateProjectionMatrix();
+  }
+  const _vinKsStep = ksStep;
+  ksStep = function (dt) { _vinKsStep(dt); try { if (VIN.on && KS.on && KS.cam) vinStep(dt); } catch (e) { console.warn('vinyl step', e); } };
+
+  // ---- touching the car: tap a decal to pick it, drag to move it, pinch to size, twist to turn; drag off the car to look around ----
+  const VIN_AX = [[0, 0, -1], [0, 0, 1], [0, 1, 0], [1, 0, 0], [-1, 0, 0]], _vr = new THREE.Raycaster(), _vv = new THREE.Vector2();
+  function vinRay(x, y) { const cam = KS.cam; cam.updateMatrixWorld(); _vv.set(x / innerWidth * 2 - 1, -(y / innerHeight) * 2 + 1); _vr.setFromCamera(_vv, cam); return _vr; }
+  function vinHit(x, y) {
+    const m = KS.model; if (!m) return null; const r = vinRay(x, y), hs = r.intersectObjects(vinMeshes(m), false); const h = hs[0]; if (!h) return null;
+    const inner = m.userData.inner, inv = new THREE.Matrix4().copy(inner.matrixWorld).invert(), p = h.point.clone().applyMatrix4(inv);
+    const n = (h.face ? h.face.normal.clone() : new THREE.Vector3(0, 1, 0)).transformDirection(h.object.matrixWorld).transformDirection(inv);
+    const sc = [-n.z, n.z, n.y, n.x, -n.x]; let z = 0; for (let i = 1; i < 5; i++) if (sc[i] > sc[z]) z = i;
+    return { p, world: h.point.clone(), z, sc };
+  }
+  function vinST(p, z) { const B = VIN.B, q = [(p.x - B.min.x) / B.L, (p.y - B.min.y) / B.H, (p.z - B.min.z) / B.W]; return z === 0 ? [1 - q[0], q[1]] : z === 1 ? [q[0], q[1]] : z === 2 ? [q[0], 1 - q[2]] : z === 3 ? [1 - q[2], q[1]] : [q[2], q[1]]; }
+  function vinPick(h) {
+    for (let i = VIN.L.length - 1; i >= 0; i--) { const L = VIN.L[i];
+      for (const [z, s, t, r] of vinInst(L)) { if (z !== h.z) continue; const [hs, ht] = vinST(h.p, z), D = vinDim(VIN.B, z), dx = (hs - s) * D[0], dy = (ht - t) * D[1], a = r * Math.PI / 180;
+        const lx = dx * Math.cos(a) + dy * Math.sin(a), ly = -dx * Math.sin(a) + dy * Math.cos(a); if (Math.abs(lx) <= L.w / 2 + 0.04 && Math.abs(ly) <= L.h / 2 + 0.04) return i; } }
+    return -1;
+  }
+  function vinPlane(L, world) { const m = KS.model, a = VIN_AX[L.z], n = new THREE.Vector3(a[0], a[1], a[2]).transformDirection(m.userData.inner.matrixWorld); return new THREE.Plane().setFromNormalAndCoplanarPoint(n, world); }
+  function vinDragTo(x, y) {
+    const G = VIN.g, L = VIN.L[VIN.sel]; if (!G || !L) return; const r = vinRay(x, y), P = new THREE.Vector3(); if (!r.ray.intersectPlane(G.plane, P)) return;
+    const inv = new THREE.Matrix4().copy(KS.model.userData.inner.matrixWorld).invert(), st = vinST(P.applyMatrix4(inv), L.z);
+    L.x = clamp(G.x0 + (st[0] - G.st0[0]), -0.2, 1.2); L.y = clamp(G.y0 + (st[1] - G.st0[1]), -0.2, 1.2); VIN.dirty = true;
+  }
+  function vinTouchUI(T) {
+    T.addEventListener('pointerdown', e => {
+      VIN.ptr.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t0: performance.now() }); try { T.setPointerCapture(e.pointerId); } catch (er) {}
+      const L = VIN.L[VIN.sel];
+      if (VIN.ptr.size === 1) {
+        const h = L ? vinHit(e.clientX, e.clientY) : null;
+        VIN.g = h && L ? { mode: 'move', plane: vinPlane(L, h.world), st0: vinST(h.p.clone(), L.z), x0: L.x, y0: L.y, snap: false } : { mode: 'orbit' };
+        if (VIN.g.mode === 'move') { const inv = new THREE.Matrix4().copy(KS.model.userData.inner.matrixWorld).invert(), P = new THREE.Vector3(); if (vinRay(e.clientX, e.clientY).ray.intersectPlane(VIN.g.plane, P)) VIN.g.st0 = vinST(P.applyMatrix4(inv), L.z); }
+      } else if (VIN.ptr.size === 2) {
+        const [a, b] = [...VIN.ptr.values()]; VIN.g = { mode: 'pinch', d0: Math.hypot(a.x - b.x, a.y - b.y), a0: Math.atan2(b.y - a.y, b.x - a.x), w0: L ? L.w : 0, h0: L ? L.h : 0, r0: L ? L.r : 0, z0: VIN.zoom, snap: false };
+      }
+    });
+    T.addEventListener('pointermove', e => {
+      const p = VIN.ptr.get(e.pointerId); if (!p) return; const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY; const G = VIN.g; if (!G) return; const L = VIN.L[VIN.sel];
+      if (G.mode === 'move' && VIN.ptr.size === 1) { if (Math.hypot(p.x - p.x0, p.y - p.y0) < 6) return; if (!G.snap) { G.snap = true; vinSnap(); } vinDragTo(p.x, p.y); }
+      else if (G.mode === 'orbit' && VIN.ptr.size === 1) { KS.uAz -= dx * 0.0075; KS.uEl = clamp(KS.uEl + dy * 0.004, -0.25, 1.0); }
+      else if (G.mode === 'pinch' && VIN.ptr.size >= 2) {
+        const [a, b] = [...VIN.ptr.values()], d = Math.hypot(a.x - b.x, a.y - b.y), an = Math.atan2(b.y - a.y, b.x - a.x), f = clamp(d / Math.max(1, G.d0), 0.1, 10);
+        if (L) { if (!G.snap) { G.snap = true; vinSnap(); } L.w = clamp(G.w0 * f, 0.03, 8); L.h = clamp(G.h0 * f, 0.03, 8); let da = (an - G.a0) * 180 / Math.PI; L.r = Math.round(G.r0 - da); if (L.r > 180) L.r -= 360; if (L.r < -180) L.r += 360; VIN.dirty = true; VIN.sliders = true; }
+        else VIN.zoom = clamp(G.z0 * f, 0.6, 3.5);
+      }
+    });
+    const up = e => {
+      const p = VIN.ptr.get(e.pointerId); VIN.ptr.delete(e.pointerId); const G = VIN.g;
+      if (p && G && G.mode !== 'pinch' && !VIN.ptr.size && Math.hypot(e.clientX - p.x0, e.clientY - p.y0) < 9 && performance.now() - p.t0 < 450) {
+        const h = vinHit(e.clientX, e.clientY), i = h ? vinPick(h) : -1;
+        if (i !== VIN.sel) { VIN.sel = i; if (i >= 0 && VIN.tab === 'add') VIN.tab = 'edit'; VIN.dirty = true; vinRender(); }
+      }
+      if (!VIN.ptr.size) { if (VIN.sliders || (G && G.snap)) vinRender(); VIN.sliders = false; VIN.g = null; }
+    };
+    T.addEventListener('pointerup', up); T.addEventListener('pointercancel', up);
+    T.addEventListener('wheel', e => { e.preventDefault(); const L = VIN.L[VIN.sel], f = 1 - Math.sign(e.deltaY) * 0.06; if (L && !e.ctrlKey) { vinTouch(performance.now() - VIN.snapT > 800); VIN.snapT = performance.now(); L.w = clamp(L.w * f, 0.03, 8); L.h = clamp(L.h * f, 0.03, 8); clearTimeout(VIN.wt); VIN.wt = setTimeout(vinRender, 250); } else VIN.zoom = clamp(VIN.zoom / f, 0.6, 3.5); }, { passive: false });
+  }
+  addEventListener('keydown', e => {
+    if (!VIN.on || e.target.tagName === 'INPUT') return; const L = VIN.L[VIN.sel], k = e.code; let used = true;
+    if ((e.ctrlKey || e.metaKey) && k === 'KeyZ') vinUndo();
+    else if (k === 'Escape') vinClose(false);
+    else if (!L) used = false;
+    else if (k === 'ArrowLeft' || k === 'ArrowRight' || k === 'ArrowUp' || k === 'ArrowDown') { vinTouch(true); const st = e.shiftKey ? 0.02 : 0.005; if (k === 'ArrowLeft') L.x -= st; if (k === 'ArrowRight') L.x += st; if (k === 'ArrowUp') L.y += st; if (k === 'ArrowDown') L.y -= st; vinRender(); }
+    else if (k === 'KeyQ' || k === 'KeyE') { vinTouch(true); L.r = ((L.r + (k === 'KeyQ' ? 5 : -5)) + 540) % 360 - 180; vinRender(); }
+    else if (k === 'Equal' || k === 'Minus') { vinTouch(true); const f = k === 'Equal' ? 1.06 : 1 / 1.06; L.w = clamp(L.w * f, 0.03, 8); L.h = clamp(L.h * f, 0.03, 8); vinRender(); }
+    else if (k === 'Delete' || k === 'Backspace') vinAct('del', VIN.sel);
+    else used = false;
+    if (used) { e.preventDefault(); e.stopImmediatePropagation(); }
+  }, true);
+
+  // ---- the panel: Layers / Add / Edit, the views up top, Apply at the bottom ----
+  function vinThumb(L, white) {
+    const key = white ? 'w' + (L.k === 't' ? 't' + L.id : L.id) : JSON.stringify([L, VIN.fontGen]); let u = VIN.thumbs.get(key); if (u) return u;
+    const S0 = 64, cv = VIN.tcv || (VIN.tcv = document.createElement('canvas')); cv.width = cv.height = S0; const k = cv.getContext('2d'); k.clearRect(0, 0, S0, S0);
+    const l = white ? Object.assign({}, L, { c: '#ffffff', c2: '#7d8088', fl: L.fl === 1 ? 1 : 0, f: 0, b: 0, o: 1, r: 0 }) : L, f = 52 / Math.max(l.w, l.h);
+    k.save(); k.translate(S0 / 2, S0 / 2); k.rotate(-(l.r || 0) * Math.PI / 180); k.scale(l.fx ? -1 : 1, 1); k.globalAlpha = clamp(l.o == null ? 1 : l.o, 0.2, 1); vinShape(k, l, l.w * f, l.h * f, 'c', f); k.restore();
+    u = cv.toDataURL(); if (VIN.thumbs.size > 160) VIN.thumbs.clear(); VIN.thumbs.set(key, u); return u;
+  }
+  const vinName = L => L.k === 't' ? `“${L.tx}”` : (VIN_SH[L.id] || ['Decal'])[0];
+  function vinUI() {
+    if (VIN.ui) return VIN.ui;
+    const st = document.createElement('style'); st.textContent = `
+#vin { position: absolute; inset: 0; pointer-events: none; font-family: var(--body); color: var(--fg); -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+#vin[hidden] { display: none; }
+#ks.vin-on .ks-top, #ks.vin-on .ks-hint { display: none; }
+#vin .vin-touch { position: absolute; inset: 0; pointer-events: auto; touch-action: none; }
+#vin .vin-top { position: absolute; left: calc(env(safe-area-inset-left, 0px) + 10px); right: calc(min(380px, 46vw) + env(safe-area-inset-right, 0px) + 20px); top: calc(env(safe-area-inset-top, 0px) + 8px); display: flex; gap: 6px; align-items: center; flex-wrap: wrap; pointer-events: none; }
+#vin .vin-top > * { pointer-events: auto; }
+#vin .vin-zn { display: flex; gap: 4px; background: rgba(12,10,16,0.8); border: 1px solid #3a3244; border-radius: 12px; padding: 3px; }
+#vin .vin-zn button, #vin .vin-ic { min-width: 44px; min-height: 36px; padding: 0 9px; border-radius: 9px; border: 0; background: transparent; color: #d8d0e2; font: 700 14px var(--body); cursor: pointer; }
+#vin .vin-zn button.on { background: #ffb636; color: #16121c; }
+#vin .vin-ic { background: rgba(12,10,16,0.8); border: 1px solid #3a3244; font-size: 17px; }
+#vin .vin-ic:disabled { opacity: 0.4; }
+#vin .vin-sheet { position: absolute; right: calc(env(safe-area-inset-right, 0px) + 10px); top: calc(env(safe-area-inset-top, 0px) + 10px); bottom: calc(env(safe-area-inset-bottom, 0px) + 10px); width: min(380px, 46vw); display: flex; flex-direction: column; pointer-events: auto;
+  background: linear-gradient(180deg, rgba(20,17,26,0.95), rgba(12,10,16,0.95)); border: 1px solid #3a3244; border-radius: 14px; overflow: hidden; box-shadow: 0 10px 40px rgba(0,0,0,0.5); }
+#vin .vin-sheet::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: linear-gradient(180deg, #ffb636, #ff3d7f 70%, #36e0ff); }
+#vin .vin-hd { display: flex; align-items: center; gap: 8px; padding: 8px 10px 6px 14px; border-bottom: 1px solid rgba(255,255,255,0.07); }
+#vin .vin-hd b { font-family: var(--display); font-size: 16px; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#vin .vin-tabs { display: flex; gap: 4px; }
+#vin .vin-tabs button { min-height: 34px; padding: 0 11px; border-radius: 9px; border: 1px solid #4a4256; background: transparent; color: #d8d0e2; font: 700 14px var(--body); cursor: pointer; }
+#vin .vin-tabs button.on { background: rgba(255,182,54,0.16); border-color: #ffb636; color: #ffb636; }
+#vin .vin-body { flex: 1; overflow-y: auto; padding: 8px 10px 10px 14px; -webkit-overflow-scrolling: touch; }
+#vin .vin-ft { display: flex; gap: 8px; padding: 6px 10px 8px 14px; border-top: 1px solid rgba(255,255,255,0.07); }
+#vin .vin-ft button { flex: 1; min-height: 44px; border-radius: 11px; font: 700 16px var(--body); cursor: pointer; }
+#vin .vin-cancel { background: transparent; color: var(--fg); border: 1px solid #4a4256; }
+#vin .vin-apply { background: #ffb636; color: #16121c; border: 0; flex: 1.4 !important; }
+#vin .vin-h { font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: #a89fb2; margin: 10px 0 5px; }
+#vin .vin-h:first-child { margin-top: 2px; }
+#vin .vin-chips { display: flex; gap: 5px; flex-wrap: wrap; }
+#vin .vin-chips button { min-height: 34px; padding: 0 10px; border-radius: 9px; border: 1px solid #4a4256; background: rgba(255,255,255,0.03); color: #e9e2d6; font: 700 13px var(--body); cursor: pointer; }
+#vin .vin-chips button.on { background: #ffb636; border-color: #ffb636; color: #16121c; }
+#vin .vin-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(70px, 1fr)); gap: 6px; }
+#vin .vin-tile { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 2px 5px; border-radius: 10px; border: 1px solid #3a3244; background: rgba(255,255,255,0.04); color: #e9e2d6; font: 600 11px var(--body); cursor: pointer; }
+#vin .vin-tile img { width: 44px; height: 44px; object-fit: contain; }
+#vin .vin-tile span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+#vin .vin-sw { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; }
+#vin .vin-sw button { width: 30px; height: 30px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.25); cursor: pointer; padding: 0; }
+#vin .vin-sw button.on { border-color: #ffb636; box-shadow: 0 0 0 2px #ffb636; }
+#vin .vin-sw input[type=color] { width: 34px; height: 32px; border: 0; padding: 0; background: none; cursor: pointer; }
+#vin .vin-rg { display: flex; align-items: center; gap: 8px; margin: 3px 0; font-size: 13px; color: #d8d0e2; }
+#vin .vin-rg span { flex: 0 0 74px; }
+#vin .vin-rg em { flex: 0 0 46px; text-align: right; font-style: normal; color: #ffb636; font-weight: 700; }
+#vin .vin-rg input { flex: 1; height: 28px; accent-color: #ffb636; touch-action: pan-x; }
+#vin .vin-row { display: flex; align-items: center; gap: 8px; padding: 5px 6px; margin: 3px 0; border-radius: 10px; border: 1px solid transparent; background: rgba(255,255,255,0.03); cursor: pointer; }
+#vin .vin-row.on { background: rgba(255,182,54,0.14); border-color: rgba(255,182,54,0.6); }
+#vin .vin-row img { flex: 0 0 40px; width: 40px; height: 40px; border-radius: 8px; background: #4a4c55; object-fit: contain; }
+#vin .vin-row .tx { flex: 1; min-width: 0; } #vin .vin-row .tx b { display: block; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } #vin .vin-row .tx span { font-size: 12px; color: #a89fb2; }
+#vin .vin-row button { flex: 0 0 32px; height: 32px; border-radius: 8px; border: 1px solid #4a4256; background: transparent; color: #e9e2d6; font-size: 14px; cursor: pointer; padding: 0; }
+#vin .vin-txt { display: flex; gap: 6px; } #vin .vin-txt input { flex: 1; min-height: 38px; border-radius: 9px; border: 1px solid #4a4256; background: #0e0c12; color: #fff; font: 700 16px var(--body); padding: 0 10px; -webkit-user-select: text; user-select: text; }
+#vin .vin-txt button { min-height: 38px; padding: 0 14px; border-radius: 9px; border: 0; background: #ffb636; color: #16121c; font: 700 15px var(--body); }
+#vin .vin-empty { color: #a89fb2; font-size: 14px; padding: 14px 4px; line-height: 1.4; }
+#vin .vin-acts { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 8px; }
+#vin .vin-acts button { flex: 1; min-height: 36px; border-radius: 9px; border: 1px solid #4a4256; background: rgba(255,255,255,0.04); color: #e9e2d6; font: 700 13px var(--body); cursor: pointer; }
+#vin .vin-hint { position: absolute; left: calc(env(safe-area-inset-left, 0px) + 12px); bottom: calc(env(safe-area-inset-bottom, 0px) + 12px); font-size: 12px; color: #d8d0e2; background: rgba(12,10,16,0.6); border-radius: 8px; padding: 4px 9px; pointer-events: none; }
+@media (orientation: portrait) {
+  #vin .vin-sheet { top: auto; left: calc(env(safe-area-inset-left, 0px) + 6px); right: calc(env(safe-area-inset-right, 0px) + 6px); bottom: calc(env(safe-area-inset-bottom, 0px) + 6px); width: auto; height: 48vh; }
+  #vin .vin-top { right: calc(env(safe-area-inset-right, 0px) + 6px); left: calc(env(safe-area-inset-left, 0px) + 6px); flex-wrap: nowrap; gap: 4px; }
+  #vin .vin-zn button { min-width: 0; padding: 0 7px; font-size: 13px; }
+  #vin .vin-ic { min-width: 34px; padding: 0 6px; }
+  #vin .vin-hint { bottom: calc(48vh + env(safe-area-inset-bottom, 0px) + 14px); }
+}`;
+    document.head.appendChild(st);
+    const el = VIN.ui = document.createElement('div'); el.id = 'vin'; el.hidden = true;
+    el.innerHTML = `<div class="vin-touch"></div><div class="vin-top"><div class="vin-zn">${VIN_Z.map((z, i) => `<button data-z="${i}">${z[1]}</button>`).join('')}</div><button class="vin-ic" data-k="undo" title="Undo">↶</button><button class="vin-ic" data-k="zin" title="Zoom in">＋</button><button class="vin-ic" data-k="zout" title="Zoom out">－</button></div>
+<div class="vin-sheet"><div class="vin-hd"><b>Vinyls & livery</b><div class="vin-tabs"><button data-t="layers">Layers</button><button data-t="add">Add</button><button data-t="edit">Edit</button></div></div><div class="vin-body"></div>
+<div class="vin-ft"><button class="vin-cancel">Cancel</button><button class="vin-apply">Done</button></div></div><div class="vin-hint">Drag on the car to move · pinch to size · twist to turn</div>`;
+    (KS.ui || ksUI()).appendChild(el);
+    vinTouchUI(el.querySelector('.vin-touch'));
+    el.querySelector('.vin-zn').addEventListener('click', e => { const b = e.target.closest('button'); if (b) vinView(+b.dataset.z); });
+    el.querySelector('.vin-top').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (!b) return; const k = b.dataset.k; if (k === 'undo') vinUndo(); else if (k === 'zin') VIN.zoom = clamp(VIN.zoom * 1.25, 0.6, 3.5); else if (k === 'zout') VIN.zoom = clamp(VIN.zoom / 1.25, 0.6, 3.5); });
+    el.querySelector('.vin-tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { VIN.tab = b.dataset.t; VIN.dirty = true; vinRender(); } });
+    el.querySelector('.vin-cancel').addEventListener('click', () => vinClose(false)); el.querySelector('.vin-apply').addEventListener('click', () => vinClose(true));
+    const body = el.querySelector('.vin-body');
+    body.addEventListener('click', e => {
+      const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a, v = b.dataset.v, i = b.dataset.i != null ? +b.dataset.i : VIN.sel; e.stopPropagation(); vinAct(a, i, v);
+    });
+    body.addEventListener('input', e => { const t = e.target; if (t.dataset.s) { vinSlide(t.dataset.s, +t.value); } else if (t.dataset.c) { const L = VIN.L[VIN.sel]; if (L) { vinTouch(performance.now() - VIN.snapT > 800); VIN.snapT = performance.now(); L[t.dataset.c] = t.value; } } else if (t.dataset.tx != null && VIN.L[VIN.sel]) { const L = VIN.L[VIN.sel]; vinTouch(performance.now() - VIN.snapT > 800); VIN.snapT = performance.now(); vinRetext(L, t.value.slice(0, 24)); } });
+    body.addEventListener('change', e => { const t = e.target; if (t.dataset.s || t.dataset.c || t.dataset.tx != null) vinRender(); });
+    body.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset.nt != null) vinAct('addtext'); });
+    return el;
+  }
+  // a text layer keeps its letter height; the width follows the words
+  function vinRetext(L, tx) {
+    const cv = VIN.tcv || (VIN.tcv = document.createElement('canvas')), k = cv.getContext('2d'); k.font = vinFontCss(L.id, 120);
+    const fit = s => { const m = k.measureText(s || ' '), w = (m.actualBoundingBoxLeft || 0) + (m.actualBoundingBoxRight || m.width), h = (m.actualBoundingBoxAscent || 88) + (m.actualBoundingBoxDescent || 4); return w / Math.max(1, h); };
+    const st = L.tx ? (L.w / L.h) / Math.max(0.05, fit(L.tx)) : 1; L.tx = tx; if (tx) L.w = clamp(L.h * fit(tx) * st, 0.03, 8); VIN.dirty = true;
+  }
+  function vinAdd(L) {
+    if (VIN.L.length >= VIN_MAX) { toast(`That's the most layers a wrap can take (${VIN_MAX}).`, 'bad'); return; }
+    vinSnap(); const D = vinDim(VIN.B, L.z), k = Math.min(1, D[0] * 0.9 / L.w, D[1] * 0.95 / L.h); if (k < 1 && L.k === 's' && !VIN_SH[L.id][1].startsWith('stripe')) { L.w *= k; L.h *= k; }
+    VIN.L.push(L); VIN.sel = VIN.L.length - 1; VIN.tab = 'edit'; VIN.dirty = true; vinRender();
+  }
+  function vinAct(a, i, v) {
+    const L = VIN.L[i];
+    if (a === 'cat') { VIN.cat = v; vinRender(); return; }
+    if (a === 'pre') { const P = VIN_PRE[+v]; if (!P) return; const add = P[2](VIN.B); if (VIN.L.length + add.length > VIN_MAX) { toast('Not enough room for that many layers.', 'bad'); return; } vinSnap(); VIN.L.push(...add); VIN.sel = VIN.L.length - 1; VIN.tab = 'layers'; vinView(add[0].z); VIN.dirty = true; vinRender(); return; }
+    if (a === 'shape') { vinAdd(vinNew(v, VIN.zone, { c: VIN.zone === 0 || VIN.zone === 1 ? '#ffffff' : '#ffffff' })); return; }
+    if (a === 'addtext') { const inp = VIN.ui.querySelector('[data-nt]'), tx = (inp && inp.value || '').trim().slice(0, 24); if (!tx) { toast('Type the words first.'); return; } const T = vinText('', VIN.textFont, VIN.zone, { h: VIN.zone === 2 ? 0.3 : 0.16 }); vinRetext(T, tx); vinAdd(T); return; }
+    if (a === 'font' && v != null && i < 0) { VIN.textFont = +v; vinFontWait(+v); vinRender(); return; }
+    if (a === 'sel') { VIN.sel = i; if (L) vinView(L.z); VIN.dirty = true; vinRender(); return; }
+    if (!L) return;
+    if (a === 'up' || a === 'dn') { const j = a === 'up' ? i + 1 : i - 1; if (j < 0 || j >= VIN.L.length) return; vinSnap(); [VIN.L[i], VIN.L[j]] = [VIN.L[j], VIN.L[i]]; VIN.sel = j; }
+    else if (a === 'del') { vinSnap(); VIN.L.splice(i, 1); VIN.sel = Math.min(i, VIN.L.length - 1); }
+    else if (a === 'dup') { if (VIN.L.length >= VIN_MAX) { toast('No room for more layers.', 'bad'); return; } vinSnap(); const c = JSON.parse(JSON.stringify(L)); c.x = clamp(c.x + 0.04, -0.2, 1.2); c.y = clamp(c.y - 0.04, -0.2, 1.2); VIN.L.splice(i + 1, 0, c); VIN.sel = i + 1; }
+    else if (a === 'col') { vinSnap(); L.c = v; } else if (a === 'col2') { vinSnap(); L.c2 = v; }
+    else if (a === 'fin') { vinSnap(); L.f = +v; } else if (a === 'fill') { vinSnap(); L.fl = +v; }
+    else if (a === 'bord') { vinSnap(); L.b = L.b ? 0 : 1; }
+    else if (a === 'mir') { vinSnap(); L.m = L.m ? 0 : 1; } else if (a === 'flip') { vinSnap(); L.fx = L.fx ? 0 : 1; }
+    else if (a === 'zone') { vinSnap(); L.z = +v; vinView(L.z); }
+    else if (a === 'center') { vinSnap(); L.x = 0.5; if (L.z >= 2) L.y = 0.5; }
+    else if (a === 'font') { vinSnap(); vinFontWait(+v); const tx = L.tx; L.id = +v; L.tx = ''; vinRetext(L, tx); }
+    VIN.dirty = true; vinRender();
+  }
+  function vinSlide(k, v) {
+    const L = VIN.L[VIN.sel]; if (!L) return; vinTouch(performance.now() - VIN.snapT > 800); VIN.snapT = performance.now();
+    if (k === 'size') { const s0 = Math.sqrt(L.w * L.h), s1 = Math.exp(v), f = s1 / Math.max(1e-3, s0); L.w = clamp(L.w * f, 0.03, 8); L.h = clamp(L.h * f, 0.03, 8); }
+    else if (k === 'ratio') { const s = Math.sqrt(L.w * L.h), r = Math.exp(v); L.w = clamp(s * Math.sqrt(r), 0.03, 8); L.h = clamp(s / Math.sqrt(r), 0.03, 8); }
+    else if (k === 'rot') L.r = v; else if (k === 'op') L.o = v / 100; else if (k === 'x') L.x = v; else if (k === 'y') L.y = v;
+    const lab = VIN.ui.querySelector(`[data-l="${k}"]`); if (lab) lab.textContent = vinVal(k, L);
+  }
+  const vinVal = (k, L) => k === 'size' ? `${Math.round(Math.max(L.w, L.h) * 100)} cm` : k === 'ratio' ? `${(L.w / L.h).toFixed(L.w / L.h < 10 ? 1 : 0)}:1` : k === 'rot' ? `${Math.round(L.r)}°` : k === 'op' ? `${Math.round(L.o * 100)}%` : `${Math.round((k === 'x' ? L.x : L.y) * 100)}`;
+  function vinRender() {
+    if (!VIN.ui) return; const el = VIN.ui, body = el.querySelector('.vin-body'), L = VIN.L[VIN.sel], keep = body.dataset.k === VIN.tab + VIN.cat ? body.scrollTop : 0;
+    el.querySelectorAll('.vin-tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === VIN.tab)); el.querySelector('.vin-tabs [data-t=layers]').textContent = `Layers ${VIN.L.length}`;
+    el.querySelector('[data-k=undo]').disabled = !VIN.hist.length;
+    let h = '';
+    if (VIN.tab === 'layers') {
+      if (!VIN.L.length) h = '<div class="vin-empty">No decals yet. Tap <b>Add</b> to start with a preset, a shape, a logo or your own words.</div>';
+      for (let i = VIN.L.length - 1; i >= 0; i--) { const l = VIN.L[i];
+        h += `<div class="vin-row${i === VIN.sel ? ' on' : ''}" data-a="sel" data-i="${i}"><img src="${vinThumb(l)}" alt=""><span class="tx"><b>${esc(vinName(l))}</b><span>${VIN_Z[l.z][1]}${l.m ? ' + mirror' : ''} · ${VIN_FIN[l.f][0]}</span></span><button data-a="up" data-i="${i}" title="Up">▲</button><button data-a="dn" data-i="${i}" title="Down">▼</button><button data-a="dup" data-i="${i}" title="Copy">⧉</button><button data-a="del" data-i="${i}" title="Delete">✕</button></div>`; }
+    } else if (VIN.tab === 'add') {
+      h += `<div class="vin-chips">${VIN_CATS.map(([k, n]) => `<button data-a="cat" data-v="${k}" class="${VIN.cat === k ? 'on' : ''}">${n}</button>`).join('')}</div><div class="vin-h">Goes on: ${VIN_Z[VIN.zone][0]} (pick a view up top)</div>`;
+      if (VIN.cat === 'presets') h += `<div class="vin-grid">${VIN_PRE.map((P, i) => `<button class="vin-tile" data-a="pre" data-v="${i}"><img src="${vinThumb(vinNew(P[1], 0), true)}" alt=""><span>${esc(P[0])}</span></button>`).join('')}</div>`;
+      else if (VIN.cat === 'text') h += `<div class="vin-txt"><input data-nt maxlength="24" placeholder="Your words" enterkeyhint="done" autocomplete="off"><button data-a="addtext">Add</button></div><div class="vin-h">Font</div><div class="vin-chips">${VIN_FONTS.map((f, i) => `<button data-a="font" data-i="-1" data-v="${i}" class="${VIN.textFont === i ? 'on' : ''}" style="font:${f[2]}15px ${esc(f[1])}">${f[0]}</button>`).join('')}</div>`;
+      else h += `<div class="vin-grid">${Object.entries(VIN_SH).filter(([, s]) => s[1] === VIN.cat).map(([id, s]) => `<button class="vin-tile" data-a="shape" data-v="${id}"><img src="${vinThumb(vinNew(id, 0), true)}" alt=""><span>${esc(s[0])}</span></button>`).join('')}</div>`;
+    } else if (!L) h = '<div class="vin-empty">Tap a decal on the car, pick one in <b>Layers</b>, or <b>Add</b> a new one.</div>';
+    else {
+      const rg = (k, n, min, max, step, val) => `<div class="vin-rg"><span>${n}</span><input type="range" data-s="${k}" min="${min}" max="${max}" step="${step}" value="${val}"><em data-l="${k}">${vinVal(k, L)}</em></div>`;
+      const sw = (a, cur, key) => `<div class="vin-sw">${VIN_COLORS.map(c => `<button data-a="${a}" data-v="${c}" class="${cur.toLowerCase() === c ? 'on' : ''}" style="background:${c}"></button>`).join('')}<input type="color" data-c="${key}" value="${cur}"></div>`;
+      h += `<div class="vin-h">${esc(vinName(L))} · ${VIN_Z[L.z][0]}</div>`;
+      if (L.k === 't') h += `<div class="vin-txt"><input data-tx value="${esc(L.tx)}" maxlength="24" autocomplete="off"></div><div class="vin-chips" style="margin-top:6px">${VIN_FONTS.map((f, i) => `<button data-a="font" data-v="${i}" class="${L.id === i ? 'on' : ''}" style="font:${f[2]}14px ${esc(f[1])}">${f[0]}</button>`).join('')}</div>`;
+      h += `<div class="vin-h">Color</div>${sw('col', L.c, 'c')}`;
+      h += `<div class="vin-h">Finish</div><div class="vin-chips">${VIN_FIN.map((f, i) => `<button data-a="fin" data-v="${i}" class="${L.f === i ? 'on' : ''}">${f[0]}</button>`).join('')}</div>`;
+      h += `<div class="vin-h">Fill</div><div class="vin-chips">${VIN_FILL.map((f, i) => `<button data-a="fill" data-v="${i}" class="${L.fl === i ? 'on' : ''}">${f}</button>`).join('')}<button data-a="bord" class="${L.b ? 'on' : ''}">Border</button></div>`;
+      const two = L.k === 's' && /p\.fill\(2\)|, 2\)/.test(String((VIN_SH[L.id] || [])[4]));
+      if (L.b || two) h += `<div class="vin-h">${two && L.b ? '2nd color & border' : two ? '2nd color' : 'Border color'}</div>${sw('col2', L.c2, 'c2')}`;
+      h += `<div class="vin-h">Size & spot</div>${rg('size', 'Size', -3.5, 2.1, 0.01, Math.log(Math.sqrt(L.w * L.h)).toFixed(3))}${rg('ratio', 'Stretch', -3.5, 3.9, 0.01, Math.log(L.w / L.h).toFixed(3))}${rg('rot', 'Turn', -180, 180, 1, Math.round(L.r))}${rg('op', 'See-through', 10, 100, 1, Math.round(L.o * 100))}${rg('x', L.z < 2 ? 'Front ↔ back' : 'Left ↔ right', -0.2, 1.2, 0.002, L.x)}${rg('y', 'Down ↕ up', -0.2, 1.2, 0.002, L.y)}`;
+      h += `<div class="vin-acts"><button data-a="mir" style="${L.m ? 'background:#ffb636;color:#16121c;border-color:#ffb636' : ''}">${L.z < 2 ? 'Mirror both sides' : 'Mirror'}</button><button data-a="flip">Flip</button><button data-a="center">Center</button></div>`;
+      h += `<div class="vin-h">Move it to</div><div class="vin-chips">${VIN_Z.map((z, i) => `<button data-a="zone" data-v="${i}" class="${L.z === i ? 'on' : ''}">${z[1]}</button>`).join('')}</div>`;
+      h += `<div class="vin-acts"><button data-a="up">Up a layer</button><button data-a="dn">Down a layer</button><button data-a="dup">Copy</button><button data-a="del" style="color:#ff6a6a">Delete</button></div>`;
+    }
+    body.innerHTML = h; body.dataset.k = VIN.tab + VIN.cat; body.scrollTop = keep;
+    vinDraw();
+  }
+  window.__vin = { VIN, VIN_SH, VIN_PRE, VIN_FIN, VIN_TEX, VIN_BOX, VIN_LIVE, vinOpen, vinClose, vinAct, vinSlide, vinView, vinRender, vinApply, vinClean, vinPack, vinUnpack, vinCost, vinHit, vinPick, vinGC, vinNew, vinText, vinAdd, vinRetext, vinSize };
+  // ==== vinyl editor (end) ====
   // ---------- assemble ----------
   const NIGHT_ONLY = [], LAMP_HEADS = [];
   const SHADOW_MATS = new Set(['plain', 'house', 'roof', 'store', 'facade', 'glass']);
@@ -44522,6 +46217,7 @@ body.lay-edit #dst { pointer-events: none; }
     lpm(3);
     const r2 = (sc, cm) => { lpm(4); lpRender(sc, cm); };
     if (DY.on) { dyStep(dt); if (DY.on && DY.scene) { r2(DY.scene, DY.cam); return; } }
+    if (NG.on) { ngStep(dt); if (NG.on && NG.scene) { ngReflect(); r2(NG.scene, NG.cam); return; } }
     if (KS.on) { ksStep(dt); if (KS.on && KS.scene) { r2(KS.scene, KS.cam); return; } }
     if (STRIP.on) { stepStrip(dt); r2(STRIP.scene, STRIP.cam); return; }
     if (creating) { crStep(dt); r2(CR.scene, CR.cam); return; }
@@ -58260,7 +59956,7 @@ body.phoning #lopill,body.creating #lopill{display:none}
   // haven't seen yet. While playing: checks patch-notes.json on the server, and when a newer update is out, a banner offers to save
   // and reload into it. Phone → Settings → Patch notes shows them all. Test hook window.__pn.
   (function () {
-    const PN_LOCAL = /*PN_DATA*/[{"id": "2026-12-15.2", "date": "Dec 15, 2026", "title": "Fewer iPhone crashes", "items": ["Fixed the main cause of the \"A problem repeatedly occurred\" crash on iPhone: the game kept old rims, parts and car models in memory after you were done with them. It now cleans them up as you play.", "Loading the city uses a lot less memory, so the game is less likely to crash while it opens.", "Trying rims and parts in the custom bay no longer piles up memory each time you preview something.", "When your phone is running low on memory, the game frees unused cars and pictures early and lowers the sharpness a little until things settle.", "If the game ever does crash, it now sends a crash report next time you open it, so we can see what happened and fix it."]}, {"id": "2026-12-15.1", "date": "Dec 15, 2026", "title": "Tire wrinkle on launches", "items": ["Drag slicks, drag radials and no-prep radials now wrinkle their sidewalls when you launch. The rim turns before the tread does, the sidewall twists, and it folds into wrinkles. The lettering on the tire bends with it.", "It all comes from the car's physics: how hard the tire is really pushing, how much air is in it (Tuning laptop rear psi), how tall the sidewall is and what kind of tire it is. Low-psi slicks wrinkle the most. Radials wrinkle less. Street tires never do.", "On a hard hit the sidewall rings a few times (tire shake), then the wrinkles let go as the tire picks up speed, usually by about 30 feet.", "The sidewall also squats down by the ground with the weight on it, more with less air.", "Other players on your server see your tires wrinkle too, and the AI racers' tires wrinkle the same way."]}, {"id": "2026-12-12.1", "date": "Dec 12, 2026", "title": "Android: no more pop-up menu when you hold Gas", "items": ["On Android phones (like Pixel), holding Gas, Brake, steering, E-brake, NOS or any hold button no longer pops up the browser menu (Back, Reload, Print, Share). The pedal stays held as long as your thumb is on it.", "Holding your finger on the game screen to look around doesn't open that menu either.", "Text boxes still let you long-press to paste, and you can still long-press a photo in photo mode to save it."]}, {"id": "2026-12-11.4", "date": "Dec 11, 2026", "title": "No more invisible walls", "items": ["Houses: you only bump into the house itself now. Side yards, driveways and back yards are open to walk through, and porch posts, rails, fences, AC units, trash bins, chimneys and mailboxes block you like they look.", "Modern houses lost the big invisible box around their whole lot.", "Banks, Vega Kustoms and the rim shops: the solid block over the whole lot is gone. You can walk the parking lot and drive-thru right up to the doors.", "Empty parking spots don't block you anymore: no invisible cars where a car was stolen, where cars were cleared for a car meet, or where a car was taken out of the road.", "Water towers: walk right under the tank between the legs. Gas station canopy posts are solid now.", "Race cars in the Yello Belly pits now block you at their real size instead of a small box in the middle."]}, {"id": "2026-12-11.3", "date": "Dec 11, 2026", "title": "Only real cars on the streets", "items": ["Every parked car, highway car, AI driver, car meet, street racer, gang car, city call and cop car is now one of the real detailed models: Mustang, Nova, Challenger, G-Wagon, Maybach, M5, Trackhawk, Copperhead, C7 Z06 and Stinger.", "The 8 early blocky builds (Caprice, Hellcat Charger, Camaro, F-150, C8, TRX, Scat Pack Charger, Tahoe) are off the streets and off Marketplace and the dealers. Each one comes back once it's rebuilt as a real model.", "If you already own one of them, it still works. The cheap box Chevy at Rusty's and in the story stays for now.", "Cops now run real models too: Challenger pursuit cars, Grand Cherokee units and slicktop interceptors."]}, {"id": "2026-12-11.2", "date": "Dec 11, 2026", "title": "Wheel fitment", "items": ["New in the custom bay: Wheel fitment. Slide your rim size, tire height and tire width up or down by scale, on any wheels: factory, forged rims or drag packs.", "Push the front and rear axles out (spacers, then a wide axle and arms) so big tires sit outside the fenders instead of glitching through them.", "The bay checks the fit live and tells you if the tires hit the fenders. Auto fit can push the wheels out or size the tires down until they clear.", "It all drives for real: taller tires gear longer and sit the car higher, wider tires grip a little more and weigh more, and a wider track rolls less in the turns.", "Other players on your server see your fitment too."]}, {"id": "2026-12-11.1", "date": "Dec 11, 2026", "title": "Steal cars", "items": ["Walk up to any parked car on the street and tap Steal it (T, or X on a controller). You break the window and hotwire it in a few seconds. Some cars have alarms.", "Walk up on a car driving through the hood and the driver stops. Tap Carjack to pull them out and take it. With your gun out, they don't argue.", "Your own car stays parked right where you left it. Walk back to it and get in whenever you want.", "Stolen cars are hot. Witnesses and the owner call 911, and once it's reported the plate comes back stolen to any cop who runs it. Get caught and it's UUMV, robbery, or aggravated robbery if you had your gun out.", "Take a hot car to Marchetti Salvage to chop it for cash, or pay for a new VIN and plates and keep it for good."]}, {"id": "2026-12-08.2", "date": "Dec 8, 2026", "title": "Launch control fixed + 2-step turbo spool", "items": ["Launch control holds every car, automatic or manual, at whatever rpm you set. The car won't creep or take off until you tap LAUNCH.", "Automatics can now launch above converter stall: set 4,500 or 6,000 and it sits right there.", "Turbo cars on launch control run a 2-step: the turbo spools hard on the limiter, you leave with boost, and the pipes crackle and shoot flames."]}, {"id": "2026-12-08.1", "date": "Dec 8, 2026", "title": "Patch notes in the game", "items": ["A What's new card pops up the first time you open the game after an update.", "If an update drops while you're playing, a banner up top lets you jump into it. Your game saves first.", "Read every update any time: Phone → Settings → Patch notes."]}, {"id": "2026-12-07.1", "date": "Dec 7, 2026", "title": "Texas trunks + cops ease up on racing", "items": ["Texas trunk at the paint shops: pop trunk motor, candy liner, neon Old English lettering, lid screens, LED chase lights, custom speaker wall with rings and plexi, and a fifth wheel.", "Pop the trunk from the car button and show it off. Other players see it online.", "Police ease up on the street racing scene: race spots count as a scene, a grace period after a race, and warnings before a chase.", "Everyday turns hold now. Throttle and steering assist keep you from spinning out holding the gas. Turn it off in Settings → Throttle assist to drift."]}, {"id": "2026-12-06.1", "date": "Dec 6, 2026", "title": "Police fleet", "items": ["Any car in the game can be a cop car. 10 departments build their own fleets, with new stages every few hours.", "No-chase law: cops won't chase you past 100 mph.", "You can pay to skip jail time."]}, {"id": "2026-12-01.1", "date": "Dec 1, 2026", "title": "Engine upgrades, real engine bays, wheelies", "items": ["Machine shop: overbore, stroker cranks, head work, flow bench, degree the cam, rotary porting.", "Engine break-in, oiling, cooling, datalogs, a build planner, saved engine builds with share codes, pump gas grades, heat soak, knock you can hear, boost leaks and cylinder deactivation.", "Pop the hood and every car shows its own real motor.", "Physics wheelies with wheelie bars and bumper drag. No-prep radials hook on the plain street.", "Prenups for marriages.", "Settings → Lag meter and Send lag report so lag on your phone gets fixed."]}, {"id": "2026-11-30.1", "date": "Nov 30, 2026", "title": "Ranch life, pops & flames, LAUNCH fixed", "items": ["Ranch activities: bull riding, roping, trap shooting, archery, batting cage, driving range, basketball, cornhole, horseshoes, axe throwing, zip line, rope swing, trampoline, pool and hot tub, home gym.", "Ranch goods: hog pen, bee yard and honey, peach and pecan orchard, farm stand, deer feeder and blind.", "ECU Pops & flames: burbles, crackles, bangs, flamethrower kits, limiter flames and meet flame-offs.", "Drag tires hook on the street, no-prep radial packs, and the LAUNCH button works every time.", "Characters move better and the darkest skin tones read right in dim light."]}]/*PN_DATA_END*/;
+    const PN_LOCAL = /*PN_DATA*/[{"id": "2026-12-15.3", "date": "Dec 15, 2026", "title": "Major graphics update: realism", "items": ["🔥 Graphics overhaul: your eyes adjust now. Pull into a dark spot and it slowly opens up, look toward a bright sky and it closes down, just like real life.", "Your car's paint and glass reflect the real street around you (the houses, trees, poles and lights), not just the sky. On Ultra, and on High on a computer.", "House and store windows are real glass now: they shine and reflect the sky by day.", "Sharper picture on phones, a real camera lens look at the corners on Ultra, and grass that grows out of the lawn instead of floating on it.", "🎨 New vinyl editor in the custom bay: layer stripes, shapes, flames, our logos and your own text on any side of your car, in gloss, matte, satin, chrome, metallic or carbon. Drag, pinch and twist right on the car, mirror to the other side, and other players see your wrap online.", "🌃 New Night Garage: pull into a garage you own and your cars sit under real neon on a mirror-shine epoxy floor. Pick the neon color, flip the shop lights or your car's lights, snap a pic, and drive out in any of them.", "💡 Headlights and taillights look real now: glowing lenses, low and high beams that light the road, brighter brake lights and a third brake light, reverse lamps, light shafts and streaks on wet roads, halogen/HID/LED bulbs you can pick in the Car panel, and every car on the road (and other players) uses them.", "Phones stay smooth: the heavy extras turn off on Low, and Settings → Graphics still picks Auto, Ultra, High or Low."]}, {"id": "2026-12-15.2", "date": "Dec 15, 2026", "title": "Fewer iPhone crashes", "items": ["Fixed the main cause of the \"A problem repeatedly occurred\" crash on iPhone: the game kept old rims, parts and car models in memory after you were done with them. It now cleans them up as you play.", "Loading the city uses a lot less memory, so the game is less likely to crash while it opens.", "Trying rims and parts in the custom bay no longer piles up memory each time you preview something.", "When your phone is running low on memory, the game frees unused cars and pictures early and lowers the sharpness a little until things settle.", "If the game ever does crash, it now sends a crash report next time you open it, so we can see what happened and fix it."]}, {"id": "2026-12-15.1", "date": "Dec 15, 2026", "title": "Tire wrinkle on launches", "items": ["Drag slicks, drag radials and no-prep radials now wrinkle their sidewalls when you launch. The rim turns before the tread does, the sidewall twists, and it folds into wrinkles. The lettering on the tire bends with it.", "It all comes from the car's physics: how hard the tire is really pushing, how much air is in it (Tuning laptop rear psi), how tall the sidewall is and what kind of tire it is. Low-psi slicks wrinkle the most. Radials wrinkle less. Street tires never do.", "On a hard hit the sidewall rings a few times (tire shake), then the wrinkles let go as the tire picks up speed, usually by about 30 feet.", "The sidewall also squats down by the ground with the weight on it, more with less air.", "Other players on your server see your tires wrinkle too, and the AI racers' tires wrinkle the same way."]}, {"id": "2026-12-12.1", "date": "Dec 12, 2026", "title": "Android: no more pop-up menu when you hold Gas", "items": ["On Android phones (like Pixel), holding Gas, Brake, steering, E-brake, NOS or any hold button no longer pops up the browser menu (Back, Reload, Print, Share). The pedal stays held as long as your thumb is on it.", "Holding your finger on the game screen to look around doesn't open that menu either.", "Text boxes still let you long-press to paste, and you can still long-press a photo in photo mode to save it."]}, {"id": "2026-12-11.4", "date": "Dec 11, 2026", "title": "No more invisible walls", "items": ["Houses: you only bump into the house itself now. Side yards, driveways and back yards are open to walk through, and porch posts, rails, fences, AC units, trash bins, chimneys and mailboxes block you like they look.", "Modern houses lost the big invisible box around their whole lot.", "Banks, Vega Kustoms and the rim shops: the solid block over the whole lot is gone. You can walk the parking lot and drive-thru right up to the doors.", "Empty parking spots don't block you anymore: no invisible cars where a car was stolen, where cars were cleared for a car meet, or where a car was taken out of the road.", "Water towers: walk right under the tank between the legs. Gas station canopy posts are solid now.", "Race cars in the Yello Belly pits now block you at their real size instead of a small box in the middle."]}, {"id": "2026-12-11.3", "date": "Dec 11, 2026", "title": "Only real cars on the streets", "items": ["Every parked car, highway car, AI driver, car meet, street racer, gang car, city call and cop car is now one of the real detailed models: Mustang, Nova, Challenger, G-Wagon, Maybach, M5, Trackhawk, Copperhead, C7 Z06 and Stinger.", "The 8 early blocky builds (Caprice, Hellcat Charger, Camaro, F-150, C8, TRX, Scat Pack Charger, Tahoe) are off the streets and off Marketplace and the dealers. Each one comes back once it's rebuilt as a real model.", "If you already own one of them, it still works. The cheap box Chevy at Rusty's and in the story stays for now.", "Cops now run real models too: Challenger pursuit cars, Grand Cherokee units and slicktop interceptors."]}, {"id": "2026-12-11.2", "date": "Dec 11, 2026", "title": "Wheel fitment", "items": ["New in the custom bay: Wheel fitment. Slide your rim size, tire height and tire width up or down by scale, on any wheels: factory, forged rims or drag packs.", "Push the front and rear axles out (spacers, then a wide axle and arms) so big tires sit outside the fenders instead of glitching through them.", "The bay checks the fit live and tells you if the tires hit the fenders. Auto fit can push the wheels out or size the tires down until they clear.", "It all drives for real: taller tires gear longer and sit the car higher, wider tires grip a little more and weigh more, and a wider track rolls less in the turns.", "Other players on your server see your fitment too."]}, {"id": "2026-12-11.1", "date": "Dec 11, 2026", "title": "Steal cars", "items": ["Walk up to any parked car on the street and tap Steal it (T, or X on a controller). You break the window and hotwire it in a few seconds. Some cars have alarms.", "Walk up on a car driving through the hood and the driver stops. Tap Carjack to pull them out and take it. With your gun out, they don't argue.", "Your own car stays parked right where you left it. Walk back to it and get in whenever you want.", "Stolen cars are hot. Witnesses and the owner call 911, and once it's reported the plate comes back stolen to any cop who runs it. Get caught and it's UUMV, robbery, or aggravated robbery if you had your gun out.", "Take a hot car to Marchetti Salvage to chop it for cash, or pay for a new VIN and plates and keep it for good."]}, {"id": "2026-12-08.2", "date": "Dec 8, 2026", "title": "Launch control fixed + 2-step turbo spool", "items": ["Launch control holds every car, automatic or manual, at whatever rpm you set. The car won't creep or take off until you tap LAUNCH.", "Automatics can now launch above converter stall: set 4,500 or 6,000 and it sits right there.", "Turbo cars on launch control run a 2-step: the turbo spools hard on the limiter, you leave with boost, and the pipes crackle and shoot flames."]}, {"id": "2026-12-08.1", "date": "Dec 8, 2026", "title": "Patch notes in the game", "items": ["A What's new card pops up the first time you open the game after an update.", "If an update drops while you're playing, a banner up top lets you jump into it. Your game saves first.", "Read every update any time: Phone → Settings → Patch notes."]}, {"id": "2026-12-07.1", "date": "Dec 7, 2026", "title": "Texas trunks + cops ease up on racing", "items": ["Texas trunk at the paint shops: pop trunk motor, candy liner, neon Old English lettering, lid screens, LED chase lights, custom speaker wall with rings and plexi, and a fifth wheel.", "Pop the trunk from the car button and show it off. Other players see it online.", "Police ease up on the street racing scene: race spots count as a scene, a grace period after a race, and warnings before a chase.", "Everyday turns hold now. Throttle and steering assist keep you from spinning out holding the gas. Turn it off in Settings → Throttle assist to drift."]}, {"id": "2026-12-06.1", "date": "Dec 6, 2026", "title": "Police fleet", "items": ["Any car in the game can be a cop car. 10 departments build their own fleets, with new stages every few hours.", "No-chase law: cops won't chase you past 100 mph.", "You can pay to skip jail time."]}, {"id": "2026-12-01.1", "date": "Dec 1, 2026", "title": "Engine upgrades, real engine bays, wheelies", "items": ["Machine shop: overbore, stroker cranks, head work, flow bench, degree the cam, rotary porting.", "Engine break-in, oiling, cooling, datalogs, a build planner, saved engine builds with share codes, pump gas grades, heat soak, knock you can hear, boost leaks and cylinder deactivation.", "Pop the hood and every car shows its own real motor.", "Physics wheelies with wheelie bars and bumper drag. No-prep radials hook on the plain street.", "Prenups for marriages.", "Settings → Lag meter and Send lag report so lag on your phone gets fixed."]}, {"id": "2026-11-30.1", "date": "Nov 30, 2026", "title": "Ranch life, pops & flames, LAUNCH fixed", "items": ["Ranch activities: bull riding, roping, trap shooting, archery, batting cage, driving range, basketball, cornhole, horseshoes, axe throwing, zip line, rope swing, trampoline, pool and hot tub, home gym.", "Ranch goods: hog pen, bee yard and honey, peach and pecan orchard, farm stand, deer feeder and blind.", "ECU Pops & flames: burbles, crackles, bangs, flamethrower kits, limiter flames and meet flame-offs.", "Drag tires hook on the street, no-prep radial packs, and the LAUNCH button works every time.", "Characters move better and the darkest skin tones read right in dim light."]}]/*PN_DATA_END*/;
     if (!PN_LOCAL.length) return;
     const KEY = 'mw3d.patchSeen', SNOOZE = 'mw3d.patchLater', BUILD = PN_LOCAL[0].id;
     const TEST = /[?&]test=1/.test(location.search) && !/[?&]patch=1/.test(location.search);
