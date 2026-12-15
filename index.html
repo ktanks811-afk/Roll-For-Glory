@@ -29538,11 +29538,11 @@ body.yd-fight #stick,body.yd-fight #walkhint,body.yd-fight #prompt,body.yd-fight
       if (PR.model === model) return; rlProbeUnhook(); PR.model = model; if (!model || !PR.env) return;
       model.traverse(o => { if (!o.isMesh || !o.material) return; for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
         if (!m.isMeshStandardMaterial) continue; const ud = m.userData || {};
-        if (ud.paint || ud.role === 'glass' || ud.role === 'chrome' || m.metalness > 0.6) { m.envMap = PR.env.texture; PR.mats.add(m); m.needsUpdate = true; } } });
+        if (ud.paint || ud.role) { m.envMap = PR.env.texture; PR.mats.add(m); m.needsUpdate = true; } } });
     }
     function rlProbeStep() {
       if (!PR.on || !PR.rt) return;
-      let model = null; try { model = driving && car && !foot.on && car.userData.model ? car : null; } catch (e) {}
+      let model = null; try { const away = (window.__ng && window.__ng.NG && window.__ng.NG.on) || KS.on || DY.on || STRIP.on || inside; model = driving && car && !foot.on && !away && car.userData.model ? car : null; } catch (e) {}
       if (!model) { if (PR.model) rlProbeUnhook(), PR.model = null; return; }
       if ((PR.frame++ % PR.every) !== 0) return;
       if (PR.face === 0) { PR.pos.copy(model.position); PR.pos.y += 1.0; }
