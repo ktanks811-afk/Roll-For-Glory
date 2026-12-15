@@ -442,6 +442,26 @@ body.touch #stickzone{z-index:0}
 .wds.lk{opacity:.5;cursor:default}.wds.lk i{filter:grayscale(1) brightness(.6)}
 @media(prefers-reduced-motion:reduce){#bossintro.on small,#bossintro.on h2,#bossintro.on i{animation:none;opacity:1;transform:none}}
 /* ===================== [BX] end ===================== */
+
+/* [PAD] controller */
+.padf{outline:3px solid #ffd84a!important;outline-offset:2px;box-shadow:0 0 0 6px rgba(255,216,74,.22)!important}
+.pg{display:inline-grid;place-items:center;min-width:1.55em;height:1.55em;padding:0 .35em;border-radius:.8em;background:#2a2450;border:1px solid #8a7fd0;color:#fff;font:800 .78em Rubik,sans-serif;margin:0 .12em;vertical-align:middle;line-height:1;box-sizing:border-box}
+.pg-a{background:#1d7f37;border-color:#6fe08a}.pg-b{background:#a8242f;border-color:#ff7b86}.pg-x{background:#1f5fb8;border-color:#7fb2ff}.pg-y{background:#c9a21f;border-color:#ffe48a;color:#1a1200}
+.pg.ps.pg-a{background:#2a5fb8;border-color:#8fb8ff;color:#fff}.pg.ps.pg-b{background:#b8242f;border-color:#ff8a92}.pg.ps.pg-x{background:#b8478f;border-color:#ff9ad6}.pg.ps.pg-y{background:#1f8a6a;border-color:#7fe8c4;color:#fff}
+#padhint{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);display:none;font:700 12px Rubik,sans-serif;color:#e6defe;background:rgba(16,12,40,.62);padding:4px 10px;border-radius:12px;pointer-events:none;white-space:nowrap;z-index:1}
+body.pad #padhint{display:block}
+body.pad .slot .k{display:block!important;left:-5px;top:-7px;min-width:18px;height:18px;line-height:16px;text-align:center;padding:0 4px;border-radius:9px;background:#2a2450;border:1px solid #8a7fd0;font:800 10px Rubik,sans-serif;color:#fff;box-sizing:border-box}
+body.pad #s0 .k{background:#1f5fb8;border-color:#7fb2ff}body.pad #s1 .k{background:#c9a21f;border-color:#ffe48a;color:#1a1200}body.pad #s2 .k{background:#a8242f;border-color:#ff7b86}body.pad #sd .k{background:#1d7f37;border-color:#6fe08a}
+body.padps #s0 .k{background:#b8478f;border-color:#ff9ad6}body.padps #s1 .k{background:#1f8a6a;border-color:#7fe8c4;color:#fff}body.padps #sd .k{background:#2a5fb8;border-color:#8fb8ff}
+body.pad #cv{cursor:none}
+#padqm{z-index:10;background:rgba(8,5,24,.55)}#padqm .uip{width:min(440px,100%)}
+.pqg{display:grid;grid-template-columns:1fr 1fr;gap:8px}.pqg button{min-height:44px}.pqg em{font-style:normal;background:#ffd166;color:#241400;border-radius:8px;padding:0 6px;font-size:11px;font-weight:800;margin-left:4px}
+.pqt{font-size:12px;color:#cfc6f0;margin:12px 0 0;text-align:center}
+#padctl{z-index:22;background:rgba(8,5,24,.82)}
+.pcs{color:#9fe8ff;font-size:13px;margin:0 0 6px}
+.pcg h3{margin:14px 0 4px;font:800 14px Rubik,sans-serif;color:#ffd166}
+.pcr{display:grid;grid-template-columns:minmax(110px,38%) 1fr;gap:10px;padding:5px 0;border-bottom:1px solid rgba(190,170,255,.12);font-size:14px;align-items:center}
+@media (max-width:560px){#padhint{display:none!important}}
 </style></head><body>
 <canvas id="cv"></canvas>
 <div id="hud" hidden>
@@ -1293,7 +1313,7 @@ const SPW=[
 ];
 const SPW_SVG=['<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="8" fill="#ffd27a"/><circle cx="20" cy="20" r="4" fill="#fff4d6"/><path d="M20 2v8M20 30v8M2 20h8M30 20h8M7 7l6 6M27 27l6 6M33 7l-6 6M13 27l-6 6" stroke="#ff7b2e" stroke-width="3.2" stroke-linecap="round"/></svg>','<svg viewBox="0 0 40 40"><path d="M24 2L8 23h10l-4 15 18-22H22z" fill="#ffe45c" stroke="#fff6b8" stroke-width="1.5" stroke-linejoin="round"/></svg>','<svg viewBox="0 0 40 40"><path d="M20 2l5 17-5 5-5-5z" fill="#bff3ff"/><path d="M5 12l11 9-1 6-6-2z" fill="#7fe0ff"/><path d="M35 12l-4 13-6 2-1-6z" fill="#7fe0ff"/><path d="M20 26v12" stroke="#7fe0ff" stroke-width="3" stroke-linecap="round"/></svg>','<svg viewBox="0 0 40 40"><path d="M20 3l14 6v10c0 9-6 15-14 18C12 34 6 28 6 19V9z" fill="#bff3ff" stroke="#7fe0ff" stroke-width="2.5"/><path d="M20 9v22M12 15h16" stroke="#7fe0ff" stroke-width="2"/></svg>','<svg viewBox="0 0 40 40"><path d="M4 8l10 7-4 6 12 4-4 6 18 5" stroke="#ffe45c" stroke-width="3.5" fill="none" stroke-linejoin="round" stroke-linecap="round"/><circle cx="4" cy="8" r="3" fill="#fff6b8"/><circle cx="36" cy="36" r="3" fill="#fff6b8"/></svg>','<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="14" fill="#2a1450" stroke="#c07bff" stroke-width="2.5"/><path d="M20 8a12 12 0 0 1 10 14M20 32a12 12 0 0 1-10-14" stroke="#e2c8ff" stroke-width="2.5" fill="none" stroke-linecap="round"/><circle cx="20" cy="20" r="4" fill="#c07bff"/></svg>','<svg viewBox="0 0 40 40"><path d="M20 34s-13-8-13-17a7 7 0 0 1 13-4 7 7 0 0 1 13 4c0 9-13 17-13 17z" fill="#fff3b0" stroke="#ffd166" stroke-width="2"/><path d="M20 13v12M14 19h12" stroke="#d98a12" stroke-width="3" stroke-linecap="round"/></svg>','<svg viewBox="0 0 40 40"><path d="M3 3l17 17" stroke="#ffd27a" stroke-width="3" stroke-linecap="round"/><path d="M10 2l12 13M2 10l13 12" stroke="#ff7b2e" stroke-width="2" stroke-linecap="round"/><circle cx="26" cy="26" r="9" fill="#ff7b2e"/><circle cx="24" cy="24" r="4" fill="#ffe6b0"/></svg>','<svg viewBox="0 0 40 40"><path d="M4 31l10-8 6 6 14-21" stroke="#fff3b0" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M27 7h7v7" stroke="#ffd84a" stroke-width="3.5" fill="none" stroke-linecap="round"/><circle cx="5" cy="31" r="3" fill="#ffd84a"/></svg>','<svg viewBox="0 0 40 40"><path d="M13 14h25v12H13z" fill="#7ff3ff" opacity=".55"/><path d="M13 18h25v4H13z" fill="#fff"/><circle cx="10" cy="20" r="8" fill="#bff9ff"/><circle cx="10" cy="20" r="4" fill="#fff"/></svg>','<svg viewBox="0 0 40 40"><g fill="#b48cff" opacity=".6"><circle cx="9" cy="13" r="4"/><path d="M4 32c0-7 2-12 5-12s5 5 5 12z"/><circle cx="31" cy="13" r="4"/><path d="M26 32c0-7 2-12 5-12s5 5 5 12z"/></g><circle cx="20" cy="10" r="5" fill="#e6d8ff"/><path d="M13 35c0-9 3-15 7-15s7 6 7 15z" fill="#e6d8ff"/></svg>','<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="15" fill="none" stroke="#c9a8ff" stroke-width="2.5" stroke-dasharray="6 4"/><path d="M20 8l8 12-8 12-8-12z" fill="#efe4ff" stroke="#b48cff" stroke-width="2"/></svg>'/*[GP] round 4*/];
 const BRANCHES=[{n:'Ember',c:'#ff7b2e',ids:[0,7]},{n:'Storm',c:'#ffe45c',ids:[1,4]},{n:'Frost',c:'#7fe0ff',ids:[2,3]},{n:'Spirit',c:'#ffd166',ids:[6,5]},{n:'Ascendant',c:'#ffd84a',ids:[8,9]},{n:'Shade',c:'#b48cff',ids:[10,11]}];/*[GP] round 4*/
-const SKMAX=5,PKEYS='QERF';
+const SKMAX=5;let PKEYS=['Q','E','R','F'];/*[PAD] swapped for pad buttons*/
 const mOf=r=>1+.2*(Math.max(1,r)-1),cdOf=(id,r)=>SPW[id].cd*(1-.06*(Math.max(1,r)-1));
 const parentOf=id=>{for(const b of BRANCHES)if(b.ids[1]===id)return b.ids[0];return -1};
 function skLock(id){const P=SPW[id];if(p.lvl<P.lv)return`Needs level ${P.lv}`;const par=parentOf(id);if(par>=0&&!p.sk[par])return`Unlock ${SPW[par].n} first`;return''}
@@ -1356,7 +1376,7 @@ const ASC=(()=>{
   const sv=()=>p.surge||0;
   function maxT(){let m=0;for(let i=1;i<=3;i++)if(p.lvl>=T[i].lv&&sv()>=T[i].need)m=i;return m}
   function gain(v){if(!p||p.dead||state!=='play')return;const o=sv();p.surge=Math.min(100,o+v*(st.tier?.3:1));
-    if(!hint&&!st.tier&&o<T[1].need&&p.surge>=T[1].need){hint=1;toast(`<b>Shard Surge ready!</b> ${usingTouch?'Hold the flame button':'Hold V'} to Ascend.`,'#ffd84a')}}
+    if(!hint&&!st.tier&&o<T[1].need&&p.surge>=T[1].need){hint=1;toast(`<b>Shard Surge ready!</b> ${usingTouch?'Hold the flame button':PAD.on?'Hold '+PAD.gl.lt:'Hold V'} to Ascend.`,'#ffd84a')}}
   function press(){if(p.dead||state!=='play'||st.ch)return;const m=maxT();
     if(m>st.tier){st.ch=1;st.ct=0;st.from=st.tier;sfx('charge');return}
     if(st.tier){end(true);return}
@@ -1558,7 +1578,7 @@ function drawAnvil(o){ell(o.x+3,o.y+4,26,9,'rgba(10,0,30,.32)');
   ctx.fillStyle='#9aa3b8';ctx.fillRect(o.x-22,o.y-28,36,3);
   ctx.globalCompositeOperation='lighter';drawGlow(o.x-3,o.y-31,18,'#ff9a4a',.55+Math.sin(t*3)*.2);ctx.globalCompositeOperation='source-over';ctx.fillStyle='#ffb36b';ctx.fillRect(o.x-9,o.y-33,12,4);ctx.fillStyle='#fff0c8';ctx.fillRect(o.x-7,o.y-33,8,1.5);
   if(R()<.04)part(o.x-3+rnd(-6,6),o.y-33,rnd(-60,60),rnd(-160,-80),.5,'#ffcf7a',2.5,'g',300);
-  if(nearAnvil&&!forgeOpen){ctx.font='800 12px Rubik,sans-serif';ctx.textAlign='center';ctx.lineWidth=3;ctx.strokeStyle='rgba(15,5,30,.85)';const tx=usingTouch?'Tap Forge':'Forge · G';ctx.strokeText(tx,o.x,o.y-44);ctx.fillStyle='#ffcf7a';ctx.fillText(tx,o.x,o.y-44)}}
+  if(nearAnvil&&!forgeOpen){ctx.font='800 12px Rubik,sans-serif';ctx.textAlign='center';ctx.lineWidth=3;ctx.strokeStyle='rgba(15,5,30,.85)';const tx=usingTouch?'Tap Forge':PAD.on?'Forge · '+PAD.gl.lb:'Forge · G';/*[PAD]*/ctx.strokeText(tx,o.x,o.y-44);ctx.fillStyle='#ffcf7a';ctx.fillText(tx,o.x,o.y-44)}}
 // =================== [GP] round 2: end of tables and systems (UI is after the perk picker) ===================
 
 // ---------- state ----------
@@ -2697,8 +2717,9 @@ function bossAI(e,dt,d,spd){
   else{for(let i=0;i<3;i++){const a=R()*TAU,x=e.x+Math.cos(a)*110,y=e.y+Math.sin(a)*110;const m=mkEnemy('husk',x,y,7,null,false);m.summon=true;m.aggro=true;enemies.push(m);burst(x,y,14,'#c07bff',140,3,'g')}e.act={k,t:.9}}}
 
 // ---------- input ----------
+const PAD={on:false,mv:false,mx:0,my:0,id:'',lp:false};/*[PAD] filled in by the controller module*/
 function moveVec(){let mx=0,my=0;if(keys.w||keys.arrowup)my--;if(keys.s||keys.arrowdown)my++;if(keys.a||keys.arrowleft)mx--;if(keys.d||keys.arrowright)mx++;
-  if(stick.on){mx=stick.x;my=stick.y}const l=Math.hypot(mx,my);if(l>1){mx/=l;my/=l}return[mx,my]}
+  if(stick.on){mx=stick.x;my=stick.y}if(PAD.mv){mx=PAD.mx;my=PAD.my}/*[PAD]*/const l=Math.hypot(mx,my);if(l>1){mx/=l;my/=l}return[mx,my]}
 addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(['arrowup','arrowdown','arrowleft','arrowright',' ','tab'].includes(k))e.preventDefault();if(e.repeat)return;keys[k]=1;
   if(state!=='play')return;if(UI.paused){if(k==='escape')UI.resume();return}/*[UI]*/usingTouchSet(false);
   if(perkOpen){if(k==='1'||k==='2'||k==='3')choosePerk(+k-1);else if(k==='escape'||k==='p')closePerk();return}if(k==='p'&&!bagOpen){openPerk(true);return} // [GP]
@@ -2797,7 +2818,7 @@ function renderBag(){if(bagTab==='a')return renderArmorBag();const es=wstats(W()
   ${C?`<div class="curse"><b>Curse of ${C.n}.</b> ${C.d}</div>`:''}
   <div class="acts"><button class="eq" data-a="eq"${isEq?' disabled':''}>${isEq?'Equipped':'Equip'}</button><button class="dr" data-a="dr"${isEq?' disabled':''}>Drop</button></div>`}
 function renderW(){const it=W(),s=wstats(it),c=$('#wcard');c.style.setProperty('--rc',RAR[it.r].c);c.querySelector('img').src=icon(it);c.querySelector('b').textContent=it.nm;
-  c.querySelector('small').textContent=`${s.score} power · ${usingTouch?'tap':'press I'} for bag`}
+  c.querySelector('small').textContent=`${s.score} power · ${usingTouch?'tap':PAD.on?'D-pad left':'press I'} for bag`}
 // ---------- [GP] perk picker ----------
 function openPerk(force){if(state!=='play'||p.dead||ovBusy()||p.perkPend<=0)return;if(!force&&t<perkSnooze)return;perkOpen=true;mouse.down=false;touchAtk=false;stick.on=false;
   const pool=PERKS.slice();perkOpts=[];for(let i=0;i<3;i++)perkOpts.push(pool.splice(ri(0,pool.length-1),1)[0]);renderPerk();$('#perk').hidden=false}
@@ -3225,7 +3246,7 @@ function drawNpc(o){if(o.hide)return;/*[WORLD] indoors*/const C=NPCS[o.id],b=o.m
   ctx.restore();
   const Q=QUESTS[WD.q],mark=(o.id==='ilsa'&&Q&&Q.k==='talk')||(o.id==='rook'&&WD.bty&&WD.bty.c>=WD.bty.n)?'!':o.id==='rook'&&!WD.bty?'?':'';
   if(mark){ctx.font='900 20px Cinzel,serif';ctx.textAlign='center';ctx.lineWidth=4;ctx.strokeStyle='rgba(40,20,0,.8)';const y=o.y-62+Math.sin(t*4)*3;ctx.strokeText(mark,o.x,y);ctx.fillStyle='#ffd166';ctx.fillText(mark,o.x,y)}
-  if(o===nearNpc||dist(o,p)<(o.vil?100:140)){ctx.font='800 12px Rubik,sans-serif';ctx.textAlign='center';ctx.lineWidth=3.5;ctx.strokeStyle='rgba(10,5,30,.85)';const s=o===nearNpc?(usingTouch?`Tap Talk · ${o.name}`:`F · Talk to ${o.name}`):`${o.name} · ${o.title}`;
+  if(o===nearNpc||dist(o,p)<(o.vil?100:140)){ctx.font='800 12px Rubik,sans-serif';ctx.textAlign='center';ctx.lineWidth=3.5;ctx.strokeStyle='rgba(10,5,30,.85)';const s=o===nearNpc?(usingTouch?`Tap Talk · ${o.name}`:PAD.on?`${PAD.gl.lb} · Talk to ${o.name}`:`F · Talk to ${o.name}`)/*[PAD]*/:`${o.name} · ${o.title}`;
     ctx.strokeText(s,o.x,o.y+20);ctx.fillStyle=o===nearNpc?'#ffd166':'#e6defe';ctx.fillText(s,o.x,o.y+20)}}
 const WOB={house:drawHouse,lamp:drawLamp,torch:drawLamp,chest:drawChest,stall:drawStall,board:drawBoard,npc:drawNpc};
 function drawGateFx(){for(const G of I.gates){const k=G===nearG?travelT/GATE_T:0,gc=G.door?'#ffc46b':'#7fe0ff';ctx.save();ctx.translate(G.x,G.y);ctx.scale(1,.6);
@@ -3657,7 +3678,7 @@ var PETS=(()=>{
       else if(!ul)btn=`<button disabled>${q.lock[1]}</button>`;else btn=`<button data-a="pe-buy" data-k="${q.id}" data-m="${isM?1:0}"${WD.gold<q.cost?' disabled':''}>${q.cost?q.cost+' gold':'Claim'}</button>`;
       return`<div class="srow" style="--rc:${isM?q.cl:q.col}"><img src="${iconOf(q)}" alt=""><div><b>${q.n}${!isM&&own?` · Lv ${plv(q.id)}`:''}</b><small>${q.d}</small></div>${btn}</div>`};
     return`<p class="say">"Every shardbearer needs a friend, and a fast pair of legs. Pick yours."</p><div class="tabs"><b class="pe-h">Pets</b><span class="gold">${WD.gold.toLocaleString()} gold</span></div>`+PET.map(q=>row(q,0)).join('')+
-      `<div class="tabs"><b class="pe-h">Mounts</b></div>`+MNT.map(q=>row(q,1)).join('')+`<p class="say tip">Ride with ${usingTouch?'the Ride button':'<b>H</b>'}. Attacking, casting, dodging or getting hit puts you back on foot. Pets level up as they fight with you.</p>`}
+      `<div class="tabs"><b class="pe-h">Mounts</b></div>`+MNT.map(q=>row(q,1)).join('')+`<p class="say tip">Ride with ${usingTouch?'the Ride button':PAD.on?'<b>D-pad down</b>':'<b>H</b>'}. Attacking, casting, dodging or getting hit puts you back on foot. Pets level up as they fight with you.</p>`}
   function act(a,k,isM){if(!a||a.slice(0,3)!=='pe-')return false;const s=S(),L=isM?MNT:PET,q=byId(L,k);if(!q)return true;
     if(a==='pe-buy'){if(!unlocked(q)||WD.gold<q.cost)return true;WD.gold-=q.cost;(isM?s.mown:s.own).push(q.id);if(isM)s.mact=q.id;else s.act=q.id;sfx('level');toast(`${isM?'New mount':'New pet'}: <b>${q.n}</b>`,isM?q.cl:q.col)}
     else if(a==='pe-use'){if(isM)s.mact=q.id;else s.act=q.id;sfx('pickup',2)}
@@ -3854,7 +3875,7 @@ function update(dt){
     for(const l of loots){if(l.t>.5&&dist(l,p)<36&&l.it.k==='a'){ // [ARM] armor goes to its own bag list
       if(p.ainv.length>=MAXINV){if(t-fullWarn>3){fullWarn=t;toast('Armor bag full. Drop some armor in the bag.','#ff6b8a')}continue}
       const first=!p.arm.some(a=>a)&&!p.ainv.length,cur=p.arm[l.it.s],up=!cur||astats(l.it).score>astats(cur).score;l.got=true;p.ainv.push(l.it);sfx('pickup',l.it.r);
-      toast(`<b>${l.it.nm}</b> · ${l.it.sub}${up?'<em>Upgrade</em>':''}`,RAR[l.it.r].c);if(first)toast(`Armor! Open the bag (${usingTouch?'tap your weapon card':'I'}) and pick the <b>Armor</b> tab to wear it.`,'#ffd166');
+      toast(`<b>${l.it.nm}</b> · ${l.it.sub}${up?'<em>Upgrade</em>':''}`,RAR[l.it.r].c);if(first)toast(`Armor! Open the bag (${usingTouch?'tap your weapon card':PAD.on?'D-pad left':'I'}) and pick the <b>Armor</b> tab to wear it.`,'#ffd166');
       if(l.it.r>=3)burst(l.x,l.y-10,24,RAR[l.it.r].c,200,4,'g');saveT=0;continue}
       if(l.t>.5&&dist(l,p)<36){if(p.inv.length>=MAXINV){if(t-fullWarn>3){fullWarn=t;toast('Bag full. Drop some weapons in the bag.','#ff6b8a')}continue}
       l.got=true;p.inv.push(l.it);const up=wstats(l.it).score>wstats(W()).score;sfx('pickup',l.it.r);
@@ -4435,6 +4456,165 @@ window.__sb={icon,drawWeapon,TYPES,MATS,HILTS,genWeapon,spawnLoot,PETS,/*[WORLD]
   spawnAt:(k,x,y,l=2)=>{const e=mkEnemy(k,x,y,l,null,false);e.summon=true;e.aggro=true;enemies.push(e);return e}, // [GP] debug helpers
   /*[WORLD]*/travel,setIsle,openMap,closeMap,questEvt,completeQuest,get WD(){return WD},get isle(){return isleI},get boss(){return boss},openNpc,closeNpc,addGold,ISLES,get I(){return I},get obs(){return obs},get nearNpc(){return nearNpc},LIVE,NI,get camps(){return camps},kill,save};
 $('#mapb').addEventListener('click',openMap);$('#mini').addEventListener('click',openMap);$('#wx').addEventListener('click',closeMap);$('#wmap').addEventListener('click',e=>{if(e.target.id==='wmap')closeMap()});/*[WORLD]*/
+// =================== [PAD] controller support (browser Gamepad API) ===================
+// Play: left stick moves, right stick aims (auto-aims at the nearest enemy when it rests), RT attacks,
+// A dodges (time it as a hit lands to parry), X/Y/B/RB cast powers 1-4, LB talks or opens the forge,
+// hold LT to Ascend, D-pad: up emotes, down ride, left bag, right map. View opens a quick menu, Menu/Options pauses.
+// Menus: D-pad or left stick moves the gold focus ring, A selects, B goes back, LB/RB switch tabs,
+// right stick scrolls, left/right change sliders. Most game actions are sent as the same key presses
+// the keyboard makes, so every existing menu and shortcut works unchanged.
+(()=>{
+const DZ=.22,BODY=document.body;
+const GLX={a:'A',b:'B',x:'X',y:'Y',lb:'LB',rb:'RB',lt:'LT',rt:'RT',view:'View',start:'Menu',ls:'L3',rs:'R3',up:'↑',down:'↓',left:'←',right:'→',ld:'L stick',rd:'R stick'};
+const GLP={a:'✕',b:'○',x:'□',y:'△',lb:'L1',rb:'R1',lt:'L2',rt:'R2',view:'Create',start:'Options',ls:'L3',rs:'R3',up:'↑',down:'↓',left:'←',right:'→',ld:'L stick',rd:'R stick'};
+PAD.gl=GLX;PAD.ps=false;
+const gh=k=>`<span class="pg pg-${k}${PAD.ps?' ps':''}">${PAD.gl[k]}</span>`;PAD.g=gh;
+// ---- prompts: swap key letters for controller buttons while a pad is in use ----
+function relabel(){const on=PAD.on,G=PAD.gl;PKEYS=on?[G.x,G.y,G.b,G.rb]:['Q','E','R','F'];
+  BODY.classList.toggle('pad',on);BODY.classList.toggle('padps',on&&PAD.ps);
+  const set=(sel,v)=>{const e=document.querySelector(sel);if(e)e.textContent=v};
+  set('#asc .k',on?G.lt:'V');set('#sd .k',on?G.a:'Space');set('#skbtn kbd',on?G.ls:'K');set('#perkpill kbd',on?G.rs:'P');
+  try{renderSlots();if(skOpen)renderSk()}catch(e){}
+  hint.innerHTML=on?`${gh('rt')} Attack ${gh('a')} Dodge ${gh('x')}${gh('y')}${gh('b')}${gh('rb')} Powers ${gh('lb')} Talk ${gh('view')} Menu`:'';
+  renderCtl()}
+function setOn(v){if(PAD.on===v)return;PAD.on=v;if(v){try{usingTouchSet(false)}catch(e){}}else{PAD.mv=false;relHeld();clearRing()}relabel()}
+// ---- synthetic key presses (the game's own handlers do the work) ----
+function key(k,type,target){const tg=target||BODY;tg.dispatchEvent(new KeyboardEvent(type||'keydown',{key:k,bubbles:true,cancelable:true}))}
+function tap(k,target){key(k,'keydown',target);key(k,'keyup',target)}
+function playTarget(){const a=document.activeElement;if(a&&a!==BODY&&(a.closest('.ov,#emb,#livep')||/INPUT|TEXTAREA|SELECT/.test(a.tagName)))a.blur();return BODY}
+// ---- quick menu (View) and controls page ----
+const qm=el2('div',{id:'padqm',className:'ov',hidden:true});
+qm.innerHTML='<div class="uip panel" role="dialog" aria-modal="true" aria-labelledby="padqm-h"><h2><span id="padqm-h">Menu</span></h2><div class="pqg"></div><p class="pqt"></p></div>';
+const QI=[['i','Bag'],['k','Skills'],['m','Map and quests'],['p','Perks'],['j','Daily challenges'],['o','Wardrobe'],['y','Emotes'],['h','Ride'],['n','Sound'],['ctl','Controller help']];
+function renderQm(){qm.querySelector('.pqg').innerHTML=QI.map(([k,n])=>`<button class="ghost" data-pq="${k}">${n}${k==='p'&&p.perkPend>0?` <em>${p.perkPend}</em>`:''}${k==='k'&&p.sp>0?` <em>${p.sp}</em>`:''}</button>`).join('');
+  qm.querySelector('.pqt').innerHTML=`${gh('b')} or ${gh('view')} to close`}
+function openQm(){if(state!=='play'||p.dead||ovBusy())return;renderQm();qm.hidden=false}
+function closeQm(){qm.hidden=true}
+qm.addEventListener('click',e=>{if(e.target===qm){closeQm();return}const b=e.target.closest('[data-pq]');if(!b)return;const k=b.dataset.pq;closeQm();
+  if(k==='ctl'){openCtl();return}if(k==='j')PAD.lp=true;tap(k,playTarget())});
+qm.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape')closeQm()});qm.addEventListener('keyup',e=>e.stopPropagation());
+const ctl=el2('div',{id:'padctl',className:'ov',hidden:true});
+ctl.innerHTML='<div class="uip panel" role="dialog" aria-modal="true" aria-labelledby="padctl-h"><h2><span id="padctl-h">Controller</span><button class="uix" data-pc aria-label="Close">✕</button></h2><p class="pcs"></p><div class="pcg"></div><div class="uif"><button class="btn" data-pc>Back</button></div></div>';
+function renderCtl(){const G=PAD.gl,row=(k,t)=>`<div class="pcr"><span>${k}</span><span>${t}</span></div>`;
+  const s=ctl.querySelector('.pcs');s.textContent=PAD.id?`Connected: ${PAD.id.replace(/\s*\(.*$/,'').slice(0,60)||'controller'}`:'No controller found yet. Plug one in (or pair it) and press any button. Xbox and PlayStation pads both work.';
+  ctl.querySelector('.pcg').innerHTML=`<h3>Playing</h3>`+[
+    [gh('ld'),'Move'],[gh('rd'),'Aim (lets go: aims at the nearest enemy for you)'],[gh('rt'),'Attack (hold for combos, every 3rd hit is a finisher)'],
+    [gh('a'),'Dodge roll. Dodge just as a hit lands to parry'],[gh('x')+gh('y')+gh('b')+gh('rb'),'Shard powers 1 to 4. Two different powers fast = Shard Fusion'],
+    [gh('lt')+' hold','Shard Ascension'],[gh('lb'),'Talk to someone nearby, or open the forge by an anvil'],
+    [gh('up'),'Emotes'],[gh('down'),'Ride or get off your mount'],[gh('left'),'Bag'],[gh('right'),'World map and quests'],
+    [gh('ls'),'Skill tree'],[gh('rs'),'Pick a level-up perk'],[gh('view'),'Quick menu: daily challenges, wardrobe, sound and more'],[gh('start'),'Pause']].map(r=>row(...r)).join('')
+    +`<h3>Menus</h3>`+[[gh('up')+gh('down')+gh('left')+gh('right')+' or '+gh('ld'),'Move the gold ring'],[gh('a'),'Select'],[gh('b'),'Back or close'],
+    [gh('lb')+gh('rb'),'Switch tabs'],[gh('rd'),'Scroll'],[gh('left')+gh('right'),'Change a slider']].map(r=>row(...r)).join('')}
+function openCtl(){renderCtl();ctl.hidden=false}
+function closeCtl(){ctl.hidden=true}
+ctl.addEventListener('click',e=>{if(e.target===ctl||e.target.closest('[data-pc]'))closeCtl()});
+ctl.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape')closeCtl()});ctl.addEventListener('keyup',e=>e.stopPropagation());
+function el2(t,o){const e=document.createElement(t);Object.assign(e,o);return e}
+BODY.append(qm,ctl);
+const hint=el2('div',{id:'padhint'});{const h=document.getElementById('hud');(h||BODY).append(hint)}
+{const ps=document.getElementById('pset');if(ps){const b=el2('button',{className:'ghost',id:'pctl',textContent:'Controller'});b.addEventListener('click',openCtl);ps.after(b)}}
+{const hw=document.querySelector('#howto .keys');if(hw){const h=el2('h3',{textContent:'Controller'}),u=el2('ul',{className:'tips'});
+  u.innerHTML='<li>Plug in an Xbox or PlayStation controller and press any button. Left stick moves, right stick aims, the right trigger attacks and A (✕) dodges.</li><li>The pause menu has a Controller page with every button.</li>';hw.after(h,u)}}
+// ---- reading the pad ----
+const prev=[];let held={},lastT=performance.now(),navDir=null,navRep=0,ring=null,ringSig=null,ringPt=null,lastLayer=null,aimA=-Math.PI/2,rsT=-9,lastHp=null,lastPar=null,atkHeld=false,ascHeld=false;
+function pickPad(){const L=navigator.getGamepads?navigator.getGamepads():[];let best=null;for(const g of L){if(!g||!g.connected)continue;if(!best||(g.mapping==='standard'&&best.mapping!=='standard'))best=g}return best}
+function styleFor(g){const id=(g&&g.id||'').toLowerCase();if(/xbox|045e|xinput/.test(id))return false;return/054c|playstation|dualsense|dualshock|wireless controller/.test(id)}
+function stick(x,y){const m=Math.hypot(x,y);if(m<DZ)return[0,0,0];const k=Math.min(1,(m-DZ)/(1-DZ))/m;return[x*k,y*k,Math.min(1,(m-DZ)/(1-DZ))]}
+const B={a:0,b:1,x:2,y:3,lb:4,rb:5,lt:6,rt:7,view:8,start:9,ls:10,rs:11,up:12,down:13,left:14,right:15};
+function down(g,i){const b=g.buttons[i];return!!b&&(b.pressed||b.value>.5)}
+function relHeld(){if(atkHeld){keys.j=0;atkHeld=false}if(ascHeld){key('v','keyup',BODY);ascHeld=false}PAD.mv=false}
+function vis(e){return!!e&&!e.hidden&&e.getClientRects().length>0&&getComputedStyle(e).visibility!=='hidden'}
+function topLayer(){let best=null,bz=-1e9;const L=[...document.querySelectorAll('.ov,#emb')];const lp=document.getElementById('livep');if(lp&&PAD.lp)L.push(lp);
+  for(const e of L){if(!vis(e))continue;const z=parseInt(getComputedStyle(e).zIndex)||0;if(z>=bz){bz=z;best=e}}
+  if(lp&&!vis(lp))PAD.lp=false;return best}
+const FOC='button,input,select,textarea,a[href],[tabindex]:not([tabindex="-1"])';
+function focusables(L){return[...L.querySelectorAll(FOC)].filter(e=>!e.disabled&&e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden')}
+function ctr(e){const r=e.getBoundingClientRect();return{x:r.left+r.width/2,y:r.top+r.height/2,r}}
+function sigOf(e){if(e.id)return'#'+CSS.escape(e.id);const d=Object.entries(e.dataset);if(!d.length)return null;return e.tagName.toLowerCase()+d.map(([k,v])=>`[data-${k.replace(/[A-Z]/g,c=>'-'+c.toLowerCase())}="${CSS.escape(v)}"]`).join('')}
+function setRing(e){if(ring&&ring!==e)ring.classList.remove('padf');ring=e;if(!e)return;e.classList.add('padf');ringSig=sigOf(e);ringPt=ctr(e);
+  try{e.focus({preventScroll:true});e.scrollIntoView({block:'nearest',inline:'nearest'})}catch(x){}}
+function clearRing(){if(ring)ring.classList.remove('padf');ring=null;lastLayer=null}
+function isClose(e){return e.classList.contains('uix')||/^close/i.test(e.getAttribute('aria-label')||'')||e.textContent.trim()==='✕'}
+function firstFocus(L,F){for(const q of['.pk','.it.sel','.sel','[data-up]','.wds.on','.wds','[data-a]','input[type=range]','.btn']){const m=F.find(e=>e.matches(q)&&!isClose(e));if(m)return m}return F.find(e=>!isClose(e))||F[0]||null}
+const mem=new Map();
+function validRing(L){if(!ring||!ring.isConnected||!L.contains(ring)||ring.disabled||!ring.getClientRects().length)return false;return true}
+function refind(L,F){if(ringSig){try{const m=L.querySelector(ringSig);if(m&&F.includes(m))return m}catch(x){}}
+  if(ringPt&&F.length){let b=null,bd=1e9;for(const e of F){const c=ctr(e),d=Math.hypot(c.x-ringPt.x,c.y-ringPt.y);if(d<bd){bd=d;b=e}}return b}return firstFocus(L,F)}
+function nav(L,dir){const F=focusables(L);if(!F.length)return;if(!validRing(L)){setRing(refind(L,F));return}
+  if(ring.type==='range'&&(dir==='left'||dir==='right')){const st=+ring.step||1,v=+ring.value+(dir==='right'?st:-st);ring.value=Math.max(+ring.min||0,Math.min(+ring.max||100,v));ring.dispatchEvent(new Event('input',{bubbles:true}));ring.dispatchEvent(new Event('change',{bubbles:true}));return}
+  if(ring.tagName==='SELECT'&&(dir==='left'||dir==='right')){const n=ring.options.length;ring.selectedIndex=(ring.selectedIndex+(dir==='right'?1:-1)+n)%n;ring.dispatchEvent(new Event('change',{bubbles:true}));return}
+  const c=ctr(ring),cr=c.r,H=dir==='left'||dir==='right',sg=dir==='right'||dir==='down'?1:-1;let best=null,bs=1e9;
+  for(const e of F){if(e===ring)continue;const q=ctr(e),r=q.r;const along=(H?q.x-c.x:q.y-c.y)*sg;if(along<=4)continue;
+    const edge=H?(sg>0?r.left-cr.right:cr.left-r.right):(sg>0?r.top-cr.bottom:cr.top-r.bottom);if(edge<-Math.min(r.width,r.height,cr.width,cr.height)*.5&&along<12)continue;
+    const ov=H?Math.min(r.bottom,cr.bottom)-Math.max(r.top,cr.top):Math.min(r.right,cr.right)-Math.max(r.left,cr.left);
+    const ortho=ov>0?0:Math.abs(H?q.y-c.y:q.x-c.x);const s=Math.max(0,edge)+along*.25+ortho*2.2;if(s<bs){bs=s;best=e}}
+  if(best)setRing(best)}
+function activate(L){if(!validRing(L)){const F=focusables(L);setRing(refind(L,F));return}const e=ring;
+  if(e.type==='range')return;if(e.tagName==='SELECT'){const n=e.options.length;e.selectedIndex=(e.selectedIndex+1)%n;e.dispatchEvent(new Event('change',{bubbles:true}));return}
+  if(/INPUT|TEXTAREA/.test(e.tagName)&&e.type!=='checkbox'&&e.type!=='radio'&&e.type!=='button'&&e.type!=='submit'){e.focus();return}
+  e.click()}
+function back(L){if(L===qm){closeQm();return}if(L===ctl){closeCtl();return}
+  if(L.id==='livep'){L.hidden=true;PAD.lp=false;return}if(L.id==='title'||L.id==='dead')return;
+  const tg=validRing(L)?ring:(L.querySelector(FOC)||L);key('Escape','keydown',tg);key('Escape','keyup',tg)}
+function tabs(L,d){for(const c of L.querySelectorAll('#btabs,#fgtabs,.tabs,.seg')){if(c.classList.contains('seg')&&!(ring&&c.contains(ring)))continue;
+    const bs=[...c.querySelectorAll('button')].filter(b=>b.getClientRects().length&&!b.disabled);if(bs.length<2)continue;
+    let i=bs.findIndex(b=>b.classList.contains('on'));if(i<0)i=0;const n=bs[(i+d+bs.length)%bs.length],inT=ring&&c.contains(ring);n.click();
+    if(inT){if(n.isConnected)setRing(n);else{ringSig=sigOf(n);ringPt=null;if(ring)ring.classList.remove('padf');ring=null}}return}}
+function scroll(L,dy){let s=ring&&L.contains(ring)?ring.parentElement:null;while(s&&s!==document.documentElement){const cs=getComputedStyle(s);if(/auto|scroll/.test(cs.overflowY)&&s.scrollHeight>s.clientHeight+2)break;s=s.parentElement}
+  if(!s||s===document.documentElement){s=[L,...L.querySelectorAll('*')].find(x=>{const cs=getComputedStyle(x);return/auto|scroll/.test(cs.overflowY)&&x.scrollHeight>x.clientHeight+2})}
+  if(s)s.scrollTop+=dy}
+function rumble(g,s,w,ms){try{const a=g&&g.vibrationActuator;if(a&&a.playEffect)a.playEffect('dual-rumble',{startDelay:0,duration:ms,strongMagnitude:s,weakMagnitude:w})}catch(e){}}
+function frame(){requestAnimationFrame(frame);const now=performance.now(),dt=Math.min(.1,(now-lastT)/1000);lastT=now;
+  const g=pickPad();if(!g){if(PAD.id){PAD.id='';relHeld();renderCtl()}return}
+  if(PAD.id!==g.id){PAD.id=g.id;PAD.ps=styleFor(g);PAD.gl=PAD.ps?GLP:GLX;relabel()}
+  const pr=prev[g.index]||[],cur=g.buttons.map((_,i)=>down(g,i));prev[g.index]=cur;const hit=i=>cur[i]&&!pr[i];
+  const [lx,ly,lm]=stick(g.axes[0]||0,g.axes[1]||0),[rx,ry,rm]=stick(g.axes[2]||0,g.axes[3]||0);
+  const was=PAD.on;if(cur.some((v,i)=>v&&!pr[i])||lm>.4||rm>.4)setOn(true);
+  if(!PAD.on){return}
+  // intro cinematic: any face button or Menu skips
+  const intro=document.getElementById('intro');if(intro&&!intro.hidden&&!intro.classList.contains('out')){if(hit(B.a)||hit(B.b)||hit(B.start))key('Escape','keydown',BODY);return}
+  const L=topLayer();
+  if(L){relHeld();
+    if(L!==lastLayer){if(lastLayer&&ring)mem.set(lastLayer,{sig:ringSig,pt:ringPt});for(const k of[...mem.keys()])if(!vis(k))mem.delete(k);
+      const F=focusables(L),m=mem.get(L);mem.delete(L);if(m){ringSig=m.sig;ringPt=m.pt;setRing(refind(L,F))}else setRing(firstFocus(L,F));lastLayer=L}
+    else if(!validRing(L))setRing(refind(L,focusables(L)));
+    let d=null;if(cur[B.up])d='up';else if(cur[B.down])d='down';else if(cur[B.left])d='left';else if(cur[B.right])d='right';
+    else if(lm>.5)d=Math.abs(lx)>Math.abs(ly)?(lx>0?'right':'left'):(ly>0?'down':'up');
+    if(d){if(d!==navDir){navDir=d;navRep=.34;nav(L,d)}else{navRep-=dt;if(navRep<=0){navRep=.1;nav(L,d)}}}else navDir=null;
+    if(!was){navDir=d;return}/*the press that wakes the pad only shows the ring*/
+    if(hit(B.a))activate(L);else if(hit(B.b)||hit(B.start)||(hit(B.view)&&L===qm))back(L);
+    else if(hit(B.lb))tabs(L,-1);else if(hit(B.rb))tabs(L,1);
+    if(rm>.15)scroll(L,ry*dt*900);
+    return}
+  if(lastLayer){clearRing();mem.clear();const a=document.activeElement;if(a&&a!==BODY&&a.closest('.ov,#emb,#livep'))a.blur()}
+  if(state!=='play'||typeof UI!=='undefined'&&UI.paused){relHeld();return}
+  const T=playTarget();
+  // movement and aim
+  PAD.mv=lm>0;PAD.mx=lx;PAD.my=ly;
+  if(rm>.35){aimA=Math.atan2(ry,rx);rsT=now}
+  let ad=200;if(now-rsT>600){const tg=nearestEnemy(p,320);if(tg){aimA=Math.atan2(tg.y-(p.y-12),tg.x-p.x);ad=Math.max(60,Math.min(300,Math.hypot(tg.x-p.x,tg.y-p.y)))}else if(lm>.3)aimA=Math.atan2(ly,lx)}
+  mouse.x=SW/2+(p.x+Math.cos(aimA)*ad-cam.x)*zoom;mouse.y=SH/2+(p.y-12+Math.sin(aimA)*ad-cam.y)*zoom;
+  // held: attack (RT) and Ascension (LT)
+  if(cur[B.rt]){keys.j=1;atkHeld=true}else if(atkHeld){keys.j=0;atkHeld=false}
+  if(cur[B.lt]&&!ascHeld){ascHeld=true;key('v','keydown',T)}else if(!cur[B.lt]&&ascHeld){ascHeld=false;key('v','keyup',T)}
+  // presses
+  if(hit(B.a))tap(' ',T);if(hit(B.x))tap('1',T);if(hit(B.y))tap('2',T);if(hit(B.b))tap('3',T);if(hit(B.rb))tap('4',T);
+  if(hit(B.lb)){if(nearNpc)tap('t',T);else if(nearAnvil)tap('g',T);else if(now-(PAD.lbT||0)>2500){PAD.lbT=now;toast(`${gh('lb')} talks to people nearby and opens the forge by an anvil`,'#cfc4ff')}}
+  if(hit(B.up))tap('y',T);if(hit(B.down))tap('h',T);if(hit(B.left))tap('i',T);if(hit(B.right))tap('m',T);
+  if(hit(B.ls))tap('k',T);if(hit(B.rs))tap('p',T);if(hit(B.view))openQm();if(hit(B.start))tap('Escape',T);
+  // rumble on damage and parry
+  if(lastHp!=null&&p.hp<lastHp-1&&!p.dead)rumble(g,Math.min(1,.25+(lastHp-p.hp)/maxHp()*3),.5,140);lastHp=p.hp;
+  if(p.lastParry!==lastPar){if(lastPar!=null)rumble(g,.2,.9,90);lastPar=p.lastParry}}
+requestAnimationFrame(frame);
+addEventListener('gamepadconnected',e=>{PAD.id=e.gamepad.id;PAD.ps=styleFor(e.gamepad);PAD.gl=PAD.ps?GLP:GLX;setOn(true);relabel();
+  if(state==='play')toast(`🎮 Controller connected. ${gh('start')} pauses, and the pause menu lists every button.`,'#9fe8ff')});
+addEventListener('gamepaddisconnected',()=>{if(!pickPad()){PAD.id='';setOn(false);if(state==='play'){toast('Controller disconnected','#ff6b8a');try{UI.pause()}catch(e){}}}});
+// keyboard or mouse use switches the prompts back
+addEventListener('keydown',e=>{if(e.isTrusted&&PAD.on)setOn(false)},true);
+let mx0=null,my0=null;addEventListener('pointermove',e=>{if(!e.isTrusted||e.pointerType!=='mouse')return;if(mx0!=null&&PAD.on&&Math.hypot(e.clientX-mx0,e.clientY-my0)>6)setOn(false);mx0=e.clientX;my0=e.clientY},true);
+addEventListener('pointerdown',e=>{if(e.isTrusted&&PAD.on)setOn(false)},true);
+PAD.openQm=openQm;PAD.openCtl=openCtl;PAD.topLayer=topLayer;PAD.relabel=relabel;PAD.setOn=setOn;Object.defineProperty(PAD,'ring',{get:()=>ring});
+})();
 }
 </script>
 <!-- ===== Shardborn Online module (accounts, cloud saves, leaderboard) =====
