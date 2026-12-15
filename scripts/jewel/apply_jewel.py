@@ -24,5 +24,10 @@ once("mask: w.mask || 'no_mask', bag: w.bag || 'no_bag' }; }",
 once("    return o;\n  }\n\n  class NetLocal {",
      "    if (Array.isArray(L.jw) && window.__jwClean) { const j = window.__jwClean(L.jw); if (j.length) o.jw = j; } /*JWCLEAN*/\n    return o;\n  }\n\n  class NetLocal {", '/*JWCLEAN*/')
 once("addRoads(D); addRimShops(D); landmarkSpots(D);", "addRoads(D); addRimShops(D); if (window.__jwPlaces) window.__jwPlaces(D); landmarkSpots(D);", '__jwPlaces(D)')
+once("U(1.62), look)); }\n    const head = new THREE.Group();",
+     "U(1.62), look)); }\n    const jwBody = upper.children.filter(o => o.isMesh); /*JWBODY*/\n    const head = new THREE.Group();", '/*JWBODY*/')
+once("sleeveLong }); } catch (e) { console.warn('jewel', e); } }", "sleeveLong, body: jwBody }); } catch (e) { console.warn('jewel', e); } }", 'body: jwBody')
+once("const shirtMesh = mesh(mergeGeos(torsoG.map(prep)), tm); upper.add(shirtMesh);",
+     "const shirtMesh = mesh(mergeGeos(torsoG.map(prep)), tm); upper.add(shirtMesh); if (ts === 'hoodie' && torsoG[1]) { const h0 = torsoG[0].attributes.position.count; shirtMesh.userData.jwSkip = [h0, h0 + torsoG[1].attributes.position.count]; } /*JWHOOD*/", '/*JWHOOD*/')
 open(p, 'w').write(s)
 print('ok')

@@ -2,6 +2,17 @@
   "about": "Murda Worth SR patch notes (3D game). Newest first. Add a new entry at the top for every update, then run: python3 scripts/patch-notes.py. The id must sort higher than the one below it (YYYY-MM-DD.N).",
   "notes": [
     {
+      "id": "2026-12-15.4",
+      "date": "Dec 15, 2026",
+      "title": "Chains fit right",
+      "items": [
+        "⛓️ Chains hang like real chains now: they sit at the base of your neck, lie on your collarbones and fall down your chest instead of sticking out stiff in front of you or climbing up your neck.",
+        "Every chain is draped on your actual shirt and body, so it fits every top (tees, tanks, jackets, crop tops, and under the hood on hoodies) and every body type, build and muscle setting.",
+        "Chain length is real now: a 20 inch sits at the collarbone, 24 to 30 inch chains hang down the chest, and pendants pull the front into a V.",
+        "Stacked chains layer under each other, and friends online see your chains fit the same way."
+      ]
+    },
+    {
       "id": "2026-12-15.3",
       "date": "Dec 15, 2026",
       "title": "Major graphics update: realism",
