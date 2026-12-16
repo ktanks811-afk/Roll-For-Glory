@@ -2,6 +2,17 @@
   "about": "Murda Worth SR patch notes (3D game). Newest first. Add a new entry at the top for every update, then run: python3 scripts/patch-notes.py. The id must sort higher than the one below it (YYYY-MM-DD.N).",
   "notes": [
     {
+      "id": "2026-12-16.92",
+      "date": "Dec 16, 2026",
+      "title": "New car: real 2020 C8 Corvette Stingray",
+      "items": [
+        "🏁 The 2020 C8 Corvette Stingray is rebuilt from scratch as a real mid-engine car. The old blocky one is gone, and C8s are back parked around town, in traffic, at meets and in races.",
+        "Real details: the cab-forward shape with the short nose, sharp swept headlights, the big side scoops behind the doors, the long glass engine hatch, angular tail lights, the rear spoiler and quad tips at the corners.",
+        "The LT2 6.2 V8 sits behind the seats where you can see it through the glass, lit by LED strips. The Z06 LT6 5.5 is the swap.",
+        "Both doors, the front trunk, the engine hatch and the roof panel open. Sub builds now sit in the front trunk."
+      ]
+    },
+    {
       "id": "2026-12-16.91",
       "date": "Dec 16, 2026",
       "title": "New car: real 2021 F-150 Regular Cab",
