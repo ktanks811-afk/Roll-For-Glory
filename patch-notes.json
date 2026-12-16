@@ -2,16 +2,81 @@
   "about": "Murda Worth SR patch notes (3D game). Newest first. Add a new entry at the top for every update, then run: python3 scripts/patch-notes.py. The id must sort higher than the one below it (YYYY-MM-DD.N).",
   "notes": [
     {
-      "id": "2026-12-16.1",
+      "id": "2026-12-16.6",
       "date": "Dec 16, 2026",
       "title": "New car: real Charger Hellcat Widebody",
       "items": [
         "🚗 The 2020 Dodge Charger SRT Hellcat Widebody is rebuilt from scratch as a real model. The old blocky one is gone, and Hellcat Chargers are back in traffic, parked around town, at meets and in the shops.",
         "Real size: 5.10 m long, 1.99 m wide over the bolt-on flares, 3.05 m wheelbase, on 20 in. wheels with 305 tires all around.",
         "Charger looks: the scalloped doors, slim LED headlamps with the light-ring DRL (they sweep on when you start it), the Hellcat Air Catcher in the driver's headlamp, SRT grille, big lower grille and brake ducts, Hellcat hood with the center scoop and two heat extractors.",
-        "Racetrack LED taillight across the back, sequential turn signals, reverse lights, round exhaust tips and a lip spoiler. High beams work too.",
+        "Racetrack LED taillight across the back, turn signals, reverse lights, round exhaust tips and a lip spoiler. High beams work too.",
         "All four doors, the hood and the trunk open. Inside: SRT seats, rear bench, dash with working gauges, a steering wheel that turns, door cards and speakers. The supercharged 6.2 HEMI sits in the bay, and the 392 swap is still there.",
-        "Dodge colors are in the paint booth for it. Trunk subs and door speakers fit like before. Old saves keep their Hellcat."
+        "Dodge colors are in the paint booth for it, and window tint now shows on it. Trunk subs and door speakers fit like before. Old saves keep their Hellcat."
+      ]
+    },
+    {
+      "id": "2026-12-16.5",
+      "date": "Dec 16, 2026",
+      "title": "Real paint finishes",
+      "items": [
+        "🎨 The Respray page in every custom bay now has real paint finishes. Pick the finish first, then the color, and see it on your car before you buy.",
+        "Metallic: fine metal flake under the clear. Pearl: a soft glow that turns a second tint at the edges (white, gold, blue, pink, green or purple pearl).",
+        "Candy: a tinted clear over a silver base, so it glows bright in the sun and goes deep and dark where the body curves away. 12 candy colors, from candy apple red to root beer.",
+        "Metal flake: big bass-boat flake that sparkles when the light hits it, in silver, gold, copper, blue, red or green flake.",
+        "Chameleon: color shift paint that changes color as you walk around the car. Pick what it shifts to: purple, green, teal, gold, blue, red or orange.",
+        "Satin and matte: a soft low sheen or totally flat paint, no shine at all.",
+        "Chrome wrap: mirror vinyl in 10 colors, including black, gold, rose gold, blue, red and purple chrome.",
+        "Other players online see your finish too. Vinyl designs still go on top of any finish."
+      ]
+    },
+    {
+      "id": "2026-12-16.4",
+      "date": "Dec 16, 2026",
+      "title": "Racing physics: brakes heat up",
+      "items": [
+        "🔥 Brakes get hot now. Every hard stop heats the rotors, and air through the wheels cools them back down, faster at speed.",
+        "Stop hard from 120 over and over and the pads start to fade after the third or fourth time, so the car takes longer to stop until they cool off. Upgraded brakes hold out longer.",
+        "One normal stop, or a race with one stop at the end, feels the same as before."
+      ]
+    },
+    {
+      "id": "2026-12-16.3",
+      "date": "Dec 16, 2026",
+      "title": "Racing physics: tires take a moment",
+      "items": [
+        "🛞 Tires now take a moment to build side grip. A real tire has to roll about half a meter before a new steering angle is fully in the rubber, so quick flicks feel more natural and the car settles instead of snapping.",
+        "At highway speed it happens in a blink. In a parking lot it's lazier, like a real car. Skidpad grip and how the cars drive in everyday turns are unchanged."
+      ]
+    },
+    {
+      "id": "2026-12-16.2",
+      "date": "Dec 16, 2026",
+      "title": "Racing physics: rain and grass per wheel",
+      "items": [
+        "🌧️ Roll races and pull-up races now run in the weather. A wet road costs grip for you and the other racer alike, so feed it in.",
+        "Each tire feels its own ground now. Drop two wheels off in the grass and that side loses grip and drags, so the car pulls toward it, like the real thing. Before, the whole car went to grass grip at once.",
+        "The prepped drag strip still runs dry."
+      ]
+    },
+    {
+      "id": "2026-12-16.1",
+      "date": "Dec 16, 2026",
+      "title": "Racing physics: drafting",
+      "items": [
+        "💨 Drafting in roll races. Tuck in behind a car in the same lane and the air it pushes out of the way cuts your drag, about a quarter at one car length, fading out by about ten lengths.",
+        "It works both ways: the racers draft you too if you pull in front of them. Hold the draft, then pull out and slingshot past at the top end.",
+        "Right on someone's bumper, the car in front gets a small push as well."
+      ]
+    },
+    {
+      "id": "2026-12-15.6",
+      "date": "Dec 15, 2026",
+      "title": "Racing physics: the air",
+      "items": [
+        "🌡️ The air counts in every race now. Thin, hot air makes less drag and less downforce, and dense, cool air makes more. Top speed and big-mph pulls feel it.",
+        "The other racers breathe the same air you do. In Denver a mile up, a non-turbo motor loses about 15%, and that goes for them too now, not just you. A turbo gets most of it back.",
+        "Track temperature: the sun bakes the pavement by day, so a prepped strip gets greasy past about 115°F. It bites best at night, and tires warm up or cool off toward the air and the pavement.",
+        "Time slips and roll race slips show the air for that pass: temperature, humidity, density altitude and track temperature."
       ]
     },
     {

@@ -14880,7 +14880,7 @@ c11|Sauber-Mercedes 5.0 twin turbo V8 (Group C)|v8f|96.5x85|8.5|tt15|720@7000|60
       E, idle: E.idle, red: E.red, Ie: E.Ie + (tr.type === 'tc' ? 0.06 : 0), ev: isEV(c),
       tt: tr.type, auto: tr.auto, fd, man: tr.man || tr.auto.slice(0, 6), fdMan: tr.man ? (hasPart(c, 'gears') ? tr.fdMan * (tuneKnob(c, t, 'fd') / TUNE_DEF.fd) : tr.fdMan) * swG : fd, swG, rev: tr.rev, stall, K: stall ? (stall / RPM) / Math.sqrt(tqStall) : 0,
       TR0: 1.9, shiftT: tr.shiftT * shiftK, lockFrom: tr.lockFrom, modern: tr.modern, clutchCap: E.tq * 1.35 * capPart * clP,
-      bias: clamp(bias, 0.4, 0.85), brakeTot, abs: sp.abs, tcAvail: sp.tc !== false, lineLock: !!sp.lineLock || !!k, steerMax: sp.steerMax * (tuneKnob(c, t, 'angle') / TUNE_DEF.angle),
+      bias: clamp(bias, 0.4, 0.85), brakeTot, bLv: partLv(c, 'brakes') || 0, abs: sp.abs, tcAvail: sp.tc !== false, lineLock: !!sp.lineLock || !!k, steerMax: sp.steerMax * (tuneKnob(c, t, 'angle') / TUNE_DEF.angle),
       cdA: sp.aero.cdA, clF: sp.aero.clF, clR: sp.aero.clR, crr: ti.f === 'allterrain' ? 0.014 : 0.011, vmax: hasPart(c, 'ecu') ? 0 : sp.vmax, wbar: !!(d && d.wbar),
       ped: ecu && ECU_PED[ecu.ped] ? ECU_PED[ecu.ped].k : 1, thrR: ecu && ECU_PED[ecu.ped] ? ECU_PED[ecu.ped].r : 1, upW: EM && ecu && ecu.up ? Math.min(ecu.up, E.red) : 0, lcRet: EM && ecu && ecu.lcRet && EM.fiH && EM.fiH.kind === 'turbo' ? ecu.lcRet : 0,
       // the rear axle and the drag chassis's right-rear preload (lb of cross weight, laid on the left front / right rear diagonal)
@@ -14906,14 +14906,14 @@ c11|Sauber-Mercedes 5.0 twin turbo V8 (Group C)|v8f|96.5x85|8.5|tt15|720@7000|60
   }
   // top speed the physics can actually reach: the gear, the power and the air
   function vehTop(V, crankW) {
-    if (V._tW === crankW) return V._t;
+    if (V._tW === crankW && V._tR === PHX.rho) return V._t;
     let best = 0; const n = V.auto.length, ks = crankW / V.E.pkW;
     for (let v = 5; v < 125; v += 0.5) {
       let F = 0;
       for (let g = 0; g < n; g++) { const G = V.auto[g] * V.fd, w = v / V.R[2] * G, rpm = w * RPM; if (rpm > V.red || rpm < 1000) continue; F = Math.max(F, tqAt(V.E, rpm) * ks * G * V.eta / V.R[2]); }
-      const res = 0.5 * RHO * V.cdA * v * v + V.crr * V.m * G9; if (F >= res) best = v; else if (best) break;
+      const res = 0.5 * PHX.rho * V.cdA * v * v + V.crr * V.m * G9; if (F >= res) best = v; else if (best) break;
     }
-    V._tW = crankW; return (V._t = V.vmax ? Math.min(best, V.vmax) : best);
+    V._tW = crankW; V._tR = PHX.rho; return (V._t = V.vmax ? Math.min(best, V.vmax) : best);
   }
 
   // ---- the tire: combined slip (one grip budget for push and turn), Pacejka shape, load sensitivity ----
@@ -14941,7 +14941,7 @@ c11|Sauber-Mercedes 5.0 twin turbo V8 (Group C)|v8f|96.5x85|8.5|tt15|720@7000|60
     }
   }
   // the road under the car: pavement, grass and dirt, or a prepped drag strip
-  const SURF = { mu: 1, rr: 0, prep: 0, box: 0 };
+  const SURF = { mu: 1, rr: 0, prep: 0, box: 0, w: null };   // w: each wheel's grip vs mu (two wheels in the grass, one in a puddle)
 
   // tire temperature (Phase 3B): the tread heats with the work its slip does (slip speed x force) and cools to the air,
   // faster when the car moves. Drag radials and slicks only really grip once they're hot (a burnout puts 100-150°F on
@@ -14969,7 +14969,12 @@ c11|Sauber-Mercedes 5.0 twin turbo V8 (Group C)|v8f|96.5x85|8.5|tt15|720@7000|60
   window.__grip = GRIP;
   // racing realism (2026-12-15). twist: how much of the motor's torque reaction the body takes on a solid-axle car (1 =
   // all of it, 0 = off); tdsHz: how fast the driveshaft twist builds (the shaft and mounts wind up)
-  const PHX = { twist: 1, tdsHz: 25, hands: 0.6, hdg: 1.5 };
+  const _bfd = [1, 1];
+  const PHX = { rl: 0.45, rlV: 2, twist: 1, tdsHz: 25, hands: 0.6, hdg: 1.5,
+    // the air right now (2026-12-15, phase 2; the air & altitude block keeps these current): rho = air density (kg/m³) for
+    // drag and downforce, k = oxygen vs the Fort Worth 86 °F rating air (other cars' motors breathe it too), tA = what a
+    // tire cools toward (between the air and the pavement), prepK = how a prepped strip bites at this track temperature
+    rho: 1.2, k: 1, tA: 30, prepK: 1, oth: 0 };
   window.__phx = PHX;
   function tireGripT(T, temp) {
     if (T.tT) { const x = (temp - T.tT) / T.tW; return clamp(1.06 - 0.11 * x * x, T.tLo, 1.06); }
@@ -14978,7 +14983,7 @@ c11|Sauber-Mercedes 5.0 twin turbo V8 (Group C)|v8f|96.5x85|8.5|tt15|720@7000|60
   function vdInit(V, u) {
     const st = { id: V.id, w: [0, 0, 0, 0], we: V.idle / RPM, g: 1, lock: false, ce: 0, zc: 0, th: 0, ph: 0, zcv: 0, thv: 0, phv: 0, absK: [1, 1, 1, 1], cut: false, vcut: false, shT: 0, hold: 0, ax: 0, ay: 0,
       Fz: [0, 0, 0, 0], kap: [0, 0, 0, 0], al: [0, 0, 0, 0], Te: 0, Tc: 0, rev: false, sync: false, lit: 0, tcK: 1,
-      fx: [0, 0, 0, 0], fy: [0, 0, 0, 0], tT: [TT_AMB, TT_AMB, TT_AMB, TT_AMB], wet: [0, 0, 0, 0], tK: [1, 1, 1, 1], tQ: [0, 0, 0, 0], revT: 0, lift: [0, 0, 0, 0], bar: 0, lch: 0 };
+      fx: [0, 0, 0, 0], fy: [0, 0, 0, 0], tT: [PHX.tA, PHX.tA, PHX.tA, PHX.tA], wet: [0, 0, 0, 0], tK: [1, 1, 1, 1], tQ: [0, 0, 0, 0], revT: 0, lift: [0, 0, 0, 0], bar: 0, lch: 0 };
     for (let i = 0; i < 4; i++) st.w[i] = u / V.R[i];
     if (Math.abs(u) > 1 && !V.ev) {   // rolling start: pick the gear the box would be in and lock it up
       let g = 1; for (let i = 0; i < V.auto.length; i++) { const rpm = u / V.R[2] * V.auto[i] * V.fd * RPM; if (rpm < V.red * 0.82) { g = i + 1; break; } }
@@ -15000,6 +15005,15 @@ c11|Sauber-Mercedes 5.0 twin turbo V8 (Group C)|v8f|96.5x85|8.5|tt15|720@7000|60
 
   // one physics call; I = { gas, brake, steer, hb, gb, nos, als }. Moves the car's velocity, yaw rate and drv.yaw;
   // drv.v is the forward speed. Callers pass whatever h they like: it's cut into steps of at most 1/240 s.
+  // another car's motor in this air (yours comes from the air block through ENGT.ak): a turbo's wastegate wins most of
+  // the loss back, a centrifugal blower some, a roots/screw blower a little, a naturally aspirated motor none
+  // the air on a time slip: what racers check before a pass
+  const airLine = window.__airLine = function () { try { const a = window.__air.airNow(); return `${a.F}°F · ${a.rh}% humidity · DA ${a.da.toLocaleString()} ft · track ${a.trkF}°F`; } catch (e) { return ''; } };
+  function vdAirK(V, P) {
+    if (V._akK === PHX.k) return V._ak;
+    const bk = V.E && V.E.em ? V.E.em.boostKind : P.turbo ? 'turbo' : null, sh = bk === 'turbo' ? 0.35 : bk === 'centri' ? 0.8 : bk ? 0.92 : 1;
+    V._akK = PHX.k; return (V._ak = 1 - (1 - PHX.k) * sh);
+  }
   function physStep(I, P, h) {
     const n = Math.max(1, Math.ceil(h / VD_H - 1e-6)), k = h / n;
     for (let i = 0; i < n; i++) vdStep(I, P, k);
@@ -15197,7 +15211,7 @@ c11|Sauber-Mercedes 5.0 twin turbo V8 (Group C)|v8f|96.5x85|8.5|tt15|720@7000|60
     if (V.ev) { const w = Math.max(30, Math.abs(st.we)), Tm = crankW / (0.3 * 1500); Te = alive ? (a > 0.01 ? a * Math.min(Tm, crankW / w) : -0.12 * Tm * Math.min(1, Math.abs(st.we) / 60)) : 0; }
     else {
       const tqm = !gb && st.g === 1 && P.tqm < 1 ? P.tqm + (1 - P.tqm) * clamp(ne / (0.6 * V.red), 0, 1) : 1;
-      Te = (a * tqAt(E, ne) * ks * boostK * tqm * nbk * (DMG.mute ? 1 : (ENGT.pk || 1) * (ENGT.ak || 1)) * (st.shT > 0 && !gb && mode === 'tc' ? 0.5 : 1) + Tn) * (st.tcE == null ? 1 : st.tcE) - (1 - a) * Tf;
+      Te = (a * tqAt(E, ne) * ks * boostK * tqm * nbk * (DMG.mute ? (PHX.oth && !V.ev ? vdAirK(V, P) : 1) : (ENGT.pk || 1) * (ENGT.ak || 1)) * (st.shT > 0 && !gb && mode === 'tc' ? 0.5 : 1) + Tn) * (st.tcE == null ? 1 : st.tcE) - (1 - a) * Tf;
     }
     st.Te = Te;
     // traction control (cars that came with it, unless you switch it off): it watches the driven wheels against the
@@ -15225,7 +15239,7 @@ c11|Sauber-Mercedes 5.0 twin turbo V8 (Group C)|v8f|96.5x85|8.5|tt15|720@7000|60
     // wheelie is just that, nothing scripted). Braking and front drive keep the dive geometry split at both ends.
     const geoR = acc ? Tx * asK : 0, geoX = acc ? 0 : Tx * asK;
     const rcF = V.m * (V.b / V.L) * ay0 * V.hrcF / V.tf, rcR = V.m * (V.a / V.L) * ay0 * V.hrcR / V.tr;
-    const liftF = 0.25 * RHO * V.clF * u2, liftR = 0.25 * RHO * V.clR * u2;
+    const liftF = 0.25 * PHX.rho * V.clF * u2, liftR = 0.25 * PHX.rho * V.clR * u2;
     // ---- the wheelie (2026-11-30, Kimari: "realistic wheelies, make em depend all on the physics"). Once both front tires
     // are off the road the whole car is a rigid body rotating about the rear contact patch: the push the rear tires are
     // making (the car's acceleration, a) tries to stand it up through the CG height, its weight pulls it back down through
@@ -15297,8 +15311,11 @@ c11|Sauber-Mercedes 5.0 twin turbo V8 (Group C)|v8f|96.5x85|8.5|tt15|720@7000|60
       _lng[i] = lng; _lat[i] = lat; const den = Math.max(Math.abs(lng), lngDen); _den[i] = den;
       // camber against the road changes with body roll; the outside tire wants a little negative
       const gam = V.cam[i] + (V.wy[i] > 0 ? -1 : 1) * st.ph * 57.3 * 0.5, fg = clamp(1 - 0.0035 * (gam + 1.2) ** 2, 0.85, 1.02), fl = clamp(1 - 0.005 * gam * gam, 0.88, 1);
-      const Fn = V.Fn[i], mu = V.mu[i] * SURF.mu * (SURF.prep ? (V.T[i].prep) : 1) * clamp(1 - 0.1 * (st.Fz[i] / Fn - 1), 0.75, 1.12) * (st.tK ? st.tK[i] : 1);
-      const kap = (st.w[i] * V.R[i] - lng) / den, tA = lat / Math.max(Math.abs(lng), latDen);
+      const Fn = V.Fn[i], mu = V.mu[i] * SURF.mu * (SURF.w ? SURF.w[i] : 1) * (SURF.prep ? V.T[i].prep * PHX.prepK : 1) * clamp(1 - 0.1 * (st.Fz[i] / Fn - 1), 0.75, 1.12) * (st.tK ? st.tK[i] : 1);
+      const kap = (st.w[i] * V.R[i] - lng) / den, tA0 = lat / Math.max(Math.abs(lng), latDen);
+      // relaxation length: the carcass has to roll a little way before a new slip angle is all the way into the contact
+      // patch, so side force builds over ~half a meter of travel (quick at speed, lazy in a parking lot), not instantly
+      const tAf = st.tAf || (st.tAf = [tA0, tA0, tA0, tA0]), tA = tAf[i] += (tA0 - tAf[i]) * Math.min(1, (Math.abs(lng) + PHX.rlV) * h / PHX.rl);
       const vs = Math.hypot(st.w[i] * V.R[i] - lng, lat); _vs[i] = vs;
       // cornering grip is degressive with load: the loaded outside tire gives back more than the light inside one gains,
       // so the end of the car that carries more of the roll (and the weight) lets go first, a little at a time (ky0 puts
@@ -15326,11 +15343,24 @@ c11|Sauber-Mercedes 5.0 twin turbo V8 (Group C)|v8f|96.5x85|8.5|tt15|720@7000|60
     } else st.escF = 0;
     // ---- brakes: pedal, bias, handbrake on the rears, line lock holds only the fronts, ABS where the car has it ----
     // (ABS dumps a wheel's pressure fast when it starts to lock and builds it back slowly, about 10-15 cycles a second)
+    if (!st.bT) st.bT = [PHX.tA, PHX.tA];
+    const bF0 = 450 + 90 * V.bLv, bFd = _bfd; for (let a = 0; a < 2; a++) bFd[a] = 1 - 0.4 * clamp((st.bT[a] - bF0) / 300, 0, 1);
+    st.bFd = Math.min(bFd[0], bFd[1]);
     for (let i = 0; i < 4; i++) {
       const front = i < 2; let T = brk * V.brakeTot * (front ? V.bias : 1 - V.bias) / 2 * V.R[i];
       if (lineLock && !front) T = 0; T += _esc[i]; if (I.hb && !front) T = Math.max(T, V.brakeTot * 0.5 * V.R[i]);
       if (V.abs && T > 0 && !(I.hb && !front) && Math.abs(u) > 2) { const sk = -st.kap[i] / V.T[i].kp; st.absK[i] = clamp(st.absK[i] + h * (sk > 1.25 ? -70 : sk > 0.9 ? 0 : 10), 0.05, 1); T *= st.absK[i]; } else st.absK[i] = 1;
-      _tb[i] = T;
+      _tb[i] = T * bFd[front ? 0 : 1];
+    }
+    // brake heat: every bit of speed the pads take off goes into the rotors (about 11 kJ per °C up front, 8 out back);
+    // air through the wheels cools them, faster the faster you go. Street pads start to fade past ~450°C (big brake
+    // kits hold out longer) and are down to ~60% bite at ~750°C, then come back as they cool.
+    {
+      const bT = st.bT, cool = 0.003 + 0.0006 * Math.abs(u);
+      for (let a = 0; a < 2; a++) {
+        const Q = _tb[a * 2] * Math.abs(st.w[a * 2]) + _tb[a * 2 + 1] * Math.abs(st.w[a * 2 + 1]), C = a ? 8000 : 11000;
+        bT[a] += h * (Q / C - cool * (bT[a] - PHX.tA));
+      }
     }
     if (tcOn) for (const [i, j] of D === 'A' ? [[0, 1], [2, 3]] : D === 'F' ? [[0, 1]] : [[2, 3]]) {
       const d = (st.w[i] * V.R[i] - st.w[j] * V.R[j]) * Math.sign(G); if (Math.abs(d) > 1) _tb[d > 0 ? i : j] += Math.min(1200, (Math.abs(d) - 1) * 220);
@@ -15446,12 +15476,12 @@ c11|Sauber-Mercedes 5.0 twin turbo V8 (Group C)|v8f|96.5x85|8.5|tt15|720@7000|60
       if (st.fx) { st.fx[i] = fxw; st.fy[i] = fyw; }
       if (st.tT) {   // the tread: heat in from the slip, out to the air; water rolls and spins off
         const sl = st.w[i] * V.R[i] - _lng[i], Q = Math.abs(fxw * sl) + (spd > 2 ? Math.abs(fyw * _lat[i]) : 0);
-        st.tQ[i] = Q; st.wJ = (st.wJ || 0) + h * Q; st.tT[i] += h * (Q - TT_COOL * (1 + 0.05 * Math.abs(u)) * (st.tT[i] - TT_AMB)) / TT_C;
+        st.tQ[i] = Q; st.wJ = (st.wJ || 0) + h * Q; st.tT[i] += h * (Q - TT_COOL * (1 + 0.05 * Math.abs(u)) * (st.tT[i] - PHX.tA)) / TT_C;
         if (SURF.box) st.wet[i] = 1; else if (st.wet[i] > 0) st.wet[i] = Math.max(0, st.wet[i] - h * (Math.abs(st.w[i] * V.R[i]) / 30 + Math.abs(sl) / 12));
         st.tK[i] = tireGripT(V.T[i], st.tT[i]) * (SURF.box ? 1 : 1 - 0.35 * st.wet[i]);
       }
     }
-    const roll = (V.crr + SURF.rr) * W * clamp(u / 0.5, -1, 1), air = 0.5 * RHO * V.cdA * u * Math.abs(u);
+    const roll = (V.crr + SURF.rr) * W * clamp(u / 0.5, -1, 1), air = 0.5 * PHX.rho * V.cdA * u * Math.abs(u) * (1 - (st.dr || 0));   // st.dr: the hole in the air behind a car ahead
     Fx -= roll + air + (st.wa > 0 && st.bar > 0 ? (V.wbar ? 0.03 : 0.55) * st.bar * Math.sign(u) : 0);   // bar wheels roll, a bumper scrapes
     let du = Fx / V.m, dv = Fy / V.m, dr = Mz / V.Iz;
     u += (du + r * v) * h; v += (dv - r * u) * h; r += dr * h;
@@ -17819,7 +17849,7 @@ c11|Sauber-Mercedes 5.0 twin turbo V8 (Group C)|v8f|96.5x85|8.5|tt15|720@7000|60
     const row = (a, b) => `<tr><td>${a}</td><td>${b}</td></tr>`, sp = name => T.split[name] ? T.split[name].t.toFixed(3) : '—', mph = name => T.split[name] ? (T.split[name].v * 2.237).toFixed(1) : '—';
     const el = T.q('slip'), k = dragPack(S.car); el.hidden = false;
     const hint = red ? '' : T.spinT > 0.25 ? `The tires spun for ${T.spinT.toFixed(2)}s. ${k ? 'Soften the rear compression, drop the rear tire pressure, soften the rear springs on the tuning laptop or add traction bars so it plants.' : 'A drag pack would hook it.'}` : T.maxW > 0.1 ? `Big wheelie (${Math.round(T.maxW * 57.3)}°) cost you time. Stiffen the front shock extension or rebound, or bolt on wheelie bars.` : T.split['60 ft'] ? 'It hooked clean.' : '';
-    el.innerHTML = `<h3>IRONLINE DRAGWAY · TIME SLIP</h3><table>${row('Lane', 'Left')}${row('R/T', red ? 'RED' : T.rt != null ? T.rt.toFixed(3) : '—')}${row('60 ft', sp('60 ft'))}${row('330 ft', sp('330 ft'))}${row('1/8 ET', sp('1/8 mile'))}${row('1/8 MPH', mph('1/8 mile'))}${row('1000 ft', sp('1000 ft'))}${row('1/4 ET', sp('1/4 mile'))}${row('1/4 MPH', mph('1/4 mile'))}
+    el.innerHTML = `<h3>IRONLINE DRAGWAY · TIME SLIP</h3><table>${row('Lane', 'Left')}${row('R/T', red ? 'RED' : T.rt != null ? T.rt.toFixed(3) : '—')}${row('60 ft', sp('60 ft'))}${row('330 ft', sp('330 ft'))}${row('1/8 ET', sp('1/8 mile'))}${row('1/8 MPH', mph('1/8 mile'))}${row('1000 ft', sp('1000 ft'))}${row('1/4 ET', sp('1/4 mile'))}${row('1/4 MPH', mph('1/4 mile'))}${airLine() ? row('Air', airLine()) : ''}
       ${opp ? row(`${opp.name} R/T`, T.ort.toFixed(3)) + row(`${opp.name} ET`, T.oet.toFixed(3)) : ''}</table>
       ${hint ? `<div class="hint">${hint}</div>` : ''}<div class="res">${res}${pb ? ' · new personal best' : ''}${rep ? ` · +${rep} rep` : ''}${cash ? ` · +${money(cash)}` : ''}</div>
       <button data-a="again">Run it back${opp ? ` (${money(T.wager)})` : ' ($40)'}</button><button data-a="back">Back to the lanes</button>`;
@@ -17865,7 +17895,8 @@ c11|Sauber-Mercedes 5.0 twin turbo V8 (Group C)|v8f|96.5x85|8.5|tt15|720@7000|60
     const mine = { yaw: drv.yaw, v: drv.v, steer: drv.steer, wa: WHEELIE.a };
     for (const k of TIRE_KEYS) { const t = TIRE[k]; TIRE[k] = st.t[k]; st.t[k] = t; }
     drv.yaw = 0; drv.v = st.v; drv.steer = 0; WHEELIE.a = 0;
-    DMG.mute++; try { physStep(I, P, h); } finally { DMG.mute--; }   // another car: its wear isn't yours
+    const sw = SURF.w; SURF.w = null;   // your wheels in the grass aren't theirs
+    DMG.mute++; PHX.oth++; try { physStep(I, P, h); } finally { DMG.mute--; PHX.oth--; SURF.w = sw; }   // another car: its wear isn't yours (it breathes the same air)
     st.v = drv.v; for (const k of TIRE_KEYS) { const t = TIRE[k]; TIRE[k] = st.t[k]; st.t[k] = t; }
     Object.assign(drv, { yaw: mine.yaw, v: mine.v, steer: mine.steer }); WHEELIE.a = mine.wa;
   }
@@ -32916,7 +32947,7 @@ body.yd-fight #stick,body.yd-fight #walkhint,body.yd-fight #prompt,body.yd-fight
   const rrHold = (A, vT) => { const e = vT - A.st.v; return { gas: clamp(0.08 + e * 0.24, 0, A.st.v < vT * 0.6 || e > 3 ? 0.85 : 0.55), brake: e < -1.2 && A.st.v > 3 ? clamp(-e * 0.14, 0, 0.45) : 0, steer: 0, hb: 0 }; };
   // one frame of their car in 1/240 s steps; feet(t) gives their pedals; split marks every 1/8 from the go
   function rrRun(A, dt, feet, T) {
-    const n = Math.max(1, Math.ceil(dt / (1 / 240) - 1e-6)), k = dt / n, V = A.P.veh;
+    const n = Math.max(1, Math.ceil(dt / (1 / 240) - 1e-6)), k = dt / n, V = A.P.veh, wm = window.__wxRoad ? window.__wxRoad() : 1;   // wet road for them too
     for (let i = 0; i < n; i++) {
       const tt = T.t - dt + (i + 1) * k, I2 = feet(tt);
       if (A.gb && V) {   // their hand on the shifter: clutch time, shift points by feel, now and then a missed gear
@@ -32936,7 +32967,7 @@ body.yd-fight #stick,body.yd-fight #walkhint,body.yd-fight #prompt,body.yd-fight
       }
       I2.nos = T.go != null && A.done == null && tt - T.go > A.rt + (A.P.veh && A.P.veh.drive === 'R' && T.v0 < 13 ? 0.9 : 0.15);   // a kit gets armed off the hit
       A.gas = I2.gas; A.brk = I2.brake || 0;
-      const f0 = A.s + A.fA; physAs(A.st, I2, A.P, k); A.st.v = Math.max(0, A.st.v); A.s += A.st.v * k; const f1 = A.s + A.fA;
+      const f0 = A.s + A.fA, m0 = SURF.mu; SURF.mu = wm; try { physAs(A.st, I2, A.P, k); } finally { SURF.mu = m0; } A.st.v = Math.max(0, A.st.v); A.s += A.st.v * k; const f1 = A.s + A.fA;
       if (T.go != null && A.done == null && T.finS != null && !A.jump) {
         A.top = Math.max(A.top, A.st.v); if (A.st.t.spin > 0.5) A.spinT += k;
         const sp = T.goS + (A.split.length + 1) * 201.17;
@@ -33011,7 +33042,15 @@ body.yd-fight #stick,body.yd-fight #walkhint,body.yd-fight #prompt,body.yd-fight
     const vT = T.v0 + (T.kind === 'net' && T.oF != null && T.ph === 'pace' ? clamp((T.oF - (rrS(T.C, drv.x, drv.z) + T.fA)) * 0.25, -1.2, 1.2) : 0), e = vT - drv.v;
     return Object.assign({}, I, { gas: clamp(0.08 + e * 0.24, 0, drv.v < T.v0 * 0.6 ? 0.8 : 0.55), brake: e < -1.2 && drv.v > 3 ? clamp(-e * 0.13, 0, 0.45) : 0, hb: 0 });
   }
+  // gap = their nose ahead of yours (m), dl = lane offset: f = your drag cut following, p = their cut when you're right on them
+  const RR_DRAFT = { max: 0.3, len: 13, car: 4.9, lane: 1.1, push: 0.05 }; window.__draft = RR_DRAFT;
+  function rrDraft(gap, dl) {
+    const D = RR_DRAFT, d = gap - D.car, w = clamp(1 - (Math.abs(dl) - D.lane) / 1.2, 0, 1);
+    if (gap <= D.car * 0.6 || w <= 0 || d > 70) return { f: 0, p: 0 };
+    return { f: D.max * Math.exp(-Math.max(0, d) / D.len) * w, p: d < 3 ? D.push * (1 - Math.max(0, d) / 3) * w : 0 };
+  }
   function rrClose(why) {
+    if (TIRE.vd) TIRE.vd.dr = 0;
     const T = RR.race; if (!T) { RR.on = false; ROLL.on = false; return; }
     if (RR.rep) rrReplayEnd();
     if (window.__drvIn === rrIn) window.__drvIn = null;
@@ -33054,6 +33093,9 @@ body.yd-fight #stick,body.yd-fight #walkhint,body.yd-fight #prompt,body.yd-fight
       rrPlace(A); if (A.m) { spinWheels(A.m, A.v * dt); A.m.rotation.z += (clamp(-A.st.t.ax * 0.004, -0.04, 0.04) - A.m.rotation.z) * Math.min(1, dt * 7); }
       oF = A.s + A.fA; oV = A.v;
     }
+    // drafting: tucked in behind them in the same lane the air is already moving, so less drag (about a quarter at a car length, gone by ~10 lengths);
+    // right on their bumper the one in front gets a little push too
+    if (A && !A._crk) { const ld = rrDraft(oF - front, latMe - A.lat), la = rrDraft(front - oF, latMe - A.lat); if (TIRE.vd) TIRE.vd.dr = ld.f + la.p; if (A.st.t && A.st.t.vd) A.st.t.vd.dr = la.f + ld.p; T.me.dr = Math.max(T.me.dr || 0, ld.f); }
     // ---- before the go ----
     if (pre && T.ph !== 'done') {
       // jumping it: a dig, rolling off the line; a roll you hold yourself, running away from the number or holding it floored
@@ -33272,6 +33314,7 @@ body.yd-fight #stick,body.yd-fight #walkhint,body.yd-fight #prompt,body.yd-fight
     const th = T.kind === 'net' ? (T.them || {}) : null, oRt = A ? A.rt : th && th.rt, oMph = A ? A.mph : th && th.mph, oSplit = A ? A.split : [], oTop = A ? A.top : null;
     const rows = [['Start', T.v0 > 0.5 ? mph(T.v0) : 'from a stop', T.v0 > 0.5 ? mph(T.v0) : 'from a stop'], ['Reaction', me.jump ? 'JUMPED' : f3(me.rt), A && A.jump ? 'JUMPED' : f3(oRt)]];
     for (let i = 0; i < Math.max(me.split.length, oSplit.length); i++) rows.push([`${['1/8', '1/4', '3/8', '1/2', '5/8', '3/4', '7/8'][i] || (i + 1) + '/8'} mile`, me.split[i] ? `${me.split[i][0].toFixed(3)} @${Math.round(me.split[i][1] * RR_MPH)}` : '—', oSplit[i] ? `${oSplit[i][0].toFixed(3)} @${Math.round(oSplit[i][1] * RR_MPH)}` : '—']);
+    const aL = window.__airLine ? window.__airLine() : ''; if (aL) rows.unshift(['Air', aL, '']);
     rows.push([`${rrDL(T.dist)}`, f3(me.done), f3(Rz.oT)], ['At the line', me.mph ? me.mph.toFixed(1) + ' mph' : '—', oMph ? (+oMph).toFixed(1) + ' mph' : '—'], ['Top speed', mph(me.top), oTop ? mph(oTop) : '—']);
     if (A && A.gb) rows.push(['Shifts', '—', `${A.shifts}${A.missed ? ` (${A.missed} missed)` : ''}`]);
     const hpM = carHp(S.car), hpO = A ? carHp(A.c) : null;
@@ -35148,23 +35191,34 @@ float wxN( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2
   }
 
   // ================= grip: wet pavement and off-road ground =================
-  // SURF.mu scales every tire's grip in the vehicle sim; SURF.rr adds rolling drag. Racing (the strip, roll races) is left alone.
+  // SURF.mu scales every tire's grip in the vehicle sim, SURF.w splits it per wheel (two wheels off in the grass), SURF.rr adds
+  // rolling drag. The prepped strip is left alone; roll races and pulls run in the weather like everything else, the racers too.
+  const WXW = [[1.4, 0.8], [1.4, -0.8], [-1.4, 0.8], [-1.4, -0.8]], _wxw = [1, 1, 1, 1];
+  const wxRoad = () => WX.on ? 1 - WX.wet * (0.2 + WX.storm * 0.08) : 1;
+  window.__wxRoad = wxRoad;
   function wxGrip() {
     if (!WX.on || !S || !S.car) return null;
-    const YB = window.__yb; if (YB && (YB.surf && YB.built && YB.surf(drv.x, drv.z)) || YB && YB.rr && (YB.rr.race || YB.rr.pull || YB.rr.rep)) return null;
-    const st = window.__st, onRoad = st && st.onRoad ? st.onRoad(drv.x, drv.z) : true;
-    const E = window.__env, gk = !onRoad && E && E.debug && E.debug.groundKind ? E.debug.groundKind(drv.x, drv.z) : 0;
-    let mu = 1, rr = 0;
-    if (gk) { mu = lerp(0.68, 0.5, WX.wet); rr = 0.022 + WX.wet * 0.012; WX.surf = 'grass'; }
-    else { mu = 1 - WX.wet * (0.2 + WX.storm * 0.08); WX.surf = WX.wet > 0.2 ? 'wet' : 'dry'; }
-    return mu < 0.999 || rr > 0 ? [mu, rr] : null;
+    const YB = window.__yb; if (YB && YB.surf && YB.built && YB.surf(drv.x, drv.z)) return null;
+    const st = window.__st, E = window.__env, gkf = E && E.debug && E.debug.groundKind, road = wxRoad(), grass = lerp(0.68, 0.5, WX.wet);
+    const sy = Math.sin(drv.yaw), cy = Math.cos(drv.yaw);
+    let sum = 0, off = 0;
+    for (let i = 0; i < 4; i++) {
+      const x = drv.x - sy * WXW[i][0] - cy * WXW[i][1], z = drv.z - cy * WXW[i][0] + sy * WXW[i][1];
+      const on = st && st.onRoad ? st.onRoad(x, z) : true, g = !on && gkf ? gkf(x, z) : 0;
+      _wxw[i] = g ? grass : road; if (g) off++; sum += _wxw[i];
+    }
+    const mu = sum / 4, rr = off * (0.022 + WX.wet * 0.012) / 4;
+    WX.surf = off >= 2 ? 'grass' : WX.wet > 0.2 ? 'wet' : 'dry';
+    if (mu >= 0.999 && rr <= 0) return null;
+    for (let i = 0; i < 4; i++) _wxw[i] /= mu;
+    return [mu, rr, off && off < 4 ? _wxw : null];
   }
   const _wxStepDrive = stepDrive;
   stepDrive = window.__lagw('stepDrive.wx', function (dt) {
     let g = null; try { g = wxGrip(); } catch (e) { g = null; }
     if (!g) return _wxStepDrive.apply(this, arguments);
-    const m0 = SURF.mu, r0 = SURF.rr; SURF.mu = g[0]; SURF.rr = g[1]; WX.mu = g[0];
-    try { return _wxStepDrive.apply(this, arguments); } finally { SURF.mu = m0; SURF.rr = r0; }
+    const m0 = SURF.mu, r0 = SURF.rr, w0 = SURF.w; SURF.mu = g[0]; SURF.rr = g[1]; SURF.w = g[2]; WX.mu = g[0];
+    try { return _wxStepDrive.apply(this, arguments); } finally { SURF.mu = m0; SURF.rr = r0; SURF.w = w0; }
   });
 
   // ================= wiring =================
@@ -38015,7 +38069,9 @@ ${Rd.warn.concat(mxWarn(D, Rd, Sd), Rd.fiH && Rd.fiH.kind !== 'turbo' && Sd.disp
     const L = AIR_LOC[id] || AIR_LOC.tx, T = (L.T[tn] != null ? L.T[tn] : L.T.day) - 4 * rain, pv = L.pv + 1.2 * rain, P = airPat(L.ft), Pd = P - pv;
     const rh = Math.round(Math.min(98, pv / (0.6108 * Math.exp(17.27 * T / (T + 237.3))) * 100)), TK = T + 273.15;
     const rho = (Pd * 1000) / (287.05 * TK) + (pv * 1000) / (461.5 * TK), da = Math.round(145442.16 * (1 - Math.pow(rho / 1.225, 0.234969)) / 50) * 50;
-    return { id, city: L.city, ft: L.ft, T, F: Math.round(T * 9 / 5 + 32), rh, P, Pd, da, k: (Pd / AIR_REF.Pd) * Math.sqrt(AIR_REF.TK / TK) };
+    // the pavement: the sun bakes it well past the air by day, a little at sunset, it's near the air at night; rain cools it
+    const trk = T + ({ day: 17, sunset: 7, night: 2 }[tn] != null ? { day: 17, sunset: 7, night: 2 }[tn] : 10) * (1 - 0.8 * rain);
+    return { id, city: L.city, ft: L.ft, T, F: Math.round(T * 9 / 5 + 32), rh, P, Pd, da, rho, trk, trkF: Math.round(trk * 9 / 5 + 32), k: (Pd / AIR_REF.Pd) * Math.sqrt(AIR_REF.TK / TK) };
   }
   const AIR_REF = (() => { const Pd = airPat(650) - 1.6; return { Pd, TK: 303.15 }; })();   // the rating air: Fort Worth at 86 °F
   function airWhere() {
@@ -38031,9 +38087,17 @@ ${Rd.warn.concat(mxWarn(D, Rd, Sd), Rd.fiH && Rd.fiH.kind !== 'turbo' && Sd.disp
   const _airTemp = stepEngTemp;
   stepEngTemp = function (dt, c) {
     const r = _airTemp.apply(this, arguments);
-    try { AIR.t += dt || 0; if (AIR.t >= 1 || !AIR.cur) { AIR.t = 0; AIR.cur = airNow(); } ENGT.ak = c && !isEV(c) && engDefOf(c) ? airEffOf(engOf(c), AIR.cur.k) : 1; } catch (e) { ENGT.ak = 1; }
+    try { AIR.t += dt || 0; if (AIR.t >= 1 || !AIR.cur) { AIR.t = 0; AIR.cur = airNow(); airPhx(AIR.cur); } ENGT.ak = c && !isEV(c) && engDefOf(c) ? airEffOf(engOf(c), AIR.cur.k) : 1; } catch (e) { ENGT.ak = 1; }
     return r;
   };
+  // (2026-12-15, racing realism phase 2) the same air for the car physics: drag and downforce by its density, other cars'
+  // motors by its oxygen, tires warm up or cool off toward the air and the pavement, and a prepped strip bites best around
+  // 90-115 °F of track temperature (hot glue goes greasy past it, a cold track never gets sticky)
+  function airPhx(a) {
+    const PHX = window.__phx; if (!a || !PHX) return;
+    PHX.rho = a.rho; PHX.k = a.k; PHX.tA = (a.T + a.trk) / 2;
+    const tf = a.trkF; PHX.prepK = tf > 115 ? Math.max(0.86, 1 - (tf - 115) * 0.0035) : tf < 75 ? Math.max(0.9, 1 - (75 - tf) * 0.004) : 1;
+  }
   // the dyno cell breathes the same air as the street outside it
   const _airDy = dyAir;
   dyAir = function () { try { const a = airNow(); return { T: a.T, Pd: Math.round(a.Pd * 10) / 10, rh: a.rh }; } catch (e) { return _airDy(); } };
@@ -45465,6 +45529,115 @@ vec4 vinTx( vec2 uv ) { vec4 t = texture2D( vinA, uv ); vec3 c = t.rgb / max( t.
   }
   window.__vin = { VIN, VIN_SH, VIN_PRE, VIN_FIN, VIN_TEX, VIN_BOX, VIN_LIVE, vinOpen, vinClose, vinAct, vinSlide, vinView, vinRender, vinApply, vinClean, vinPack, vinUnpack, vinCost, vinHit, vinPick, vinGC, vinNew, vinText, vinAdd, vinRetext, vinSize };
   // ==== vinyl editor (end) ====
+  // ==== paint finishes (begin) ====
+  // Real paint finishes (2026-12-16, Kimari: "paint finishes: candy, flake, chameleon, matte and chrome wraps"). Each car keeps
+  // its color in c.color; c.fin is the finish and c.fc2 the second color some finishes use (pearl tint, flake color, the color a
+  // chameleon shifts to). The look is done on the car's own paint material: the finish sets metalness / roughness / clear coat,
+  // and a small shader adds what a material alone can't: color that changes with the viewing angle (pearl, chameleon), candy
+  // depth (dark and rich where you look across the paint, bright where you look straight at it) and flakes that catch the light
+  // under a smooth clear coat. Flakes fade out with distance so they never shimmer on a phone. One shader for every finish.
+  const PFN = {
+    gloss: { id: 0, n: 'Gloss', ic: '✨', s: 'Solid color, wet clear coat', add: 0, m: null, r: null, cc: 1, ccr: 0.03 },
+    metallic: { id: 1, n: 'Metallic', ic: '🔩', s: 'Fine metal flake under the clear', add: 400, m: 0.55, r: 0.36, cc: 1, ccr: 0.03, fd: 420, fa: 0.22, ff: 6 },
+    pearl: { id: 2, n: 'Pearl', ic: '🦪', s: 'Soft glow that turns a second tint at the edges', add: 900, m: 0.3, r: 0.3, cc: 1, ccr: 0.03, fd: 600, fa: 0.12, ff: 4, two: 'Pearl tint' },
+    candy: { id: 3, n: 'Candy', ic: '🍬', s: 'Tinted clear over a silver base: glows in the sun, deep in the shade', add: 2500, m: 0.72, r: 0.26, cc: 1, ccr: 0.02, fd: 420, fa: 0.2, ff: 6 },
+    flake: { id: 4, n: 'Metal flake', ic: '🎆', s: 'Big bass-boat flake that sparkles in the light', add: 1800, m: 0.6, r: 0.34, cc: 1, ccr: 0.02, fd: 240, fa: 0.34, ff: 12, two: 'Flake color' },
+    chameleon: { id: 5, n: 'Chameleon', ic: '🦎', s: 'Color shift: changes color as you walk around it', add: 3500, m: 0.5, r: 0.3, cc: 1, ccr: 0.03, fd: 600, fa: 0.12, ff: 4, two: 'Shifts to' },
+    satin: { id: 6, n: 'Satin', ic: '🌗', s: 'Low sheen, soft clear coat', add: 300, m: null, r: 0.45, cc: 0.4, ccr: 0.38 },
+    matte: { id: 7, n: 'Matte', ic: '🌑', s: 'Flat, no shine at all', add: 500, m: null, r: 0.72, cc: 0, ccr: 0.8 },
+    chrome: { id: 8, n: 'Chrome wrap', ic: '🪞', s: 'Mirror vinyl wrap', add: 4500, m: 1, r: 0.025, cc: 0, ccr: 0.1 },
+  };
+  const PFN_ORDER = ['gloss', 'metallic', 'pearl', 'candy', 'flake', 'chameleon', 'satin', 'matte', 'chrome'];
+  const PF_TWO = {
+    pearl: [['White pearl', '#f4f6ff'], ['Gold pearl', '#ffd27a'], ['Blue pearl', '#7ab0ff'], ['Pink pearl', '#ff9ad5'], ['Green pearl', '#9affc0'], ['Purple pearl', '#c39aff']],
+    flake: [['Silver flake', '#e8e8ea'], ['Gold flake', '#e6b84a'], ['Copper flake', '#d27a3a'], ['Blue flake', '#5a8cff'], ['Red flake', '#ff3a3a'], ['Green flake', '#3aff8a']],
+    chameleon: [['to Purple', '#6a2cff'], ['to Green', '#19c37a'], ['to Teal', '#13c2c2'], ['to Gold', '#d4a017'], ['to Blue', '#1f4fff'], ['to Red', '#c4142a'], ['to Orange', '#ff7a1a']],
+  };
+  // candy and chrome come in their own colors (a candy is a tinted clear, so it's always a rich color)
+  const PF_COLORS = {
+    candy: [['Candy apple red', '#a3000f'], ['Candy brandywine', '#5a0712'], ['Candy tangerine', '#d24a00'], ['Candy gold', '#b07a05'], ['Candy lime', '#3f9a0a'], ['Candy emerald', '#056b3a'], ['Candy teal', '#04707a'], ['Candy cobalt', '#0b2fa8'], ['Candy purple', '#4a0b8c'], ['Candy pink', '#c4105a'], ['Candy root beer', '#3a1606'], ['Candy black cherry', '#2a020a']],
+    chrome: [['Mirror chrome', '#e9ebee'], ['Black chrome', '#2a2c30'], ['Gold chrome', '#e2b04a'], ['Rose gold chrome', '#e8a08a'], ['Blue chrome', '#3a6cff'], ['Red chrome', '#d0202a'], ['Purple chrome', '#8a3cff'], ['Green chrome', '#1fbf5a'], ['Teal chrome', '#1ab8b0'], ['Pink chrome', '#ff5aa8']],
+  };
+  const pfOf = c => { if (!c) return 'gloss'; const f = c.fin; if (f && PFN[f] && f !== 'gloss') { if ((f === 'matte' || f === 'satin') && !c.matte) return 'gloss'; return f; } return c.matte ? 'matte' : 'gloss'; };
+  const pf2Of = (c, f) => { const L = PF_TWO[f]; if (!L) return null; return L.some(x => x[1] === c.fc2) ? c.fc2 : L[0][1]; };
+  const PF_U = new WeakMap();
+  function pfShader(mat) {
+    let U = PF_U.get(mat); if (U) return U;
+    U = { pfId: { value: 0 }, pfC2: { value: new THREE.Color(1, 1, 1) }, pfFd: { value: 400 }, pfFa: { value: 0 }, pfFf: { value: 6 } }; PF_U.set(mat, U);
+    const ob = mat.onBeforeCompile, ok = mat.customProgramCacheKey;
+    mat.onBeforeCompile = function (sh, r) {
+      if (ob) ob.call(this, sh, r);
+      Object.assign(sh.uniforms, U);
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vPfP;').replace('#include <begin_vertex>', '#include <begin_vertex>\n  vPfP = position;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+uniform float pfId; uniform vec3 pfC2; uniform float pfFd; uniform float pfFa; uniform float pfFf; varying vec3 vPfP;
+vec3 pfHash( vec3 c ) { return fract( sin( vec3( dot( c, vec3( 127.1, 311.7, 74.7 ) ), dot( c, vec3( 269.5, 183.3, 246.1 ) ), dot( c, vec3( 113.5, 271.9, 124.6 ) ) ) ) * 43758.5453 ); }
+float pfLum( vec3 c ) { return dot( c, vec3( 0.2126, 0.7152, 0.0722 ) ); }`)
+        .replace('#include <map_fragment>', `{
+  #ifdef FLAT_SHADED
+  vec3 pfN = normalize( cross( dFdx( vViewPosition ), dFdy( vViewPosition ) ) );
+  #else
+  vec3 pfN = normalize( vNormal ) * ( gl_FrontFacing ? 1.0 : -1.0 );
+  #endif
+  float pfNV = clamp( dot( pfN, normalize( vViewPosition ) ), 0.0, 1.0 ), pfE = 1.0 - pfNV;
+  vec3 b = diffuseColor.rgb;
+  if ( pfId > 1.5 && pfId < 2.5 ) { float t = pow( pfE, 1.15 ); diffuseColor.rgb = mix( b * ( 1.0 + 0.15 * pfNV ), b * 0.45 + pfC2 * 0.7 * max( pfLum( b ) * 1.8, 0.3 ), t ); }
+  else if ( pfId > 2.5 && pfId < 3.5 ) { vec3 d = pow( max( b, vec3( 1e-4 ) ), vec3( 0.8 + 2.2 * pfE ) ); diffuseColor.rgb = d * ( 0.75 + 0.7 * pow( pfNV, 4.0 ) ); }
+  else if ( pfId > 4.5 && pfId < 5.5 ) { float t = smoothstep( 0.22, 0.85, pfE ); vec3 m = mix( b, pfC2, t ); float lw = mix( pfLum( b ), pfLum( pfC2 ), t ); vec3 mid = normalize( b + pfC2 + 1e-3 ) * length( mix( b, pfC2, 0.5 ) ) * 1.25; m = mix( m, mid, 0.6 * ( 1.0 - abs( 2.0 * t - 1.0 ) ) ); diffuseColor.rgb = m * ( lw / max( pfLum( m ), 1e-3 ) ); }
+  if ( pfFa > 0.0 && pfId > 3.5 && pfId < 4.5 ) { vec3 h = pfHash( floor( vPfP * pfFd ) ); float fade = clamp( 1.0 - length( vViewPosition ) / pfFf, 0.0, 1.0 ); diffuseColor.rgb = mix( diffuseColor.rgb, pfC2, 0.3 * step( 0.82, h.x ) * fade ); }
+}
+#include <map_fragment>`)
+        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+  if ( pfFa > 0.0 ) { vec3 h = pfHash( floor( vPfP * pfFd ) ) * 2.0 - 1.0; float fade = clamp( 1.0 - length( vViewPosition ) / pfFf, 0.0, 1.0 ); normal = normalize( normal + h * pfFa * fade ); }`);
+    };
+    mat.customProgramCacheKey = function () { return (ok ? ok.call(this) : '') + '|pfin1'; };
+    mat.needsUpdate = true;
+    return U;
+  }
+  function pfinApply(P, c) {
+    if (!P || !P.isMeshPhysicalMaterial) return; const f = pfOf(c), F = PFN[f];
+    if (P.userData.r0 == null) P.userData.r0 = P.roughness; if (P.userData.m0 == null) P.userData.m0 = P.metalness;
+    P.metalness = F.m == null ? P.userData.m0 : F.m; P.roughness = F.r == null ? P.userData.r0 : F.r; P.clearcoat = F.cc; P.clearcoatRoughness = F.ccr;
+    let U = PF_U.get(P); if (!U && f === 'gloss') return;   // plain gloss never needs the shader
+    U = pfShader(P); U.pfId.value = F.id; U.pfFa.value = F.fa || 0; U.pfFd.value = F.fd || 400; U.pfFf.value = (F.ff || 6) * (phone ? 0.7 : 1);
+    const two = pf2Of(c, f); U.pfC2.value.copy(lin(two || '#ffffff'));
+  }
+  const _pfLook = applyLook;
+  applyLook = function (m, c) {
+    const r = _pfLook.apply(this, arguments);
+    try { const U = m && m.userData; if (U && U.paint && c) pfinApply(U.paint, c); } catch (e) { console.warn('paint finish: ' + e.message); }
+    return r;
+  };
+
+  // ---- the Respray page in the custom bay: pick a finish, then a second color if it takes one, then the color ----
+  const pfSet = (x, f, hex, two) => { x.color = hex; x.fin = f; x.matte = f === 'matte' || f === 'satin'; if (two) x.fc2 = two; else delete x.fc2; };
+  ksPaint = function () {
+    const c = S.car, rate = ksRate(), rows = [], cur = pfOf(c);
+    const f = KS.pfin && PFN[KS.pfin] ? KS.pfin : cur, F = PFN[f], two = PF_TWO[f] ? (KS.pf2 && PF_TWO[f].some(x => x[1] === KS.pf2) ? KS.pf2 : pf2Of(c, f)) : null;
+    for (const k of PFN_ORDER) { const G = PFN[k]; rows.push({ ic: G.ic, t: G.n, s: G.s + (G.add ? ` (+${money(Math.round(G.add * rate))})` : ''), on: k === f, stay: true, pick: () => { KS.pfin = k; KS.pf2 = null; }, pv: P => { P.fin = k; P.matte = k === 'matte' || k === 'satin'; if (PF_COLORS[k]) P.color = PF_COLORS[k][0][1]; if (PF_TWO[k]) P.fc2 = pf2Of(c, k); } }); }
+    if (two) for (const [n, hex] of PF_TWO[f]) rows.push({ sw: hex, t: F.two + ': ' + n, s: 'Then pick the color below', on: hex === two, stay: true, pick: () => { KS.pf2 = hex; }, pv: P => { P.fin = f; P.fc2 = hex; P.matte = false; } });
+    let list = PF_COLORS[f];
+    if (!list) { list = []; try { const L = MENUS.paint({ name: '', rate: 1 }).rows; for (const r of L) { if (!r.sw) break; list.push([r.t, r.sw]); } } catch (e) { list = PAINTS.slice(); } }
+    const price = Math.round((1500 + F.add) * rate);
+    for (const [n, hex] of list) {
+      const on = c.color === hex && cur === f && (!two || c.fc2 === two);
+      rows.push({ sw: hex, t: n, s: F.n + (two ? ' · ' + (PF_TWO[f].find(x => x[1] === two) || [''])[0] : ''), price, on, what: `${F.n} paint: ${n}`, fx: x => pfSet(x, f, hex, two) });
+    }
+    return { title: 'Respray', sub: `${F.n} · ${f === 'chrome' ? 'full vinyl wrap' : '2 coats + clear'} · tap to see it on your car`, cam: 'paint', rows, keep: 2 };
+  };
+  const _pfHome = ksHome;
+  ksHome = function () {
+    const o = _pfHome.apply(this, arguments); KS.pfin = null; KS.pf2 = null;
+    try { const c = S.car, r = o && o.rows && o.rows.find(x => x.t === 'Respray'); if (c && r) { r.go = ksPaint; r.s = `${PFN[pfOf(c)].n} · candy, pearl, flake, chameleon, chrome`; } } catch (e) {}
+    return o;
+  };
+
+  // ---- online: other players see your finish (b.pf = [finish, second color]) ----
+  const _pfMy = myBuild, _pfClean = cleanBuild;
+  myBuild = function () { const b = _pfMy(), c = S.car; if (b && c) { const f = pfOf(c); if (f !== 'gloss') b.pf = [f, pf2Of(c, f) || '']; } return b; };
+  cleanBuild = function (b) { const o = _pfClean(b); if (o && b && Array.isArray(b.pf) && PFN[b.pf[0]]) { o.fin = b.pf[0]; o.matte = o.fin === 'matte' || o.fin === 'satin'; if (typeof b.pf[1] === 'string' && /^#[0-9a-fA-F]{6}$/.test(b.pf[1])) o.fc2 = b.pf[1]; } return o; };
+  window.__pf = { PFN, PFN_ORDER, PF_TWO, PF_COLORS, pfOf, pf2Of, pfinApply, pfShader, pfSet, U: m => PF_U.get(m) };
+  // ==== paint finishes (end) ====
   // ---------- assemble ----------
   const NIGHT_ONLY = [], LAMP_HEADS = [];
   const SHADOW_MATS = new Set(['plain', 'house', 'roof', 'store', 'facade', 'glass']);
@@ -60117,7 +60290,7 @@ body.phoning #lopill,body.creating #lopill{display:none}
   // haven't seen yet. While playing: checks patch-notes.json on the server, and when a newer update is out, a banner offers to save
   // and reload into it. Phone → Settings → Patch notes shows them all. Test hook window.__pn.
   (function () {
-    const PN_LOCAL = /*PN_DATA*/[{"id": "2026-12-16.1", "date": "Dec 16, 2026", "title": "New car: real Charger Hellcat Widebody", "items": ["🚗 The 2020 Dodge Charger SRT Hellcat Widebody is rebuilt from scratch as a real model. The old blocky one is gone, and Hellcat Chargers are back in traffic, parked around town, at meets and in the shops.", "Real size: 5.10 m long, 1.99 m wide over the bolt-on flares, 3.05 m wheelbase, on 20 in. wheels with 305 tires all around.", "Charger looks: the scalloped doors, slim LED headlamps with the light-ring DRL (they sweep on when you start it), the Hellcat Air Catcher in the driver's headlamp, SRT grille, big lower grille and brake ducts, Hellcat hood with the center scoop and two heat extractors.", "Racetrack LED taillight across the back, sequential turn signals, reverse lights, round exhaust tips and a lip spoiler. High beams work too.", "All four doors, the hood and the trunk open. Inside: SRT seats, rear bench, dash with working gauges, a steering wheel that turns, door cards and speakers. The supercharged 6.2 HEMI sits in the bay, and the 392 swap is still there.", "Dodge colors are in the paint booth for it. Trunk subs and door speakers fit like before. Old saves keep their Hellcat."]}, {"id": "2026-12-15.5", "date": "Dec 15, 2026", "title": "Racing physics: launch torque twist", "items": ["🏁 Solid rear axle cars launch like the real thing. On a hard hit the driveshaft twists the rear end, so the right rear tire gets light and the left one digs in. With an open rear, the right rear is the one that spins.", "The motor twists the body the other way, so the left front comes up first. Big power cars lean and can pull a crooked, three-wheel wheelstand.", "This is for cars with a solid rear axle: Caprice, Nova, Chevelle, Impala SS, Crown Vic, Fox and S197 Mustangs, older Camaros and Firebirds, Grand National, and pickups and body-on-frame SUVs. Cars with independent rear suspension (Hellcat, new Mustang, Camaro, Corvette and others) launch the same as before.", "New drag pack tune: Right-rear preload (needs the adjustable drag shocks). It puts weight on the left front and right rear to square the car up. Shops set it at 100 lb. Run none and the car leans and moves over. Run too much and it pushes the other way.", "Your hands keep the car in the groove: a solid-axle car leans off line on the hit and you steer it back a little at a time, so it doesn't drift across the lane when you're not touching the wheel."]}, {"id": "2026-12-15.4", "date": "Dec 15, 2026", "title": "Chains fit right", "items": ["⛓️ Chains hang like real chains now: they sit at the base of your neck, lie on your collarbones and fall down your chest instead of sticking out stiff in front of you or climbing up your neck.", "Every chain is draped on your actual shirt and body, so it fits every top (tees, tanks, jackets, crop tops, and under the hood on hoodies) and every body type, build and muscle setting.", "Chain length is real now: a 20 inch sits at the collarbone, 24 to 30 inch chains hang down the chest, and pendants pull the front into a V.", "Stacked chains layer under each other, and friends online see your chains fit the same way."]}, {"id": "2026-12-15.3", "date": "Dec 15, 2026", "title": "Major graphics update: realism", "items": ["🔥 Graphics overhaul: your eyes adjust now. Pull into a dark spot and it slowly opens up, look toward a bright sky and it closes down, just like real life.", "Your car's paint and glass reflect the real street around you (the houses, trees, poles and lights), not just the sky. On Ultra, and on High on a computer.", "House and store windows are real glass now: they shine and reflect the sky by day.", "Sharper picture on phones, a real camera lens look at the corners on Ultra, and grass that grows out of the lawn instead of floating on it.", "🎨 New vinyl editor in the custom bay: layer stripes, shapes, flames, our logos and your own text on any side of your car, in gloss, matte, satin, chrome, metallic or carbon. Drag, pinch and twist right on the car, mirror to the other side, and other players see your wrap online.", "🌃 New Night Garage: pull into a garage you own and your cars sit under real neon on a mirror-shine epoxy floor. Pick the neon color, flip the shop lights or your car's lights, snap a pic, and drive out in any of them.", "💡 Headlights and taillights look real now: glowing lenses, low and high beams that light the road, brighter brake lights and a third brake light, reverse lamps, light shafts and streaks on wet roads, halogen/HID/LED bulbs you can pick in the Car panel, and every car on the road (and other players) uses them.", "Phones stay smooth: the heavy extras turn off on Low, and Settings → Graphics still picks Auto, Ultra, High or Low."]}, {"id": "2026-12-15.2", "date": "Dec 15, 2026", "title": "Fewer iPhone crashes", "items": ["Fixed the main cause of the \"A problem repeatedly occurred\" crash on iPhone: the game kept old rims, parts and car models in memory after you were done with them. It now cleans them up as you play.", "Loading the city uses a lot less memory, so the game is less likely to crash while it opens.", "Trying rims and parts in the custom bay no longer piles up memory each time you preview something.", "When your phone is running low on memory, the game frees unused cars and pictures early and lowers the sharpness a little until things settle.", "If the game ever does crash, it now sends a crash report next time you open it, so we can see what happened and fix it."]}, {"id": "2026-12-15.1", "date": "Dec 15, 2026", "title": "Tire wrinkle on launches", "items": ["Drag slicks, drag radials and no-prep radials now wrinkle their sidewalls when you launch. The rim turns before the tread does, the sidewall twists, and it folds into wrinkles. The lettering on the tire bends with it.", "It all comes from the car's physics: how hard the tire is really pushing, how much air is in it (Tuning laptop rear psi), how tall the sidewall is and what kind of tire it is. Low-psi slicks wrinkle the most. Radials wrinkle less. Street tires never do.", "On a hard hit the sidewall rings a few times (tire shake), then the wrinkles let go as the tire picks up speed, usually by about 30 feet.", "The sidewall also squats down by the ground with the weight on it, more with less air.", "Other players on your server see your tires wrinkle too, and the AI racers' tires wrinkle the same way."]}, {"id": "2026-12-12.1", "date": "Dec 12, 2026", "title": "Android: no more pop-up menu when you hold Gas", "items": ["On Android phones (like Pixel), holding Gas, Brake, steering, E-brake, NOS or any hold button no longer pops up the browser menu (Back, Reload, Print, Share). The pedal stays held as long as your thumb is on it.", "Holding your finger on the game screen to look around doesn't open that menu either.", "Text boxes still let you long-press to paste, and you can still long-press a photo in photo mode to save it."]}, {"id": "2026-12-11.4", "date": "Dec 11, 2026", "title": "No more invisible walls", "items": ["Houses: you only bump into the house itself now. Side yards, driveways and back yards are open to walk through, and porch posts, rails, fences, AC units, trash bins, chimneys and mailboxes block you like they look.", "Modern houses lost the big invisible box around their whole lot.", "Banks, Vega Kustoms and the rim shops: the solid block over the whole lot is gone. You can walk the parking lot and drive-thru right up to the doors.", "Empty parking spots don't block you anymore: no invisible cars where a car was stolen, where cars were cleared for a car meet, or where a car was taken out of the road.", "Water towers: walk right under the tank between the legs. Gas station canopy posts are solid now.", "Race cars in the Yello Belly pits now block you at their real size instead of a small box in the middle."]}, {"id": "2026-12-11.3", "date": "Dec 11, 2026", "title": "Only real cars on the streets", "items": ["Every parked car, highway car, AI driver, car meet, street racer, gang car, city call and cop car is now one of the real detailed models: Mustang, Nova, Challenger, G-Wagon, Maybach, M5, Trackhawk, Copperhead, C7 Z06 and Stinger.", "The 8 early blocky builds (Caprice, Hellcat Charger, Camaro, F-150, C8, TRX, Scat Pack Charger, Tahoe) are off the streets and off Marketplace and the dealers. Each one comes back once it's rebuilt as a real model.", "If you already own one of them, it still works. The cheap box Chevy at Rusty's and in the story stays for now.", "Cops now run real models too: Challenger pursuit cars, Grand Cherokee units and slicktop interceptors."]}, {"id": "2026-12-11.2", "date": "Dec 11, 2026", "title": "Wheel fitment", "items": ["New in the custom bay: Wheel fitment. Slide your rim size, tire height and tire width up or down by scale, on any wheels: factory, forged rims or drag packs.", "Push the front and rear axles out (spacers, then a wide axle and arms) so big tires sit outside the fenders instead of glitching through them.", "The bay checks the fit live and tells you if the tires hit the fenders. Auto fit can push the wheels out or size the tires down until they clear.", "It all drives for real: taller tires gear longer and sit the car higher, wider tires grip a little more and weigh more, and a wider track rolls less in the turns.", "Other players on your server see your fitment too."]}, {"id": "2026-12-11.1", "date": "Dec 11, 2026", "title": "Steal cars", "items": ["Walk up to any parked car on the street and tap Steal it (T, or X on a controller). You break the window and hotwire it in a few seconds. Some cars have alarms.", "Walk up on a car driving through the hood and the driver stops. Tap Carjack to pull them out and take it. With your gun out, they don't argue.", "Your own car stays parked right where you left it. Walk back to it and get in whenever you want.", "Stolen cars are hot. Witnesses and the owner call 911, and once it's reported the plate comes back stolen to any cop who runs it. Get caught and it's UUMV, robbery, or aggravated robbery if you had your gun out.", "Take a hot car to Marchetti Salvage to chop it for cash, or pay for a new VIN and plates and keep it for good."]}, {"id": "2026-12-08.2", "date": "Dec 8, 2026", "title": "Launch control fixed + 2-step turbo spool", "items": ["Launch control holds every car, automatic or manual, at whatever rpm you set. The car won't creep or take off until you tap LAUNCH.", "Automatics can now launch above converter stall: set 4,500 or 6,000 and it sits right there.", "Turbo cars on launch control run a 2-step: the turbo spools hard on the limiter, you leave with boost, and the pipes crackle and shoot flames."]}, {"id": "2026-12-08.1", "date": "Dec 8, 2026", "title": "Patch notes in the game", "items": ["A What's new card pops up the first time you open the game after an update.", "If an update drops while you're playing, a banner up top lets you jump into it. Your game saves first.", "Read every update any time: Phone → Settings → Patch notes."]}, {"id": "2026-12-07.1", "date": "Dec 7, 2026", "title": "Texas trunks + cops ease up on racing", "items": ["Texas trunk at the paint shops: pop trunk motor, candy liner, neon Old English lettering, lid screens, LED chase lights, custom speaker wall with rings and plexi, and a fifth wheel.", "Pop the trunk from the car button and show it off. Other players see it online.", "Police ease up on the street racing scene: race spots count as a scene, a grace period after a race, and warnings before a chase.", "Everyday turns hold now. Throttle and steering assist keep you from spinning out holding the gas. Turn it off in Settings → Throttle assist to drift."]}, {"id": "2026-12-06.1", "date": "Dec 6, 2026", "title": "Police fleet", "items": ["Any car in the game can be a cop car. 10 departments build their own fleets, with new stages every few hours.", "No-chase law: cops won't chase you past 100 mph.", "You can pay to skip jail time."]}, {"id": "2026-12-01.1", "date": "Dec 1, 2026", "title": "Engine upgrades, real engine bays, wheelies", "items": ["Machine shop: overbore, stroker cranks, head work, flow bench, degree the cam, rotary porting.", "Engine break-in, oiling, cooling, datalogs, a build planner, saved engine builds with share codes, pump gas grades, heat soak, knock you can hear, boost leaks and cylinder deactivation.", "Pop the hood and every car shows its own real motor.", "Physics wheelies with wheelie bars and bumper drag. No-prep radials hook on the plain street.", "Prenups for marriages.", "Settings → Lag meter and Send lag report so lag on your phone gets fixed."]}, {"id": "2026-11-30.1", "date": "Nov 30, 2026", "title": "Ranch life, pops & flames, LAUNCH fixed", "items": ["Ranch activities: bull riding, roping, trap shooting, archery, batting cage, driving range, basketball, cornhole, horseshoes, axe throwing, zip line, rope swing, trampoline, pool and hot tub, home gym.", "Ranch goods: hog pen, bee yard and honey, peach and pecan orchard, farm stand, deer feeder and blind.", "ECU Pops & flames: burbles, crackles, bangs, flamethrower kits, limiter flames and meet flame-offs.", "Drag tires hook on the street, no-prep radial packs, and the LAUNCH button works every time.", "Characters move better and the darkest skin tones read right in dim light."]}]/*PN_DATA_END*/;
+    const PN_LOCAL = /*PN_DATA*/[{"id": "2026-12-16.6", "date": "Dec 16, 2026", "title": "New car: real Charger Hellcat Widebody", "items": ["🚗 The 2020 Dodge Charger SRT Hellcat Widebody is rebuilt from scratch as a real model. The old blocky one is gone, and Hellcat Chargers are back in traffic, parked around town, at meets and in the shops.", "Real size: 5.10 m long, 1.99 m wide over the bolt-on flares, 3.05 m wheelbase, on 20 in. wheels with 305 tires all around.", "Charger looks: the scalloped doors, slim LED headlamps with the light-ring DRL (they sweep on when you start it), the Hellcat Air Catcher in the driver's headlamp, SRT grille, big lower grille and brake ducts, Hellcat hood with the center scoop and two heat extractors.", "Racetrack LED taillight across the back, turn signals, reverse lights, round exhaust tips and a lip spoiler. High beams work too.", "All four doors, the hood and the trunk open. Inside: SRT seats, rear bench, dash with working gauges, a steering wheel that turns, door cards and speakers. The supercharged 6.2 HEMI sits in the bay, and the 392 swap is still there.", "Dodge colors are in the paint booth for it, and window tint now shows on it. Trunk subs and door speakers fit like before. Old saves keep their Hellcat."]}, {"id": "2026-12-16.5", "date": "Dec 16, 2026", "title": "Real paint finishes", "items": ["🎨 The Respray page in every custom bay now has real paint finishes. Pick the finish first, then the color, and see it on your car before you buy.", "Metallic: fine metal flake under the clear. Pearl: a soft glow that turns a second tint at the edges (white, gold, blue, pink, green or purple pearl).", "Candy: a tinted clear over a silver base, so it glows bright in the sun and goes deep and dark where the body curves away. 12 candy colors, from candy apple red to root beer.", "Metal flake: big bass-boat flake that sparkles when the light hits it, in silver, gold, copper, blue, red or green flake.", "Chameleon: color shift paint that changes color as you walk around the car. Pick what it shifts to: purple, green, teal, gold, blue, red or orange.", "Satin and matte: a soft low sheen or totally flat paint, no shine at all.", "Chrome wrap: mirror vinyl in 10 colors, including black, gold, rose gold, blue, red and purple chrome.", "Other players online see your finish too. Vinyl designs still go on top of any finish."]}, {"id": "2026-12-16.4", "date": "Dec 16, 2026", "title": "Racing physics: brakes heat up", "items": ["🔥 Brakes get hot now. Every hard stop heats the rotors, and air through the wheels cools them back down, faster at speed.", "Stop hard from 120 over and over and the pads start to fade after the third or fourth time, so the car takes longer to stop until they cool off. Upgraded brakes hold out longer.", "One normal stop, or a race with one stop at the end, feels the same as before."]}, {"id": "2026-12-16.3", "date": "Dec 16, 2026", "title": "Racing physics: tires take a moment", "items": ["🛞 Tires now take a moment to build side grip. A real tire has to roll about half a meter before a new steering angle is fully in the rubber, so quick flicks feel more natural and the car settles instead of snapping.", "At highway speed it happens in a blink. In a parking lot it's lazier, like a real car. Skidpad grip and how the cars drive in everyday turns are unchanged."]}, {"id": "2026-12-16.2", "date": "Dec 16, 2026", "title": "Racing physics: rain and grass per wheel", "items": ["🌧️ Roll races and pull-up races now run in the weather. A wet road costs grip for you and the other racer alike, so feed it in.", "Each tire feels its own ground now. Drop two wheels off in the grass and that side loses grip and drags, so the car pulls toward it, like the real thing. Before, the whole car went to grass grip at once.", "The prepped drag strip still runs dry."]}, {"id": "2026-12-16.1", "date": "Dec 16, 2026", "title": "Racing physics: drafting", "items": ["💨 Drafting in roll races. Tuck in behind a car in the same lane and the air it pushes out of the way cuts your drag, about a quarter at one car length, fading out by about ten lengths.", "It works both ways: the racers draft you too if you pull in front of them. Hold the draft, then pull out and slingshot past at the top end.", "Right on someone's bumper, the car in front gets a small push as well."]}, {"id": "2026-12-15.6", "date": "Dec 15, 2026", "title": "Racing physics: the air", "items": ["🌡️ The air counts in every race now. Thin, hot air makes less drag and less downforce, and dense, cool air makes more. Top speed and big-mph pulls feel it.", "The other racers breathe the same air you do. In Denver a mile up, a non-turbo motor loses about 15%, and that goes for them too now, not just you. A turbo gets most of it back.", "Track temperature: the sun bakes the pavement by day, so a prepped strip gets greasy past about 115°F. It bites best at night, and tires warm up or cool off toward the air and the pavement.", "Time slips and roll race slips show the air for that pass: temperature, humidity, density altitude and track temperature."]}, {"id": "2026-12-15.5", "date": "Dec 15, 2026", "title": "Racing physics: launch torque twist", "items": ["🏁 Solid rear axle cars launch like the real thing. On a hard hit the driveshaft twists the rear end, so the right rear tire gets light and the left one digs in. With an open rear, the right rear is the one that spins.", "The motor twists the body the other way, so the left front comes up first. Big power cars lean and can pull a crooked, three-wheel wheelstand.", "This is for cars with a solid rear axle: Caprice, Nova, Chevelle, Impala SS, Crown Vic, Fox and S197 Mustangs, older Camaros and Firebirds, Grand National, and pickups and body-on-frame SUVs. Cars with independent rear suspension (Hellcat, new Mustang, Camaro, Corvette and others) launch the same as before.", "New drag pack tune: Right-rear preload (needs the adjustable drag shocks). It puts weight on the left front and right rear to square the car up. Shops set it at 100 lb. Run none and the car leans and moves over. Run too much and it pushes the other way.", "Your hands keep the car in the groove: a solid-axle car leans off line on the hit and you steer it back a little at a time, so it doesn't drift across the lane when you're not touching the wheel."]}, {"id": "2026-12-15.4", "date": "Dec 15, 2026", "title": "Chains fit right", "items": ["⛓️ Chains hang like real chains now: they sit at the base of your neck, lie on your collarbones and fall down your chest instead of sticking out stiff in front of you or climbing up your neck.", "Every chain is draped on your actual shirt and body, so it fits every top (tees, tanks, jackets, crop tops, and under the hood on hoodies) and every body type, build and muscle setting.", "Chain length is real now: a 20 inch sits at the collarbone, 24 to 30 inch chains hang down the chest, and pendants pull the front into a V.", "Stacked chains layer under each other, and friends online see your chains fit the same way."]}, {"id": "2026-12-15.3", "date": "Dec 15, 2026", "title": "Major graphics update: realism", "items": ["🔥 Graphics overhaul: your eyes adjust now. Pull into a dark spot and it slowly opens up, look toward a bright sky and it closes down, just like real life.", "Your car's paint and glass reflect the real street around you (the houses, trees, poles and lights), not just the sky. On Ultra, and on High on a computer.", "House and store windows are real glass now: they shine and reflect the sky by day.", "Sharper picture on phones, a real camera lens look at the corners on Ultra, and grass that grows out of the lawn instead of floating on it.", "🎨 New vinyl editor in the custom bay: layer stripes, shapes, flames, our logos and your own text on any side of your car, in gloss, matte, satin, chrome, metallic or carbon. Drag, pinch and twist right on the car, mirror to the other side, and other players see your wrap online.", "🌃 New Night Garage: pull into a garage you own and your cars sit under real neon on a mirror-shine epoxy floor. Pick the neon color, flip the shop lights or your car's lights, snap a pic, and drive out in any of them.", "💡 Headlights and taillights look real now: glowing lenses, low and high beams that light the road, brighter brake lights and a third brake light, reverse lamps, light shafts and streaks on wet roads, halogen/HID/LED bulbs you can pick in the Car panel, and every car on the road (and other players) uses them.", "Phones stay smooth: the heavy extras turn off on Low, and Settings → Graphics still picks Auto, Ultra, High or Low."]}, {"id": "2026-12-15.2", "date": "Dec 15, 2026", "title": "Fewer iPhone crashes", "items": ["Fixed the main cause of the \"A problem repeatedly occurred\" crash on iPhone: the game kept old rims, parts and car models in memory after you were done with them. It now cleans them up as you play.", "Loading the city uses a lot less memory, so the game is less likely to crash while it opens.", "Trying rims and parts in the custom bay no longer piles up memory each time you preview something.", "When your phone is running low on memory, the game frees unused cars and pictures early and lowers the sharpness a little until things settle.", "If the game ever does crash, it now sends a crash report next time you open it, so we can see what happened and fix it."]}, {"id": "2026-12-15.1", "date": "Dec 15, 2026", "title": "Tire wrinkle on launches", "items": ["Drag slicks, drag radials and no-prep radials now wrinkle their sidewalls when you launch. The rim turns before the tread does, the sidewall twists, and it folds into wrinkles. The lettering on the tire bends with it.", "It all comes from the car's physics: how hard the tire is really pushing, how much air is in it (Tuning laptop rear psi), how tall the sidewall is and what kind of tire it is. Low-psi slicks wrinkle the most. Radials wrinkle less. Street tires never do.", "On a hard hit the sidewall rings a few times (tire shake), then the wrinkles let go as the tire picks up speed, usually by about 30 feet.", "The sidewall also squats down by the ground with the weight on it, more with less air.", "Other players on your server see your tires wrinkle too, and the AI racers' tires wrinkle the same way."]}, {"id": "2026-12-12.1", "date": "Dec 12, 2026", "title": "Android: no more pop-up menu when you hold Gas", "items": ["On Android phones (like Pixel), holding Gas, Brake, steering, E-brake, NOS or any hold button no longer pops up the browser menu (Back, Reload, Print, Share). The pedal stays held as long as your thumb is on it.", "Holding your finger on the game screen to look around doesn't open that menu either.", "Text boxes still let you long-press to paste, and you can still long-press a photo in photo mode to save it."]}, {"id": "2026-12-11.4", "date": "Dec 11, 2026", "title": "No more invisible walls", "items": ["Houses: you only bump into the house itself now. Side yards, driveways and back yards are open to walk through, and porch posts, rails, fences, AC units, trash bins, chimneys and mailboxes block you like they look.", "Modern houses lost the big invisible box around their whole lot.", "Banks, Vega Kustoms and the rim shops: the solid block over the whole lot is gone. You can walk the parking lot and drive-thru right up to the doors.", "Empty parking spots don't block you anymore: no invisible cars where a car was stolen, where cars were cleared for a car meet, or where a car was taken out of the road.", "Water towers: walk right under the tank between the legs. Gas station canopy posts are solid now.", "Race cars in the Yello Belly pits now block you at their real size instead of a small box in the middle."]}, {"id": "2026-12-11.3", "date": "Dec 11, 2026", "title": "Only real cars on the streets", "items": ["Every parked car, highway car, AI driver, car meet, street racer, gang car, city call and cop car is now one of the real detailed models: Mustang, Nova, Challenger, G-Wagon, Maybach, M5, Trackhawk, Copperhead, C7 Z06 and Stinger.", "The 8 early blocky builds (Caprice, Hellcat Charger, Camaro, F-150, C8, TRX, Scat Pack Charger, Tahoe) are off the streets and off Marketplace and the dealers. Each one comes back once it's rebuilt as a real model.", "If you already own one of them, it still works. The cheap box Chevy at Rusty's and in the story stays for now.", "Cops now run real models too: Challenger pursuit cars, Grand Cherokee units and slicktop interceptors."]}, {"id": "2026-12-11.2", "date": "Dec 11, 2026", "title": "Wheel fitment", "items": ["New in the custom bay: Wheel fitment. Slide your rim size, tire height and tire width up or down by scale, on any wheels: factory, forged rims or drag packs.", "Push the front and rear axles out (spacers, then a wide axle and arms) so big tires sit outside the fenders instead of glitching through them.", "The bay checks the fit live and tells you if the tires hit the fenders. Auto fit can push the wheels out or size the tires down until they clear.", "It all drives for real: taller tires gear longer and sit the car higher, wider tires grip a little more and weigh more, and a wider track rolls less in the turns.", "Other players on your server see your fitment too."]}, {"id": "2026-12-11.1", "date": "Dec 11, 2026", "title": "Steal cars", "items": ["Walk up to any parked car on the street and tap Steal it (T, or X on a controller). You break the window and hotwire it in a few seconds. Some cars have alarms.", "Walk up on a car driving through the hood and the driver stops. Tap Carjack to pull them out and take it. With your gun out, they don't argue.", "Your own car stays parked right where you left it. Walk back to it and get in whenever you want.", "Stolen cars are hot. Witnesses and the owner call 911, and once it's reported the plate comes back stolen to any cop who runs it. Get caught and it's UUMV, robbery, or aggravated robbery if you had your gun out.", "Take a hot car to Marchetti Salvage to chop it for cash, or pay for a new VIN and plates and keep it for good."]}, {"id": "2026-12-08.2", "date": "Dec 8, 2026", "title": "Launch control fixed + 2-step turbo spool", "items": ["Launch control holds every car, automatic or manual, at whatever rpm you set. The car won't creep or take off until you tap LAUNCH.", "Automatics can now launch above converter stall: set 4,500 or 6,000 and it sits right there.", "Turbo cars on launch control run a 2-step: the turbo spools hard on the limiter, you leave with boost, and the pipes crackle and shoot flames."]}, {"id": "2026-12-08.1", "date": "Dec 8, 2026", "title": "Patch notes in the game", "items": ["A What's new card pops up the first time you open the game after an update.", "If an update drops while you're playing, a banner up top lets you jump into it. Your game saves first.", "Read every update any time: Phone → Settings → Patch notes."]}, {"id": "2026-12-07.1", "date": "Dec 7, 2026", "title": "Texas trunks + cops ease up on racing", "items": ["Texas trunk at the paint shops: pop trunk motor, candy liner, neon Old English lettering, lid screens, LED chase lights, custom speaker wall with rings and plexi, and a fifth wheel.", "Pop the trunk from the car button and show it off. Other players see it online.", "Police ease up on the street racing scene: race spots count as a scene, a grace period after a race, and warnings before a chase.", "Everyday turns hold now. Throttle and steering assist keep you from spinning out holding the gas. Turn it off in Settings → Throttle assist to drift."]}, {"id": "2026-12-06.1", "date": "Dec 6, 2026", "title": "Police fleet", "items": ["Any car in the game can be a cop car. 10 departments build their own fleets, with new stages every few hours.", "No-chase law: cops won't chase you past 100 mph.", "You can pay to skip jail time."]}, {"id": "2026-12-01.1", "date": "Dec 1, 2026", "title": "Engine upgrades, real engine bays, wheelies", "items": ["Machine shop: overbore, stroker cranks, head work, flow bench, degree the cam, rotary porting.", "Engine break-in, oiling, cooling, datalogs, a build planner, saved engine builds with share codes, pump gas grades, heat soak, knock you can hear, boost leaks and cylinder deactivation.", "Pop the hood and every car shows its own real motor.", "Physics wheelies with wheelie bars and bumper drag. No-prep radials hook on the plain street.", "Prenups for marriages.", "Settings → Lag meter and Send lag report so lag on your phone gets fixed."]}, {"id": "2026-11-30.1", "date": "Nov 30, 2026", "title": "Ranch life, pops & flames, LAUNCH fixed", "items": ["Ranch activities: bull riding, roping, trap shooting, archery, batting cage, driving range, basketball, cornhole, horseshoes, axe throwing, zip line, rope swing, trampoline, pool and hot tub, home gym.", "Ranch goods: hog pen, bee yard and honey, peach and pecan orchard, farm stand, deer feeder and blind.", "ECU Pops & flames: burbles, crackles, bangs, flamethrower kits, limiter flames and meet flame-offs.", "Drag tires hook on the street, no-prep radial packs, and the LAUNCH button works every time.", "Characters move better and the darkest skin tones read right in dim light."]}]/*PN_DATA_END*/;
     if (!PN_LOCAL.length) return;
     const KEY = 'mw3d.patchSeen', SNOOZE = 'mw3d.patchLater', BUILD = PN_LOCAL[0].id;
     const TEST = /[?&]test=1/.test(location.search) && !/[?&]patch=1/.test(location.search);
