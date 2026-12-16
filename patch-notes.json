@@ -2,6 +2,15 @@
   "about": "Murda Worth SR patch notes (3D game). Newest first. Add a new entry at the top for every update, then run: python3 scripts/patch-notes.py. The id must sort higher than the one below it (YYYY-MM-DD.N).",
   "notes": [
     {
+      "id": "2026-12-16.3",
+      "date": "Dec 16, 2026",
+      "title": "Racing physics: tires take a moment",
+      "items": [
+        "🛞 Tires now take a moment to build side grip. A real tire has to roll about half a meter before a new steering angle is fully in the rubber, so quick flicks feel more natural and the car settles instead of snapping.",
+        "At highway speed it happens in a blink. In a parking lot it's lazier, like a real car. Skidpad grip and how the cars drive in everyday turns are unchanged."
+      ]
+    },
+    {
       "id": "2026-12-16.2",
       "date": "Dec 16, 2026",
       "title": "Racing physics: rain and grass per wheel",
