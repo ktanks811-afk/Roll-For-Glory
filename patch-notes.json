@@ -2,6 +2,16 @@
   "about": "Murda Worth SR patch notes (3D game). Newest first. Add a new entry at the top for every update, then run: python3 scripts/patch-notes.py. The id must sort higher than the one below it (YYYY-MM-DD.N).",
   "notes": [
     {
+      "id": "2026-12-16.9",
+      "date": "Dec 16, 2026",
+      "title": "New car: real 2016 Camaro SS",
+      "items": [
+        "🏁 The 2016 Chevy Camaro SS is rebuilt from scratch as a real model. The old blocky one is gone, and Camaros are back parked around town, in traffic, at meets and in races.",
+        "Real details: slim headlights with the LED strip, the SS upper grille with the bowtie and red SS badge, the big lower grille with LED strips, the twin hood vents, twin LED tail lights each side and quad exhaust tips.",
+        "Both doors, the hood and the trunk open. The LT1 6.2 V8 is stock, and the LT4 supercharged swap shows its blower in the bay."
+      ]
+    },
+    {
       "id": "2026-12-16.8",
       "date": "Dec 16, 2026",
       "title": "New car: real 2021 Chevy Tahoe",
