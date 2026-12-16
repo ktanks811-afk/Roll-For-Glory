@@ -2,6 +2,16 @@
   "about": "Murda Worth SR patch notes (3D game). Newest first. Add a new entry at the top for every update, then run: python3 scripts/patch-notes.py. The id must sort higher than the one below it (YYYY-MM-DD.N).",
   "notes": [
     {
+      "id": "2026-12-16.2",
+      "date": "Dec 16, 2026",
+      "title": "Racing physics: rain and grass per wheel",
+      "items": [
+        "🌧️ Roll races and pull-up races now run in the weather. A wet road costs grip for you and the other racer alike, so feed it in.",
+        "Each tire feels its own ground now. Drop two wheels off in the grass and that side loses grip and drags, so the car pulls toward it, like the real thing. Before, the whole car went to grass grip at once.",
+        "The prepped drag strip still runs dry."
+      ]
+    },
+    {
       "id": "2026-12-16.1",
       "date": "Dec 16, 2026",
       "title": "Racing physics: drafting",
