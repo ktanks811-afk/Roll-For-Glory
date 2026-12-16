@@ -2,6 +2,16 @@
   "about": "Murda Worth SR patch notes (3D game). Newest first. Add a new entry at the top for every update, then run: python3 scripts/patch-notes.py. The id must sort higher than the one below it (YYYY-MM-DD.N).",
   "notes": [
     {
+      "id": "2026-12-16.1",
+      "date": "Dec 16, 2026",
+      "title": "Racing physics: drafting",
+      "items": [
+        "💨 Drafting in roll races. Tuck in behind a car in the same lane and the air it pushes out of the way cuts your drag, about a quarter at one car length, fading out by about ten lengths.",
+        "It works both ways: the racers draft you too if you pull in front of them. Hold the draft, then pull out and slingshot past at the top end.",
+        "Right on someone's bumper, the car in front gets a small push as well."
+      ]
+    },
+    {
       "id": "2026-12-15.6",
       "date": "Dec 15, 2026",
       "title": "Racing physics: the air",
