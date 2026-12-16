@@ -2,7 +2,7 @@
   "about": "Murda Worth SR patch notes (3D game). Newest first. Add a new entry at the top for every update, then run: python3 scripts/patch-notes.py. The id must sort higher than the one below it (YYYY-MM-DD.N).",
   "notes": [
     {
-      "id": "2026-12-16.1",
+      "id": "2026-12-16.4",
       "date": "Dec 16, 2026",
       "title": "Real paint finishes",
       "items": [
@@ -14,6 +14,46 @@
         "Satin and matte: a soft low sheen or totally flat paint, no shine at all.",
         "Chrome wrap: mirror vinyl in 10 colors, including black, gold, rose gold, blue, red and purple chrome.",
         "Other players online see your finish too. Vinyl designs still go on top of any finish."
+      ]
+    },
+    {
+      "id": "2026-12-16.3",
+      "date": "Dec 16, 2026",
+      "title": "Racing physics: tires take a moment",
+      "items": [
+        "🛞 Tires now take a moment to build side grip. A real tire has to roll about half a meter before a new steering angle is fully in the rubber, so quick flicks feel more natural and the car settles instead of snapping.",
+        "At highway speed it happens in a blink. In a parking lot it's lazier, like a real car. Skidpad grip and how the cars drive in everyday turns are unchanged."
+      ]
+    },
+    {
+      "id": "2026-12-16.2",
+      "date": "Dec 16, 2026",
+      "title": "Racing physics: rain and grass per wheel",
+      "items": [
+        "🌧️ Roll races and pull-up races now run in the weather. A wet road costs grip for you and the other racer alike, so feed it in.",
+        "Each tire feels its own ground now. Drop two wheels off in the grass and that side loses grip and drags, so the car pulls toward it, like the real thing. Before, the whole car went to grass grip at once.",
+        "The prepped drag strip still runs dry."
+      ]
+    },
+    {
+      "id": "2026-12-16.1",
+      "date": "Dec 16, 2026",
+      "title": "Racing physics: drafting",
+      "items": [
+        "💨 Drafting in roll races. Tuck in behind a car in the same lane and the air it pushes out of the way cuts your drag, about a quarter at one car length, fading out by about ten lengths.",
+        "It works both ways: the racers draft you too if you pull in front of them. Hold the draft, then pull out and slingshot past at the top end.",
+        "Right on someone's bumper, the car in front gets a small push as well."
+      ]
+    },
+    {
+      "id": "2026-12-15.6",
+      "date": "Dec 15, 2026",
+      "title": "Racing physics: the air",
+      "items": [
+        "🌡️ The air counts in every race now. Thin, hot air makes less drag and less downforce, and dense, cool air makes more. Top speed and big-mph pulls feel it.",
+        "The other racers breathe the same air you do. In Denver a mile up, a non-turbo motor loses about 15%, and that goes for them too now, not just you. A turbo gets most of it back.",
+        "Track temperature: the sun bakes the pavement by day, so a prepped strip gets greasy past about 115°F. It bites best at night, and tires warm up or cool off toward the air and the pavement.",
+        "Time slips and roll race slips show the air for that pass: temperature, humidity, density altitude and track temperature."
       ]
     },
     {
