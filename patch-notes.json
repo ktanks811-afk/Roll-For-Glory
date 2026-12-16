@@ -2,6 +2,21 @@
   "about": "Murda Worth SR patch notes (3D game). Newest first. Add a new entry at the top for every update, then run: python3 scripts/patch-notes.py. The id must sort higher than the one below it (YYYY-MM-DD.N).",
   "notes": [
     {
+      "id": "2026-12-16.5",
+      "date": "Dec 16, 2026",
+      "title": "Real paint finishes",
+      "items": [
+        "🎨 The Respray page in every custom bay now has real paint finishes. Pick the finish first, then the color, and see it on your car before you buy.",
+        "Metallic: fine metal flake under the clear. Pearl: a soft glow that turns a second tint at the edges (white, gold, blue, pink, green or purple pearl).",
+        "Candy: a tinted clear over a silver base, so it glows bright in the sun and goes deep and dark where the body curves away. 12 candy colors, from candy apple red to root beer.",
+        "Metal flake: big bass-boat flake that sparkles when the light hits it, in silver, gold, copper, blue, red or green flake.",
+        "Chameleon: color shift paint that changes color as you walk around the car. Pick what it shifts to: purple, green, teal, gold, blue, red or orange.",
+        "Satin and matte: a soft low sheen or totally flat paint, no shine at all.",
+        "Chrome wrap: mirror vinyl in 10 colors, including black, gold, rose gold, blue, red and purple chrome.",
+        "Other players online see your finish too. Vinyl designs still go on top of any finish."
+      ]
+    },
+    {
       "id": "2026-12-16.4",
       "date": "Dec 16, 2026",
       "title": "Racing physics: brakes heat up",
