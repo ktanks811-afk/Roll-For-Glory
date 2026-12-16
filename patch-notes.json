@@ -2,6 +2,17 @@
   "about": "Murda Worth SR patch notes (3D game). Newest first. Add a new entry at the top for every update, then run: python3 scripts/patch-notes.py. The id must sort higher than the one below it (YYYY-MM-DD.N).",
   "notes": [
     {
+      "id": "2026-12-15.6",
+      "date": "Dec 15, 2026",
+      "title": "Racing physics: the air",
+      "items": [
+        "🌡️ The air counts in every race now. Thin, hot air makes less drag and less downforce, and dense, cool air makes more. Top speed and big-mph pulls feel it.",
+        "The other racers breathe the same air you do. In Denver a mile up, a non-turbo motor loses about 15%, and that goes for them too now, not just you. A turbo gets most of it back.",
+        "Track temperature: the sun bakes the pavement by day, so a prepped strip gets greasy past about 115°F. It bites best at night, and tires warm up or cool off toward the air and the pavement.",
+        "Time slips and roll race slips show the air for that pass: temperature, humidity, density altitude and track temperature."
+      ]
+    },
+    {
       "id": "2026-12-15.5",
       "date": "Dec 15, 2026",
       "title": "Racing physics: launch torque twist",
