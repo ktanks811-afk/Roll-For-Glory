@@ -2,6 +2,19 @@
   "about": "Murda Worth SR patch notes (3D game). Newest first. Add a new entry at the top for every update, then run: python3 scripts/patch-notes.py. The id must sort higher than the one below it (YYYY-MM-DD.N).",
   "notes": [
     {
+      "id": "2026-12-16.1",
+      "date": "Dec 16, 2026",
+      "title": "New car: real Charger Hellcat Widebody",
+      "items": [
+        "🚗 The 2020 Dodge Charger SRT Hellcat Widebody is rebuilt from scratch as a real model. The old blocky one is gone, and Hellcat Chargers are back in traffic, parked around town, at meets and in the shops.",
+        "Real size: 5.10 m long, 1.99 m wide over the bolt-on flares, 3.05 m wheelbase, on 20 in. wheels with 305 tires all around.",
+        "Charger looks: the scalloped doors, slim LED headlamps with the light-ring DRL (they sweep on when you start it), the Hellcat Air Catcher in the driver's headlamp, SRT grille, big lower grille and brake ducts, Hellcat hood with the center scoop and two heat extractors.",
+        "Racetrack LED taillight across the back, sequential turn signals, reverse lights, round exhaust tips and a lip spoiler. High beams work too.",
+        "All four doors, the hood and the trunk open. Inside: SRT seats, rear bench, dash with working gauges, a steering wheel that turns, door cards and speakers. The supercharged 6.2 HEMI sits in the bay, and the 392 swap is still there.",
+        "Dodge colors are in the paint booth for it. Trunk subs and door speakers fit like before. Old saves keep their Hellcat."
+      ]
+    },
+    {
       "id": "2026-12-15.5",
       "date": "Dec 15, 2026",
       "title": "Racing physics: launch torque twist",
