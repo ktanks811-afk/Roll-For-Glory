@@ -2,6 +2,16 @@
   "about": "Murda Worth SR patch notes (3D game). Newest first. Add a new entry at the top for every update, then run: python3 scripts/patch-notes.py. The id must sort higher than the one below it (YYYY-MM-DD.N).",
   "notes": [
     {
+      "id": "2026-12-16.8",
+      "date": "Dec 16, 2026",
+      "title": "New car: real 2021 Chevy Tahoe",
+      "items": [
+        "🚙 The 2021 Chevy Tahoe is rebuilt from scratch as a real full-size SUV. The old blocky one is gone, and Tahoes are back parked around town, in traffic and in the police fleet.",
+        "Real details: the big chrome grille with the bar and gold bowtie, slim LED headlights, the vertical light strips in the bumper, tall tail lights, a chrome liftgate bar, roof rails, running boards and 20 inch six-spoke wheels.",
+        "All 4 doors, the hood and the liftgate open. Inside: digital dash, bowtie wheel and 3 rows. The 5.3 V8 is stock, and the 6.2 supercharged swap shows a blower in the bay."
+      ]
+    },
+    {
       "id": "2026-12-16.7",
       "date": "Dec 16, 2026",
       "title": "New car: real box Chevy Caprice Classic",
