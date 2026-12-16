@@ -2,7 +2,7 @@
   "about": "Murda Worth SR patch notes (3D game). Newest first. Add a new entry at the top for every update, then run: python3 scripts/patch-notes.py. The id must sort higher than the one below it (YYYY-MM-DD.N).",
   "notes": [
     {
-      "id": "2026-12-16.4",
+      "id": "2026-12-16.5",
       "date": "Dec 16, 2026",
       "title": "Real paint finishes",
       "items": [
@@ -14,6 +14,16 @@
         "Satin and matte: a soft low sheen or totally flat paint, no shine at all.",
         "Chrome wrap: mirror vinyl in 10 colors, including black, gold, rose gold, blue, red and purple chrome.",
         "Other players online see your finish too. Vinyl designs still go on top of any finish."
+      ]
+    },
+    {
+      "id": "2026-12-16.4",
+      "date": "Dec 16, 2026",
+      "title": "Racing physics: brakes heat up",
+      "items": [
+        "🔥 Brakes get hot now. Every hard stop heats the rotors, and air through the wheels cools them back down, faster at speed.",
+        "Stop hard from 120 over and over and the pads start to fade after the third or fourth time, so the car takes longer to stop until they cool off. Upgraded brakes hold out longer.",
+        "One normal stop, or a race with one stop at the end, feels the same as before."
       ]
     },
     {
