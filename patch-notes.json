@@ -2,6 +2,17 @@
   "about": "Murda Worth SR patch notes (3D game). Newest first. Add a new entry at the top for every update, then run: python3 scripts/patch-notes.py. The id must sort higher than the one below it (YYYY-MM-DD.N).",
   "notes": [
     {
+      "id": "2026-12-16.91",
+      "date": "Dec 16, 2026",
+      "title": "New car: real 2021 F-150 Regular Cab",
+      "items": [
+        "🛻 The 2021 Ford F-150 Regular Cab is rebuilt from scratch as a real truck. The old blocky one is gone, and F-150s are back parked around town, in traffic, at meets and in races.",
+        "Real details: the chrome three-bar grille with the blue Ford oval, LED headlights with the C-clamp light, a chrome two-bar bumper with fog lights and red tow hooks, tall tail lights on the bed corners, and a chrome step bumper.",
+        "A real open bed with a liner, wheel tubs and rail caps. The tailgate drops down, and both doors and the hood open.",
+        "The 5.0 V8 is stock and the 3.5 EcoBoost is the swap. Trunk sub builds now sit in the bed against the front wall, firing back."
+      ]
+    },
+    {
       "id": "2026-12-16.9",
       "date": "Dec 16, 2026",
       "title": "New car: real 2016 Camaro SS",
