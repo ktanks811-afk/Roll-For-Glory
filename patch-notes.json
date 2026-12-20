@@ -2,6 +2,17 @@
   "about": "Murda Worth SR patch notes (3D game). Newest first. Add a new entry at the top for every update, then run: python3 scripts/patch-notes.py. The id must sort higher than the one below it (YYYY-MM-DD.N).",
   "notes": [
     {
+      "id": "2026-12-20.2",
+      "date": "Dec 20, 2026",
+      "title": "New car: real Dodge Charger R/T Scat Pack",
+      "items": [
+        "🐝 The Charger R/T Scat Pack is rebuilt from scratch as a real 4-door muscle sedan. The old blocky one is gone, and Scat Packs are back parked around town, in traffic, at meets, in races and in the cop fleet.",
+        "Real details: the narrow body with no flares, LED light ring headlights, the full-width racetrack tail light, SCAT PACK badges, 20 inch wheels and round exhaust tips.",
+        "All 4 doors, the hood and the trunk open. Inside: the real dash, gauges, screen and seats. Under the hood: the 392 HEMI, with a Hellcat supercharged swap you can buy.",
+        "That's all 8 of the old blocky cars rebuilt. Every car in the world is a real model now."
+      ]
+    },
+    {
       "id": "2026-12-20.1",
       "date": "Dec 20, 2026",
       "title": "New truck: real 2021 Ram 1500 TRX",
