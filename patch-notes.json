@@ -2,6 +2,17 @@
   "about": "Murda Worth SR patch notes (3D game). Newest first. Add a new entry at the top for every update, then run: python3 scripts/patch-notes.py. The id must sort higher than the one below it (YYYY-MM-DD.N).",
   "notes": [
     {
+      "id": "2026-12-20.5",
+      "date": "Dec 20, 2026",
+      "title": "New car: 1986 Oldsmobile Cutlass Supreme",
+      "items": [
+        "🚀 New classic: the 1986 Oldsmobile Cutlass Supreme coupe, the G-body with the Olds 307 V8.",
+        "Real details: the long hood, the formal roof with the wide back pillars and small quarter windows, the split grille with the rocket emblem, quad square headlights, chrome bumpers, CUTLASS SUPREME script and wire wheels on whitewalls.",
+        "Both long doors, the hood and the trunk open. Under the hood is the 307, and you can swap in a blown 454. The trunk takes sub boxes.",
+        "Cutlasses are parked around town and cruise in traffic, show up at meets, and are for sale."
+      ]
+    },
+    {
       "id": "2026-12-20.4",
       "date": "Dec 20, 2026",
       "title": "New car: 2020 Ford Mustang Shelby GT500",
