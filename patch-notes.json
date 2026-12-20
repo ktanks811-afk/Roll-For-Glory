@@ -2,6 +2,17 @@
   "about": "Murda Worth SR patch notes (3D game). Newest first. Add a new entry at the top for every update, then run: python3 scripts/patch-notes.py. The id must sort higher than the one below it (YYYY-MM-DD.N).",
   "notes": [
     {
+      "id": "2026-12-20.3",
+      "date": "Dec 20, 2026",
+      "title": "New car: 2021 Dodge Charger SRT Hellcat Redeye Widebody",
+      "items": [
+        "👁️ New hero car: the 2021 Charger SRT Hellcat Redeye Widebody, with 797 hp from the Redeye 6.2 supercharged HEMI and its bigger 2.7 L blower.",
+        "Real details: the twin-snorkel Redeye hood, widebody flares, REDEYE badges with the glowing red eye on the fenders, and the full-width racetrack tail light.",
+        "All 4 doors, the hood and the trunk open, with the real dash, gauges and the Redeye motor under the hood. Factory launch control is set to 1,800 rpm.",
+        "Look for Redeyes parked around town, in traffic, at meets and in races, or buy one at the dealers."
+      ]
+    },
+    {
       "id": "2026-12-20.2",
       "date": "Dec 20, 2026",
       "title": "New car: real Dodge Charger R/T Scat Pack",
