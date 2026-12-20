@@ -2,6 +2,18 @@
   "about": "Murda Worth SR patch notes (3D game). Newest first. Add a new entry at the top for every update, then run: python3 scripts/patch-notes.py. The id must sort higher than the one below it (YYYY-MM-DD.N).",
   "notes": [
     {
+      "id": "2026-12-20.7",
+      "date": "Dec 20, 2026",
+      "title": "Body repair fixes everything, every time",
+      "items": [
+        "🔧 Wrecked your car? \"Fix everything\" at the shop now takes out every dent and puts back the glass, the lights, the hood, trunk and doors, and the airbag. Before, it set the bars to 100% but the damage stayed on the car.",
+        "The \"Body & paint\" line does the same full body job, and the car comes out looking brand new.",
+        "Lights you broke in a crash come back on after the repair.",
+        "A new set of tires at the tire shop now fixes a blown tire too.",
+        "If your car still has old crash damage from before this update, the Body line shows a small price so you can get it fixed."
+      ]
+    },
+    {
       "id": "2026-12-20.6",
       "date": "Dec 20, 2026",
       "title": "New car: 1987 Chevrolet Monte Carlo SS",
