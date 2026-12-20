@@ -2,6 +2,17 @@
   "about": "Murda Worth SR patch notes (3D game). Newest first. Add a new entry at the top for every update, then run: python3 scripts/patch-notes.py. The id must sort higher than the one below it (YYYY-MM-DD.N).",
   "notes": [
     {
+      "id": "2026-12-20.6",
+      "date": "Dec 20, 2026",
+      "title": "New car: 1987 Chevrolet Monte Carlo SS",
+      "items": [
+        "🏁 New classic: the 1987 Monte Carlo SS, the G-body with the 305 H.O. V8 and 3.73 gears.",
+        "Real details: the sloped aero nose in body colour, blacked-out grille and lamp bezels with the bowtie, the formal roof with small quarter windows, the SS deck spoiler, black rear bumper, and MONTE CARLO SS script.",
+        "Both long doors, the hood and the trunk open. You can swap in a blown 454, and the trunk takes sub boxes.",
+        "Monte Carlos are parked around town and cruise in traffic, show up at meets, and are for sale."
+      ]
+    },
+    {
       "id": "2026-12-20.5",
       "date": "Dec 20, 2026",
       "title": "New car: 1986 Oldsmobile Cutlass Supreme",
