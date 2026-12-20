@@ -2,6 +2,17 @@
   "about": "Murda Worth SR patch notes (3D game). Newest first. Add a new entry at the top for every update, then run: python3 scripts/patch-notes.py. The id must sort higher than the one below it (YYYY-MM-DD.N).",
   "notes": [
     {
+      "id": "2026-12-20.4",
+      "date": "Dec 20, 2026",
+      "title": "New car: 2020 Ford Mustang Shelby GT500",
+      "items": [
+        "🐍 New hero car: the 2020 Shelby GT500, with 760 hp from the supercharged 5.2 Predator V8 and a lightning-fast 7-speed dual-clutch.",
+        "Real details: the big open grille with the cobra off to the side, the huge hood heat extractor, the deep front splitter, the tall rear spoiler, GT500 on the tail, quad tips, and big red Brembo brakes behind 20 inch wheels.",
+        "The doors, hood and trunk open, and the supercharger sits under the hood. Factory launch control is set to 2,000 rpm.",
+        "Look for GT500s parked around town, in traffic, at meets and in races, or buy one at the dealers."
+      ]
+    },
+    {
       "id": "2026-12-20.3",
       "date": "Dec 20, 2026",
       "title": "New car: 2021 Dodge Charger SRT Hellcat Redeye Widebody",
