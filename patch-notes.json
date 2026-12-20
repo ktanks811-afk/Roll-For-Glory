@@ -2,6 +2,17 @@
   "about": "Murda Worth SR patch notes (3D game). Newest first. Add a new entry at the top for every update, then run: python3 scripts/patch-notes.py. The id must sort higher than the one below it (YYYY-MM-DD.N).",
   "notes": [
     {
+      "id": "2026-12-20.1",
+      "date": "Dec 20, 2026",
+      "title": "New truck: real 2021 Ram 1500 TRX",
+      "items": [
+        "🛻 The 2021 Ram 1500 TRX is rebuilt from scratch as a real crew cab truck. The old blocky one is gone, and TRXs are back parked around town, in traffic, at meets and in races.",
+        "Real details: the black grille with the big RAM letters and four amber marker lights, the ram-air hood scoop, black fender flares, 35 inch tires, tall tail lights, RAM across the tailgate and big tips out of both rear corners.",
+        "All four doors, the hood and the tailgate open, and there's a real rear bench and an open bed.",
+        "The supercharged Hellcat 6.2 is stock and the 392 HEMI is the swap. Sub builds sit in the bed."
+      ]
+    },
+    {
       "id": "2026-12-16.92",
       "date": "Dec 16, 2026",
       "title": "New car: real 2020 C8 Corvette Stingray",
