@@ -2,6 +2,21 @@
   "about": "Murda Worth SR patch notes (3D game). Newest first. Add a new entry at the top for every update, then run: python3 scripts/patch-notes.py. The id must sort higher than the one below it (YYYY-MM-DD.N).",
   "notes": [
     {
+      "id": "2026-12-20.9",
+      "date": "Dec 20, 2026",
+      "title": "Cars sound like real life",
+      "items": [
+        "🔊 Every motor idles with a crisper, more real edge now, so you can hear its character even on a phone speaker.",
+        "Diesels finally sound like diesels: the Cummins and Duramax swaps clatter at idle (loudest cold), have no vacuum, and whistle their turbos. A 12-valve with the P-pump rattles harder than a common-rail motor.",
+        "Rotaries sound like rotaries: no valve tick, a buzzy, raspy note, they pop easier, and a ported 13B braps at idle.",
+        "Turbo cars get the rush of air into the turbo on boost, not just the whistle.",
+        "New road sounds while you drive: tire roar that grows with speed, road rumble through the floor, gravel and dirt crunching when you go off the pavement, and water spray off the tires on wet roads.",
+        "Wind noise: nothing around town, it takes over past 80 mph. On a bike it roars.",
+        "Gearbox whine: backing up whines like a real car in reverse, and stage 4+ race transmissions whine in every gear.",
+        "Other players' cars sound higher coming at you and drop as they pass (real Doppler)."
+      ]
+    },
+    {
       "id": "2026-12-20.8",
       "date": "Dec 20, 2026",
       "title": "Smoother frame rate, fewer freezes",

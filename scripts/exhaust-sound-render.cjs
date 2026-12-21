@@ -32,7 +32,7 @@ function wav(file, L, R, sr) {
   const stats = {};
   for (const set of SETS) {
     const r = await pg.evaluate(async ({ set, inCar }) => {
-      const M = window.__map, X = window.__ea, c = M.newCar(set.car); c.eb = Object.assign({}, set.eb || {}); if (set.tune) { c.tune = Object.assign({}, c.tune || {}, set.tune); M.S.car = c; }
+      const M = window.__map, X = window.__ea, c = M.newCar(set.car); c.eb = Object.assign({}, set.eb || {}); if (set.x) c.engX = set.x; if (set.tune) { c.tune = Object.assign({}, c.tune || {}, set.tune); M.S.car = c; }
       const cfg = X.eaCfgOf(c), R = cfg.R, sr = 44100, secs = 27, fps = 60;
       // the run, frame by frame: free-revving (stepEngFree, like the key fob), then scripted pulls in gear
       if (window.__pf2) { const LS = window.__pf2.LIM_STY[(c.eb.pops && c.eb.pops.ls) || 'hard']; window.__pf2.PF_LIM.h = LS.h; window.__pf2.PF_LIM.o = LS.o; }   // the pop tab's limiter style
