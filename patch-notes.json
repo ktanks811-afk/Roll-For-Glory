@@ -2,6 +2,18 @@
   "about": "Murda Worth SR patch notes (3D game). Newest first. Add a new entry at the top for every update, then run: python3 scripts/patch-notes.py. The id must sort higher than the one below it (YYYY-MM-DD.N).",
   "notes": [
     {
+      "id": "2026-12-20.8",
+      "date": "Dec 20, 2026",
+      "title": "Smoother frame rate, fewer freezes",
+      "items": [
+        "⚡ Cars far away (like the cop cars parked at the station) aren't drawn at full detail any more. Past about 150 m they're simple shapes, and past about 420 m they aren't drawn at all, since they're lost in the haze. This was the biggest cause of the lag.",
+        "Street people far away (past about 110 m) aren't drawn either.",
+        "Low graphics really is lighter now: the city's small stuff draws to a shorter range with the haze pulled in to match, and the shadow area is smaller.",
+        "No more freeze when you drive out of the custom bay. The game used to throw away the city while you were in the bay and load it all back at once when you left.",
+        "Street locals and the people at city calls are now made while the game loads, instead of in little hitches during your first minutes of driving."
+      ]
+    },
+    {
       "id": "2026-12-20.7",
       "date": "Dec 20, 2026",
       "title": "Body repair fixes everything, every time",
